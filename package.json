@@ -1,6 +1,6 @@
 {
   "name": "localflow",
-  "version": "0.3.16",
+  "version": "0.3.17",
   "private": true,
   "description": "Native Windows dictation, rich notes and Niwa agent with local PC inference.",
   "type": "module",
@@ -52,7 +52,7 @@
   "dependencies": {
     "@modelcontextprotocol/client": "2.2.0",
     "@mozilla/readability": "0.6.0",
-    "@openai/codex": "0.159.0",
+    "@openai/codex": "0.166.0",
     "@tauri-apps/api": "2.12.1",
     "@tiptap/extension-details": "^3.31.3",
     "@tiptap/extension-image": "^3.31.3",
