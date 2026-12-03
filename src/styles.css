@@ -307,6 +307,192 @@ button {
   opacity: 0.44;
 }
 
+.hermesPanel {
+  max-width: 980px;
+  min-height: 620px;
+}
+
+.agentSwitch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.agentSwitch button {
+  display: grid;
+  gap: 5px;
+  min-height: 72px;
+  padding: 12px;
+  border: 1px solid #d8dee1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #263033;
+  cursor: pointer;
+  text-align: left;
+}
+
+.agentSwitch button.active {
+  border-color: #159aa1;
+  background: #edfafa;
+  color: #0f7f85;
+}
+
+.agentSwitch button:disabled,
+.hermesComposerActions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.54;
+}
+
+.agentSwitch strong {
+  font-size: 15px;
+}
+
+.agentSwitch span {
+  color: #667174;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.hermesTranscript {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 250px;
+  max-height: 360px;
+  padding: 12px;
+  overflow: auto;
+  border: 1px solid #e3e6e8;
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.emptyHermesState {
+  display: grid;
+  place-items: center;
+  gap: 8px;
+  min-height: 220px;
+  color: #687477;
+  text-align: center;
+}
+
+.emptyHermesState svg {
+  color: #159aa1;
+}
+
+.emptyHermesState strong {
+  color: #202527;
+  font-size: 16px;
+}
+
+.emptyHermesState span {
+  max-width: 360px;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.hermesBubble {
+  max-width: 82%;
+  padding: 11px 12px;
+  border: 1px solid #e0e5e8;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.hermesBubble.user {
+  align-self: flex-end;
+  border-color: #159aa1;
+  background: #effafa;
+}
+
+.hermesBubble.assistant {
+  align-self: flex-start;
+}
+
+.hermesBubble.system {
+  max-width: 100%;
+  border-color: #f0c4c4;
+  background: #fff6f6;
+}
+
+.hermesBubble > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.hermesBubble strong {
+  color: #202527;
+  font-size: 13px;
+}
+
+.hermesBubble small {
+  color: #788285;
+  font-size: 11px;
+}
+
+.hermesBubble p {
+  max-width: none;
+  margin: 0;
+  white-space: pre-wrap;
+  color: #2b3437;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.hermesThinking {
+  align-self: flex-start;
+  padding: 9px 11px;
+  border-radius: 999px;
+  background: #eef3f4;
+  color: #596467;
+  font-size: 13px;
+}
+
+.hermesComposer {
+  display: grid;
+  gap: 10px;
+}
+
+.hermesComposer textarea {
+  min-height: 110px;
+  resize: vertical;
+  padding: 12px;
+  border: 1px solid #d8dee1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #202527;
+}
+
+.hermesComposerActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.hermesComposerActions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 1px solid #d8dee1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #263033;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.hermesComposerActions button.primary {
+  border-color: #159aa1;
+  background: #159aa1;
+  color: #ffffff;
+}
+
 .infoGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

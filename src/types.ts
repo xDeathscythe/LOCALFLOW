@@ -50,7 +50,20 @@ declare global {
       exportText: (payload: { text: string; defaultName?: string }) => Promise<string | null>;
       openPath: (filePath: string) => Promise<string>;
       pasteText: (text: string) => Promise<boolean>;
-      onDictationHotkey: (callback: (payload: { type: "hotkey"; event: "pressed" | "released" }) => void) => () => void;
+      sendHermesMessage: (payload: { profile: "devona" | "eclips"; message: string }) => Promise<{
+        profile: "devona" | "eclips";
+        reply: string;
+        sessionId?: string;
+        resumed: boolean;
+        voicePlayed?: boolean;
+        voiceLog?: string;
+      }>;
+      onDictationHotkey: (callback: (payload: {
+        type: "hotkey";
+        event: "pressed" | "released";
+        action?: "dictation" | "hermes-devona" | "hermes-eclips";
+        hotkey?: string;
+      }) => void) => () => void;
       onWorkerProgress: (callback: (payload: WorkerProgress) => void) => () => void;
     };
   }

@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import threading
 import traceback
 from pathlib import Path
 from time import perf_counter
@@ -34,6 +35,7 @@ ASR_EXAMPLES_BY_LANGUAGE = {
 
 _whisper_model: WhisperModel | None = None
 _whisper_model_key: tuple[str, str, str, str] | None = None
+_whisper_model_lock = threading.Lock()
 _recent_context_sentences: list[str] = []
 
 CYRILLIC_TO_SERBIAN_LATIN = str.maketrans(
@@ -163,26 +165,30 @@ def load_whisper_model(request_id: str) -> WhisperModel:
     if _whisper_model is not None and _whisper_model_key == key:
         return _whisper_model
 
-    emit(
-        {
-            "id": request_id,
-            "type": "progress",
-            "stage": "loading-whisper",
-            "message": f"Loading local Whisper model: {model_name}",
-        }
-    )
-    started = perf_counter()
-    _whisper_model = WhisperModel(model_name, device=device, compute_type=compute_type, download_root=download_root)
-    _whisper_model_key = key
-    emit(
-        {
-            "id": request_id,
-            "type": "progress",
-            "stage": "whisper-ready",
-            "message": f"Whisper model ready in {perf_counter() - started:.1f}s",
-        }
-    )
-    return _whisper_model
+    with _whisper_model_lock:
+        if _whisper_model is not None and _whisper_model_key == key:
+            return _whisper_model
+
+        emit(
+            {
+                "id": request_id,
+                "type": "progress",
+                "stage": "loading-whisper",
+                "message": f"Loading local Whisper model: {model_name}",
+            }
+        )
+        started = perf_counter()
+        _whisper_model = WhisperModel(model_name, device=device, compute_type=compute_type, download_root=download_root)
+        _whisper_model_key = key
+        emit(
+            {
+                "id": request_id,
+                "type": "progress",
+                "stage": "whisper-ready",
+                "message": f"Whisper model ready in {perf_counter() - started:.1f}s",
+            }
+        )
+        return _whisper_model
 
 
 def warmup_model(request_id: str) -> None:

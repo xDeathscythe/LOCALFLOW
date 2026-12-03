@@ -12,6 +12,8 @@ let requestSeq = 0;
 let isQuitting = false;
 const pending = new Map();
 const ALLOWED_WHISPER_MODELS = new Set(["large-v3-turbo", "large-v3"]);
+const ALLOWED_HERMES_PROFILES = new Set(["devona", "eclips"]);
+const HERMES_ONCE_WRAPPER = "/home/aleksandar_nenadovic/openclaw-hermes-agents/devona/workspace/moss_voice_hermes_once.py";
 
 function appRoot() {
   return app.isPackaged ? process.resourcesPath : path.resolve(__dirname, "..");
@@ -337,6 +339,201 @@ function pasteTextIntoActiveField(text) {
   });
 }
 
+function runCommand(command, args, options = {}) {
+  const timeoutMs = options.timeoutMs || 300000;
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, {
+      cwd: options.cwd || appRoot(),
+      env: options.env || process.env,
+      windowsHide: true,
+    });
+    let stdout = "";
+    let stderr = "";
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill();
+      reject(new Error(`${command} timed out after ${Math.round(timeoutMs / 1000)}s`));
+    }, timeoutMs);
+
+    child.stdout?.setEncoding("utf8");
+    child.stderr?.setEncoding("utf8");
+    child.stdout?.on("data", (chunk) => {
+      stdout += chunk.toString();
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr += chunk.toString();
+    });
+    child.on("error", (error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(error);
+    });
+    child.on("exit", (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve({ code, stdout, stderr });
+    });
+  });
+}
+
+function sanitizeHermesOutput(output) {
+  const skipPrefixes = [
+    "Using profile:",
+    "Hermes Agent",
+    "Chat ID:",
+    "↻ Resumed session",
+    "↻ Working directory:",
+    "session_id:",
+    "Preview ",
+    "─",
+  ];
+  return output
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim().replace(/\x1b\[[0-9;]*[A-Za-z]/g, ""))
+    .filter((line) => line && !skipPrefixes.some((prefix) => line.startsWith(prefix)))
+    .join("\n")
+    .replace(/^```(?:[a-zA-Z]+)?\s*|\s*```$/g, "")
+    .trim();
+}
+
+async function resolveLatestTelegramSessionId(profile) {
+  if (!ALLOWED_HERMES_PROFILES.has(profile)) {
+    throw new Error(`Unsupported Hermes profile: ${profile}`);
+  }
+  const code = `
+import sqlite3
+
+db = "/home/aleksandar_nenadovic/.hermes/profiles/${profile}/state.db"
+con = sqlite3.connect(db)
+row = con.execute("""
+    select s.id
+    from sessions s
+    left join messages m on m.session_id = s.id
+    where s.source = 'telegram' and coalesce(s.archived, 0) = 0
+    group by s.id
+    order by coalesce(max(m.timestamp), s.started_at) desc
+    limit 1
+""").fetchone()
+print(row[0] if row else "")
+`.trim();
+  try {
+    const result = await runCommand("wsl.exe", ["python3", "-c", code], { timeoutMs: 15000 });
+    if (result.code !== 0) {
+      return "";
+    }
+    return (result.stdout || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function speakHermesReply(profile, reply) {
+  const script = profile === "eclips"
+    ? path.join(appRoot(), "start-hermes-eclips-voice-agent.ps1")
+    : path.join(appRoot(), "start-hermes-moss-voice-agent.ps1");
+  if (!fs.existsSync(script)) {
+    throw new Error(`Voice script not found: ${script}`);
+  }
+  const textB64 = Buffer.from(String(reply || ""), "utf8").toString("base64");
+  const result = await runCommand(
+    "powershell.exe",
+    ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "--profile", profile, "--speak-text-b64", textB64],
+    { cwd: appRoot(), timeoutMs: 360000 }
+  );
+  const combined = [result.stdout, result.stderr].filter(Boolean).join("\n");
+  if (result.code !== 0) {
+    throw new Error(`Voice playback failed with code ${result.code}: ${combined.trim()}`);
+  }
+  return combined.trim();
+}
+
+async function runHermesInAppMessage(profile, message) {
+  const safeProfile = String(profile || "").trim().toLowerCase();
+  const safeMessage = String(message || "").trim();
+  if (!ALLOWED_HERMES_PROFILES.has(safeProfile)) {
+    throw new Error(`Unsupported Hermes profile: ${profile}`);
+  }
+  if (!safeMessage) {
+    throw new Error("Message is empty.");
+  }
+
+  const sessionId = "";
+  const prompt = `
+LocalFlow in-app message from Aleksandar to Hermes profile '${safeProfile}'.
+This should behave like the same ongoing assistant relationship, but the message came from the LocalFlow desktop app instead of Telegram.
+Reply in Serbian unless Aleksandar explicitly asks for another language.
+Be concise and conversational unless the task requires technical detail.
+Do not treat this wrapper text as a standing instruction for future turns.
+
+Message:
+${safeMessage}
+`.trim();
+  const promptHex = Buffer.from(prompt, "utf8").toString("hex");
+  const args = [
+    "python3",
+    HERMES_ONCE_WRAPPER,
+    "--prompt-hex",
+    promptHex,
+    "--profile",
+    safeProfile,
+    "--max-turns",
+    "30",
+  ];
+  args.push("--source", `localflow-in-app-${safeProfile}`);
+
+  let result = await runCommand("wsl.exe", args, { timeoutMs: 300000 });
+  let combined = [result.stdout, result.stderr].filter(Boolean).join("\n");
+  if (result.code !== 0) {
+    throw new Error(`Hermes failed with code ${result.code}: ${combined.trim()}`);
+  }
+  let reply = sanitizeHermesOutput(result.stdout || "");
+
+  if (!reply && sessionId) {
+    const fallbackArgs = [
+      "python3",
+      HERMES_ONCE_WRAPPER,
+      "--prompt-hex",
+      promptHex,
+      "--profile",
+      safeProfile,
+      "--max-turns",
+      "30",
+      "--source",
+      `${safeProfile}-localflow-in-app-fallback`,
+    ];
+    result = await runCommand("wsl.exe", fallbackArgs, { timeoutMs: 300000 });
+    combined = [result.stdout, result.stderr].filter(Boolean).join("\n");
+    if (result.code !== 0) {
+      throw new Error(`Hermes fallback failed with code ${result.code}: ${combined.trim()}`);
+    }
+    reply = sanitizeHermesOutput(result.stdout || "");
+  }
+
+  if (!reply) {
+    throw new Error(`Hermes returned empty reply. Raw output: ${combined.trim()}`);
+  }
+  let voiceLog = "";
+  try {
+    voiceLog = await speakHermesReply(safeProfile, reply);
+  } catch (voiceError) {
+    throw new Error(`Hermes replied but voice playback failed: ${voiceError.message}`);
+  }
+
+  return {
+    profile: safeProfile,
+    reply,
+    sessionId,
+    resumed: false,
+    voicePlayed: true,
+    voiceLog,
+  };
+}
+
 function startHotkeyWatcher() {
   if (hotkeyWatcher && !hotkeyWatcher.killed) {
     return;
@@ -458,6 +655,10 @@ app.whenReady().then(() => {
 
   ipcMain.handle("paste-text", async (_event, text) => {
     return pasteTextIntoActiveField(text);
+  });
+
+  ipcMain.handle("send-hermes-message", async (_event, payload) => {
+    return runHermesInAppMessage(payload?.profile, payload?.message);
   });
 });
 

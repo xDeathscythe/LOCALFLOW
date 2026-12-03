@@ -9,9 +9,11 @@ import {
   History,
   Info,
   Keyboard,
+  MessageCircle,
   Mic,
   Pencil,
   RotateCcw,
+  Send,
   Settings,
   SlidersHorizontal,
   Square,
@@ -21,8 +23,19 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CleanupLevel, PolishOptions, TranscriptResult, WorkerProgress } from "./types";
 
 type RunState = "idle" | "recording" | "saving" | "ready" | "processing" | "done" | "error";
-type NavSection = "transcribe" | "files" | "history" | "models" | "settings" | "shortcuts" | "about";
+type NavSection = "transcribe" | "hermes" | "files" | "history" | "models" | "settings" | "shortcuts" | "about";
 type WhisperModelId = "large-v3-turbo" | "large-v3";
+type HermesAgentId = "devona" | "eclips";
+type RecordingMode = "manual" | "paste" | "hermes-devona" | "hermes-eclips";
+type HermesChatMessage = {
+  id: string;
+  role: "user" | "assistant" | "system";
+  agent: HermesAgentId;
+  text: string;
+  createdAt: string;
+  resumed?: boolean;
+  voicePlayed?: boolean;
+};
 
 const initialOptions: PolishOptions = {
   cleanup: false,
@@ -90,6 +103,7 @@ const cleanupLevelOptions: Array<{
 
 const navItems = [
   { id: "transcribe", label: "Transcribe", icon: Mic },
+  { id: "hermes", label: "Hermes", icon: MessageCircle },
   { id: "files", label: "Files", icon: FolderOpen },
   { id: "history", label: "History", icon: History },
   { id: "models", label: "Models", icon: Cpu },
@@ -100,6 +114,15 @@ const navItems = [
   id: NavSection;
   label: string;
   icon: typeof Mic;
+}>;
+
+const hermesAgents = [
+  { id: "devona", label: "Devona", description: "WordPress/web dev · tvoja teal programerka" },
+  { id: "eclips", label: "Eclipse", description: "Hermes profil za Eclips razgovore" },
+] satisfies Array<{
+  id: HermesAgentId;
+  label: string;
+  description: string;
 }>;
 
 function formatDuration(seconds: number) {
@@ -148,6 +171,11 @@ export function App() {
   const [switchingModel, setSwitchingModel] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [levels, setLevels] = useState<number[]>(() => makeIdleLevels());
+  const [hermesAgent, setHermesAgent] = useState<HermesAgentId>("devona");
+  const [hermesInput, setHermesInput] = useState("");
+  const [hermesMessages, setHermesMessages] = useState<HermesChatMessage[]>([]);
+  const [hermesBusy, setHermesBusy] = useState(false);
+  const [hermesError, setHermesError] = useState("");
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -162,6 +190,7 @@ export function App() {
   const optionsRef = useRef(options);
   const stateRef = useRef<RunState>(state);
   const hotkeyRecordingRef = useRef(false);
+  const recordingModeRef = useRef<RecordingMode>("manual");
 
   useEffect(() => {
     optionsRef.current = options;
@@ -203,6 +232,8 @@ export function App() {
 
   useEffect(() => {
     return window.localflow.onDictationHotkey((payload) => {
+      const action = payload.action || "dictation";
+      const mode: RecordingMode = action === "hermes-devona" || action === "hermes-eclips" ? action : "paste";
       if (payload.event === "pressed") {
         if (hotkeyStopTimerRef.current !== null) {
           window.clearTimeout(hotkeyStopTimerRef.current);
@@ -211,7 +242,17 @@ export function App() {
         hotkeyStopRequestedRef.current = false;
         if (stateRef.current === "idle" || stateRef.current === "ready" || stateRef.current === "done" || stateRef.current === "error") {
           hotkeyRecordingRef.current = true;
-          void startRecording(true);
+          recordingModeRef.current = mode;
+          if (mode === "hermes-devona") {
+            setHermesAgent("devona");
+            setActiveSection("hermes");
+            setStatus("Recording for Devona");
+          } else if (mode === "hermes-eclips") {
+            setHermesAgent("eclips");
+            setActiveSection("hermes");
+            setStatus("Recording for Eclipse");
+          }
+          void startRecording(mode);
         }
         return;
       }
@@ -326,7 +367,8 @@ export function App() {
     tick();
   };
 
-  const startRecording = async (pasteWhenDone = false) => {
+  const startRecording = async (mode: RecordingMode = "manual") => {
+    recordingModeRef.current = mode;
     try {
       setError("");
       setResult(null);
@@ -366,14 +408,23 @@ export function App() {
         const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension });
         const name = `Recording ${new Date().toLocaleTimeString()}`;
         const data = await transcribePath(savedPath, name);
-        if (pasteWhenDone && data) {
+        const completedMode = recordingModeRef.current;
+        if (completedMode === "paste" && data) {
           const text = data.polishedText || data.rawText;
           if (text) {
             await window.localflow.pasteText(text);
             setStatus("Pasted transcript");
           }
+        } else if ((completedMode === "hermes-devona" || completedMode === "hermes-eclips") && data) {
+          const text = data.polishedText || data.rawText;
+          const targetAgent: HermesAgentId = completedMode === "hermes-devona" ? "devona" : "eclips";
+          if (text) {
+            setActiveSection("hermes");
+            await sendHermesMessage(`Voice transcript from LocalFlow ${completedMode === "hermes-devona" ? "Ctrl+CapsLock" : "Alt+CapsLock"}:\n\n${text}`, targetAgent);
+          }
         }
         hotkeyRecordingRef.current = false;
+        recordingModeRef.current = "manual";
       };
 
       mediaRecorderRef.current = recorder;
@@ -384,7 +435,7 @@ export function App() {
       recorder.start(RECORDER_CHUNK_MS);
       setState("recording");
       setStatus("Recording");
-      if (pasteWhenDone && hotkeyStopRequestedRef.current) {
+      if (mode !== "manual" && hotkeyStopRequestedRef.current) {
         stopRecordingAfterBuffer();
       }
     } catch (recordingError) {
@@ -469,6 +520,64 @@ export function App() {
     setStatus("Ready");
   };
 
+  const sendHermesMessage = async (messageOverride?: string, agentOverride?: HermesAgentId) => {
+    const text = (messageOverride ?? hermesInput).trim();
+    if (!text || hermesBusy) {
+      return;
+    }
+    const agent = agentOverride || hermesAgent;
+    const now = new Date().toISOString();
+    setHermesInput("");
+    setHermesError("");
+    setHermesBusy(true);
+    setStatus(`Sending to ${agent === "devona" ? "Devona" : "Eclipse"}`);
+    setHermesMessages((current) => [
+      ...current,
+      { id: `u-${Date.now()}`, role: "user", agent, text, createdAt: now },
+    ]);
+    try {
+      const response = await window.localflow.sendHermesMessage({ profile: agent, message: text });
+      setHermesMessages((current) => [
+        ...current,
+        {
+          id: `a-${Date.now()}`,
+          role: "assistant",
+          agent: response.profile,
+          text: response.reply,
+          createdAt: new Date().toISOString(),
+          resumed: response.resumed,
+          voicePlayed: response.voicePlayed,
+        },
+      ]);
+      setStatus(`${response.profile === "devona" ? "Devona" : "Eclipse"} replied${response.voicePlayed ? " · voice played" : ""}`);
+    } catch (sendError) {
+      const message = sendError instanceof Error ? sendError.message : String(sendError);
+      setHermesError(message);
+      setStatus("Hermes message failed");
+      setHermesMessages((current) => [
+        ...current,
+        {
+          id: `e-${Date.now()}`,
+          role: "system",
+          agent,
+          text: message,
+          createdAt: new Date().toISOString(),
+        },
+      ]);
+    } finally {
+      setHermesBusy(false);
+    }
+  };
+
+  const sendCurrentTranscriptToHermes = async () => {
+    const text = result?.polishedText || result?.rawText;
+    if (!text) {
+      setHermesError("No transcript is available yet.");
+      return;
+    }
+    await sendHermesMessage(`Ovo je transcript iz LocalFlow-a. Odgovori na njega kao poruku od mene:\n\n${text}`);
+  };
+
   const wordCount = (text?: string) => (text?.trim() ? text.trim().split(/\s+/).length : 0);
   const rawChars = result?.rawText.length || 0;
   const polishedChars = result?.polishedText.length || 0;
@@ -508,6 +617,83 @@ export function App() {
   }, [state]);
 
   const renderUtilityView = () => {
+    if (activeSection === "hermes") {
+      const selectedAgent = hermesAgents.find((agent) => agent.id === hermesAgent) || hermesAgents[0];
+      return (
+        <section className="utilityPanel hermesPanel">
+          <header>
+            <MessageCircle size={24} />
+            <div>
+              <h2>Hermes chat</h2>
+              <p>Pričaj direktno sa Devonom ili Eclipse iz LocalFlow-a. Ctrl+Shift diktiranje ostaje normalan paste flow.</p>
+            </div>
+          </header>
+
+          <div className="agentSwitch">
+            {hermesAgents.map((agent) => (
+              <button
+                key={agent.id}
+                className={agent.id === hermesAgent ? "active" : ""}
+                disabled={hermesBusy}
+                onClick={() => setHermesAgent(agent.id)}
+              >
+                <strong>{agent.label}</strong>
+                <span>{agent.description}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="hermesTranscript" aria-live="polite">
+            {hermesMessages.length === 0 ? (
+              <div className="emptyHermesState">
+                <MessageCircle size={34} />
+                <strong>{selectedAgent.label} je spremna.</strong>
+                <span>Pošalji poruku ispod ili prosledi trenutni transcript iz LocalFlow-a.</span>
+              </div>
+            ) : (
+              hermesMessages.map((message) => (
+                <article key={message.id} className={`hermesBubble ${message.role}`}>
+                  <div>
+                    <strong>
+                      {message.role === "user" ? "Aleksandar" : message.role === "assistant" ? (message.agent === "devona" ? "Devona" : "Eclipse") : "System"}
+                    </strong>
+                    <small>{message.voicePlayed ? "Voice played" : message.resumed ? "Telegram session" : "LocalFlow"}</small>
+                  </div>
+                  <p>{message.text}</p>
+                </article>
+              ))
+            )}
+            {hermesBusy ? <div className="hermesThinking">{selectedAgent.label} razmišlja…</div> : null}
+          </div>
+
+          {hermesError ? <div className="errorBox">{hermesError}</div> : null}
+
+          <div className="hermesComposer">
+            <textarea
+              value={hermesInput}
+              onChange={(event) => setHermesInput(event.target.value)}
+              onKeyDown={(event) => {
+                if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+                  event.preventDefault();
+                  void sendHermesMessage();
+                }
+              }}
+              placeholder={`Poruka za ${selectedAgent.label}… Ctrl+Enter za slanje`}
+              disabled={hermesBusy}
+            />
+            <div className="hermesComposerActions">
+              <button onClick={sendCurrentTranscriptToHermes} disabled={hermesBusy || !hasText}>
+                <FileAudio size={17} /> Send transcript
+              </button>
+              <button className="primary" onClick={() => sendHermesMessage()} disabled={hermesBusy || !hermesInput.trim()}>
+                <Send size={17} /> Send
+              </button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
     if (activeSection === "files") {
       return (
         <section className="utilityPanel">
@@ -670,6 +856,8 @@ export function App() {
           </header>
           <div className="shortcutList">
             <div><kbd>Ctrl</kbd><kbd>Shift</kbd><span>Hold to record, release to paste polished text</span></div>
+            <div><kbd>Ctrl</kbd><kbd>Caps</kbd><span>Hold to talk to Devona through Hermes</span></div>
+            <div><kbd>Alt</kbd><kbd>Caps</kbd><span>Hold to talk to Eclipse through Hermes</span></div>
             <div><kbd>Ctrl</kbd><kbd>O</kbd><span>Import audio</span></div>
             <div><kbd>Ctrl</kbd><kbd>R</kbd><span>Reset current session</span></div>
           </div>
@@ -745,7 +933,11 @@ export function App() {
               <Pencil size={18} />
             </div>
             <p>
-              <span className="onlineDot" /> Whisper {config.whisperModel} · {config.outputLanguage || "Serbian Latin"} · Local only
+              {activeSection === "hermes" ? (
+                <><span className="onlineDot" /> Devona/Eclipse · WSL Hermes profiles · LocalFlow UI</>
+              ) : (
+                <><span className="onlineDot" /> Whisper {config.whisperModel} · {config.outputLanguage || "Serbian Latin"} · Local only</>
+              )}
             </p>
           </div>
           <button className="modelButton" onClick={() => setActiveSection("models")}>

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld("localflow", {
   exportText: (payload) => ipcRenderer.invoke("export-text", payload),
   openPath: (filePath) => ipcRenderer.invoke("open-path", filePath),
   pasteText: (text) => ipcRenderer.invoke("paste-text", text),
+  sendHermesMessage: (payload) => ipcRenderer.invoke("send-hermes-message", payload),
   onDictationHotkey: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("dictation-hotkey", listener);
