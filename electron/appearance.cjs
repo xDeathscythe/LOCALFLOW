@@ -33,6 +33,7 @@ function windowAppearance(theme) {
     transparent: process.platform === 'win32',
     backgroundColor: glass ? "#00000000" : light ? "#ffffff" : "#000000",
     // The transparent compositor plus native accent blur stays glass when inactive.
+    ...(process.platform === "darwin" ? { vibrancy: glass ? "under-window" : undefined, visualEffectState: "active", trafficLightPosition: { x: 12, y: 13 } } : {}),
     backgroundMaterial: process.platform === 'win32' ? "none" : glass ? "acrylic" : "none",
     titleBarOverlay: { color: "#00000000", symbolColor: light ? "#202622" : "#ffffff", height: 42 },
   };
@@ -41,8 +42,11 @@ function windowAppearance(theme) {
 function applyAppearance(window, nativeTheme, theme) {
   const appearance = windowAppearance(theme);
   nativeTheme.themeSource = themes[theme].light ? "light" : "dark";
-  window.setTitleBarOverlay(appearance.titleBarOverlay);
-  window.setBackgroundMaterial(appearance.backgroundMaterial);
+  if (process.platform === "darwin") window.setVibrancy(appearance.vibrancy || null);
+  else {
+    window.setTitleBarOverlay(appearance.titleBarOverlay);
+    window.setBackgroundMaterial(appearance.backgroundMaterial);
+  }
   // Changing the native material resets Electron's background; restore its alpha last.
   window.setBackgroundColor(appearance.backgroundColor);
   require('./windows-glass.cjs').applyWindowGlass(window, themes[theme].glass);

@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 const { spawn } = require("child_process");
-const { ensureTtsRuntime } = require("./tts-runtime.cjs");
+const { ensureTtsRuntime, voicePython } = require("./tts-runtime.cjs");
 const { terminateProcess } = require("./child-process.cjs");
 
 const ALLOWED_VOICE_OUTPUT_MODELS = new Set(["xtts", "xvasynth", "piper", "omnivoice"]);
@@ -13,11 +13,11 @@ const MODEL_METADATA = Object.freeze({
   },
   xtts: {
     label: "XTTS",
-    description: "CUDA voice cloning sa English Niwa odgovorima.",
+    description: "Voice cloning sa English Niwa odgovorima.",
   },
   omnivoice: {
     label: "OmniVoice",
-    description: "CUDA voice cloning sa podrškom za više od 600 jezika.",
+    description: "Voice cloning sa podrškom za više od 600 jezika.",
   },
   xvasynth: {
     label: "xVASynth",
@@ -26,6 +26,7 @@ const MODEL_METADATA = Object.freeze({
 });
 
 function findXvaSynthRoot(voiceRoot) {
+  if (process.platform !== "win32") return null;
   const candidates = [
     process.env.LOCALFLOW_XVASYNTH_ROOT,
     path.join(voiceRoot, "xvasynth"),
@@ -64,10 +65,10 @@ function inspectVoiceOutputModels() {
     || path.join(voiceRoot, "shared", "refs", "hermes-reference.wav");
   const omniReference = process.env.LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO
     || path.join(voiceRoot, "shared", "refs", "telegram_audio_5212538fe527_mono24k.wav");
-  const piperPython = path.join(voiceRoot, "piper", ".venv", "Scripts", "python.exe");
+  const piperPython = voicePython(voiceRoot, "piper");
   const piperVoice = process.env.LOCALFLOW_PIPER_VOICE || "en_US-kristin-medium";
   const piperModel = path.join(voiceRoot, "piper", "voices", `${piperVoice}.onnx`);
-  const xttsPython = path.join(voiceRoot, "xtts", ".venv", "Scripts", "python.exe");
+  const xttsPython = voicePython(voiceRoot, "xtts");
   const xttsModel = path.join(
     voiceRoot,
     "xtts",
@@ -76,7 +77,7 @@ function inspectVoiceOutputModels() {
     "tts_models--multilingual--multi-dataset--xtts_v2",
     "model.pth",
   );
-  const omniPython = path.join(voiceRoot, "omnivoice", ".venv", "Scripts", "python.exe");
+  const omniPython = voicePython(voiceRoot, "omnivoice");
   const omniModel = process.env.LOCALFLOW_OMNIVOICE_MODEL || path.join(
     voiceRoot,
     "omnivoice",
@@ -103,7 +104,7 @@ function inspectVoiceOutputModels() {
         id: "xtts",
         ...MODEL_METADATA.xtts,
         available: fs.existsSync(xttsPython) && fs.existsSync(xttsModel) && fs.existsSync(xttsReference),
-        detail: "XTTS-v2 · CUDA · English clone",
+        detail: `XTTS-v2 · ${process.platform === "darwin" ? "CPU" : "CUDA"} · English clone`,
         python: xttsPython,
       },
       {
@@ -117,7 +118,7 @@ function inspectVoiceOutputModels() {
         id: "xvasynth",
         ...MODEL_METADATA.xvasynth,
         available: Boolean(xvaRoot && xvaVoice),
-        detail: xvaRoot
+        detail: process.platform === "darwin" ? "xVASynth je dostupan na Windowsu" : xvaRoot
           ? (xvaVoice ? `${path.basename(xvaVoice, ".json")} · ${xvaRoot}` : "Aplikacija instalirana · voice pack nedostaje")
           : "Prijava na Steam i voice pack su još potrebni",
         python: piperPython,

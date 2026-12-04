@@ -543,6 +543,7 @@ def main() -> None:
             "type": "ready",
             "config": {
                 "whisperModel": model_name,
+                "runtimeDataRoot": env("LOCALFLOW_DATA_DIR", str(Path(__file__).resolve().parents[1] / "runtime")),
                 "whisperDownloadRoot": model_cache_root() if is_onnx_stt_model(model_name) else resolve_whisper_download_root(),
                 "language": configured_language(),
                 "outputLanguage": output_language_for(configured_language()),

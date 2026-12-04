@@ -9,36 +9,46 @@ function resolveTtsRoot(appRoot, isPackaged, localAppData) {
     return path.resolve(appRoot, configured);
   }
   if (isPackaged) {
-    return path.join(localAppData, "LocalFlow", "tts");
+    return process.platform === "darwin" ? path.join(localAppData, "tts") : path.join(localAppData, "LocalFlow", "tts");
   }
   return path.join(appRoot, "runtime", "tts");
 }
 
+function voicePython(root, engine) {
+  return path.join(root, engine, ".venv", ...(process.platform === "win32" ? ["Scripts", "python.exe"] : ["bin", "python"]));
+}
+
 function ttsRuntimeReady(root, engine) {
   const required = [
-    "piper/.venv/Scripts/python.exe",
     "piper/voices/en_US-kristin-medium.onnx",
-    "xtts/.venv/Scripts/python.exe",
     "xtts/models/tts/tts_models--multilingual--multi-dataset--xtts_v2/model.pth",
-    "omnivoice/.venv/Scripts/python.exe",
     "omnivoice/hf_home/hub/models--k2-fsa--OmniVoice/snapshots/c5fdb5ccb189668d56333f77ba2629f4cd7535f4/config.json",
     "omnivoice/hf_home/hub/models--openai--whisper-large-v3-turbo/snapshots/41f01f3fe87f28c78e2fbf8b568835947dd65ed9/config.json",
     "shared/refs/hermes-reference.wav",
     "shared/refs/telegram_audio_5212538fe527_mono24k.wav",
   ];
-  return required.filter((file) => !engine || file.startsWith(`${engine}/`) || (engine !== 'piper' && file.startsWith("shared/")))
-    .every((relativePath) => fs.existsSync(path.join(root, relativePath)));
+  const engines = engine ? [engine] : ["piper", "xtts", "omnivoice"];
+  return engines.every(name => fs.existsSync(voicePython(root, name))) && required.every(file => {
+    if (file.startsWith("shared/")) {
+      const omni = file.includes("telegram");
+      if (!engines.includes(omni ? "omnivoice" : "xtts")) return true;
+      const configured = omni ? process.env.LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO : process.env.LOCALFLOW_XTTS_REFERENCE_AUDIO;
+      return fs.existsSync(configured || path.join(root, file));
+    }
+    return !engines.includes(file.split("/")[0]) || fs.existsSync(path.join(root, file));
+  });
 }
 
 function runInstaller(resourcesRoot, ttsRoot, engine) {
-  const script = path.join(resourcesRoot, "scripts", "install-tts.ps1");
+  const mac = process.platform === "darwin";
+  const script = path.join(resourcesRoot, "scripts", mac ? "install-tts-macos.sh" : "install-tts.ps1");
   if (!fs.existsSync(script)) {
     return Promise.reject(new Error(`TTS installer missing: ${script}`));
   }
   return new Promise((resolve, reject) => {
     const child = spawn(
-      "powershell.exe",
-      [
+      mac ? "/bin/bash" : "powershell.exe",
+      mac ? [script, resourcesRoot, ttsRoot, ...(engine ? [engine] : [])] : [
         "-NoProfile",
         "-ExecutionPolicy", "Bypass",
         "-File", script,
@@ -52,7 +62,7 @@ function runInstaller(resourcesRoot, ttsRoot, engine) {
     const timeout = setTimeout(() => {
       terminateProcess(child);
       reject(new Error("Voice runtime installation timed out"));
-    }, 5 * 60 * 1000);
+    }, (mac ? 30 : 5) * 60 * 1000);
     for (const stream of [child.stdout, child.stderr]) {
       stream.setEncoding("utf8");
       stream.on("data", (chunk) => {
@@ -86,4 +96,4 @@ async function ensureTtsRuntime(resourcesRoot, ttsRoot, engine) {
   return { root: ttsRoot, installed: true };
 }
 
-module.exports = { ensureTtsRuntime, resolveTtsRoot, ttsRuntimeReady };
+module.exports = { ensureTtsRuntime, resolveTtsRoot, ttsRuntimeReady, voicePython };

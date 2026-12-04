@@ -4,7 +4,7 @@ const { spawnSync } = require("child_process");
 
 const root = path.resolve(__dirname, "..");
 const bundled = path.join(root, "runtime", "python", "python.exe");
-const python = fs.existsSync(bundled) ? bundled : path.join(root, ".venv", "Scripts", "python.exe");
+const python = fs.existsSync(bundled) ? bundled : (process.platform === "win32" ? path.join(root, ".venv", "Scripts", "python.exe") : path.join(root, ".venv", "bin", "python"));
 const result = spawnSync(python, process.argv.slice(2), {
   cwd: root, stdio: "inherit", windowsHide: true,
   env: {

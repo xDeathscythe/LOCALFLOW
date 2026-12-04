@@ -19,6 +19,42 @@ that can use browser, computer and MCP tools while working in the background.
 - Edge panel with Niwa, microphone and Notes; optional auto-hide and four themes.
 - Local voice output through Piper, XTTS or OmniVoice; optional external xVASynth.
 
+## Install on macOS
+
+From this checkout on a Mac with Node.js 24, npm, uv, and Xcode Command Line
+Tools, run:
+
+```bash
+./scripts/install-macos.sh
+```
+
+The installer builds and opens **LocalFlow.app** in **~/Applications**. Set
+`LOCALFLOW_APPLICATIONS_DIR=/Applications` to install in the shared Applications
+folder if you have write access. The build is signed locally for this machine.
+The installer downloads dependencies and Chromium.
+
+Allow **Microphone** for dictation and voice. In **System Settings → Privacy &
+Security**, allow **Accessibility** and **Input Monitoring** for global
+shortcuts and pasting, then restart LocalFlow. Niwa screen capture requires
+**Screen & System Audio Recording**, and desktop control can also request
+**Automation** permission. The default push-to-talk shortcut for Niwa on a Mac
+is **Ctrl + Option**.
+
+Whisper and ONNX models are downloadable in Settings. On Apple Silicon, set
+`LOCALFLOW_WHISPER_DEVICE=mps` in `~/Library/Application Support/LocalFlow/.env`
+and restart LocalFlow to use Metal. The macOS installer enables single-pass
+language detection for Whisper dictation in Auto detect mode.
+Piper is available for local voice output. XTTS and
+OmniVoice have a CPU path on macOS and require a reference WAV for each voice.
+Use `LOCALFLOW_XTTS_REFERENCE_AUDIO` and `LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO`
+in the app's `.env` under `~/Library/Application Support/LocalFlow` to point
+to your WAV files. Sign in from the app to use Codex cleanup and online Niwa
+features.
+
+xVASynth, the Windows MCP connector, CUDA, and Windhawk integrations are
+Windows-specific. The macOS build uses native window vibrancy and Niwa's
+macOS computer tools.
+
 ## Install on Windows
 
 The full offline package consists of **LocalFlow Offline Setup <version>.exe** and its accompanying **localflow-<version>-x64.nsis.7z** archive. Keep both files in the same folder, run the installer and leave **Run LocalFlow** selected at the end. The archive is verified before installation and is never downloaded by setup.

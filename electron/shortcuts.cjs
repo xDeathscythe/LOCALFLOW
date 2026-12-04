@@ -4,7 +4,9 @@ const path = require("path");
 const SHORTCUT_ACTIONS = new Set(["dictation", "import-audio", "reset-session", "niwa-agent"]);
 const FORBIDDEN_SHORTCUT_KEYS = new Set([0x01, 0x02, 0x04]);
 const DEFAULT_SHORTCUTS = Object.freeze({
-  "niwa-agent": { keys: [0x11, 0x14], label: "Ctrl + Caps Lock" },
+  "niwa-agent": process.platform === "darwin"
+    ? { keys: [0x11, 0x12], label: "Ctrl + Option" }
+    : { keys: [0x11, 0x14], label: "Ctrl + Caps Lock" },
   dictation: { keys: [0x11, 0x10], label: "Ctrl + Shift" },
   "import-audio": { keys: [0x11, 0x4f], label: "Ctrl + O" },
   "reset-session": { keys: [0x11, 0x52], label: "Ctrl + R" },

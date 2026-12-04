@@ -32,6 +32,7 @@ let mainWindow = null;
 let appearanceTheme = "dark";
 let cleanupAuthManager = null;
 let recordingOverlayProcess = null;
+let macRecordingOverlay;
 let tray = null;
 let transcriptionWorker = null;
 let duplexCleanup = null;
@@ -109,6 +110,7 @@ function createTray() {
         label: "Quit",
         click: () => {
           isQuitting = true;
+  macRecordingOverlay?.close();
           app.quit();
         },
       },
@@ -182,16 +184,21 @@ function startRecordingOverlay() {
 }
 
 function sendRecordingOverlayState(visible) {
-  const overlay = startRecordingOverlay();
-  if (!overlay.stdin.writable) {
-    return;
-  }
-  overlay.stdin.write(`${JSON.stringify({
+  const state = {
     visible,
     starting: recordingOverlayState.starting,
     elapsedSeconds: recordingOverlayState.elapsedSeconds,
     ...recordingOverlayPlacement(),
-  })}\n`, () => {});
+  };
+  if (process.platform === "darwin") {
+    macRecordingOverlay ??= require("./recording-overlay-mac.cjs").createRecordingOverlay(
+      RECORDING_OVERLAY_SIZE, () => mainWindow?.webContents.send("recording-overlay-stop"),
+    );
+    macRecordingOverlay.update(state);
+    return;
+  }
+  const overlay = startRecordingOverlay();
+  if (overlay.stdin.writable) overlay.stdin.write(`${JSON.stringify(state)}\n`, () => {});
 }
 
 function syncRecordingOverlayWindow() {
@@ -199,7 +206,7 @@ function syncRecordingOverlayWindow() {
   mainWindow?.webContents.send("window-visibility", !mainWindowUnavailable);
   edgePanel?.update({ ...recordingOverlayState, theme: appearanceTheme });
   const showLegacy = !edgePanel?.get().enabled && (recordingOverlayState.starting || recordingOverlayState.recording) && mainWindowUnavailable;
-  if (showLegacy || recordingOverlayProcess) sendRecordingOverlayState(showLegacy);
+  if (showLegacy || recordingOverlayProcess || macRecordingOverlay) sendRecordingOverlayState(showLegacy);
 }
 
 function createWindow() {
@@ -297,12 +304,13 @@ function startHotkeyWatcher() {
   if (hotkeyWatcher && !hotkeyWatcher.killed) {
     return;
   }
-  const script = hotkeyWatcherScriptPath();
+  const mac = process.platform === "darwin";
+  const script = mac ? path.join(resourcesRoot(), "runtime", "tools", "localflow-input") : hotkeyWatcherScriptPath();
   if (!fs.existsSync(script)) {
     return;
   }
   const python = resolvePython();
-  const watcher = spawn(python.command, [...python.args, script], {
+  const watcher = spawn(mac ? script : python.command, mac ? [] : [...python.args, script], {
     cwd: resourcesRoot(),
     env: {
       ...process.env,
@@ -339,6 +347,9 @@ function startHotkeyWatcher() {
       index = buffer.indexOf("\n");
     }
   });
+  watcher.stderr.on("data", chunk => {
+    mainWindow?.webContents.send("worker-progress", { type: "stderr", message: chunk.toString("utf8").trim() });
+  });
   watcher.on("exit", () => {
     if (hotkeyWatcher === watcher) { hotkeyWatcher = null; releaseAgentHotkey(); }
   });
@@ -364,13 +375,14 @@ function restartHotkeyWatcher() {
   startHotkeyWatcher();
 }
 
+if (process.platform === "darwin") app.setName("LocalFlow");
 const hasInstanceLock = app.requestSingleInstanceLock();
 if (!hasInstanceLock) app.quit();
 app.on("second-instance", () => showMainWindow());
 
 app.whenReady().then(async () => {
   if (!hasInstanceLock) return;
-  app.setAppUserModelId("local.localflow.desktop");
+  if (process.platform === "win32") app.setAppUserModelId("local.localflow.desktop");
   const openNoteAsset = registerNoteAssets(path.join(app.getPath('userData'), 'notes'));
   loadDotEnv();
   if (process.env.LOCALFLOW_WHISPER_MODEL === "auto") {
@@ -385,7 +397,9 @@ app.whenReady().then(async () => {
   process.env.LOCALFLOW_VOICE_ROOT = ttsRoot;
   voiceOutputManager = createVoiceOutputManager(resourcesRoot());
   ensureShortcuts(app.getPath("userData"));
-  Menu.setApplicationMenu(null);
+  Menu.setApplicationMenu(process.platform === "darwin" ? Menu.buildFromTemplate([
+    { role: "appMenu" }, { role: "editMenu" }, { role: "windowMenu" },
+  ]) : null);
   createWindow();
   cleanupAuthManager = createCleanupAuthManager({
     codexBin: () => process.env.LOCALFLOW_CODEX_BIN || resolveCodexBinary(),
@@ -424,9 +438,13 @@ app.whenReady().then(async () => {
   screen.on("display-removed", syncRecordingOverlayWindow);
 
   duplexCleanup = createDuplexCleanup({ BrowserWindow, binary: resolveNiwaCodexBinary, directory: app.getPath('userData') });
+  let transcriptionConfig = null;
   transcriptionWorker = createTranscriptionWorker({
     python: resolvePython(), script: workerScriptPath(), cwd: resourcesRoot(),
-    notify: (payload) => mainWindow?.webContents.send("worker-progress", payload),
+    notify: (payload) => {
+      if (payload.config) transcriptionConfig = payload.config;
+      mainWindow?.webContents.send("worker-progress", payload);
+    },
     cleanup: (payload, signal) => duplexCleanup.clean(payload, signal),
   });
   transcriptionWorker.send("warmup").catch((error) => {
@@ -438,6 +456,7 @@ app.whenReady().then(async () => {
     });
   });
 
+  ipcMain.handle("get-transcription-config", () => transcriptionConfig);
   ipcMain.handle("get-appearance", () => appearanceTheme);
   ipcMain.handle("set-appearance", (event, theme) => {
     if (event.sender !== mainWindow?.webContents) throw new Error("Appearance is only available in the main window");
@@ -495,12 +514,14 @@ app.whenReady().then(async () => {
     await transcriptionWorker.send("configure", { model });
     process.env.LOCALFLOW_WHISPER_MODEL = model;
     persistDotEnvValue("LOCALFLOW_WHISPER_MODEL", model);
-    return {
+    const config = {
       whisperModel: model,
       whisperDownloadRoot: ONNX_STT_MODELS.has(model)
         ? process.env.HUGGINGFACE_HUB_CACHE
         : process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT,
     };
+    if (transcriptionConfig) transcriptionConfig = { ...transcriptionConfig, ...config };
+    return config;
   });
 
   ipcMain.handle("set-whisper-language", async (_event, language) => {
@@ -511,7 +532,9 @@ app.whenReady().then(async () => {
     process.env.LOCALFLOW_WHISPER_LANGUAGE = normalized;
     persistDotEnvValue("LOCALFLOW_WHISPER_LANGUAGE", normalized);
     await transcriptionWorker.send("configure", { language: normalized });
-    return { language: normalized, outputLanguage: WHISPER_OUTPUT_LANGUAGES[normalized] };
+    const config = { language: normalized, outputLanguage: WHISPER_OUTPUT_LANGUAGES[normalized] };
+    if (transcriptionConfig) transcriptionConfig = { ...transcriptionConfig, ...config };
+    return config;
   });
 
   ipcMain.handle("cleanup-auth-status", () => cleanupAuthManager.inspect());
@@ -698,6 +721,7 @@ app.on("before-quit", event => {
     return;
   }
   isQuitting = true;
+  macRecordingOverlay?.close();
   transcriptionWorker?.stop();
   duplexCleanup?.close();
   if (hotkeyWatcher && !hotkeyWatcher.killed) {

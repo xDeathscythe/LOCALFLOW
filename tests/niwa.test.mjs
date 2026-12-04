@@ -32,7 +32,7 @@ try {
   assert.equal((await agent.saveConnector({ id: 'test', command: 'node', args: [], enabled: false }))[0].enabled, false);
   await agent.configure({ voiceMode: 'local' });
   assert.equal(JSON.parse(readFileSync(join(directory, 'niwa/settings.json'))).voiceMode, 'local');
-  assert.equal(shortcuts.readShortcuts(directory)['niwa-agent'].label, 'Ctrl + Caps Lock');
+  assert.equal(shortcuts.readShortcuts(directory)['niwa-agent'].label, process.platform === 'darwin' ? 'Ctrl + Option' : 'Ctrl + Caps Lock');
   assert.throws(() => shortcuts.saveShortcut(directory, 'niwa-agent', { keys: [0x11, 0x10], label: 'Ctrl + Shift' }), /already assigned/);
 } finally { await agent.close(); }
 console.log('NIWA_ISOLATION_PERSISTENCE_VALIDATION_OK');

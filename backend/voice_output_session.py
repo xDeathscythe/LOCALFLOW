@@ -3,14 +3,34 @@ import contextlib
 import json
 import os
 import re
+import subprocess
 import sys
 import threading
 import time
 import uuid
 import wave
-import winsound
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import CancelledError
+
+
+def play_audio(output, duration, cancelled):
+    if sys.platform == "darwin":
+        with subprocess.Popen(["/usr/bin/afplay", str(output)], stderr=subprocess.PIPE) as player:
+            while player.poll() is None:
+                if cancelled.wait(0.05):
+                    player.terminate()
+                    return
+            if player.returncode:
+                raise RuntimeError(player.stderr.read().decode("utf-8", errors="replace").strip())
+        return
+
+    import winsound
+
+    try:
+        winsound.PlaySound(str(output), winsound.SND_FILENAME | winsound.SND_ASYNC)
+        cancelled.wait(duration)
+    finally:
+        winsound.PlaySound(None, 0)
 
 
 def check_cancelled(cancelled):
@@ -75,11 +95,7 @@ def serve(engine, engine_name, output_dir):
             with wave.open(str(output), "rb") as wav:
                 duration = wav.getnframes() / wav.getframerate()
             if request.get("play", True) and not cancelled.is_set():
-                try:
-                    winsound.PlaySound(str(output), winsound.SND_FILENAME | winsound.SND_ASYNC)
-                    cancelled.wait(duration)
-                finally:
-                    winsound.PlaySound(None, 0)
+                play_audio(output, duration, cancelled)
             if not cancelled.is_set():
                 emit({"id": request_id, "success": True, "engine": engine_name, "wav": str(output),
                       "duration": round(duration, 3), "synthesisElapsed": round(synthesis_elapsed, 3),

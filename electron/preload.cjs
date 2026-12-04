@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("localflow", {
+  getTranscriptionConfig: () => ipcRenderer.invoke("get-transcription-config"),
   getAppearance: () => ipcRenderer.invoke("get-appearance"),
   setAppearance: (theme) => ipcRenderer.invoke("set-appearance", theme),
   selectAudioFile: () => ipcRenderer.invoke("select-audio-file"),

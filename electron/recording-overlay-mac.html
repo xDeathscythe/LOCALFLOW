@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>LocalFlow recording</title>
+<style>
+  body { margin: 2px; background: #1e2421; color: white; border-radius: 22px; height: 38px; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; box-sizing: border-box; font: 13px system-ui; }
+  button { border: 0; border-radius: 50%; background: #a33136; color: white; width: 25px; height: 25px; cursor: pointer; }
+  output { font-variant-numeric: tabular-nums; }
+</style>
+<output aria-live="off">00:00</output>
+<button type="button" aria-label="Stop recording">■</button>
+<script>
+  window.recordingOverlay.onState(({ starting, elapsedSeconds }) => {
+    const seconds = Math.floor(elapsedSeconds);
+    const format = value => String(value).padStart(2, '0');
+    document.querySelector('output').textContent = starting ? 'Starting…' : format(Math.floor(seconds / 60)) + ':' + format(seconds % 60);
+  });
+  document.querySelector('button').onclick = () => window.recordingOverlay.stop();
+</script>

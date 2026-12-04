@@ -81,10 +81,10 @@ class XttsEngine:
         import torch
         from TTS.api import TTS
 
-        if not torch.cuda.is_available():
+        if sys.platform != "darwin" and not torch.cuda.is_available():
             raise RuntimeError("XTTS requires CUDA in this LocalFlow configuration")
         self.language = os.environ.get("LOCALFLOW_XTTS_LANGUAGE", "en")
-        self.tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to("cuda")
+        self.tts = TTS("tts_models/multilingual/multi-dataset/xtts_v2").to("cpu" if sys.platform == "darwin" else "cuda")
         model_dir = Path(self.tts.synthesizer.checkpoint_dir)
         model_stat = (model_dir / "model.pth").stat()
         self.model_identity = repr((str(model_dir.resolve()), model_stat.st_size, model_stat.st_mtime_ns,
@@ -137,10 +137,12 @@ class OmniVoiceEngine:
         import torch
         from omnivoice import OmniVoice
 
-        if not torch.cuda.is_available():
+        if sys.platform != "darwin" and not torch.cuda.is_available():
             raise RuntimeError("OmniVoice requires CUDA in this LocalFlow configuration")
         self.model = OmniVoice.from_pretrained(
-            str(snapshot), device_map="cuda:0", dtype=torch.float16
+            str(snapshot),
+            device_map="cpu" if sys.platform == "darwin" else "cuda:0",
+            dtype=torch.float32 if sys.platform == "darwin" else torch.float16,
         )
         reference_text = os.environ.get("LOCALFLOW_OMNIVOICE_REFERENCE_TEXT", "").strip()
         self.voice_prompt = self.model.create_voice_clone_prompt(
