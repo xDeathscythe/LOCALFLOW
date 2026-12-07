@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.3.20 (2026-12-07)
+
+- macOS: `scripts/install-macos.sh` builds `LocalFlow.app` from `main` (Tauri shell, Node
+  host, Swift helpers, headless Chromium) and installs it in `~/Applications`, with Python
+  and single-pass Whisper in the profile. `npm run dist:mac` builds the app only.
+  `LOCALFLOW_CODESIGN_IDENTITY` signs it so privacy permissions survive updates.
+- macOS: global shortcuts ask for Accessibility and Input Monitoring once, explain where to
+  allow them, and start on their own once access is granted.
+- macOS: note images load (`localflow-asset://localhost` instead of the Windows
+  `http://localflow-asset.localhost` origin). Overlays follow the active Space. A profile
+  other than the default (`LOCALFLOW_USER_DATA`) gets its own WebKit store (macOS 14+).
+- macOS: account credentials are encrypted with AES-256-GCM using a key kept in the login
+  Keychain (Windows keeps DPAPI). The remote tunnel finds a Homebrew `cloudflared`.
+- macOS: note PDF export prints with the bundled Playwright headless shell; Windows keeps
+  WebView2 printing.
+- macOS: Select Copy recognizes text with Vision (`runtime/tools/localflow-ocr`, same
+  result shape as Windows OCR) and asks for Screen Recording access instead of capturing
+  only the wallpaper. The copy hint names Cmd+C.
+- Not available on macOS yet: meeting audio recording, the Ctrl + right-click selection
+  menu in other apps, xVASynth, the Windows MCP connector.
+- Shared files changed (retest on Windows): `desktop/service.cjs` (PDF route, macOS input
+  access), `host/account/secure-store.mjs`, `host/remote/tunnel.mjs`, `host/notes/pdf.cjs`
+  (font fallback), `host/notes/pdf-browser.cjs` (new, macOS only), `public/screen-text.js`,
+  `src/lib/asset-url.ts`, `src-tauri/tauri.conf.json` (CSP `localflow-asset:`),
+  `scripts/stage-native-runtime.cjs`, `scripts/stage-dependency-notices.cjs`,
+  `package.json` (`dist:mac`). Rust webview builders use `ProfileWebview`, which on
+  Windows is the same `data_directory` call; `cargo check --target x86_64-pc-windows-msvc`
+  passes without warnings.
+
 ## 0.3.19 (2026-12-07)
 
 - macOS: the Tauri shell compiles and runs (`npm run desktop:dev`). Windows-only native code

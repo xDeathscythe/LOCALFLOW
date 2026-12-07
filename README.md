@@ -1,9 +1,9 @@
 # LocalFlow
 
-**0.3.19 · Windows x64 · MIT**
+**0.3.20 · Windows x64 · macOS · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
-Rust/Tauri 2 and Windows WebView2. Electron is no longer an application dependency.
+Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
 The React/Tiptap editor is retained; local AI runs in separate feature processes.
 
 Whisper large-v3 runs on the PC, with NVIDIA CUDA when supported and CPU otherwise.
@@ -14,7 +14,7 @@ computer tools, MCP connectors and voice-output engines remain available.
 
 ## Windows package
 
-Open `release/LocalFlow-0.3.19-Windows-x64/LocalFlow.exe`. Keep the whole directory
+Open `release/LocalFlow-0.3.20-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
@@ -22,15 +22,44 @@ Visual C++ x64 runtime are required; the latter is included under
 
 ## macOS
 
-The Tauri shell builds and runs on macOS in development (`npm run desktop:dev`, with
-Rust and Xcode Command Line Tools); the packaged `LocalFlow.app` is still in progress on
-`main`. Until it lands, build the last macOS release from its tag:
+From this checkout on a Mac with Node.js 24, npm, uv, Rust (rustup) and the Xcode
+Command Line Tools, run:
 
 ```bash
-git checkout mac-electron-0.1.118 && ./scripts/install-macos.sh
+./scripts/install-macos.sh
 ```
 
-Data stays in `%APPDATA%/localflow`. On the first upgrade, the old Notes files are
+The installer builds the Tauri shell, packages
+`release/LocalFlow-0.3.20-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
+keyboard/paste and text-recognition helpers, headless Chromium), prepares Python and
+single-pass Whisper in the profile, and installs and opens **~/Applications/LocalFlow.app**.
+`LOCALFLOW_APPLICATIONS_DIR` selects another folder. Quit LocalFlow first, including the
+earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`, so
+notes, settings, models and the `.env` file carry over. The last Electron build is
+tagged `mac-electron-0.1.118`.
+
+macOS ties privacy permissions to the app's signature. Set
+`LOCALFLOW_CODESIGN_IDENTITY` to a signing identity from `security find-identity -p
+codesigning` to keep them across updates; ad-hoc signed builds (the default) must be
+allowed again after each install. In **System Settings → Privacy & Security**, allow:
+
+- **Microphone** for dictation and Niwa;
+- **Accessibility** and **Input Monitoring** for global shortcuts and pasting
+  (LocalFlow keeps retrying until they are granted);
+- **Screen & System Audio Recording** for Niwa's screen context and Select Copy.
+
+The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. On Apple silicon,
+`LOCALFLOW_WHISPER_DEVICE=mps` in the profile's `.env` runs Whisper on Metal. Piper
+voice output runs locally; XTTS and OmniVoice use the CPU and need a reference WAV
+(`LOCALFLOW_XTTS_REFERENCE_AUDIO`, `LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO`). Select Copy
+uses macOS Vision; PDF export uses the bundled headless Chromium. Account credentials
+are encrypted with a key kept in the login Keychain.
+
+Not available on macOS yet: meeting audio recording (saved meetings, notes and
+summaries work), the Ctrl + right-click selection menu in other apps (the menu
+inside LocalFlow works), xVASynth, the Windows MCP connector and CUDA.
+
+On Windows, data stays in `%APPDATA%/localflow`. On the first upgrade, the old Notes files are
 migrated transactionally to `notes/workspace.sqlite`; the old files remain as a
 recovery snapshot. Subsequent editing writes SQLite. Use Markdown export for
 external editing rather than editing those retired files.
