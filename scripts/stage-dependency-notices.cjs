@@ -19,7 +19,7 @@ for (const location of Object.keys(lock.packages).filter(location => location.st
   const pkg = JSON.parse(fs.readFileSync(manifest, 'utf8'));
   collect('javascript', pkg.name, pkg.version, pkg.license, directory);
 }
-const cargo = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1', '--filter-platform', 'x86_64-pc-windows-msvc', '--manifest-path', path.join(root, 'src-tauri/Cargo.toml')], {maxBuffer:20*1024*1024, windowsHide:true}));
+const cargo = JSON.parse(execFileSync('cargo', ['metadata', '--locked', '--format-version', '1', '--filter-platform', process.platform === 'darwin' ? `${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}-apple-darwin` : 'x86_64-pc-windows-msvc', '--manifest-path', path.join(root, 'src-tauri/Cargo.toml')], {maxBuffer:20*1024*1024, windowsHide:true}));
 for (const pkg of cargo.packages.filter(pkg => pkg.source)) collect('rust', pkg.name, pkg.version, pkg.license, path.dirname(pkg.manifest_path));
 fs.writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(entries, null, 2));
 const previous=path.join(root,'runtime',`dependency-notices-previous-${process.pid}`);
