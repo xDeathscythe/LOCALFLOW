@@ -107,8 +107,19 @@ pub fn capture(app: &tauri::AppHandle, value: &Value) -> Result<Value, String> {
 }
 // macOS: the system screencapture tool captures the display under the pointer (needs Screen Recording access).
 #[cfg(target_os = "macos")]
+#[link(name = "CoreGraphics", kind = "framework")]
+extern "C" {
+    fn CGPreflightScreenCaptureAccess() -> bool;
+    fn CGRequestScreenCaptureAccess() -> bool;
+}
+#[cfg(target_os = "macos")]
 pub fn capture(app: &tauri::AppHandle, value: &Value) -> Result<Value, String> {
     use base64::Engine;
+    // Without access macOS returns only the wallpaper, so ask for it instead of capturing.
+    if !unsafe { CGPreflightScreenCaptureAccess() } {
+        unsafe { CGRequestScreenCaptureAccess() };
+        return Err("Allow LocalFlow in System Settings → Privacy & Security → Screen & System Audio Recording, then try again.".into());
+    }
     let monitors = app
         .get_webview_window("main")
         .ok_or("Window unavailable")?

@@ -18,9 +18,10 @@ function copy(from,to=from){
   console.log('MACOS_PAYLOAD',to);
 }
 
-// The keyboard helper is rebuilt whenever its source is newer than the binary.
-const helper=path.join(root,'runtime/tools/localflow-input'),helperSource=path.join(root,'scripts/macos-input.swift');
-if(!fs.existsSync(helper)||fs.statSync(helper).mtimeMs<fs.statSync(helperSource).mtimeMs){
+// The Swift helpers (keyboard and paste, screen text) are rebuilt whenever their source is newer.
+for(const [source,binary] of [['macos-input.swift','localflow-input'],['macos-ocr.swift','localflow-ocr']]){
+  const helper=path.join(root,'runtime/tools',binary),helperSource=path.join(root,'scripts',source);
+  if(fs.existsSync(helper)&&fs.statSync(helper).mtimeMs>=fs.statSync(helperSource).mtimeMs)continue;
   fs.mkdirSync(path.dirname(helper),{recursive:true});
   run('swiftc',['-O',helperSource,'-o',helper]);
 }
@@ -38,6 +39,7 @@ copy('runtime/dependency-notices','licenses/dependencies');
 for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh'])copy(file);
 copy('runtime/node/node');
 copy('runtime/tools/localflow-input');
+copy('runtime/tools/localflow-ocr');
 if(fs.existsSync(path.join(root,'runtime/tools/uv')))copy('runtime/tools/uv');
 copy('runtime/native-host/node_modules','node_modules');
 copy('runtime/native-host/manifest.json','host-manifest.json');

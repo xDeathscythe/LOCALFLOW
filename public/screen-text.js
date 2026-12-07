@@ -56,7 +56,7 @@ window.startScreenText = async function ({ root, value, call, close }) {
       }
       languages.replaceChildren(...result.languages.map(language => new Option(language.name,language.id)));
       languages.value = result.language; languages.hidden = result.languages.length < 2;
-      status.textContent = result.lines.length ? 'Select text · Ctrl+C to copy' : 'No text found on this screen';
+      status.textContent = result.lines.length ? `Select text · ${navigator.platform.startsWith('Mac') ? '⌘C' : 'Ctrl+C'} to copy` : 'No text found on this screen';
     } catch (error) { status.textContent = String(error); }
     finally { languages.disabled = false; }
   }
