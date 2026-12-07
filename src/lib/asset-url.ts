@@ -1,4 +1,6 @@
+// Tauri serves custom schemes as http://<scheme>.localhost on Windows and as <scheme>://localhost on macOS.
+const ASSET_ORIGIN = navigator.platform.startsWith('Mac') ? 'localflow-asset://localhost/' : 'http://localflow-asset.localhost/';
 export function assetUrl(value?: string) {
   if (!value?.startsWith('localflow-asset://')) return value;
-  return 'http://localflow-asset.localhost/' + value.slice('localflow-asset://'.length);
+  return ASSET_ORIGIN + value.slice('localflow-asset://'.length);
 }
