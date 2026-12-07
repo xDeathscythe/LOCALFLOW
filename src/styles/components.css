@@ -996,3 +996,31 @@
 .sidebarNotes [role="treeitem"] > span { font-size: 12px; }
 .sidebarNotes [role="treeitem"]:hover { background: rgba(180,190,220,.1); }
 .sidebarNotes [role="treeitem"][aria-selected="true"] { background: rgba(180,190,220,.18); }
+
+/* Account & sync */
+.accountSyncSettings p { margin: 0; color: var(--color-text-soft); font-size: 11px; line-height: 1.45; }
+.accountSyncSettings p[role="alert"] { color: var(--niwa-color-error); }
+.accountSyncSettings button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 12px;
+  border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-control-bg); color: var(--color-text);
+  font-size: 11px; font-weight: var(--niwa-font-weight-semibold);
+}
+.accountSyncSettings button:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.accountSyncSettings button:disabled { opacity: .5; }
+.accountSyncProfile { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-2); border-block: 1px solid var(--color-border); }
+.accountSyncProfile > img, .accountSyncProfile > span { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
+.accountSyncProfile > span { display: grid; place-items: center; background: var(--niwa-control-hover); color: var(--color-text); font-size: 12px; font-weight: var(--niwa-font-weight-semibold); }
+.accountSyncProfile > div, .accountSyncDevice > div, .accountSyncToggle > span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.accountSyncProfile strong, .accountSyncDevice strong, .accountSyncToggle strong, .accountSyncDevices > strong { color: var(--color-text); font-size: 12px; font-weight: var(--niwa-font-weight-semibold); }
+.accountSyncProfile small, .accountSyncDevice small, .accountSyncToggle small, .accountSyncDevices > small { color: var(--color-text-soft); font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.accountSyncField { display: grid; gap: 6px; color: var(--color-text-soft); font-size: 11px; }
+.accountSyncField input { min-height: 32px; padding: 0 10px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; }
+.accountSyncToggle { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
+.accountSyncToggle input { margin-top: 2px; accent-color: var(--niwa-color-primary); }
+.accountSyncDevices { display: grid; gap: 8px; }
+.accountSyncDevice { display: flex; align-items: center; gap: 10px; }
+.accountSyncDot { width: 8px; height: 8px; flex: 0 0 auto; border: 1px solid var(--color-text-faint); border-radius: 50%; }
+.accountSyncDevice.online .accountSyncDot { border-color: var(--color-success); background: var(--color-success); }
+.accountSyncDevice.syncing .accountSyncDot, .accountSyncDevice.connecting .accountSyncDot { border-color: var(--color-text-soft); background: var(--color-text-soft); }
+.accountSyncDevice.error .accountSyncDot { border-color: var(--niwa-color-error); background: var(--niwa-color-error); }
+.accountSyncSignedOut { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }

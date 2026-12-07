@@ -17,6 +17,8 @@ const { createTranscriptionWorker } = require("./transcription-worker.cjs");
 const { createPasteHandler } = require("./paste-text.cjs");
 const { appRoot, resourcesRoot, loadDotEnv, persistDotEnvValue, ensureRuntimeEnv, resolvePython, resolveCodexBinary, resolveNiwaCodexBinary, BUNDLED_WHISPER_MODELS } = require("./runtime-config.cjs");
 const { terminateProcess } = require("./child-process.cjs");
+const { adoptBundledWhisperModels } = require("./bundled-whisper.cjs");
+const { createAccountWindow } = require("./account-window.cjs");
 const {
   ALLOWED_VOICE_OUTPUT_MODELS,
   createVoiceOutputManager,
@@ -41,6 +43,7 @@ let shortcutCaptureActive = false;
 let voiceOutputManager = null;
 let edgePanel = null;
 let niwaAgent = null;
+let syncManager = null, syncReady = null, accountWindow = null;
 let niwaReady = null;
 let isQuitting = false;
 const ONNX_STT_MODELS = new Set([
@@ -390,6 +393,10 @@ app.whenReady().then(async () => {
     persistDotEnvValue("LOCALFLOW_WHISPER_MODEL", "large-v3");
   }
   ensureRuntimeEnv();
+  if (app.isPackaged && process.platform === "darwin") {
+    adoptBundledWhisperModels(path.join(resourcesRoot(), "models", "whisper"), process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT, BUNDLED_WHISPER_MODELS)
+      .catch((error) => console.warn("Could not keep the bundled Whisper model:", error));
+  }
   process.env.CODEX_HOME = path.join(app.getPath('userData'), 'niwa', 'codex');
   process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(resourcesRoot(), 'runtime', 'browsers');
   process.env.LOCALFLOW_VOICE_OUTPUT_DIR = path.join(app.getPath('userData'), 'voice-output');
@@ -429,6 +436,23 @@ app.whenReady().then(async () => {
     return niwaAgent;
   });
   niwaReady.catch(error => mainWindow?.webContents.send('niwa-event', { type: 'error', message: error.message }));
+  // Account profile and multi-device sync (electron/sync). Clerk runs in the account window.
+  accountWindow = createAccountWindow({ manager: () => syncReady, isQuitting: () => isQuitting });
+  syncReady = niwaReady.then(async agent => {
+    const { createSyncManager } = await import('./sync/sync-manager.mjs');
+    syncManager = createSyncManager({ dataDir: path.join(app.getPath('userData'), 'sync'), resourcesRoot: resourcesRoot(), uiRoot: path.join(appRoot(), 'dist'), version: app.getVersion(),
+      notes: async () => agent.notes,
+      onStatus: status => { if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('sync-status-changed', status); },
+      onPublish: environment => accountWindow.publish(environment) });
+    await syncManager.start();
+    if (syncManager.status().enabled) void accountWindow.open({ show: false }).catch(error => console.warn('Could not restore the LocalFlow account:', error));
+    return syncManager;
+  });
+  syncReady.catch(error => console.warn('Sync is unavailable:', error));
+  ipcMain.handle('sync-status', async () => (await syncReady).status());
+  ipcMain.handle('sync-open-account', async () => { await accountWindow.open({ show: true }); return true; });
+  ipcMain.handle('sync-set-options', async (_event, value) => (await syncReady).setOptions({ name: value?.name, syncHere: value?.syncHere }));
+  ipcMain.handle('sync-sign-out', async () => { await accountWindow.signOut(); return true; });
   syncRecordingOverlayWindow();
   createTray();
   startHotkeyWatcher();
@@ -715,6 +739,8 @@ app.on("before-quit", event => {
           if (window.dispatchEvent(event)) resolve();
         })`);
       }
+      await syncManager?.close().catch(error => console.warn('Could not stop sync:', error));
+      accountWindow?.close();
       await (await niwaReady)?.close();
       shutdownComplete = true; app.quit();
     })().catch(error => { shutdownTask = null; showMainWindow(); dialog.showErrorBox('Could not save before quitting', error.message); });

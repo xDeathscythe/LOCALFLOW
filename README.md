@@ -1,15 +1,32 @@
 # LocalFlow
 
-**Version 0.1.117 · Windows desktop · MIT licensed**
+**Windows and macOS desktop · MIT licensed**
 
 Local dictation, notes and a realtime Niwa voice agent in an Electron desktop app.
 Speak into another application, keep transcripts in notes, or talk to an agent
 that can use browser, computer and MCP tools while working in the background.
 
+## Get LocalFlow
+
+The published [Windows x64 release v0.3.1](https://github.com/xDeathscythe/LOCALFLOW/releases/tag/v0.3.1)
+uses the native Windows app. For a first install, download all three numbered
+`.7z` parts into the same folder, open `.7z.001` with 7-Zip, extract the
+whole folder and launch `LocalFlow.exe`. The release page lists prerequisites,
+checksums and separate instructions for updating an existing installation.
+
+This branch contains the Electron desktop app, version 0.1.118. The Windows
+release above has a different codebase and feature set. For macOS, use the
+source installation below until a signed Mac release is published. A Mac
+release consists of numbered `LocalFlow-<version>-macOS-<arch>.7z` parts
+(like the Windows release) and a smaller `-update.dmg`. For a first install,
+download all parts into the same folder, open `.7z.001` with Keka or The
+Unarchiver, open the extracted `.dmg` and drag **LocalFlow.app** to
+**Applications**. To update a Mac that already has LocalFlow, open the
+`-update.dmg` and replace the app; the speech model stays on the Mac.
+
 ## Features
 
-- Local speech recognition with bundled Whisper large-v3. Optional speech models
-  download only after selection and confirmation in Settings.
+- Local speech recognition with Whisper large-v3. The Windows offline installer and the macOS app bundle its weights, so dictation works without a model download.
 - Optional transcript cleanup using a selectable Codex text model or Live 1.
 - Niwa realtime duplex voice with a separate Codex workspace, conversation history,
   memory, skills and subagents. No Niwa Chat account or server is required.
@@ -18,6 +35,8 @@ that can use browser, computer and MCP tools while working in the background.
 - Screen inspection, native computer tools, Playwright browser use and MCP connectors.
 - Edge panel with Niwa, microphone and Notes; optional auto-hide and four themes.
 - Local voice output through Piper, XTTS or OmniVoice; optional external xVASynth.
+- Account & sync: sign in on each of your computers and your notes sync directly
+  between them, with no cloud copy. See [Account and note sync](#account-and-note-sync).
 
 ## Install on macOS
 
@@ -28,19 +47,20 @@ Tools, run:
 ./scripts/install-macos.sh
 ```
 
-The installer builds and opens **LocalFlow.app** in **~/Applications**. Set
+The installer builds and opens **LocalFlow.app** in **~/Applications**, or updates an existing copy in **/Applications**. Set
 `LOCALFLOW_APPLICATIONS_DIR=/Applications` to install in the shared Applications
 folder if you have write access. The build is signed locally for this machine.
-The installer downloads dependencies and Chromium.
+The installer downloads dependencies, Chromium and the Whisper large-v3
+model (about 3.1 GB), unless LocalFlow already downloaded the model on this Mac.
 
 Allow **Microphone** for dictation and voice. In **System Settings → Privacy &
 Security**, allow **Accessibility** and **Input Monitoring** for global
-shortcuts and pasting, then restart LocalFlow. Niwa screen capture requires
+shortcuts and pasting, then restart LocalFlow. Some macOS versions label Accessibility **Device Control and Data Access**. If a locally signed rebuild loses these permissions, remove the stale LocalFlow entry and add the current app again. Niwa screen capture requires
 **Screen & System Audio Recording**, and desktop control can also request
 **Automation** permission. The default push-to-talk shortcut for Niwa on a Mac
 is **Ctrl + Option**.
 
-Whisper and ONNX models are downloadable in Settings. On Apple Silicon, set
+Whisper large-v3 is included, so no model download is needed. Focus a text field, hold **Ctrl + Shift**, speak and release. On first launch LocalFlow keeps a copy of the model in `~/Library/Application Support/LocalFlow/runtime/models/whisper`; on the same disk this is an APFS clone that takes no extra space. That copy is what makes the smaller update image work. On Apple Silicon, set
 `LOCALFLOW_WHISPER_DEVICE=mps` in `~/Library/Application Support/LocalFlow/.env`
 and restart LocalFlow to use Metal. The macOS installer enables single-pass
 language detection for Whisper dictation in Auto detect mode.
@@ -55,7 +75,36 @@ xVASynth, the Windows MCP connector, CUDA, and Windhawk integrations are
 Windows-specific. The macOS build uses native window vibrancy and Niwa's
 macOS computer tools.
 
-## Install on Windows
+### Build a macOS release
+
+On the build Mac, run `npm run dist:mac` with the source-build prerequisites
+listed above for a single disk image in `release/macos`. It targets the Mac
+architecture used for the build and includes the speech interpreter, Python
+dependencies, keyboard helper and Whisper large-v3. The build reuses a model
+that LocalFlow already downloaded on this Mac, otherwise it downloads it, and in
+both cases verifies every file against the published Hugging Face snapshot.
+Set `LOCALFLOW_MAC_BUNDLE_MODEL=0` to leave the model out.
+
+`npm run release:mac` builds what goes on a GitHub release in
+`release/macos-publish`: the full disk image split into 1.9 GB
+`LocalFlow-<version>-macOS-<arch>.7z.NNN` parts (GitHub refuses files of 2 GB
+or more), the model-less `LocalFlow-<version>-macOS-<arch>-update.dmg`, and a
+`SHA256SUMS` file. Upload every file in that folder.
+
+A default build is ad-hoc signed for local testing. For public distribution,
+set `LOCALFLOW_MAC_SIGN_IDENTITY` to the certificate name accepted by
+electron-builder for your **Developer ID Application** identity (omit the
+certificate type prefix). Use the same identity and bundle ID across updates.
+Store notarization credentials once with
+`xcrun notarytool store-credentials "<profile>"` and set
+`LOCALFLOW_NOTARY_PROFILE=<profile>`; `npm run release:mac` then notarizes and
+staples both disk images before splitting the full one. Verify the downloaded
+release, microphone and dictation shortcut on a fresh Mac account before
+publishing it. `node tests/macos-payload.test.cjs` checks the signature of the
+built app and transcribes offline with the bundled model, and
+`node tests/macos-payload.test.cjs --update` checks the update app.
+
+## Install the Windows offline build from this branch
 
 The full offline package consists of **LocalFlow Offline Setup <version>.exe** and its accompanying **localflow-<version>-x64.nsis.7z** archive. Keep both files in the same folder, run the installer and leave **Run LocalFlow** selected at the end. The archive is verified before installation and is never downloaded by setup.
 
@@ -86,7 +135,7 @@ separate Codex desktop installation is needed. Extra speech models download when
 selected and are stored in your writable user-data directory. Optional voice
 cloning engines require their own models and your authorized reference audio.
 
-## Run from source
+## Run from Windows source
 
 Use Windows 10/11 x64, Git, Node.js 24 with npm, and `uv` on PATH. Model downloads
 require network access and several gigabytes of disk space. CPU transcription is
@@ -106,7 +155,7 @@ The example configuration uses `auto` for the device and compute precision.
 Explicit `LOCALFLOW_WHISPER_DEVICE=cpu` or `cuda` overrides automatic selection.
 Set `LOCALFLOW_CUDA_BIN` if the DLLs
 are outside `runtime/cuda/bin`. Model and cache paths otherwise resolve automatically.
-The first use downloads missing STT weights; subsequent uses reuse local files.
+Select the model in Settings and approve its download if the weights are missing. Subsequent uses reuse local files.
 
 For frontend development, run `npm run dev` in one terminal, and in another:
 
@@ -123,7 +172,7 @@ signed-in account and service availability; Live 1 is not a local model.
 
 ## Voice, cleanup and shortcuts
 
-Quick dictation defaults to **Ctrl + Shift**. Niwa uses **Ctrl + Caps Lock**:
+Quick dictation defaults to **Ctrl + Shift**. Niwa uses **Ctrl + Caps Lock** on Windows and **Ctrl + Option** on macOS:
 hold to capture audio, release to close the microphone, and choose **End voice**
 to close the conversation. Shortcuts can be changed in Settings. Enter sends a
 typed message; Shift + Enter inserts a line break. Closing the main window hides
@@ -151,21 +200,48 @@ before setup. See [voice reference setup](assets/tts/README.md).
 
 A complete offline Windows installer also needs these build-machine payloads:
 
-1. Both CTranslate2 Whisper models in `models/whisper/large-v3` and
-   `models/whisper/large-v3-turbo`. See [model layout](models/whisper/README.md).
-2. Portable transcription Python/packages: `npm run runtime:stage`.
-3. Prepared TTS environments and references: `npm run setup:tts`.
-4. NVIDIA runtime DLLs in `runtime/cuda/bin` when distributing GPU support.
+1. On Windows x64 install Node.js 24, npm and uv. From a clean checkout run
+   `npm ci` and `npm run setup:python`.
+2. Place the CTranslate2 **large-v3** snapshot in `models/whisper/large-v3`.
+   The [model layout](models/whisper/README.md) lists the required files.
+3. Supply the CUDA 12 and cuDNN 9 runtime DLLs in `runtime/cuda/bin`.
+4. Run `npm run dist:win`. It validates the model, stages Python, Windows MCP,
+   Chromium and the Visual C++ prerequisite, then builds the offline installer
+   and companion archive in `release/windows/nsis-web`. Ship both together.
+   The standard installer uses no personal voice recordings.
 
-Run `npm run dist:win` to build the public installer and accompanying archive in
-`release/windows/nsis-web`. The standard package includes Whisper Large, GPU libraries
-and the agent tools. Other model weights and personal voice recordings are excluded.
+For the optional full voice build, stage the TTS environments and authorized
+references using `npm run setup:tts`.
 
 Run `npm run package:offline` for `release/win-unpacked/LocalFlow.exe`, or
 `npm run dist:offline` for the full installer and its `.7z` payload in `release/nsis-web`.
 Distribute both installer files together. Staging verifies local payloads;
-the end-user installer does not download missing models. xVASynth remains external.
+the end-user installer does not download missing models. For xVASynth in a custom Steam library, set `LOCALFLOW_XVASYNTH_ROOT` to the folder containing `xVASynth.exe`.
 Review upstream model and runtime redistribution terms before distributing binaries.
+
+## Account and note sync
+
+Settings → **Account & sync** signs this computer in to your LocalFlow account (Google
+through Clerk, the same account system as Niwa Code). Every signed-in computer runs a
+small sync host and reaches the others through a Cloudflare quick tunnel made by the
+bundled `cloudflared`. Notes, pages, databases and uploaded files travel only between
+your own computers, end-to-end encrypted with per-computer keys; the account stores
+each computer's name, tunnel address and key, never notes.
+
+- **Sync notes here** (on by default) keeps the notes of all your computers on this
+  one. Turn it on for several computers and each of them keeps a full, current copy.
+- When it is off, the computer sends its own notes to computers that sync notes, but
+  keeps no notes from other computers.
+- Edits made on two computers while they were apart are both kept: the later one gets
+  a "(conflict copy)" page next to the original. Deleted notes go to the receiving
+  computer's trash.
+
+Only the changed part of a page is sent, and changes are batched before compression.
+`npm run test:sync` covers merging, conflict copies and three computers over real
+HTTP/WebSocket connections. Builds read the Clerk key from `VITE_CLERK_PUBLISHABLE_KEY`
+in a local `.env` (see `.env.example`); without it the section shows that sign-in is
+not configured. `npm run cloudflared:stage` stages the pinned cloudflared for
+`npm run dist:win`; `npm run dist:mac` does it automatically.
 
 ## Data and permissions
 
@@ -187,6 +263,7 @@ Build and run focused tests without cloud calls:
 npm run build
 npm run test:notes
 npm run test:runtime
+npm run test:sync
 npm run test:cleanup
 npm run test:cleanup-auth
 npm run test:niwa

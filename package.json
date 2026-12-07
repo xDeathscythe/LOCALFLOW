@@ -2,7 +2,7 @@
   "name": "localflow",
   "version": "0.1.118",
   "private": true,
-  "description": "Windows desktop dictation app using local Whisper and Codex cleanup.",
+  "description": "Windows and macOS desktop dictation app using local Whisper and Codex cleanup.",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -15,21 +15,25 @@
     "test:shortcuts": "node tests/shortcut-config.test.cjs && node scripts/run-python.cjs backend/hotkey_watcher.py --self-check && node scripts/run-python.cjs tests/mouse-shortcut.test.py",
     "test:cleanup": "node scripts/run-python.cjs tests/codex-cleanup.test.py",
     "test:cleanup-auth": "node tests\\cleanup-auth.test.cjs",
-    "test:settings-ui": "electron tests\\settings-ui-smoke.cjs",
+    "test:settings-ui": "electron tests/settings-ui-smoke.cjs",
     "test:stt": "node scripts/run-python.cjs tests/stt-models.test.py && node scripts/run-python.cjs tests/worker-config.test.py && node scripts/run-python.cjs tests/whisper-runtime.test.py",
     "test:tts": "node tests\\tts-runtime.test.cjs && node tests/voice-output.test.cjs && npm run verify:tts",
     "models:stage": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\stage-whisper-models.ps1",
     "runtime:stage": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\stage-transcription-runtime.ps1",
+    "cloudflared:stage": "node scripts/stage-cloudflared.cjs",
     "runtime:prerequisites": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stage-vc-runtime.ps1",
     "agent:stage": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stage-agent-runtime.ps1",
     "agent:verify": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stage-agent-runtime.ps1 -VerifyOnly",
-    "package:offline": "npm run models:stage && npm run runtime:prerequisites && npm run agent:stage -- -Profile full && npm run build:release && electron-builder --config build/offline-release.cjs --win --dir",
+    "package:offline": "npm run models:stage && npm run runtime:prerequisites && npm run cloudflared:stage && npm run agent:stage -- -Profile full && npm run build:release && electron-builder --config build/offline-release.cjs --win --dir",
     "start": "electron .",
     "setup:python": "uv venv --python 3.11 .venv && uv pip install --python .venv\\Scripts\\python.exe -r backend\\requirements.txt",
     "setup:tts": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\install-tts.ps1",
     "verify:tts": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\install-tts.ps1 -VerifyOnly",
-    "dist:win": "npm run runtime:prerequisites && npm run build:release && electron-builder --config build/windows-release.cjs --win --dir --x64 --publish never && node scripts/build-offline-installer.cjs release/windows/win-unpacked release/windows",
-    "test:runtime": "node tests/transcription-worker.test.cjs",
+    "dist:mac": "bash scripts/build-macos.sh dmg",
+    "release:mac": "bash scripts/build-macos.sh release",
+    "dist:win": "npm run models:stage && npm run runtime:stage && npm run agent:stage && npm run runtime:prerequisites && npm run cloudflared:stage && npm run build:release && electron-builder --config build/windows-release.cjs --win --dir --x64 --publish never && node scripts/build-offline-installer.cjs release/windows/win-unpacked release/windows",
+    "test:runtime": "node tests/transcription-worker.test.cjs && node tests/bundled-whisper.test.cjs",
+    "test:sync": "node tests/sync-log.test.mjs && node tests/notes-sync.test.mjs && node tests/sync-e2e.test.mjs",
     "test:performance": "electron tests/recording-performance.test.cjs && node scripts/run-python.cjs tests/recording-overlay.test.py",
     "test:latency": "node tests/paste-text.test.cjs && node scripts/run-python.cjs tests/paste-input.test.py && npm run test:cleanup && electron tests/latency-ui.test.cjs",
     "test:niwa": "node tests/niwa.test.mjs && node tests/conversation-recovery.test.mjs",
@@ -43,6 +47,7 @@
     "clean:builds": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/clean-build-artifacts.ps1"
   },
   "dependencies": {
+    "@clerk/react": "6.14.7",
     "@modelcontextprotocol/client": "2.2.0",
     "@mozilla/readability": "0.6.0",
     "@openai/codex": "0.159.0",
@@ -63,7 +68,8 @@
     "react-markdown": "10.1.0",
     "rehype-highlight": "7.0.2",
     "remark-gfm": "4.0.1",
-    "typebox": "1.3.7"
+    "typebox": "1.3.7",
+    "ws": "8.21.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -154,6 +160,13 @@
       {
         "from": "runtime/python-packages",
         "to": "runtime/python-packages"
+      },
+      {
+        "from": "runtime/tools/cloudflared",
+        "to": "runtime/tools/cloudflared",
+        "filter": [
+          "cloudflared.exe"
+        ]
       },
       {
         "from": "runtime/prerequisites",

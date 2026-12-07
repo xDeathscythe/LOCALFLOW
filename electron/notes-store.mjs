@@ -7,6 +7,7 @@ import { runDatabaseButton } from './notes/database-actions.mjs';
 import { databasePage, databasePatch, databasePageAction, databaseOptions, databaseExport } from './notes/database-page.mjs';
 import { pageHistory } from './notes/page-history.mjs';
 import { validatePresentation } from './notes/presentation.mjs';
+import { createNoteEntities } from './sync/notes-entities.mjs';
 
 export function createNotesStore(directory, changed = () => {}) {
   const root = join(directory, 'notes');
@@ -35,6 +36,7 @@ export function createNotesStore(directory, changed = () => {}) {
     return snapshot(item, content, validRich);
   };
   const versions = pageHistory(root);
+  const syncEntities = createNoteEntities(root);
   const assertUnlocked = item => { if (item?.presentation?.locked) throw new Error('Unlock this page before editing.'); };
   const list = () => ({ items: structuredClone(state.items), directory: root });
   const rename = (item, title) => {
@@ -44,6 +46,10 @@ export function createNotesStore(directory, changed = () => {}) {
   };
   return {
     list, read,
+    // Multi-device sync (electron/sync): flat entity states, and application of resolved peer changes.
+    syncCollect: put => syncEntities.collect(state.items, put),
+    syncAssetFile: hash => syncEntities.assetFile(hash),
+    syncApply(changes, options) { const { ids } = syncEntities.apply(state.items, state.trash ||= [], changes, options); commit(ids, true); return ids; },
     importLegacy(items) {
       if (state.imported) return list();
       const ids = new Set();

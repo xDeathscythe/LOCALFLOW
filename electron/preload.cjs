@@ -111,6 +111,15 @@ contextBridge.exposeInMainWorld("localflow", {
     ipcRenderer.on("worker-progress", listener);
     return () => ipcRenderer.removeListener("worker-progress", listener);
   },
+  getSyncStatus: () => ipcRenderer.invoke("sync-status"),
+  openAccount: () => ipcRenderer.invoke("sync-open-account"),
+  setSyncOptions: (value) => ipcRenderer.invoke("sync-set-options", value),
+  signOutAccount: () => ipcRenderer.invoke("sync-sign-out"),
+  onSyncStatus: (callback) => {
+    const listener = (_event, payload) => callback(payload);
+    ipcRenderer.on("sync-status-changed", listener);
+    return () => ipcRenderer.removeListener("sync-status-changed", listener);
+  },
   onCleanupAuthEvent: (callback) => {
     const listener = (_event, payload) => callback(payload);
     ipcRenderer.on("cleanup-auth-event", listener);

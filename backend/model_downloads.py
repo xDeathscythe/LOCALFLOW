@@ -15,7 +15,11 @@ def whisper_path(name, download_root, bundled_root):
             return str(folder)
     # ponytail: reuse the dependency's offline cache lookup and resumable download.
     from faster_whisper.utils import download_model
-    folder = Path(download_model(name, cache_dir=download_root, local_files_only=True))
+    from huggingface_hub.errors import LocalEntryNotFoundError
+    try:
+        folder = Path(download_model(name, cache_dir=download_root, local_files_only=True))
+    except LocalEntryNotFoundError as error:
+        raise FileNotFoundError(f"Open Settings → Transcription model and select {name} to download it.") from error
     if not all((folder / file).is_file() for file in WHISPER_FILES):
         raise FileNotFoundError(f"Whisper {name} is incomplete. Select it in Settings to download its files.")
     return str(folder)

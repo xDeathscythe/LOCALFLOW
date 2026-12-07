@@ -18,6 +18,22 @@ Systematic debugging also credits [obra/superpowers](https://github.com/obra/sup
 The upstream MIT notices are included. The remaining bundled skills are Niwa originals.
 Neither Hermes' runtime nor Niwa Code's Pi execution loop is included.
 
+## Account sync
+
+Account sign-in and the computer-to-computer channel in `electron/sync` and
+`src/account` follow Niwa Code's account linking (Clerk sign-in, account tickets,
+signed sessions and sealed frames). The sync transport follows the transfer rules of
+[T3 Code](https://github.com/pingdotgg/t3code): one writer per stream, snapshot then
+cursor-resumed deltas, batched frames with an acknowledgement window, and compression
+of large frames. No T3 Code source file is copied; its MIT notice is in
+[licenses](licenses/t3code-MIT.txt).
+
+The macOS and Windows installers include
+[cloudflared](https://github.com/cloudflare/cloudflared) 2026.11.1 under the
+[Apache License 2.0](licenses/cloudflared-Apache-2.0.txt), copyright Cloudflare, Inc.
+It is used unmodified for Cloudflare quick tunnels when account sync is on. Its
+version and SHA-256 are pinned in `scripts/stage-cloudflared.cjs`.
+
 ## Manrope
 
 The Manrope fonts in `src/assets/fonts` and the design prototype retain the
@@ -46,9 +62,10 @@ they are not covered by LocalFlow's MIT license. See the
 [cuDNN license](https://docs.nvidia.com/deeplearning/cudnn/backend/latest/reference/eula.html).
 The graphics driver is provided by NVIDIA and must already be installed on the target PC.
 
-The standard Windows installer includes Whisper large-v3 and large-v3-turbo in CTranslate2
-format from [Mobius Labs](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo),
-based on [OpenAI Whisper](https://github.com/openai/whisper), under MIT.
+The standard Windows installer and the full macOS release include the CTranslate2 conversion of
+[Whisper large-v3](https://huggingface.co/Systran/faster-whisper-large-v3),
+based on [OpenAI Whisper](https://github.com/openai/whisper), under MIT. Its
+license is included in [licenses](licenses/whisper-MIT.txt).
 The multilingual Base and Small CTranslate2 models are provided by
 [SYSTRAN](https://huggingface.co/Systran), also under MIT.
 

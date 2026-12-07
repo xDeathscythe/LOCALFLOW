@@ -2,7 +2,7 @@ param([switch]$VerifyOnly, [ValidateSet('standard','full')][string]$Profile = 's
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
 $targetRoot = Join-Path $projectRoot $(if ($Profile -eq 'full') { 'runtime\distribution-full' } else { 'runtime\distribution' })
-$engines = if ($Profile -eq 'full') { @('piper','xtts','omnivoice') } else { @('piper') }
+$engines = if ($Profile -eq 'full') { @('piper','xtts','omnivoice') } else { @() }
 $env:TEMP = Join-Path $projectRoot 'runtime\temp'
 $env:TMP = $env:TEMP
 $env:UV_CACHE_DIR = Join-Path $projectRoot 'runtime\build-cache\uv'
@@ -23,8 +23,10 @@ function Invoke-Checked([string]$command, [string[]]$arguments) {
 }
 if (-not $VerifyOnly) {
     if (Test-Path -LiteralPath $targetRoot) { throw "Staging folder already exists: $targetRoot. Verify it or use a fresh staging directory before rebuilding." }
+    if (-not (Test-Path -LiteralPath $uv)) {
+        $uv = (Get-Command uv.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    }
     New-Item -ItemType Directory -Force -Path $env:TEMP,$targetRoot | Out-Null
-    if (-not (Test-Path -LiteralPath $uv)) { throw 'Run npm run setup:tts on the build machine first.' }
     Invoke-Checked $uv @('python','install','3.14.6')
     Invoke-Checked $uv @('venv','--python','3.14.6',$mcpEnv)
     Invoke-Checked $uv @('pip','install','--python',(Join-Path $mcpEnv 'Scripts\python.exe'),'--requirement',(Join-Path $projectRoot 'build\windows-mcp-requirements.txt'))

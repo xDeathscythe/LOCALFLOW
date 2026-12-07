@@ -86,6 +86,19 @@ export type CleanupAuthStatus = {
   deviceUrl: string | null;
 };
 
+export type SyncPeer = { id: string; name: string; syncHere: boolean; state: "connecting" | "syncing" | "online" | "offline" | "idle" | "error"; error: string; lastSyncAt: string | null; received: number };
+export type SyncStatus = {
+  enabled: boolean;
+  environmentId: string;
+  name: string;
+  syncHere: boolean;
+  endpoint?: string;
+  account?: { name?: string; email?: string; imageUrl?: string } | null;
+  running?: boolean;
+  error?: string;
+  peers?: SyncPeer[];
+};
+
 declare global {
   interface Window {
     webkitAudioContext: typeof AudioContext;
@@ -121,6 +134,11 @@ declare global {
       openPath: (filePath: string) => Promise<string>;
       pasteText: (text: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
+      getSyncStatus: () => Promise<SyncStatus>;
+      openAccount: () => Promise<boolean>;
+      setSyncOptions: (value: { name?: string; syncHere?: boolean }) => Promise<SyncStatus>;
+      signOutAccount: () => Promise<boolean>;
+      onSyncStatus: (callback: (status: SyncStatus) => void) => () => void;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
       onEdgeAction: (callback: (action: 'agent' | 'microphone' | 'notes') => void) => () => void;
       notesList: () => Promise<NotesIndex>;

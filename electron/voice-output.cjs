@@ -30,8 +30,7 @@ function findXvaSynthRoot(voiceRoot) {
   const candidates = [
     process.env.LOCALFLOW_XVASYNTH_ROOT,
     path.join(voiceRoot, "xvasynth"),
-    "X:\\New folder\\stema\\steamapps\\common\\xVASynth",
-    "C:\\Program Files (x86)\\Steam\\steamapps\\common\\xVASynth",
+    path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Steam", "steamapps", "common", "xVASynth"),
   ].filter(Boolean);
   return candidates.find((candidate) => fs.existsSync(path.join(candidate, "xVASynth.exe"))) || null;
 }

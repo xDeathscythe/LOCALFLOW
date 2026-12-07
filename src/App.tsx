@@ -1,4 +1,6 @@
 import {
+  ChevronLeft,
+  ChevronRight,
   FileAudio,
   FolderOpen,
   History,
@@ -10,11 +12,12 @@ import {
   MessageCircle,
   Mic,
   NotebookPen,
+  PanelLeft,
   Settings,
   Upload,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { version as APP_VERSION } from '../package.json';
 import { ProfileMenu } from "./components/ProfileMenu";
 import { PanelResize } from "./components/PanelResize";
@@ -23,6 +26,7 @@ import { AppearanceSettings } from "./components/AppearanceSettings";
 import { TranscribePage, type RecentSession } from "./components/TranscribePage";
 import { createAudioRecording, type AudioRecording } from "./lib/audio-recording";
 import { EdgeSettings } from './components/EdgeSettings';
+import { AccountSyncSettings } from './components/AccountSyncSettings';
 import { NiwaAgent } from './components/NiwaAgent';
 import { ModelSettings } from './components/ModelSettings';
 import { BrowserConnection } from './components/BrowserConnection';
@@ -41,6 +45,7 @@ import type {
 
 type RunState = "idle" | "starting" | "recording" | "saving" | "ready" | "processing" | "done" | "error";
 type NavSection = "transcribe" | "notes" | "niwa" | "files" | "history" | "settings" | "shortcuts" | "about";
+const isMac = navigator.platform.startsWith("Mac");
 type WhisperModelId = "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2";
 type HotkeyMode = "hold" | "press";
 type RecordingMode = "manual" | "paste" | "notes" | "niwa";
@@ -241,7 +246,25 @@ export function App() {
   const [result, setResult] = useState<TranscriptResult | null>(null);
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [config, setConfig] = useState(defaultConfig);
-  const [activeSection, setActiveSection] = useState<NavSection>("niwa");
+  const [navigation, setNavigation] = useState<{ sections: NavSection[]; position: number }>({
+    sections: ["niwa"],
+    position: 0,
+  });
+  const activeSection = navigation.sections[navigation.position];
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const setActiveSection = useCallback((section: NavSection) => {
+    setNavigation(current => current.sections[current.position] === section ? current : {
+      sections: [...current.sections.slice(0, current.position + 1), section],
+      position: current.position + 1,
+    });
+  }, []);
+
+  function moveInHistory(direction: -1 | 1) {
+    setNavigation(current => {
+      const position = current.position + direction;
+      return position >= 0 && position < current.sections.length ? { ...current, position } : current;
+    });
+  }
   const [notesOpened, setNotesOpened] = useState(false);
   const [exportedPath, setExportedPath] = useState("");
   const [error, setError] = useState("");
@@ -704,7 +727,7 @@ export function App() {
   const pageTitle = activeNavItem.label;
 
   const switchWhisperModel = async (model: WhisperModelId) => {
-    if (model === config.whisperModel || state === "recording" || switchingModel) {
+    if ((model === config.whisperModel && speechRuntime?.model === model) || state === "recording" || switchingModel) {
       return;
     }
     setSwitchingModel(true);
@@ -865,6 +888,7 @@ export function App() {
             </div>
           </header>
           <div className="settingsList">
+            <AccountSyncSettings />
             <AppearanceSettings />
             <EdgeSettings />
             <div className="settingsGroup cleanupAuthGroup">
@@ -1023,7 +1047,7 @@ export function App() {
               </div>
             </div>
 
-            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU and may be slow. GPU acceleration requires compatible NVIDIA hardware.</p>}
+            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU. Transcription may take longer.</p>}
             <ModelSettings visible={activeSection === 'settings'} disabled={isBusy || state === 'recording'} onModel={cleanupModel => setConfig(current => ({ ...current, cleanupModel }))} />
             <div className="settingsGroup">
               <div className="settingsGroupHeading">
@@ -1125,22 +1149,35 @@ export function App() {
     </button>;
   };
 
-  return <main className="appShell">
+  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined}>
       <RecordingOverlay startedAt={state === 'recording' ? startedAtRef.current : 0} seconds={recordingSeconds} section={activeSection}
         recording={state === 'recording'} starting={state === 'starting'}
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
-      <div className="windowDragRegion" aria-hidden="true" />
+      {!isMac && <div className="windowDragRegion" aria-hidden="true" />}
       <aside className="sidebar">
-        <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />
-        <div className="brand">
-          <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
-          <strong>LocalFlow</strong>
-        </div>
-        <nav className="navList" aria-label="Workspace">{["niwa", "notes"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
-        <div className="sidebarNotes" ref={setNotesSidebar} />
-        <div className="sidebarBottom">
-          <ProfileMenu version={APP_VERSION}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
+        {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation">
+          <button type="button" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar"
+            onClick={() => setSidebarOpen(open => !open)}><PanelLeft size={16} /></button>
+          <div className="macWindowHistory">
+            <button type="button" aria-label="Back" title="Back" disabled={navigation.position === 0}
+              onClick={() => moveInHistory(-1)}><ChevronLeft size={16} /></button>
+            <button type="button" aria-label="Forward" title="Forward" disabled={navigation.position === navigation.sections.length - 1}
+              onClick={() => moveInHistory(1)}><ChevronRight size={16} /></button>
+          </div>
+        </div>}
+        {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
+        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen}>
+          <div className="brand">
+            <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
+            <strong>LocalFlow</strong>
+          </div>
+          <nav className="navList" aria-label="Workspace">{["niwa", "notes"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
+          <div className="sidebarNotes" ref={setNotesSidebar} />
+          <div className="sidebarBottom">
+            <ProfileMenu version={APP_VERSION}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
+          </div>
         </div>
       </aside>
       <section className="workspace">

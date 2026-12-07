@@ -17,7 +17,14 @@ const authStatus = {
 };
 
 contextBridge.exposeInMainWorld("localflow", {
+  setWhisperModel: model => ipcRenderer.invoke('test-select-whisper-model', model),
   getEdgeSettings: async () => ({ enabled: true, autoHide: true }),
+  getSyncStatus: async () => ({ enabled: true, environmentId: 'device-test', name: 'Studio Mac', syncHere: true, account: { name: 'Test User', email: 'test@example.com' },
+    peers: [{ id: 'device-office', name: 'Office PC', syncHere: true, state: 'online', error: '', lastSyncAt: null, received: 3 }, { id: 'device-laptop', name: 'Laptop', syncHere: false, state: 'offline', error: '', lastSyncAt: null, received: 0 }] }),
+  onSyncStatus: () => () => {},
+  openAccount: async () => {},
+  signOutAccount: async () => {},
+  setSyncOptions: async value => ({ enabled: true, environmentId: 'device-test', name: value.name || 'Studio Mac', syncHere: value.syncHere ?? true, peers: [] }),
   setEdgeSettings: async value => value,
   onEdgeAction: callback => {
     const listener = (_event, action) => callback(action);

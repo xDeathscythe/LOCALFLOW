@@ -203,8 +203,7 @@ def find_xvasynth_root() -> Path:
     candidates = [
         Path(configured) if configured else None,
         VOICE_ROOT / "xvasynth",
-        Path(r"X:\New folder\stema\steamapps\common\xVASynth"),
-        Path(r"C:\Program Files (x86)\Steam\steamapps\common\xVASynth"),
+        Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Steam" / "steamapps" / "common" / "xVASynth",
     ]
     for candidate in candidates:
         if candidate and (candidate / "xVASynth.exe").exists():

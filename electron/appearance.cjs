@@ -33,7 +33,7 @@ function windowAppearance(theme) {
     transparent: process.platform === 'win32',
     backgroundColor: glass ? "#00000000" : light ? "#ffffff" : "#000000",
     // The transparent compositor plus native accent blur stays glass when inactive.
-    ...(process.platform === "darwin" ? { vibrancy: glass ? "under-window" : undefined, visualEffectState: "active", trafficLightPosition: { x: 12, y: 13 } } : {}),
+    ...(process.platform === "darwin" ? { vibrancy: glass ? "under-window" : undefined, visualEffectState: "active", trafficLightPosition: { x: 15, y: 11 } } : {}),
     backgroundMaterial: process.platform === 'win32' ? "none" : glass ? "acrylic" : "none",
     titleBarOverlay: { color: "#00000000", symbolColor: light ? "#202622" : "#ffffff", height: 42 },
   };

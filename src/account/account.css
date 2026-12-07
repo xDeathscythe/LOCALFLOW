@@ -1,0 +1,24 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f4f4f2; --surface: #ffffff; --text: #191919; --soft: #5f5f5f; --border: #dedede; --error: #dc2626;
+  font-family: Arial, "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #111111; --surface: #191919; --text: #f1f1f1; --soft: #a0a0a0; --border: #303030; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--bg); color: var(--text); }
+.account { display: grid; gap: 18px; width: min(420px, 100%); margin: 0 auto; padding: 28px 16px; }
+.account > header { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.account > header img { width: 28px; height: 28px; }
+.account p { margin: 0; color: var(--soft); font-size: 13px; line-height: 1.5; }
+.account p[role="alert"] { color: var(--error); }
+.accountProfile, .accountComputers { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.accountProfile { grid-template-columns: auto 1fr; align-items: center; }
+.accountProfile img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.accountProfile div, .accountComputers > div { display: grid; gap: 2px; min-width: 0; }
+.accountProfile strong, .accountComputers strong, .accountComputers span { font-size: 13px; }
+.accountProfile small, .accountComputers small { color: var(--soft); font-size: 11px; overflow-wrap: anywhere; }
+.account footer { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.account button { min-height: 34px; padding: 0 14px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.account button.primary { background: var(--text); color: var(--bg); border-color: var(--text); }

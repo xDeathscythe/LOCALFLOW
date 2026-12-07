@@ -20,6 +20,7 @@ module.exports = {
       'runtime/python/python.exe', 'runtime/python-packages/faster_whisper/__init__.py',
       'runtime/cuda/bin/cublas64_12.dll', 'runtime/cuda/bin/cublasLt64_12.dll', 'runtime/cuda/bin/cudnn64_9.dll',
       'runtime/distribution/windows-mcp/python.exe',
+      'runtime/tools/cloudflared/cloudflared.exe',
       'node_modules/@openai/codex-win32-x64/vendor/x86_64-pc-windows-msvc/bin/codex.exe',
       ...['large-v3'].flatMap(model =>
         ['config.json', 'model.bin', 'tokenizer.json', 'preprocessor_config.json', 'vocabulary.json'].map(file => `models/whisper/${model}/${file}`)),
@@ -31,7 +32,7 @@ module.exports = {
     for (const file of [
       'models/whisper/large-v3/model.bin', 'backend/whisper_runtime.py', 'backend/model_downloads.py',
       'runtime/prerequisites/vc_redist.x64.exe', 'runtime/prerequisites/vc-runtime.json',
-      'backend/hotkey_watcher.py', 'backend/paste_input.py',
+      'backend/hotkey_watcher.py', 'backend/paste_input.py', 'runtime/tools/cloudflared/cloudflared.exe',
       'runtime/cuda/bin/cublas64_12.dll', 'runtime/cuda/bin/cublasLt64_12.dll', 'runtime/cuda/bin/cudnn64_9.dll',
     ]) if (!existsSync(resolve(appOutDir, 'resources', file))) throw new Error(`Packaged payload missing: ${file}`);
   },

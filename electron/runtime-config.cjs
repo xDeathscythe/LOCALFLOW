@@ -122,7 +122,10 @@ function ensureRuntimeEnv() {
   process.env.HF_HUB_CACHE = process.env.HF_HUB_CACHE || process.env.HUGGINGFACE_HUB_CACHE;
   process.env.XDG_CACHE_HOME = process.env.XDG_CACHE_HOME || cacheDir;
   process.env.PYTHONIOENCODING = "utf-8";
-  if (app.isPackaged && process.platform === "darwin") process.env.PYTHONDONTWRITEBYTECODE = "1";
+  if (app.isPackaged && process.platform === "darwin") {
+    process.env.PYTHONDONTWRITEBYTECODE = "1";
+    process.env.PYTHONNOUSERSITE = "1";
+  }
   process.env.LOCALFLOW_CUDA_BIN = cudaBinDir;
   process.env.LOCALFLOW_CODEX_BIN = resolveCodexBinary();
   process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT = process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || (!app.isPackaged && bundledWhisperRoot()) || path.join(runtimeDir, "models", "whisper");
@@ -134,6 +137,10 @@ function ensureRuntimeEnv() {
 
 function resolvePython() {
   if (process.platform === "darwin") {
+    const bundled = path.join(resourcesRoot(), "runtime", "python", "bin", "python3.11");
+    if (app.isPackaged && fs.existsSync(bundled)) {
+      return { command: process.env.LOCALFLOW_PYTHON || bundled, args: [] };
+    }
     const root = app.isPackaged ? path.join(app.getPath("userData"), "runtime") : appRoot();
     const venv = path.join(root, ".venv", "bin", "python");
     return { command: process.env.LOCALFLOW_PYTHON || (fs.existsSync(venv) ? venv : "/usr/bin/python3"), args: [] };
