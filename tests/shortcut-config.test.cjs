@@ -5,7 +5,8 @@ const { ensureShortcuts, normalizeShortcutBinding, readShortcuts, saveShortcut }
 fs.mkdirSync('runtime/shortcut-check', { recursive: true });
 const directory = fs.mkdtempSync(path.resolve('runtime/shortcut-check/run-'));
 assert.deepEqual(readShortcuts(directory).dictation.keys, [0x11, 0x10]);
-assert.deepEqual(readShortcuts(directory)['niwa-agent'].keys, [0x11, 0x14]);
+const mac = process.platform === 'darwin';
+assert.deepEqual(readShortcuts(directory)['niwa-agent'].keys, mac ? [0x11, 0x12] : [0x11, 0x14]);
 saveShortcut(directory, 'dictation', { keys: [5], label: 'Mouse Back' });
 assert.deepEqual(readShortcuts(directory).dictation, { keys: [5], label: 'Mouse Back' });
 assert.throws(() => saveShortcut(directory, 'niwa-agent', { keys: [5], label: 'Mouse Back' }), /already assigned/);
@@ -15,5 +16,5 @@ fs.writeFileSync(path.join(directory, 'shortcuts.json'), JSON.stringify({ dictat
 const migrated = ensureShortcuts(directory);
 assert.equal(migrated['hermes:old'], undefined);
 assert.equal(migrated.dictation.label, 'Mouse Back');
-assert.equal(migrated['niwa-agent'].label, 'Ctrl + Caps Lock');
+assert.equal(migrated['niwa-agent'].label, mac ? 'Ctrl + Option' : 'Ctrl + Caps Lock');
 console.log('SHORTCUT_CONFIG_OK');

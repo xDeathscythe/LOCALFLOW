@@ -13,7 +13,7 @@ export async function createAudioRecording(onStream: (stream: MediaStream) => vo
         const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
         chunks.length = 0;
         if (blob.size) resolve(blob);
-        else reject(new Error("Recording did not contain audio data. Check the selected microphone and Windows permissions."));
+        else reject(new Error("Recording did not contain audio data. Check the selected microphone and system permissions."));
       };
     });
     // Cancellation may precede the caller awaiting the completed recording.

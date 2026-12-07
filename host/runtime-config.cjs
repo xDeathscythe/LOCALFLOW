@@ -38,9 +38,12 @@ function loadDotEnv() {
 
 function resolveCodexBinary() {
   const configured = process.env.LOCALFLOW_CODEX_BIN;
+  const mac = process.platform === "darwin";
+  const platform = mac ? `darwin-${process.arch}` : "win32-x64";
+  const target = mac ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin` : "x86_64-pc-windows-msvc";
   const candidates = [
     configured,
-    path.join(appRoot(), "node_modules", "@openai", "codex-win32-x64", "vendor", "x86_64-pc-windows-msvc", "bin", "codex.exe"),
+    path.join(appRoot(), "node_modules", "@openai", `codex-${platform}`, "vendor", target, "bin", mac ? "codex" : "codex.exe"),
   ].filter(Boolean);
   const binary = candidates.find((candidate) => fs.existsSync(candidate));
   if (!binary) throw new Error('LocalFlow Codex runtime is missing. Repair the installation or run npm ci in the source checkout.');
@@ -118,6 +121,7 @@ function ensureRuntimeEnv() {
   process.env.HF_HUB_CACHE = process.env.HF_HUB_CACHE || process.env.HUGGINGFACE_HUB_CACHE;
   process.env.XDG_CACHE_HOME = process.env.XDG_CACHE_HOME || cacheDir;
   process.env.PYTHONIOENCODING = "utf-8";
+  if (packaged && process.platform === "darwin") process.env.PYTHONDONTWRITEBYTECODE = "1";
   process.env.LOCALFLOW_CUDA_BIN = cudaBinDir;
   process.env.LOCALFLOW_CODEX_BIN = resolveCodexBinary();
   process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT = process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || bundledWhisperRoot() || path.join(runtimeDir, "models", "whisper");
@@ -128,6 +132,11 @@ function ensureRuntimeEnv() {
 }
 
 function resolvePython() {
+  if (process.platform === "darwin") {
+    const root = packaged ? path.join(userData(), "runtime") : appRoot();
+    const venv = path.join(root, ".venv", "bin", "python");
+    return { command: process.env.LOCALFLOW_PYTHON || (fs.existsSync(venv) ? venv : "/usr/bin/python3"), args: [] };
+  }
   const bundledPython = path.join(resourcesRoot(), "runtime", "python", "python.exe");
   if (fs.existsSync(bundledPython)) {
     return { command: bundledPython, args: [] };

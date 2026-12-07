@@ -20,6 +20,16 @@ The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
 `runtime/prerequisites`. No local Python or Node installation is needed.
 
+## macOS
+
+The Tauri shell does not run on macOS yet; the port is in progress on `main`.
+Shared code (Python backend, Node host, frontend, voice output) already contains the
+macOS paths. Until the port lands, build the last macOS release from its tag:
+
+```bash
+git checkout mac-electron-0.1.118 && ./scripts/install-macos.sh
+```
+
 Data stays in `%APPDATA%/localflow`. On the first upgrade, the old Notes files are
 migrated transactionally to `notes/workspace.sqlite`; the old files remain as a
 recovery snapshot. Subsequent editing writes SQLite. Use Markdown export for

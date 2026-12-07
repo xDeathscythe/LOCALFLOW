@@ -8,8 +8,11 @@ async function connectChrome(agent) {
   if (state.busy || state.voice) throw new Error('End voice and the current task before connecting Chrome.');
   try { return await agent.connectBrowser(); }
   catch (error) {
-    const chrome = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
-      .filter(Boolean).map(root => join(root, 'Google', 'Chrome', 'Application', 'chrome.exe')).find(existsSync);
+    const chrome = (process.platform === 'darwin'
+      ? ['/Applications', join(require('node:os').homedir(), 'Applications')]
+          .map(root => join(root, 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'))
+      : [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA]
+      .filter(Boolean).map(root => join(root, 'Google', 'Chrome', 'Application', 'chrome.exe'))).find(existsSync);
     if (!chrome) throw new Error('Install Google Chrome to connect your browser. The bundled browser is already available.');
     await new Promise((resolve, reject) => {
       const child = spawn(chrome, ['chrome://inspect/#remote-debugging'], { windowsHide: true, detached: true, stdio: 'ignore' });

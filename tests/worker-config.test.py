@@ -57,7 +57,7 @@ worker.reset_whisper_model()
 with patch.dict(sys.modules, {
     "faster_whisper": SimpleNamespace(WhisperModel=create_model),
     "faster_whisper.vad": SimpleNamespace(get_speech_timestamps=lambda audio: vads.append(audio)),
-}), contextlib.redirect_stdout(io.StringIO()) as output:
+}), patch("model_downloads.whisper_path", return_value="test-model"), contextlib.redirect_stdout(io.StringIO()) as output:
     worker.warmup_model("startup")
     worker.warmup_model("recording")
     assert worker.load_whisper_model("transcribe") is fake_model

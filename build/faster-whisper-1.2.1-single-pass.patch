@@ -1,0 +1,36 @@
+--- a/transcribe.py
++++ b/transcribe.py
+@@ -935,15 +935,23 @@
+                     if start_timestamp * self.frames_per_second < content_frames
+                     else 0
+                 )
+-                (
+-                    language,
+-                    language_probability,
+-                    all_language_probs,
+-                ) = self.detect_language(
+-                    features=features[..., seek:],
+-                    language_detection_segments=language_detection_segments,
+-                    language_detection_threshold=language_detection_threshold,
+-                )
++                if clip_timestamps == "0" and language_detection_segments == 1 and content_frames > 0:
++                    # Match the first decoding window, including its padded right edge.
++                    end = min(content_frames, self.feature_extractor.nb_max_frames)
++                    encoder_output = self.encode(pad_or_trim(features[:, :end]))
++                    predictions = self.model.detect_language(encoder_output)[0]
++                    all_language_probs = [(token[2:-2], prob) for token, prob in predictions]
++                    language, language_probability = all_language_probs[0]
++                else:
++                    (
++                        language,
++                        language_probability,
++                        all_language_probs,
++                    ) = self.detect_language(
++                        features=features[..., seek:],
++                        language_detection_segments=language_detection_segments,
++                        language_detection_threshold=language_detection_threshold,
++                    )
+-
++
+                 self.logger.info(
+                     "Detected language '%s' with probability %.2f",

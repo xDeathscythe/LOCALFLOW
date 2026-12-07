@@ -78,6 +78,7 @@ function savedHotkeyMode(): HotkeyMode {
 const defaultConfig = {
   whisperModel: "large-v3",
   whisperDownloadRoot: "",
+  runtimeDataRoot: "",
   language: "auto",
   outputLanguage: "Original language",
   cleanupEngine: "Codex OAuth",
@@ -365,11 +366,14 @@ export function App() {
   }, [options.cleanup]);
 
   useEffect(() => {
-    return window.localflow.onWorkerProgress((payload: WorkerProgress) => {
+    let current = true;
+    let receivedConfig = false;
+    const unsubscribe = window.localflow.onWorkerProgress((payload: WorkerProgress) => {
       if (payload.action === "transcribe" && payload.id !== activeRequest.current) return;
       if (payload.speechRuntime) setSpeechRuntime(payload.speechRuntime);
       if (payload.stage === "loading-whisper" || payload.stage === "loading-stt" || payload.stage === "warmup-failed") setSpeechRuntime(undefined);
       if (payload.config) {
+        receivedConfig = true;
         setConfig((current) => ({ ...current, ...payload.config }));
       }
       if (payload.type === "partial-result" && payload.data?.rawText !== undefined) {
@@ -389,6 +393,13 @@ export function App() {
         setStatus(payload.message);
       }
     });
+    void window.localflow.getTranscriptionConfig?.().then((initialConfig) => {
+      if (current && !receivedConfig && initialConfig) setConfig((config) => ({ ...config, ...initialConfig }));
+    }).catch(() => {});
+    return () => {
+      current = false;
+      unsubscribe();
+    };
   }, []);
 
   useEffect(() => {
@@ -1018,7 +1029,7 @@ export function App() {
               <div className="infoGrid settingsInfoGrid">
                 <div>
                   <small>STT model cache</small>
-                  <strong>{config.whisperDownloadRoot || "X:\\stt-models"}</strong>
+                  <strong>{config.whisperDownloadRoot || "Local model cache"}</strong>
                 </div>
                 <div>
                   <small>Cleanup model</small>
@@ -1121,7 +1132,7 @@ export function App() {
           </div>
           <div>
             <small>Storage</small>
-            <strong>X:\wORK cODEX\localflow</strong>
+            <strong>{config.runtimeDataRoot || "Local application data"}</strong>
           </div>
         </div>
       </section>
@@ -1158,7 +1169,7 @@ export function App() {
       </aside>
       <section className="workspace">
         <header className="workspaceHeader" ref={setNotesHeader}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
-        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || 'Ctrl + Caps Lock'}
+        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {

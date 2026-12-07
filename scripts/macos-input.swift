@@ -1,0 +1,152 @@
+import AppKit
+import CoreGraphics
+
+let environment = ProcessInfo.processInfo.environment
+let shortcutData = Data((environment["LOCALFLOW_SHORTCUTS_JSON"] ?? "{}").utf8)
+let shortcuts = ((try? JSONSerialization.jsonObject(with: shortcutData)) as? [String: [String: Any]] ?? [:])
+    .compactMap { action, binding -> (String, String, [Int])? in
+        guard let label = binding["label"] as? String,
+              let keys = binding["keys"] as? [Int], !keys.isEmpty else { return nil }
+        return (action, label, keys)
+    }.sorted { $0.2.count == $1.2.count ? $0.0 < $1.0 : $0.2.count > $1.2.count }
+let output = DispatchQueue(label: "localflow.input.output")
+let marker: Int64 = 0x4C464C57
+var capture = environment["LOCALFLOW_SHORTCUT_CAPTURE"] == "1"
+var down = Set<Int>()
+var active: Int?
+var tap: CFMachPort?
+
+// Match the persisted shortcut codes used by the renderer on Windows and macOS.
+let keyMap: [Int: Int] = [
+    0:65, 1:83, 2:68, 3:70, 4:72, 5:71, 6:90, 7:88, 8:67, 9:86, 11:66,
+    12:81, 13:87, 14:69, 15:82, 16:89, 17:84, 18:49, 19:50, 20:51, 21:52,
+    22:54, 23:53, 24:187, 25:57, 26:55, 27:189, 28:56, 29:48, 30:221,
+    31:79, 32:85, 33:219, 34:73, 35:80, 36:13, 37:76, 38:74, 39:222,
+    40:75, 41:186, 42:220, 43:188, 44:191, 45:78, 46:77, 47:190, 48:9,
+    49:32, 50:192, 51:8, 53:27, 54:92, 55:91, 56:160, 57:20, 58:164,
+    59:162, 60:161, 61:165, 62:163, 65:110, 67:106, 69:107, 71:144,
+    75:111, 76:13, 78:109, 82:96, 83:97, 84:98, 85:99, 86:100, 87:101,
+    88:102, 89:103, 91:104, 92:105, 96:116, 97:117, 98:118, 99:114,
+    100:119, 101:120, 103:122, 105:124, 106:127, 107:125, 109:121,
+    111:123, 113:126, 115:36, 116:33, 117:46, 118:115, 119:35, 120:113,
+    121:34, 122:112, 123:37, 124:39, 125:40, 126:38,
+]
+
+func emit(_ message: [String: Any]) {
+    output.async {
+        guard let data = try? JSONSerialization.data(withJSONObject: message) else { return }
+        FileHandle.standardOutput.write(data + Data([10]))
+    }
+}
+
+func emitShortcut(_ index: Int, _ event: String) {
+    let (action, label, _) = shortcuts[index]
+    emit(["type": "hotkey", "event": event, "action": action, "hotkey": label])
+}
+
+func updateShortcut() {
+    var effective = down
+    for (generic, sides) in [(16, [160, 161]), (17, [162, 163]), (18, [164, 165])] {
+        if sides.contains(where: down.contains) { effective.insert(generic) }
+    }
+    let next = capture ? nil : shortcuts.firstIndex { effective.isSuperset(of: $0.2) }
+    if next != active {
+        if let previous = active { emitShortcut(previous, "released") }
+        if let next = next { emitShortcut(next, "pressed") }
+        active = next
+    }
+}
+
+let events: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .otherMouseDown, .otherMouseUp]
+let mask = events.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }
+let callback: CGEventTapCallBack = { _, type, event, _ in
+    if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+        down.removeAll()
+        updateShortcut()
+        if let tap = tap { CGEvent.tapEnable(tap: tap, enable: true) }
+        return Unmanaged.passUnretained(event)
+    }
+    if event.getIntegerValueField(.eventSourceUserData) == marker { return Unmanaged.passUnretained(event) }
+    if type == .otherMouseDown || type == .otherMouseUp {
+        let button = event.getIntegerValueField(.mouseEventButtonNumber)
+        guard button == 3 || button == 4 else { return Unmanaged.passUnretained(event) }
+        let key = Int(button) + 2
+        if capture {
+            if type == .otherMouseDown {
+                emit(["type": "shortcut-captured", "binding": ["keys": [key], "label": key == 5 ? "Mouse Back" : "Mouse Forward"]])
+            }
+            return nil
+        }
+        let consumed = active.map { shortcuts[$0].2.contains(key) } ?? false
+        if type == .otherMouseDown { down.insert(key) } else { down.remove(key) }
+        updateShortcut()
+        if consumed || (active.map { shortcuts[$0].2.contains(key) } ?? false) { return nil }
+        return Unmanaged.passUnretained(event)
+    }
+    guard let key = keyMap[Int(event.getIntegerValueField(.keyboardEventKeycode))] else {
+        return Unmanaged.passUnretained(event)
+    }
+    if type == .flagsChanged {
+        if key == 20 {
+            down.insert(key)
+            updateShortcut()
+            let consumed = active.map { shortcuts[$0].2.contains(key) } ?? false
+            down.remove(key)
+            updateShortcut()
+            return consumed ? nil : Unmanaged.passUnretained(event)
+        }
+        // The device-specific bits identify each physical modifier even when both sides are held.
+        let sideMasks: [Int: UInt64] = [160: 0x02, 161: 0x04, 162: 0x01, 163: 0x2000,
+                                       164: 0x20, 165: 0x40, 91: 0x08, 92: 0x10]
+        if let sideMask = sideMasks[key], event.flags.rawValue & sideMask != 0 { down.insert(key) }
+        else { down.remove(key) }
+    } else if type == .keyDown { down.insert(key) }
+    else { down.remove(key) }
+    updateShortcut()
+    return Unmanaged.passUnretained(event)
+}
+
+guard let eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                                       options: .defaultTap, eventsOfInterest: mask,
+                                       callback: callback, userInfo: nil) else {
+    _ = CGRequestListenEventAccess()
+    FileHandle.standardError.write(Data("Enable LocalFlow in Privacy & Security → Accessibility and Input Monitoring, then restart LocalFlow.\n".utf8))
+    exit(1)
+}
+tap = eventTap
+let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
+CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+CGEvent.tapEnable(tap: eventTap, enable: true)
+DispatchQueue.global().async {
+    while let line = readLine() {
+        guard let command = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
+        DispatchQueue.main.async {
+            if let value = command["capture"] as? Bool {
+                capture = value
+                down.removeAll()
+                updateShortcut()
+                emit(["type": "capture-state", "active": capture])
+            }
+            if command["type"] as? String == "paste", let id = command["id"] as? String {
+                var reply: [String: Any] = ["type": "paste-result", "id": id, "ok": false]
+                if CGPreflightPostEventAccess(),
+                   let press = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+                   let release = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) {
+                    for event in [press, release] {
+                        event.flags = .maskCommand
+                        event.setIntegerValueField(.eventSourceUserData, value: marker)
+                        event.post(tap: .cgSessionEventTap)
+                    }
+                    reply["ok"] = true
+                } else {
+                    _ = CGRequestPostEventAccess()
+                    reply["error"] = "Allow LocalFlow in Privacy & Security → Accessibility to paste."
+                }
+                emit(reply)
+            }
+        }
+    }
+    DispatchQueue.main.async { exit(0) }
+}
+emit(["type": "ready"])
+CFRunLoopRun()

@@ -34,6 +34,7 @@ export type WorkerProgress = {
   config?: {
     whisperModel: string;
     whisperDownloadRoot?: string;
+    runtimeDataRoot?: string;
     language: TranscriptionLanguage;
     outputLanguage?: string;
     cleanupEngine: string;
@@ -92,6 +93,7 @@ declare global {
 
   interface Window {
     localflow: {
+      getTranscriptionConfig: () => Promise<NonNullable<WorkerProgress["config"]> | null>;
       getAppearance: () => Promise<AppearanceTheme>;
       setAppearance: (theme: AppearanceTheme) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
