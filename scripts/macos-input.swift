@@ -109,9 +109,13 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
 guard let eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
                                        options: .defaultTap, eventsOfInterest: mask,
                                        callback: callback, userInfo: nil) else {
-    _ = CGRequestListenEventAccess()
-    FileHandle.standardError.write(Data("Enable LocalFlow in Privacy & Security → Accessibility and Input Monitoring, then restart LocalFlow.\n".utf8))
-    exit(1)
+    // The host retries until access is granted; only its first attempt shows the system prompts.
+    if environment["LOCALFLOW_INPUT_PROMPT"] != "0" {
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+        _ = CGRequestListenEventAccess()
+    }
+    FileHandle.standardError.write(Data("Enable LocalFlow in Privacy & Security → Accessibility and Input Monitoring.\n".utf8))
+    exit(2)
 }
 tap = eventTap
 let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)

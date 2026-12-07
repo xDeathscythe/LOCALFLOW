@@ -127,15 +127,29 @@ const inputHelper = () => {
   if (!fs.existsSync(helper)) throw new Error('The macOS keyboard helper is missing. Build it with: swiftc -O scripts/macos-input.swift -o runtime/tools/localflow-input');
   return [helper, []];
 };
+// macOS: the helper exits with 2 until LocalFlow has Accessibility and Input Monitoring access.
+// The error is shown once and the helper is retried, so shortcuts start as soon as access is granted.
+const inputAccess = { prompted: false, reported: false, retry: null };
+function inputAccessMissing() {
+  if (!inputAccess.reported) {
+    inputAccess.reported = true;
+    report(new Error('Global shortcuts and paste need macOS access. Allow LocalFlow in System Settings → Privacy & Security → Accessibility and Input Monitoring.'));
+  }
+  inputAccess.retry ||= setTimeout(() => { inputAccess.retry = null; try { startHotkey(); } catch (error) { report(error); } }, 4000);
+  inputAccess.retry.unref?.();
+}
 function startHotkey() {
   if (hotkey) return hotkey;
   const [command, args] = inputHelper();
+  const prompt = process.platform === 'darwin' ? { LOCALFLOW_INPUT_PROMPT: inputAccess.prompted ? '0' : '1' } : {};
+  inputAccess.prompted = true;
   const child = hotkey = spawn(command, args, {
-    cwd: runtime.resourcesRoot(), env: { ...process.env, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(readShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
+    cwd: runtime.resourcesRoot(), env: { ...process.env, ...prompt, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(readShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
     windowsHide: true, stdio: ['pipe','pipe','pipe'],
   });
   createInterface({ input: child.stdout }).on('line', line => {
     let value; try { value = JSON.parse(line); } catch { return; }
+    if (value.type === 'ready') inputAccess.reported = false;
     if (value.type === 'paste-result') child.emit('paste-result', value);
     else if (value.type === 'text-selection' && !capture) void native('text-tools-selection', value).catch(report);
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
@@ -144,7 +158,10 @@ function startHotkey() {
   });
   child.stderr.on('data', chunk => notify('worker-progress', { type: 'stderr', message: `[keyboard] ${chunk.toString().trim()}` }));
   child.on('error', report); child.stdin.on('error', report);
-  child.on('exit', () => { if (hotkey === child) hotkey = null; });
+  child.on('exit', code => {
+    if (hotkey === child) hotkey = null;
+    if (process.platform === 'darwin' && code === 2) inputAccessMissing();
+  });
   return child;
 }
 const paste = createPasteHandler({ clipboard: { writeText: text => native('copy-text', text) }, getWorker: startHotkey });
