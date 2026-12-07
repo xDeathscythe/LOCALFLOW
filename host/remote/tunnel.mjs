@@ -6,7 +6,9 @@ import { createServer } from 'node:net';
 async function freePort() { const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port; }
 export async function startTunnel({ token, localPort, command, publishEndpoint = async () => {}, changed = () => {} }) {
   const installed = process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'cloudflared', 'cloudflared.exe');
-  const executable = command || process.env.LOCALFLOW_CLOUDFLARED_EXE || (installed && existsSync(installed) ? installed : 'cloudflared');
+  // Apps opened from Finder do not search Homebrew's folders on macOS.
+  const brew = process.platform === 'darwin' && ['/opt/homebrew/bin/cloudflared', '/usr/local/bin/cloudflared'].find(path => existsSync(path));
+  const executable = command || process.env.LOCALFLOW_CLOUDFLARED_EXE || (installed && existsSync(installed) ? installed : brew || 'cloudflared');
   const port = await freePort();
   let child, closed = false, timer, attempt = 0, online = false, endpoint = '', pending;
   const launch = () => {
