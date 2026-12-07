@@ -49,8 +49,6 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 
 /* macOS: traffic lights, sidebar toggle and history share the first sidebar row, as in the earlier macOS app. */
 .appShell[data-mac] { --default-sidebar-width: 340px; --collapsed-controls-width: 196px; }
-/* WebKit's vibrancy shows more of the desktop than the earlier Chromium window; this tint matches its dark sidebar. */
-:root[data-theme="dark"] .appShell[data-mac] { --sidebar-tint: rgba(0, 0, 0, .46); }
 :root .appShell[data-mac] .sidebar { padding-top: 0; }
 .macWindowControls {
   flex: 0 0 34px;
