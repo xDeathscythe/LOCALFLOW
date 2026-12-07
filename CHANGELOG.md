@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.19 (2026-12-07)
+
+- macOS: the Tauri shell compiles and runs (`npm run desktop:dev`). Windows-only native code
+  (WebView2, DWM, UI Automation, WASAPI meeting capture, Windows OCR, PDF printing) is now
+  behind `cfg(windows)`; macOS builds use their own paths or report the feature as unavailable.
+- macOS window: system traffic lights over the page, under-window vibrancy that stays active,
+  the window appearance pinned to LocalFlow's theme, no Windows caption buttons. The first
+  sidebar row holds the sidebar toggle and back/forward history, as in the macOS app 0.1.118.
+- macOS profile is `~/Library/Application Support/LocalFlow`, the folder the earlier macOS
+  app used, so notes and settings carry over. The Node host runs in its own process group and
+  is stopped with it.
+- macOS global shortcuts and paste use the Swift helper `runtime/tools/localflow-input`
+  (same JSON-lines protocol as `backend/hotkey_watcher.py`).
+- macOS screen capture for Niwa uses `screencapture` (Screen Recording permission).
+- Meetings on macOS say that meeting audio recording is Windows-only for now, instead of
+  failing; startup no longer reports a meeting recovery error there.
+- Shared files changed (retest on Windows): `desktop/service.cjs`, `host/runtime-config.cjs`,
+  `src/main.tsx`, `src/App.tsx`, `src/styles/layout.css`. Windows code paths are unchanged;
+  `cargo check --target x86_64-pc-windows-msvc` passes without warnings.
+
 ## 0.3.18 (2026-12-07)
 
 - Merged the macOS dictation work from `main` (35c6086) into the Tauri line. Shared code now

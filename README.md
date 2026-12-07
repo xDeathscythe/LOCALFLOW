@@ -1,6 +1,6 @@
 # LocalFlow
 
-**0.3.18 · Windows x64 · MIT**
+**0.3.19 · Windows x64 · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 and Windows WebView2. Electron is no longer an application dependency.
@@ -14,7 +14,7 @@ computer tools, MCP connectors and voice-output engines remain available.
 
 ## Windows package
 
-Open `release/LocalFlow-0.3.18-Windows-x64/LocalFlow.exe`. Keep the whole directory
+Open `release/LocalFlow-0.3.19-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
@@ -22,9 +22,9 @@ Visual C++ x64 runtime are required; the latter is included under
 
 ## macOS
 
-The Tauri shell does not run on macOS yet; the port is in progress on `main`.
-Shared code (Python backend, Node host, frontend, voice output) already contains the
-macOS paths. Until the port lands, build the last macOS release from its tag:
+The Tauri shell builds and runs on macOS in development (`npm run desktop:dev`, with
+Rust and Xcode Command Line Tools); the packaged `LocalFlow.app` is still in progress on
+`main`. Until it lands, build the last macOS release from its tag:
 
 ```bash
 git checkout mac-electron-0.1.118 && ./scripts/install-macos.sh
