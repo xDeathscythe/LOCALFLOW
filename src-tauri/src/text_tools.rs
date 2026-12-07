@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use crate::paths::ProfileWebview;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 pub fn is_window(label: &str) -> bool {
@@ -83,7 +84,7 @@ fn open(app: &tauri::AppHandle, mut value: Value) -> Result<Value, String> {
     };
     if mode == "capture" { value["capture"] = crate::capture::capture(app,&json!({"x":x,"y":y,"fullResolution":true}))?; }
     let window = WebviewWindowBuilder::new(app,label,WebviewUrl::App("text-tools.html".into()))
-        .data_directory(crate::paths::webview()?).title("LocalFlow text tools")
+        .profile_webview()?.title("LocalFlow text tools")
         .visible(false).decorations(false).transparent(true).shadow(false).resizable(false)
         .always_on_top(true).skip_taskbar(true).focused(mode=="capture")
         .initialization_script(format!("window.TEXT_TOOLS={};", value))

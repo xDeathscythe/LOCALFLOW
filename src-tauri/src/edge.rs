@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
+use crate::paths::ProfileWebview;
 fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
@@ -46,8 +47,8 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
     if app.get_webview_window("edge").is_some() {
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, "edge", WebviewUrl::App("edge.html".into()))
-        .data_directory(crate::paths::webview()?)
+    let builder = WebviewWindowBuilder::new(app, "edge", WebviewUrl::App("edge.html".into()))
+        .profile_webview()?
         .title("LocalFlow Edge")
         .inner_size(5., 146.)
         .visible(false)
@@ -58,9 +59,11 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
         .skip_taskbar(true)
         .always_on_top(true)
         .focused(false)
-        .focusable(false)
-        .build()
-        .map_err(|e| e.to_string())?;
+        .focusable(false);
+    // macOS: the panel stays on screen when the user switches Spaces.
+    #[cfg(target_os = "macos")]
+    let builder = builder.visible_on_all_workspaces(true);
+    builder.build().map_err(|e| e.to_string())?;
     let preferences = settings()?;
     update(
         app,
@@ -149,8 +152,8 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
         && (state["recording"] == true || state["starting"] == true || meeting_active);
     let created = recording && app.get_webview_window("recording").is_none();
     if created {
-        WebviewWindowBuilder::new(app, "recording", WebviewUrl::App("recording.html".into()))
-            .data_directory(crate::paths::webview()?)
+        let builder = WebviewWindowBuilder::new(app, "recording", WebviewUrl::App("recording.html".into()))
+            .profile_webview()?
             .title("LocalFlow dictation")
             .inner_size(144., 42.)
             .transparent(true)
@@ -161,9 +164,10 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
             .skip_taskbar(true)
             .focusable(false)
             .focused(false)
-            .visible(false)
-            .build()
-            .map_err(|e| e.to_string())?;
+            .visible(false);
+        #[cfg(target_os = "macos")]
+        let builder = builder.visible_on_all_workspaces(true);
+        builder.build().map_err(|e| e.to_string())?;
     }
     if let Some(window) = app.get_webview_window("recording") {
         if recording {

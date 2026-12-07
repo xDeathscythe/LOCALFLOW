@@ -3,6 +3,35 @@ use tauri::Manager;
 pub fn webview() -> Result<PathBuf, String> {
     Ok(profile()?.join("webview"))
 }
+/// WKWebView ignores the data directory and keeps one store per app, so on macOS a selected
+/// profile (tests, isolated runs) gets its own store; the default profile keeps the app's store.
+#[cfg(target_os = "macos")]
+fn data_store() -> Option<[u8; 16]> {
+    use sha2::{Digest, Sha256};
+    let selected = PathBuf::from(std::env::var_os("LOCALFLOW_USER_DATA")?).canonicalize().ok()?;
+    if default_profile().and_then(|path| path.canonicalize().ok()).as_ref() == Some(&selected) {
+        return None;
+    }
+    let hash = Sha256::digest(selected.to_string_lossy().to_lowercase().as_bytes());
+    let mut identifier = [0; 16];
+    identifier.copy_from_slice(&hash[..16]);
+    Some(identifier)
+}
+/// Browser data of every LocalFlow window belongs to the active profile.
+pub trait ProfileWebview: Sized {
+    fn profile_webview(self) -> Result<Self, String>;
+}
+impl<'a, R: tauri::Runtime, M: Manager<R>> ProfileWebview for tauri::WebviewWindowBuilder<'a, R, M> {
+    fn profile_webview(self) -> Result<Self, String> {
+        let builder = self.data_directory(webview()?);
+        #[cfg(target_os = "macos")]
+        let builder = match data_store() {
+            Some(identifier) => builder.data_store_identifier(identifier),
+            None => builder,
+        };
+        Ok(builder)
+    }
+}
 /// The profile used when LOCALFLOW_USER_DATA is not set.
 /// macOS keeps the folder of the earlier LocalFlow app, so notes and settings carry over.
 pub fn default_profile() -> Option<PathBuf> {

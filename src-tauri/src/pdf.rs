@@ -4,6 +4,8 @@ use serde_json::json;
 #[cfg(windows)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(windows)]
+use crate::paths::ProfileWebview;
+#[cfg(windows)]
 pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, String> {
     use webview2_com::{
         Microsoft::Web::WebView2::Win32::*, NavigationCompletedEventHandler,
@@ -24,7 +26,7 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
         "pdf",
         WebviewUrl::External("about:blank".parse().unwrap()),
     )
-    .data_directory(crate::paths::webview()?)
+    .profile_webview()?
     .visible(false)
     .build()
     .map_err(|e| e.to_string())?;

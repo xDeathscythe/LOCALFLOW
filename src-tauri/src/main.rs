@@ -27,6 +27,7 @@ use tauri::{
     Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
 };
 use tokio::sync::oneshot;
+use paths::ProfileWebview;
 
 struct Desktop {
     bridge: Arc<bridge::Bridge>,
@@ -264,7 +265,7 @@ fn main() {
             let preferences:Value=std::fs::read(paths::profile()?.join("ui-settings.json")).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or(json!({}));
             let preferences=format!("try{{if(!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .data_directory(paths::webview()?)
+                .profile_webview()?
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
                 .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
                 .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))

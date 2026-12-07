@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
 use tauri::{Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use crate::paths::ProfileWebview;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_opener::OpenerExt;
@@ -308,7 +309,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
                     "cleanup",
                     WebviewUrl::App("cleanup.html".into()),
                 )
-                .data_directory(crate::paths::webview()?)
+                .profile_webview()?
                 .visible(false)
                 .initialization_script(initialization)
                 .build();
