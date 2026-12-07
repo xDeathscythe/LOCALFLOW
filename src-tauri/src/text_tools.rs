@@ -8,13 +8,25 @@ pub fn is_window(label: &str) -> bool {
 fn close(app: &tauri::AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window(label) { let _ = window.destroy(); }
 }
-fn point() -> (i32, i32) {
+#[cfg(windows)]
+fn point(_: &tauri::AppHandle) -> (i32, i32) {
     let mut p = windows::Win32::Foundation::POINT::default();
     unsafe { let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p); }
     (p.x, p.y)
 }
+#[cfg(not(windows))]
+fn point(app: &tauri::AppHandle) -> (i32, i32) {
+    app.cursor_position().map(|p| (p.x as i32, p.y as i32)).unwrap_or_default()
+}
+
+// The selection watcher that sends text-tools-selection exists only on Windows.
+#[cfg(not(windows))]
+fn selection(_: i32, _: i32) -> Result<String, String> {
+    Ok(String::new())
+}
 
 // UI Automation reads only the explicit selection. Password controls are excluded.
+#[cfg(windows)]
 fn selection(x: i32, y: i32) -> windows::core::Result<String> {
     use windows::{core::Interface, Win32::{System::Com::*, UI::Accessibility::*, Foundation::POINT}};
     unsafe {
@@ -58,7 +70,7 @@ fn open(app: &tauri::AppHandle, mut value: Value) -> Result<Value, String> {
     if app.get_webview_window(label).is_some() {
         return Ok(Value::Null);
     }
-    let (x,y) = point();
+    let (x,y) = point(app);
     let main = app.get_webview_window("main").ok_or("Window unavailable")?;
     let monitors = main.available_monitors().map_err(|e|e.to_string())?;
     let monitor = monitors.iter().find(|m| { let p=m.position(); let s=m.size(); x>=p.x && x<p.x+s.width as i32 && y>=p.y && y<p.y+s.height as i32 }).or(monitors.first()).ok_or("Display unavailable")?;

@@ -1,4 +1,7 @@
-use serde_json::{json, Value};
+use serde_json::Value;
+#[cfg(windows)]
+use serde_json::json;
+#[cfg(windows)]
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
 #[cfg(windows)]
 pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, String> {

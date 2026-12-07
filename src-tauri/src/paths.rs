@@ -3,13 +3,19 @@ use tauri::Manager;
 pub fn webview() -> Result<PathBuf, String> {
     Ok(profile()?.join("webview"))
 }
+/// The profile used when LOCALFLOW_USER_DATA is not set.
+/// macOS keeps the folder of the earlier LocalFlow app, so notes and settings carry over.
+pub fn default_profile() -> Option<PathBuf> {
+    #[cfg(target_os = "macos")]
+    return std::env::var_os("HOME").map(|home| PathBuf::from(home).join("Library/Application Support/LocalFlow"));
+    #[cfg(not(target_os = "macos"))]
+    std::env::var_os("APPDATA").map(|path| PathBuf::from(path).join("localflow"))
+}
 pub fn profile() -> Result<PathBuf, String> {
     if let Some(path) = std::env::var_os("LOCALFLOW_USER_DATA") {
         return Ok(path.into());
     }
-    std::env::var_os("APPDATA")
-        .map(|path| PathBuf::from(path).join("localflow"))
-        .ok_or("Windows profile directory is unavailable.".into())
+    default_profile().ok_or(if cfg!(target_os = "macos") { "The macOS profile directory is unavailable." } else { "Windows profile directory is unavailable." }.into())
 }
 pub fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     if let Some(root) = std::env::var_os("LOCALFLOW_APP_ROOT") {
@@ -33,12 +39,12 @@ pub fn root(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Err("LocalFlow runtime payload is missing. Repair the installation.".into())
 }
 pub fn node(root: &Path) -> Result<PathBuf, String> {
-    let bundled = root.join("runtime/node/node.exe");
+    let bundled = root.join(if cfg!(windows) { "runtime/node/node.exe" } else { "runtime/node/node" });
     if bundled.is_file() {
         return Ok(bundled);
     }
     if cfg!(debug_assertions) {
-        return Ok("node.exe".into());
+        return Ok(if cfg!(windows) { "node.exe" } else { "node" }.into());
     }
     Err("LocalFlow Node runtime is missing. Run npm run runtime:native before packaging.".into())
 }

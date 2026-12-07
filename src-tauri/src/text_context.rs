@@ -1,8 +1,14 @@
 use serde_json::json;
 use std::sync::Mutex;
 use tauri::{menu::{Menu, MenuItem, PredefinedMenuItem}, Emitter, Manager};
+#[cfg(windows)]
 use windows::core::{Interface, HSTRING, PWSTR};
+#[cfg(windows)]
 use webview2_com::{Microsoft::Web::WebView2::Win32::*, ContextMenuRequestedEventHandler, CustomItemSelectedEventHandler};
+
+// WKWebView has no context-menu hook here: a right click on selected text opens the same actions as a native menu.
+#[cfg(not(windows))]
+pub const SELECTION_MENU_SCRIPT: &str = "document.addEventListener('contextmenu',event=>{const text=String(getSelection()||'');if(!text.trim()||text.length>400000||event.target.closest?.('input,textarea,[contenteditable=true],.ProseMirror'))return;event.preventDefault();window.__TAURI_INTERNALS__?.invoke('native_call',{method:'text-tools-open',args:[{mode:'menu',text}]}).catch(console.error);},true);";
 
 #[derive(Default)]
 struct Selection(Mutex<Option<(Menu<tauri::Wry>, String)>>);
@@ -44,6 +50,9 @@ pub fn install(window: &tauri::WebviewWindow) -> Result<(), String> {
         let selected = app.state::<Selection>().0.lock().unwrap().take();
         if let Some((_,text)) = selected { perform(app,action,text); }
     });
+    #[cfg(not(windows))]
+    return Ok(());
+    #[cfg(windows)]
     window.with_webview(move |platform| unsafe {
         let setup = || -> windows::core::Result<()> {
             let view = platform.controller().CoreWebView2()?.cast::<ICoreWebView2_11>()?;

@@ -120,10 +120,17 @@ const transcription = createTranscriptionWorker({ python: runtime.resolvePython(
       createTransport: () => ({ call: (method, args) => native('cleanup-transport', method, args), close: () => native('cleanup-close') }) });
     return duplex.clean(value, signal);
   } });
+// macOS uses the Swift input helper (global shortcuts and paste); it speaks the same JSON-lines protocol.
+const inputHelper = () => {
+  if (process.platform !== 'darwin') { const python = runtime.resolvePython(); return [python.command, [...python.args, path.join(runtime.resourcesRoot(), 'backend/hotkey_watcher.py')]]; }
+  const helper = path.join(runtime.resourcesRoot(), 'runtime/tools/localflow-input');
+  if (!fs.existsSync(helper)) throw new Error('The macOS keyboard helper is missing. Build it with: swiftc -O scripts/macos-input.swift -o runtime/tools/localflow-input');
+  return [helper, []];
+};
 function startHotkey() {
   if (hotkey) return hotkey;
-  const python = runtime.resolvePython();
-  const child = hotkey = spawn(python.command, [...python.args, path.join(runtime.resourcesRoot(), 'backend/hotkey_watcher.py')], {
+  const [command, args] = inputHelper();
+  const child = hotkey = spawn(command, args, {
     cwd: runtime.resourcesRoot(), env: { ...process.env, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(readShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
     windowsHide: true, stdio: ['pipe','pipe','pipe'],
   });

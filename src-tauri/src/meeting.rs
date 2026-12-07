@@ -7,6 +7,7 @@ mod audio;
 #[path = "meeting_probe.rs"]
 mod probe;
 #[path = "meeting_wav.rs"]
+#[cfg_attr(not(windows), allow(dead_code))]
 mod wav;
 
 #[cfg(windows)]
@@ -527,7 +528,10 @@ pub async fn dispatch(app: &tauri::AppHandle, value: Value) -> Result<Value, Str
     {
         let _ = app;
         if matches!(value["action"].as_str(), Some("probe" | "sources")) {
-            Ok(json!({"supported":false,"devices":[],"sessions":[],"candidates":[]}))
+            Ok(json!({"supported":false,"devices":[],"sessions":[],"candidates":[],"warnings":["Meeting audio recording is available only on Windows for now. Saved meetings, notes and summaries still work."]}))
+        } else if value["action"] == "status" {
+            // Nothing can be recording here, so startup recovery has nothing to resume.
+            Ok(json!({"state":"idle"}))
         } else {
             Err("Native meeting recording currently requires Windows.".into())
         }

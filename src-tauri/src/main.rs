@@ -233,9 +233,7 @@ fn main() {
         let selected = path
             .canonicalize()
             .expect("Could not resolve LocalFlow profile");
-        let normal = std::env::var_os("APPDATA")
-            .map(|root| std::path::PathBuf::from(root).join("localflow"))
-            .and_then(|path| path.canonicalize().ok());
+        let normal = paths::default_profile().and_then(|path| path.canonicalize().ok());
         if normal.as_ref() != Some(&selected) {
             let hash = format!(
                 "{:x}",
@@ -265,12 +263,17 @@ fn main() {
             let initialization = format!("window.__LOCALFLOW_THEME={};", serde_json::to_string(&theme)?);
             let preferences:Value=std::fs::read(paths::profile()?.join("ui-settings.json")).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or(json!({}));
             let preferences=format!("try{{if(!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+            let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .data_directory(paths::webview()?)
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
                 .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
                 .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
-                .background_color(tauri::window::Color(0, 0, 0, 0)).build()?;
+                .background_color(tauri::window::Color(0, 0, 0, 0));
+            // macOS keeps its own traffic lights over the page instead of LocalFlow's caption buttons.
+            #[cfg(target_os = "macos")]
+            let builder = builder.decorations(true).shadow(false).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
+                .traffic_light_position(tauri::LogicalPosition::new(15., 18.)).initialization_script(text_context::SELECTION_MENU_SCRIPT);
+            let window = builder.build()?;
             native::appearance(&window, &theme)?;
             native::microphone(&window)?;
             text_context::install(&window)?;

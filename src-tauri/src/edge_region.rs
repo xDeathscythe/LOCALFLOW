@@ -1,5 +1,7 @@
 use serde_json::Value;
 
+// Windows clips the notch hit area to its shape. Other platforms keep the rectangular window.
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub fn apply(window: &tauri::WebviewWindow, value: &Value) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {

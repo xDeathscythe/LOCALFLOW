@@ -25,6 +25,21 @@ pub fn appearance(window: &WebviewWindow, theme: &str) -> Result<(), String> {
             tauri::window::Color(0, 0, 0, 255)
         }))
         .map_err(|e| e.to_string())?;
+    // Same material as the earlier macOS app: under-window vibrancy that stays active when unfocused.
+    // The vibrancy follows the app appearance, so it is pinned to LocalFlow's palette like the earlier app did.
+    #[cfg(target_os = "macos")]
+    window
+        .set_theme(Some(if light { tauri::Theme::Light } else { tauri::Theme::Dark }))
+        .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    window
+        .set_effects(glass.then(|| {
+            tauri::window::EffectsBuilder::new()
+                .effect(tauri::window::Effect::UnderWindowBackground)
+                .state(tauri::window::EffectState::Active)
+                .build()
+        }))
+        .map_err(|e| e.to_string())?;
     #[cfg(windows)]
     unsafe {
         use windows::Win32::Graphics::Dwm::{
@@ -93,6 +108,8 @@ fn text(value: &Value) -> Result<&str, String> {
         .filter(|v| v.len() <= 2_000_000)
         .ok_or("Invalid text.".into())
 }
+// macOS: WKWebView grants page microphone requests by default; the system asks once for the app.
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub fn microphone(window: &WebviewWindow) -> Result<(), String> {
     #[cfg(windows)]
     window

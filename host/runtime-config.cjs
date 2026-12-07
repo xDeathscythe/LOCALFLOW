@@ -2,7 +2,9 @@ const fs = require("fs");
 const path = require("path");
 const BUNDLED_WHISPER_MODELS = ["large-v3"];
 const packaged = process.env.LOCALFLOW_PACKAGED === '1';
-const userData = () => process.env.LOCALFLOW_USER_DATA || path.join(process.env.APPDATA, 'localflow');
+const userData = () => process.env.LOCALFLOW_USER_DATA || (process.platform === 'darwin'
+  ? path.join(require('os').homedir(), 'Library', 'Application Support', 'LocalFlow')
+  : path.join(process.env.APPDATA, 'localflow'));
 
 function appRoot() {
   return process.env.LOCALFLOW_APP_ROOT || path.resolve(__dirname, "..");
@@ -121,7 +123,10 @@ function ensureRuntimeEnv() {
   process.env.HF_HUB_CACHE = process.env.HF_HUB_CACHE || process.env.HUGGINGFACE_HUB_CACHE;
   process.env.XDG_CACHE_HOME = process.env.XDG_CACHE_HOME || cacheDir;
   process.env.PYTHONIOENCODING = "utf-8";
-  if (packaged && process.platform === "darwin") process.env.PYTHONDONTWRITEBYTECODE = "1";
+  if (packaged && process.platform === "darwin") {
+    process.env.PYTHONDONTWRITEBYTECODE = "1";
+    process.env.PYTHONNOUSERSITE = "1";
+  }
   process.env.LOCALFLOW_CUDA_BIN = cudaBinDir;
   process.env.LOCALFLOW_CODEX_BIN = resolveCodexBinary();
   process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT = process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || bundledWhisperRoot() || path.join(runtimeDir, "models", "whisper");
@@ -133,6 +138,9 @@ function ensureRuntimeEnv() {
 
 function resolvePython() {
   if (process.platform === "darwin") {
+    // A packaged app carries its own interpreter; older installs kept a venv in the profile.
+    const bundled = path.join(resourcesRoot(), "runtime", "python", "bin", "python3.11");
+    if (packaged && fs.existsSync(bundled)) return { command: process.env.LOCALFLOW_PYTHON || bundled, args: [] };
     const root = packaged ? path.join(userData(), "runtime") : appRoot();
     const venv = path.join(root, ".venv", "bin", "python");
     return { command: process.env.LOCALFLOW_PYTHON || (fs.existsSync(venv) ? venv : "/usr/bin/python3"), args: [] };

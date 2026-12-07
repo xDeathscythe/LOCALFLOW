@@ -1,4 +1,6 @@
 import {
+  ChevronLeft,
+  ChevronRight,
   FileAudio,
   FolderOpen,
   History,
@@ -10,14 +12,16 @@ import {
   MessageCircle,
   Mic,
   NotebookPen,
+  PanelLeft,
   Settings,
   Upload,
   UserRound,
   X,
 } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { version as APP_VERSION } from '../package.json';
 import { WindowControls } from './components/WindowControls';
+import { startWindowDrag, windowControl } from './lib/desktop';
 import { TextTools } from './components/TextTools';
 import { MeetingIcon } from './components/MeetingIcon';
 import { ProfileMenu } from "./components/ProfileMenu";
@@ -48,6 +52,7 @@ type NavSection = "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "file
 type WhisperModelId = "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2";
 type HotkeyMode = "hold" | "press";
 type RecordingMode = "manual" | "paste" | "notes" | "niwa";
+const isMac = navigator.platform.startsWith("Mac");
 const NotesPage = lazy(() => import('./components/NotesPage').then(module => ({ default: module.NotesPage })));
 const MeetingsPage = lazy(() => import('./components/MeetingsPage').then(module => ({ default: module.MeetingsPage })));
 const AccountSettings = lazy(() => import('./components/AccountSettings').then(module => ({ default: module.AccountSettings })));
@@ -250,7 +255,25 @@ export function App() {
   const [result, setResult] = useState<TranscriptResult | null>(null);
   const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [config, setConfig] = useState(defaultConfig);
-  const [activeSection, setActiveSection] = useState<NavSection>("niwa");
+  const [navigation, setNavigation] = useState<{ sections: NavSection[]; position: number }>({
+    sections: ["niwa"],
+    position: 0,
+  });
+  const activeSection = navigation.sections[navigation.position];
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const setActiveSection = useCallback((section: NavSection) => {
+    setNavigation(current => current.sections[current.position] === section ? current : {
+      sections: [...current.sections.slice(0, current.position + 1), section],
+      position: current.position + 1,
+    });
+  }, []);
+  // Back and forward are offered by the macOS title bar controls.
+  function moveInHistory(direction: -1 | 1) {
+    setNavigation(current => {
+      const position = current.position + direction;
+      return position >= 0 && position < current.sections.length ? { ...current, position } : current;
+    });
+  }
   const [scrubCapture,setScrubCapture]=useState<{id:string;text:string}|null>(null);
   const [notesOpened, setNotesOpened] = useState(false);
   const [openMeetingNote, setOpenMeetingNote] = useState<{id:string;request:number} | null>(null);
@@ -1148,14 +1171,27 @@ export function App() {
     </button>;
   };
 
-  return <main className="appShell">
+  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined}>
       <RecordingOverlay startedAt={state === 'recording' ? startedAtRef.current : 0} seconds={recordingSeconds} section={activeSection}
         recording={state === 'recording'} starting={state === 'starting'}
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
-      <WindowControls />
+      {!isMac && <WindowControls />}
       <aside className="sidebar">
-        <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />
+        {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation"
+          onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button')) void windowControl('maximize'); }}>
+          <button type="button" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
+            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar"
+            onClick={() => setSidebarOpen(open => !open)}><PanelLeft size={16} /></button>
+          <div className="macWindowHistory">
+            <button type="button" aria-label="Back" title="Back" disabled={navigation.position === 0}
+              onClick={() => moveInHistory(-1)}><ChevronLeft size={16} /></button>
+            <button type="button" aria-label="Forward" title="Forward" disabled={navigation.position === navigation.sections.length - 1}
+              onClick={() => moveInHistory(1)}><ChevronRight size={16} /></button>
+          </div>
+        </div>}
+        {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
+        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen}>
         <div className="brand">
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>
@@ -1166,9 +1202,10 @@ export function App() {
           <TextTools onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
           <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
         </div>
+        </div>
       </aside>
       <section className="workspace">
-        <header className="workspaceHeader" ref={setNotesHeader}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
         <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}

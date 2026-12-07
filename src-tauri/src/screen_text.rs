@@ -1,8 +1,14 @@
-use base64::Engine;
-use serde_json::{json, Value};
-use windows::{Globalization::Language, Graphics::Imaging::*, Media::Ocr::OcrEngine, Storage::Streams::DataWriter};
+use serde_json::Value;
+#[cfg(windows)]
+use {base64::Engine, serde_json::json, windows::{Globalization::Language, Graphics::Imaging::*, Media::Ocr::OcrEngine, Storage::Streams::DataWriter}};
+
+#[cfg(not(windows))]
+pub fn recognize(_: &Value) -> Result<Value, String> {
+    Err("Screen text recognition is not available on this platform yet.".into())
+}
 
 // Windows supplies word geometry; selection is ordinary browser text selection.
+#[cfg(windows)]
 pub fn recognize(value: &Value) -> Result<Value, String> {
     let data = value["image"].as_str().filter(|s| s.len() <= 32_000_000).ok_or("Invalid screen image")?;
     let bytes = base64::engine::general_purpose::STANDARD.decode(data).map_err(|e| e.to_string())?;

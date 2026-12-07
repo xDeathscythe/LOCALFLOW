@@ -1,5 +1,5 @@
 /* Theme tokens control how much native acrylic shows through each pane. */
-.appShell { position: relative; display: grid; grid-template-columns: clamp(180px, var(--sidebar-width, 256px), min(480px, 35%)) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 0; background: var(--niwa-window-bg); }
+.appShell { position: relative; display: grid; grid-template-columns: clamp(180px, var(--sidebar-width, var(--default-sidebar-width, 256px)), min(480px, 35%)) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 0; background: var(--niwa-window-bg); }
 .nativeTitlebar { position: fixed; z-index: 100; top: 0; left: 0; right: 0; height: 30px; user-select: none; }
 .nativeWindowButtons { display: flex; margin-left: auto; width: 138px; height: 30px; }
 .nativeWindowButtons button { display: grid; place-items: center; width: 46px; border: 0; background: transparent; color: var(--color-text); }
@@ -42,3 +42,47 @@
 .panelResize::after { content: ''; position: absolute; inset: 0 3px; background: transparent; }
 .panelResize:is(:hover, :focus-visible, [data-dragging])::after { background: var(--niwa-color-primary); }
 body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
+
+/* The sidebar wrapper only exists so macOS can collapse it; it adds no box of its own. */
+.sidebarContents { display: contents; }
+.sidebarContents[hidden] { display: none; }
+
+/* macOS: traffic lights, sidebar toggle and history share the first sidebar row, as in the earlier macOS app. */
+.appShell[data-mac] { --default-sidebar-width: 340px; --collapsed-controls-width: 196px; }
+/* WebKit's vibrancy shows more of the desktop than the earlier Chromium window; this tint matches its dark sidebar. */
+:root[data-theme="dark"] .appShell[data-mac] { --sidebar-tint: rgba(0, 0, 0, .46); }
+:root .appShell[data-mac] .sidebar { padding-top: 0; }
+.macWindowControls {
+  flex: 0 0 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 -8px 16px;
+  padding: 0 10px 0 min(88px, calc(100% - 83px));
+  user-select: none;
+}
+.macWindowHistory { display: flex; gap: 11px; }
+.macWindowControls button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-soft);
+}
+.macWindowControls button:enabled:hover { background: var(--niwa-control-hover); }
+.macWindowControls button:disabled { opacity: .4; cursor: default; }
+.appShell[data-mac] .workspaceHeader { user-select: none; }
+
+.appShell[data-sidebar-collapsed] { grid-template-columns: minmax(0, 1fr); }
+.appShell[data-sidebar-collapsed] .sidebar {
+  position: absolute;
+  inset: 0 auto auto 0;
+  z-index: 1;
+  width: var(--collapsed-controls-width);
+  height: 44px;
+  padding-bottom: 0;
+}
+.appShell[data-sidebar-collapsed] .workspaceHeader { margin-left: var(--collapsed-controls-width); }

@@ -72,6 +72,12 @@ impl Bridge {
             use std::os::windows::process::CommandExt;
             command.creation_flags(0x08000000);
         }
+        // macOS has no job objects: the host leads its own process group, so stop() ends its workers too.
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
         let mut child = command
             .spawn()
             .map_err(|e| format!("Could not start LocalFlow host: {e}"))?;
@@ -197,6 +203,10 @@ impl Bridge {
                     .args(["/PID", &child.id().to_string(), "/T", "/F"])
                     .creation_flags(0x08000000)
                     .output();
+            }
+            #[cfg(unix)]
+            {
+                let _ = Command::new("/bin/kill").args(["-TERM", &format!("-{}", child.id())]).output();
             }
             let _ = child.kill();
             let _ = child.wait();
