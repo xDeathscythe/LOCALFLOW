@@ -111,8 +111,11 @@ function getVoice() {
 }
 const voiceModel = () => process.env.LOCALFLOW_VOICE_OUTPUT_MODEL || 'piper';
 const voiceConfig = () => { const inventory = getVoice().inspect(); return { model: voiceModel(), voiceRoot: inventory.voiceRoot, options: inventory.options.map(({ python, ...option }) => option) }; };
+// Settings can mount after the worker's ready event; keep its last config for get-transcription-config.
+let transcriptionConfig = null;
+const rememberConfig = config => { if (transcriptionConfig) transcriptionConfig = { ...transcriptionConfig, ...config }; return config; };
 const transcription = createTranscriptionWorker({ python: runtime.resolvePython(), script: path.join(runtime.resourcesRoot(), 'backend/worker.py'), cwd: runtime.resourcesRoot(),
-  notify: value => notify('worker-progress', value), cleanup: (value, signal) => {
+  notify: value => { if (value?.config) transcriptionConfig = value.config; notify('worker-progress', value); }, cleanup: (value, signal) => {
     duplex ||= require('../host/duplex-cleanup.cjs').createDuplexCleanup({ binary: runtime.resolveNiwaCodexBinary, directory,
       createTransport: () => ({ call: (method, args) => native('cleanup-transport', method, args), close: () => native('cleanup-close') }) });
     return duplex.clean(value, signal);
@@ -180,13 +183,14 @@ const handlers = {
       await transcription.send('download-model', { model });
     }
     await configure('LOCALFLOW_WHISPER_MODEL', model, { model });
-    return { whisperModel: model, whisperDownloadRoot: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT };
+    return rememberConfig({ whisperModel: model, whisperDownloadRoot: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT });
   },
   'set-whisper-language': async language => {
     if (typeof language !== 'string' || !/^(auto|[a-z]{2,3})$/.test(language)) throw new Error('Unsupported language code.');
     await configure('LOCALFLOW_WHISPER_LANGUAGE', language, { language });
-    return { language, outputLanguage: language === 'auto' ? 'Original language' : language };
+    return rememberConfig({ language, outputLanguage: language === 'auto' ? 'Original language' : language });
   },
+  'get-transcription-config': () => transcriptionConfig,
   'cleanup-auth-status': () => auth.inspect(),
   'get-cleanup-models': async () => {
     const selected = process.env.LOCALFLOW_CLEANUP_MODEL || 'gpt-5.6-terra'; let models = [], error = '';
