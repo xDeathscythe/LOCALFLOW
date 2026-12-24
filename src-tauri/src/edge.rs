@@ -1,6 +1,15 @@
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::paths::ProfileWebview;
+
+// Non-focusable overlays have no browser commands or room for modal dialogs.
+const OVERLAY_INPUT: &str = r#"
+    window.addEventListener('contextmenu', event => event.preventDefault());
+    window.addEventListener('keydown', event => {
+        if (event.ctrlKey || event.metaKey) event.preventDefault();
+    });
+"#;
+
 fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
@@ -49,8 +58,9 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
     }
     let builder = WebviewWindowBuilder::new(app, "edge", WebviewUrl::App("edge.html".into()))
         .profile_webview()?
+        .initialization_script(OVERLAY_INPUT)
         .title("LocalFlow Edge")
-        .inner_size(5., 146.)
+        .inner_size(31., 146.)
         .visible(false)
         .transparent(true)
         .decorations(false)
@@ -109,8 +119,9 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
     changed |= state["expanded"] != expanded;
     state["expanded"] = expanded;
     if let Some(window) = app.get_webview_window("edge") {
-        let width = if meeting_expanded || state["meetingClosing"] == true { 320. }
-            else if state["expanded"] == true { 31. } else { 5. };
+        // Keep the window anchored during hover. Only the painted region receives input.
+        let width = if meeting_active || meeting_offer || state["meetingClosing"] == true { 320. }
+            else { 31. };
         if let Some(monitor) = app
             .get_webview_window("main")
             .and_then(|main| main.current_monitor().ok().flatten())
@@ -125,7 +136,7 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
                 window.set_size(size).map_err(|e| e.to_string())?;
             }
             let position = tauri::PhysicalPosition::new(
-                area.position.x + area.size.width as i32 - (width * scale) as i32,
+                area.position.x + area.size.width as i32 - size.width as i32,
                 area.position.y + (79. * scale) as i32,
             );
             if window.outer_position().map_err(|e| e.to_string())? != position {
@@ -154,6 +165,7 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
     if created {
         let builder = WebviewWindowBuilder::new(app, "recording", WebviewUrl::App("recording.html".into()))
             .profile_webview()?
+            .initialization_script(OVERLAY_INPUT)
             .title("LocalFlow dictation")
             .inner_size(144., 42.)
             .transparent(true)

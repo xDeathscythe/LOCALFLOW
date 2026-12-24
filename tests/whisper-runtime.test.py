@@ -33,3 +33,18 @@ with patch.dict(os.environ, {'LOCALFLOW_WHISPER_MODEL':'large-v3'}), patch.objec
     else: raise AssertionError('failure ignored')
     assert os.environ['LOCALFLOW_WHISPER_MODEL']=='large-v3'
 print('EXPLICIT_DOWNLOAD_OFFLINE_CACHE_AND_FAILED_SELECTION_OK')
+
+# faster-whisper detects the language first, then reads options when segments are consumed.
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+for detected in ('sr', 'en', 'ja'):
+    options = SimpleNamespace(initial_prompt=None)
+    info = SimpleNamespace(language=detected, transcription_options=options)
+    model = Mock()
+    model.transcribe.return_value = ((options.initial_prompt for _ in range(1)), info)
+    with patch.object(worker, 'emit'):
+        segments, _, _ = worker.run_whisper_transcription('test', model, Path('speech.wav'), 'auto')
+    model.transcribe.assert_called_once()
+    assert model.transcribe.call_args.kwargs['language'] is None
+    assert next(segments) == worker.WHISPER_INITIAL_PROMPTS.get(detected), detected

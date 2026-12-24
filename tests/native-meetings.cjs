@@ -92,8 +92,12 @@ module.exports = async function checkMeetings(page,browser,pid,directory) {
   assert.equal(await page.locator('.notePageDesign').count(),1);
 
   await page.getByRole('button',{name:'Open profile menu',exact:true}).click();
-  await page.locator('[data-section=settings]').click();
-  await page.waitForSelector('.accountSettings');
+  await page.getByRole('button',{name:'Account & connections',exact:true}).click();
+  const panel=page.getByRole('region',{name:'Account and connections',exact:true});
+  await panel.getByText('Connection setup',{exact:true}).click();
+  await panel.getByLabel('Account service',{exact:true}).fill('');
+  await panel.getByRole('button',{name:'Save connection settings'}).click();
+  await page.waitForFunction(async()=>!(await window.localflow.accountCall('status')).configured);
   const account=await page.evaluate(()=>window.localflow.accountCall('status'));
   assert.equal(account.configured,false);
   assert(await page.getByRole('button',{name:'Continue with Google',exact:true}).isDisabled());

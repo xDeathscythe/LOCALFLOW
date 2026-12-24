@@ -18,17 +18,24 @@ module.exports = async function checkEdge(page, browser, pid) {
     }
     assert.fail(`Missing ${name} surface`);
   };
+  const checkBrowserCommands = async view => assert(await view.evaluate(() =>
+    !window.dispatchEvent(new MouseEvent('contextmenu', { cancelable: true })) &&
+    !window.dispatchEvent(new KeyboardEvent('keydown', { ctrlKey: true, key: 'p', cancelable: true }))
+  ), 'Browser menus and printing must stay out of the overlay');
   const edge = await surface('edge');
   await edge.waitForSelector('body.collapsed');
+  await checkBrowserCommands(edge);
   check('edge');
   for (const enabled of [false, true]) {
     await call('set-edge-settings', { enabled, autoHide: true });
     check('edge', !enabled);
   }
+  const restingWidth = await edge.evaluate(() => innerWidth);
   for (const expanded of [true, false, true]) {
     await call('edge-hover', expanded ? 1 : null);
     await edge.waitForFunction(expanded => document.body.classList.contains('collapsed') !== expanded, expanded);
     check('edge');
+    assert.equal(await edge.evaluate(() => innerWidth), restingWidth, 'Hover must not move the native hit region away from the pointer');
   }
   await call('window-minimize');
   check('edge');
@@ -40,6 +47,7 @@ module.exports = async function checkEdge(page, browser, pid) {
   await call('overlay-state', { recording: true, starting: false, elapsedSeconds: 65 });
   const recording = await surface('recording');
   await recording.waitForFunction(() => document.querySelector('output').textContent === '1:05');
+  await checkBrowserCommands(recording);
   check('recording');
   assert(await recording.evaluate(()=>{const rect=document.querySelector('button').getBoundingClientRect();return rect.right<=innerWidth && rect.bottom<=innerHeight;}),'The recording control must fit inside its native client area.');
   await page.evaluate(()=>window.__TAURI__.event.listen('recording-overlay-stop',()=>window.overlayStopReceived=true));
