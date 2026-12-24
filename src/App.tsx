@@ -1206,7 +1206,7 @@ export function App() {
       </aside>
       <section className="workspace">
         <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
-        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
+        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {

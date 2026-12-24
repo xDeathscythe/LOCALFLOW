@@ -45,6 +45,8 @@ async function getAgent() {
     const { createNiwaAgent } = await import('../host/niwa-agent.mjs');
     agent = createNiwaAgent({ directory, appRoot: runtime.appRoot(), binary: runtime.resolveNiwaCodexBinary,
       notes: await getNotes(), bundledConnectors: require('../host/bundled-connectors.cjs').bundledConnectors(runtime.resourcesRoot()),
+      claude: { sdkFile: runtime.resolveClaudeSdk(), binary: runtime.resolveClaudeBinary },
+      attention: ({ kind }) => void native('agent-state', { type: 'attention', critical: kind === 'approval' }).catch(report),
       captureScreen: (params, signal) => { signal?.throwIfAborted(); return native('capture-screen', params); },
       speak: async text => { const manager = getVoice(); return { model: voiceModel(), log: JSON.stringify(await manager.speak(voiceModel(), text)) }; },
       notify: value => { notify('niwa-event', value); if (['busy','voice','approval'].includes(value.type)) void native('agent-state', value).catch(report); },
@@ -257,7 +259,7 @@ const handlers = {
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
   close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
-const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','forget':'forget','respond':'respond'};
+const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
 for (const [channel, method] of Object.entries(agentMethods)) handlers['niwa-'+channel] = async (...args) => (await getAgent())[method](...args);
 for (const method of ['list','read','create','save','remove','duplicate','importLegacy','rename','move','trash','restore','history','restoreVersion','databaseRead','databaseSave','databaseAddRow','databaseMoveRow','databaseRunButton','databaseQuery','databasePage','databasePatch','databasePageAction','databaseOptions','databaseExport']) handlers['notes-'+method] = async (...args) => (await getNotes())[method](...args);
 

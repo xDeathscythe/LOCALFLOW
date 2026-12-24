@@ -1,0 +1,63 @@
+# LocalFlow is one app on Windows and macOS: every change is built and checked on both.
+name: Windows and macOS
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-latest }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - run: npm ci
+      - name: Build the interface
+        run: npm run build
+      - name: Compile the desktop shell
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Claude background tasks
+        run: npm run test:claude
+      - name: Shared host checks
+        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes
+      - name: Install the Claude add-on on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
+          & scripts\install-claude-agent-windows.ps1
+          "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
+      - name: Install the Claude add-on on macOS
+        if: runner.os == 'macOS'
+        run: |
+          export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
+          scripts/install-claude-agent-macos.sh
+          echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
+      - name: Install Claude Code with npm
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Find the installed Claude Code and run a task without a sign-in
+        run: node tests/claude-installed.mjs
