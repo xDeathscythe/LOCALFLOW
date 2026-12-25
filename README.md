@@ -56,9 +56,8 @@ voice output runs locally; XTTS and OmniVoice use the CPU and need a reference W
 uses macOS Vision; PDF export uses the bundled headless Chromium. Account credentials
 are encrypted with a key kept in the login Keychain.
 
-Not available on macOS yet: meeting audio recording (saved meetings, notes and
-summaries work), the Ctrl + right-click selection menu in other apps (the menu
-inside LocalFlow works), xVASynth, the Windows MCP connector and CUDA.
+Not available on macOS yet: the Ctrl + right-click selection menu in other apps (the
+menu inside LocalFlow works), xVASynth, the Windows MCP connector and CUDA.
 
 On Windows, data stays in `%APPDATA%/localflow`. On the first upgrade, the old Notes files are
 migrated transactionally to `notes/workspace.sqlite`; the old files remain as a
@@ -95,23 +94,22 @@ API keys. Delete `runtime/claude-agent` in the profile to remove it.
 
 ## Meetings and connected devices
 
-The side notch opens the Meetings recorder. Choose a call application (or all
-computer audio), confirm recording, and LocalFlow saves microphone and remote
-audio in independent recoverable chunks. Transcripts are processed locally and
-saved in **Notes / Meetings**. Codex can summarize transcript text into a title,
-key points, decisions, actions and open questions; failed processing can be retried.
-Meeting notes open with an action checklist and topic-based summary. Numbered
-sources open the corresponding passage in the separate, searchable full transcript.
-The original editable note remains available under **Edit note**.
-Use headphones when the microphone does not provide echo cancellation.
+When an app starts a call, the notch at the edge of the screen grows into a question;
+**Transcribe** starts at once, and nothing is recorded before that. While recording, the
+notch shows the time and a level for you and for the others. Pointing at it opens Pause,
+Mute and Finish. The meeting then becomes a page in **Notes / Meetings** with a summary,
+action items and a searchable transcript, where every point leads to its place in the
+conversation. See [Meetings](docs/meetings.md).
 
-Optional [browser call detection](extensions/meeting-detection/README.md) offers
-recording for supported browser WebRTC calls after pairing the bundled extension.
-Native app audio activity alone does not trigger recording or an automatic offer.
-The recorder can be started manually for Zoom, WhatsApp, Viber and other apps.
-Process audio capture requires Windows build 20348 or later; all-computer loopback
-is available when process capture is unsupported. Browser application capture
-can include other tabs.
+Speech recognition runs on this computer. Choose the languages of your meetings on the
+Meetings page; they may be mixed in one meeting. Summaries and translations send the
+text, never the audio, to Codex. Without a Codex connection the transcript is complete
+and the summary can be written later.
+
+Recording the call needs macOS 14.4 or later, or Windows build 20348 or later for a single
+app; older Windows versions record all computer audio. Use headphones when the microphone
+has no echo cancellation. The optional [browser extension](extensions/meeting-detection/README.md)
+adds the title of a browser call and its exact end.
 
 Google sign-in and Calendar connect to the hosted LocalFlow account service already
 configured in the package. Remote Notes uses an outbound Cloudflare tunnel and
@@ -120,7 +118,7 @@ are never bundled in the desktop. The current Google project is in Testing for t
 registered owner accounts; public onboarding needs Google verification and production
 Clerk configuration. The mobile protocol is ready; an Android/iOS app is outside this release.
 See [account setup](docs/account-and-remote-setup.md) and
-[meeting release verification](docs/meetings-0.3.1.md).
+[Meetings](docs/meetings.md).
 
 ## Develop
 
