@@ -1,29 +1,57 @@
-import { useState } from 'react';
-import { ImagePlus, Smile, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ImagePlus, MessageSquare, MoveVertical, Smile } from 'lucide-react';
 import type { PagePresentation } from '../../lib/workspace';
+import { coverGallery, coverImage, coverStyle } from './blocks/covers';
+import { loadEmoji } from './blocks/emoji';
+import { message } from './blocks/platform';
+import { below, moveFocus, Popover, type Anchor } from './blocks/Popover';
+import { IconPicker } from './IconPicker';
+import { PageIcon } from './PageIcon';
+import './blocks/page.css';
 
-export function PageDesign({ value = {}, change }: { value?: PagePresentation; change: (value: PagePresentation) => void }) {
-  const [open, setOpen] = useState(false), [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const patch = (next: PagePresentation) => change({ ...value, ...next });
-  const pick = async (key: 'cover' | 'icon') => {
-    setBusy(true); setError('');
-    try {
-      const assets = await window.localflow.notesPickAssets();
-      if (!assets.length) return;
-      const image = assets.find(asset => asset.mime.startsWith('image/'));
-      if (!image) throw new Error('Choose an image.');
-      patch({ [key]: image.url, ...(key === 'icon' ? { iconText: '' } : { coverPosition: 50 }) });
-      if (key === 'cover') setOpen(false);
-    } catch (error) { setError(error instanceof Error ? error.message : String(error)); }
-    finally { setBusy(false); }
-  };
-  return <div className="notePageDesign">
-    <button aria-label="Page design" aria-expanded={open} onClick={() => setOpen(!open)}><ImagePlus size={14}/>Page design</button>
-    {open && <div className="notePageDesignPanel" role="group" aria-label="Page design options">
-      <div><button disabled={busy} onClick={() => void pick('cover')}><ImagePlus size={14}/>{value.cover ? 'Change cover' : 'Add cover'}</button>{value.cover && <button aria-label="Remove cover" onClick={() => patch({ cover: '' })}><X size={14}/></button>}</div>
-      {value.cover && <label>Cover position<input aria-label="Cover position" type="range" min="0" max="100" value={value.coverPosition ?? 50} onChange={event => patch({ coverPosition: Number(event.target.value) })}/></label>}
-      <div><button disabled={busy} onClick={() => void pick('icon')}><Smile size={14}/>Upload icon</button><input aria-label="Page icon" placeholder="Emoji" maxLength={32} value={value.iconText || ''} onChange={event => patch({ iconText: event.target.value, icon: '' })}/>{(value.icon || value.iconText) && <button aria-label="Remove icon" onClick={() => patch({ icon: '', iconText: '' })}><X size={14}/></button>}</div>
-      {error && <span role="alert">{error}</span>}
-    </div>}
+/** The cover of a page, a row or a card: a picture or one of the drawn covers. */
+export function PageCover({ value, className = 'notePageCover', children, ...rest }: { value: PagePresentation; className?: string; children?: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'value'>) {
+  const drawn = coverStyle(value.cover), image = coverImage(value.cover);
+  return drawn || image ? <div className={className} style={drawn || undefined} {...rest}>{image && <img src={image} style={{ objectPosition: `center ${value.coverPosition ?? 50}%` }} alt="" draggable={false}/>}{children}</div> : null;
+}
+
+function CoverPicker({ value, change, close }: { value: PagePresentation; change: (patch: PagePresentation) => void; close: () => void }) {
+  const [tab, setTab] = useState<'gallery' | 'upload' | 'link'>('gallery'), [error, setError] = useState(''), [busy, setBusy] = useState(false), [link, setLink] = useState('');
+  const use = (cover: string) => { change({ cover, coverPosition: 50 }); close(); };
+  const add = async (load: () => Promise<{ url: string; mime: string }[]>) => { setBusy(true); setError(''); try { const assets = await load(); if (!assets.length) return; const image = assets.find(asset => asset.mime.startsWith('image/')); if (!image) throw new Error('Choose an image.'); use(image.url); } catch (failure) { setError(message(failure)); } finally { setBusy(false); } };
+  return <div className="noteCoverPicker" onPaste={event => { const files = [...event.clipboardData.files]; if (files.length) { event.preventDefault(); void add(async () => window.localflow.notesUploadAssets(await Promise.all(files.slice(0, 1).map(async file => ({ name: file.name, data: new Uint8Array(await file.arrayBuffer()) }))))); } }}>
+    <header><div role="tablist" aria-label="Cover source">{(['gallery', 'upload', 'link'] as const).map(name => <button key={name} type="button" role="tab" aria-selected={tab === name} onClick={() => setTab(name)}>{name[0].toUpperCase() + name.slice(1)}</button>)}</div>{value.cover && <button type="button" aria-label="Remove cover" onClick={() => { change({ cover: '' }); close(); }}>Remove</button>}</header>
+    {tab === 'gallery' && Object.entries(coverGallery).map(([group, covers]) => <section key={group}><small>{group}</small><div className="noteCoverGrid" onKeyDown={event => moveFocus(event, 'button', 4)}>{covers.map(cover => <button key={cover} type="button" aria-label={cover.replace(':', ' ')} aria-pressed={value.cover === cover} style={coverStyle(cover)!} onClick={() => use(cover)}/>)}</div></section>)}
+    {tab === 'upload' && <button type="button" className="noteUploadDrop" disabled={busy} onClick={() => void add(() => window.localflow.notesPickAssets())}><ImagePlus size={16}/>{busy ? 'Adding…' : 'Choose a picture or paste it here'}</button>}
+    {tab === 'link' && <form onSubmit={event => { event.preventDefault(); if (/^https?:\/\/\S+$/.test(link)) use(link); else setError('Enter an address that starts with https.'); }}><input autoFocus aria-label="Cover address" placeholder="https://…" value={link} onChange={event => setLink(event.target.value)}/><button disabled={!link.trim()}>Use link</button></form>}
+    {error && <p role="alert">{error}</p>}
+  </div>;
+}
+
+/** Cover, icon and the quiet buttons above the title. `value` is note.presentation, `change` receives the whole next one. */
+export function PageDesign({ value = {}, change, editable = true, onComment }: { value?: PagePresentation; change: (value: PagePresentation) => void; editable?: boolean; onComment?: () => void }) {
+  const [picker, setPicker] = useState<{ kind: 'icon' | 'cover'; anchor: Anchor } | null>(null), [moving, setMoving] = useState<number | null>(null), drag = useRef<{ y: number; from: number; height: number } | null>(null), root = useRef<HTMLDivElement>(null);
+  const latest = useRef(value); latest.current = value;
+  const patch = (next: PagePresentation) => change({ ...latest.current, ...next });
+  useEffect(() => { if (moving === null) return; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setMoving(null); } if (event.key === 'Enter') { patch({ coverPosition: moving }); setMoving(null); } if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); setMoving(Math.max(0, Math.min(100, moving + (event.key === 'ArrowUp' ? 2 : -2)))); } }; document.addEventListener('keydown', key, true); return () => document.removeEventListener('keydown', key, true); }, [moving]);
+  const icon = Boolean(value.icon || value.iconText), picture = Boolean(coverImage(value.cover));
+  const addIcon = async () => { const emojis = (await loadEmoji()).filter(emoji => ![1, 8, 9].includes(emoji.group)); patch({ iconText: emojis[Math.floor(Math.random() * emojis.length)].char, icon: '' }); requestAnimationFrame(() => { const button = root.current?.querySelector('.notePageIconButton'); if (button) setPicker({ kind: 'icon', anchor: below(button) }); }); };
+  return <div className="notePageLook" ref={root} data-cover={Boolean(value.cover)} data-icon={icon}>
+    {value.cover && <PageCover value={moving === null ? value : { ...value, coverPosition: moving }} data-moving={moving !== null}
+      onPointerDown={event => { if (moving === null) return; event.currentTarget.setPointerCapture(event.pointerId); drag.current = { y: event.clientY, from: moving, height: event.currentTarget.clientHeight }; }}
+      onPointerMove={event => { if (drag.current) setMoving(Math.max(0, Math.min(100, drag.current.from - (event.clientY - drag.current.y) / drag.current.height * 100))); }} onPointerUp={() => { drag.current = null; }}>
+      {editable && <div className="noteCoverTools">{moving === null ? <><button type="button" onClick={event => setPicker({ kind: 'cover', anchor: below(event.currentTarget) })}>Change cover</button>{picture && <button type="button" aria-label="Reposition cover" onClick={() => setMoving(value.coverPosition ?? 50)}><MoveVertical size={13}/>Reposition</button>}</> : <><span>Drag the picture</span><button type="button" onClick={() => { patch({ coverPosition: Math.round(moving) }); setMoving(null); }}>Save position</button><button type="button" onClick={() => setMoving(null)}>Cancel</button></>}</div>}
+    </PageCover>}
+    <div className="notePageLookRow">
+      {icon && <button type="button" className="notePageIconButton" aria-label="Change page icon" disabled={!editable} onClick={event => setPicker({ kind: 'icon', anchor: below(event.currentTarget) })}><PageIcon value={value} size={72}/></button>}
+      {editable && <div className="notePageLookTools">
+        {!icon && <button type="button" onClick={() => void addIcon()}><Smile size={14}/>Add icon</button>}
+        {!value.cover && <button type="button" onClick={event => setPicker({ kind: 'cover', anchor: below(event.currentTarget) })}><ImagePlus size={14}/>Add cover</button>}
+        {onComment && <button type="button" onClick={onComment}><MessageSquare size={14}/>Add comment</button>}
+        {/* The page menu opens the design from here. */}
+        <button type="button" className="srOnly" tabIndex={-1} aria-label="Page design" onClick={event => setPicker({ kind: 'cover', anchor: below(event.currentTarget.parentElement!) })}/>
+      </div>}
+    </div>
+    {picker && <Popover anchor={picker.anchor} label={picker.kind === 'icon' ? 'Page icon' : 'Page cover'} close={() => setPicker(null)}>{picker.kind === 'icon' ? <IconPicker value={value} onChange={patch} close={() => setPicker(null)}/> : <CoverPicker value={value} change={patch} close={() => setPicker(null)}/>}</Popover>}
   </div>;
 }

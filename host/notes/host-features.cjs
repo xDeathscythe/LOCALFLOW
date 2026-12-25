@@ -3,5 +3,6 @@
 const modules = [
   require('./import/import-host.cjs').createImportHost,
   require('./export/export-host.cjs').createExportHost,
+  require('./link-preview.cjs').createLinkPreview,
 ];
 exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));
