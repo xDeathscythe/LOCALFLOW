@@ -6,7 +6,7 @@ import { registerBox, writeBox } from './markdown';
 
 const kept = ['tone', 'textTone', 'blockId'];
 registerBox('callout', { node: 'callout', tag: 'aside', attributes: ['icon', ...kept] });
-registerBox('columns', { node: 'columns' });
+registerBox('columns', { node: 'columns', attributes: ['spreadLeft', 'spreadRight'] });
 registerBox('column', { node: 'column', attributes: ['width', ...kept], read: element => ({ width: Number(element['data-column-width']) || null }) });
 registerBox('toggle', { node: 'details', tag: 'details', attributes: ['open', ...kept], build: (attrs, content) => {
   const [first, ...rest] = content, title = first && ['paragraph', 'heading'].includes(first.type!) ? first : undefined, body = title ? rest : content;
@@ -44,6 +44,8 @@ export const Callout = Node.create({
 
 export const Columns = Node.create({
   name: 'columns', group: 'block', content: 'column{2,}', defining: true, isolating: true,
+  // How far the columns reach into the page margin on each side, 0–1 of the free space there.
+  addAttributes: () => Object.fromEntries((['Left', 'Right'] as const).map(side => [`spread${side}`, { default: null, parseHTML: (element: HTMLElement) => { const value = Number(element.getAttribute(`data-spread-${side.toLowerCase()}`)); return value > 0 && value <= 1 ? value : null; }, renderHTML: (attrs: Record<string, unknown>) => { const value = Number(attrs[`spread${side}`]); return value > 0 && value <= 1 ? { [`data-spread-${side.toLowerCase()}`]: value, style: `--spread-${side.toLowerCase()}: ${value}` } : {}; } }])),
   parseHTML: () => [{ tag: 'div[data-type="columns"]' }, { tag: '.column-list' }],
   renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'columns' }), 0],
   renderMarkdown: (node, helpers) => writeBox('columns', node.attrs, helpers.renderChildren(node.content || [], '\n\n')),

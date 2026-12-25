@@ -14,7 +14,10 @@ import { TablePicker } from './notes/TablePicker';
 import { noteExtensions } from './notes/extensions';
 import { blockAt, BlockSelection, insertBlocks, insertLine, selectBlocks, targetBlocks } from './notes/blocks/block-ops';
 import { moveToPage, pagesFromBlocks, syncBlocks } from './notes/blocks/block-pages';
+import { AgentChooser, AgentWork, type AgentInfo } from './notes/blocks/agents';
 import { iconText, openPage, type BlockRequest, type Bridge, type EditorCommand } from './notes/blocks/bridge';
+import { databaseTemplates, TemplateChoice } from './notes/blocks/turn-into';
+import { starterTemplates, useTemplate as makeTemplate } from './notes/workspace/templates';
 import { CommentMarkers, CommentsPanel, InlineThread, NewThread, SuggestionBar } from './notes/blocks/comment-panel';
 import { reactTo, useComments } from './notes/blocks/comment-store';
 import { blockNear, dropBlocks, dropTarget, endDrag, isDragging, startDrag, startMarquee } from './notes/blocks/drag';
@@ -23,7 +26,7 @@ import { BlockKeys } from './notes/blocks/keys';
 import { AiPanel, assetNode, FindBar, FloatingOutline, LinkEditor, LinkHover, MathEditor, MediaDialog, PasteMenu } from './notes/blocks/panels';
 import { PagePicker } from './notes/blocks/PagePicker';
 import { allPages, loadPeople, usePage } from './notes/blocks/pages';
-import { cleanHtml, clipboardText, pastedSlice, pasteText } from './notes/blocks/paste';
+import { cleanHtml, clipboardText, pastedSlice, pasteText, type PasteOffer } from './notes/blocks/paste';
 import { callNotes, message } from './notes/blocks/platform';
 import { Popover, type Anchor } from './notes/blocks/Popover';
 import { revealPosition } from './notes/blocks/structure';
@@ -38,16 +41,22 @@ type Asset = { url: string; name: string; mime: string; size: number };
 type Panel = { anchor: Anchor } & (
   | { kind: 'insert'; block?: number } | { kind: 'menu' } | { kind: 'media'; media: string; pos?: number } | { kind: 'math'; inline: boolean; latex: string; pos?: number; from?: number; to?: number }
   | { kind: 'link'; from: number; to: number } | { kind: 'date'; pos: number } | { kind: 'icon'; pos: number } | { kind: 'emoji' } | { kind: 'react'; from: number; to: number } | { kind: 'comment' } | { kind: 'thread'; thread?: string; suggestion?: string } | { kind: 'ai'; prompt?: string }
-  | { kind: 'page-link' } | { kind: 'move' } | { kind: 'page-in' } | { kind: 'linked' } | { kind: 'create'; title: string } | { kind: 'table' });
+  | { kind: 'page-link' } | { kind: 'move' } | { kind: 'page-in' } | { kind: 'linked' } | { kind: 'create'; title: string } | { kind: 'table' } | { kind: 'agent-work'; agent: AgentInfo } | { kind: 'agent-choose' } | { kind: 'page-in-template'; database: { id: string; label: string } });
 let aiSwitch: Promise<boolean> | undefined;
 /** AI can be turned off; without the AI area it follows the connected account as before. */
 const aiEnabled = () => aiSwitch ||= callNotes<{ enabled?: boolean }>('aiSettings').then(settings => settings.enabled !== false).catch(() => true);
 
+/** A right click on a word keeps the menu of the system, with its spelling suggestions; elsewhere on a line it opens the block menu. */
+function onWord(x: number, y: number) {
+  const range = document.caretRangeFromPoint?.(x, y), text = range?.startContainer; if (!range || !(text instanceof Text) || !text.parentElement?.closest('.ProseMirror')) return false;
+  for (const at of [range.startOffset, range.startOffset - 1]) { if (at < 0 || at >= text.length || !/[\p{L}\p{N}]/u.test(text.data[at])) continue; const letter = document.createRange(); letter.setStart(text, at); letter.setEnd(text, at + 1); const box = letter.getBoundingClientRect(); if (x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1) return true; }
+  return false;
+}
 /** The line after a table or picture is there from the start; adding it on the first click would count as an edit. */
 const addTail = (editor: Editor) => { const { doc, tr, schema } = editor.state; if (doc.lastChild?.type.name !== 'paragraph') editor.view.dispatch(tr.insert(doc.content.size, schema.nodes.paragraph.create()).setMeta('preventUpdate', true).setMeta('addToHistory', false)); };
 
 export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; /** a small field inside a form */ embedded?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
-  const [source, setSource] = useState<string | null>(null), [error, setError] = useState(''), [uploading, setUploading] = useState(false), [panel, setPanel] = useState<Panel | null>(null), [offer, setOffer] = useState<{ url: string; from: number; to: number; page: boolean } | null>(null);
+  const [source, setSource] = useState<string | null>(null), [error, setError] = useState(''), [uploading, setUploading] = useState(false), [panel, setPanel] = useState<Panel | null>(null), [offer, setOffer] = useState<PasteOffer | null>(null);
   const [handle, setHandle] = useState<{ from: number; x: number; y: number } | null>(null), [drop, setDrop] = useState<{ left: number; top: number; width: number; height: number } | null>(null), [finding, setFinding] = useState(false), [comments, setComments] = useState(false), [presenting, setPresenting] = useState(false), [ai, setAi] = useState(true), whole = useRef(false);
   // "Present" of the page menu shows the whole page as slides, from its title.
   useEffect(() => { const present = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail || {}; if (!id || id !== noteId || embedded) return; event.preventDefault(); whole.current = true; setPresenting(true); }; window.addEventListener('localflow-present-page', present); return () => window.removeEventListener('localflow-present-page', present); }, [noteId, embedded]);
@@ -80,6 +89,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         dragstart: (view, event) => { const found = view.posAtCoords({ left: event.clientX, top: event.clientY }), node = found && found.inside >= 0 ? view.state.doc.nodeAt(found.inside) : null; if (!view.editable || !node?.isAtom || node.isInline) return false; startDrag(editorRef.current!, event, found!.inside); return true; },
         contextmenu: (view, event) => {
           const target = event.target as HTMLElement; if (!view.editable || target.closest('.noteNested,input,textarea')) return false; const { selection } = view.state; if (!selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof BlockSelection)) return false;
+          if (selection.empty && document.documentElement.spellcheck !== false && onWord(event.clientX, event.clientY)) return false;
           const at = blockNear(editorRef.current!, event.clientX, event.clientY); if (at === null) return false; event.preventDefault(); if (!(selection instanceof BlockSelection && selection.positions.includes(at))) selectBlocks(editorRef.current!, [at]); setPanel({ kind: 'menu', anchor: { x: event.clientX, y: event.clientY } }); return true;
         },
         click: (_view, event) => {
@@ -133,6 +143,11 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         if (view && view !== 'table') { const { database: made } = await window.localflow.notesDatabasePage({ id: database.id, metadataOnly: true }); await window.localflow.notesDatabasePatch({ id: database.id, revision: made.revision, views: made.views.map((entry, index) => index ? entry : { ...entry, type: view, name: view[0].toUpperCase() + view.slice(1) }) }).catch(() => { /* A type this version does not know stays a table. */ }); }
         const editor = now(); insertBlocks(editor, [editor.schema.nodes.databaseEmbed.create({ id: database.id, label: database.label })]);
       }),
+      importPages: () => { window.dispatchEvent(new CustomEvent('localflow-notes-import', { detail: { parentId: noteId } })); },
+      meeting: () => { window.dispatchEvent(new CustomEvent('localflow-open-section', { detail: { section: 'meetings' } })); },
+      templates: () => { window.dispatchEvent(new CustomEvent('localflow-open-page', { cancelable: true, detail: { id: 'view:templates' } })); },
+      template: id => run(async () => { const template = starterTemplates.find(entry => entry.id === id); if (!template) return; const made = await makeTemplate(template, noteId), editor = now(); await allPages(); insertBlocks(editor, [template.bare ? editor.schema.nodes.databaseEmbed.create({ id: made, label: template.databases![0].label }) : editor.schema.nodes.pageLink.create({ id: made, label: template.name })]); }),
+      agent: () => show({ kind: 'agent-choose' }), agentWork: agent => show({ kind: 'agent-work', agent }),
       mention: () => { const editor = now(), { $from } = editor.state.selection, before = $from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc'); editor.commands.focus(); if (before && !/\s$/.test(before)) editor.view.dispatch(editor.state.tr.insertText(' ').setMeta('noTrigger', true)); editor.view.dispatch(editor.state.tr.insertText('@')); },
       date: reminder => { const editor = now(), { from } = editor.state.selection, day = new Date(), key = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`; editor.chain().focus().insertContent([{ type: 'mention', attrs: { kind: 'date', value: { start: key, ...(reminder ? { reminder: { minutesBefore: 0, at: '09:00' } } : {}) } } }, { type: 'text', text: ' ' }]).run(); requestAnimationFrame(() => { const at = editor.view.coordsAtPos(from); setPanel({ kind: 'date', pos: from, anchor: { x: at.left, y: at.bottom + 6, top: at.top - 6 } }); }); },
     };
@@ -192,14 +207,14 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
       {noteId && !embedded && <CommentMarkers editor={editor} pageId={noteId} container={container} open={(thread, anchor) => setPanel({ kind: 'thread', thread, anchor })}/>}
       {editable && <><TriggerMenu editor={editor} bridge={bridge.current} api={api}/><SelectionToolbar editor={editor} api={api} act={action => { const { from, to } = editor.state.selection, anchor = caret(); if (action === 'suggest') setSuggesting(editor, true); else if (action === 'link') setPanel({ kind: 'link', from, to, anchor }); else if (action === 'math') api.math(true); else if (action === 'react') setPanel({ kind: 'react', from, to, anchor }); else setPanel({ kind: action, anchor } as Panel); }}/></>}
       <LinkHover editor={editor} edit={(range, anchor) => setPanel({ kind: 'link', ...range, anchor })}/></>}
-    {offer && <PasteMenu editor={editor} offer={offer} close={() => setOffer(null)}/>}
+    {offer && <PasteMenu editor={editor} offer={offer} close={() => setOffer(null)} fail={setError}/>}
     {comments && noteId && createPortal(<CommentsPanel editor={editor} pageId={noteId} close={() => setComments(false)} onOpenNote={bridge.current.openNote}/>, workspace || container.current!)}
     {presenting && <BlockPresentation editor={editor} title={pageTitle} fromStart={whole.current} close={() => { setPresenting(false); whole.current = false; }}/>}
     {panel?.kind === 'insert' && <Popover anchor={panel.anchor} label="Insert a block" className="noteBlockMenu" close={close}><InsertMenu editor={editor} api={api} prepare={() => { if (panel.block !== undefined) insertLine(editor, panel.block); }} close={close}/></Popover>}
     {panel?.kind === 'menu' && <BlockActionsMenu editor={editor} position={panel.anchor} api={api} close={close} info={page?.updatedAt ? `Page last edited ${new Date(page.updatedAt).toLocaleString()}` : undefined} actions={{ copyLink: copyLinks, present: () => setPresenting(true), source: () => setSource(editor.getMarkdown()), suggest: () => setSuggesting(editor, true), ai: () => queueMicrotask(() => api.ai()), comment: () => queueMicrotask(() => api.comment()), toDatabase: () => run(async () => { const table = tableText(editor); if (!table) return; const database = await window.localflow.notesCall('tableToDatabase', { parentId: noteId, label: 'Table', header: table.header, rows: table.rows }), node = editor.state.doc.nodeAt(table.pos); if (node?.eq(table.node)) editor.view.dispatch(editor.state.tr.replaceWith(table.pos, table.pos + node.nodeSize, editor.schema.nodes.databaseEmbed.create({ id: database.id, label: database.label }))); }) }}/>}
     {panel?.kind === 'media' && <MediaDialog editor={editor} kind={panel.media} pos={panel.pos} anchor={panel.anchor} close={close}/>}
     {panel?.kind === 'table' && <Popover anchor={panel.anchor} label="Insert table" close={close}><TablePicker close={close} insert={(rows, columns, header) => { const cell = (type: string) => ({ type, content: [{ type: 'paragraph' }] }); insertBlocks(editor, [editor.schema.nodeFromJSON({ type: 'table', content: Array.from({ length: rows }, (_row, index) => ({ type: 'tableRow', content: Array.from({ length: columns }, () => cell(header && !index ? 'tableHeader' : 'tableCell')) })) })]); }}/></Popover>}
-    {panel?.kind === 'math' && <MathEditor latex={panel.latex} inline={panel.inline} anchor={panel.anchor} close={() => { close(); editor.commands.focus(); }} save={latex => {
+    {panel?.kind === 'math' && <MathEditor latex={panel.latex} inline={panel.inline} anchor={panel.anchor} close={() => { close(); const node = panel.pos !== undefined && panel.inline ? editor.state.doc.nodeAt(panel.pos) : null; if (node?.type.name === 'inlineMath') editor.commands.focus(panel.pos! + node.nodeSize); else editor.commands.focus(); }} save={latex => {
       if (panel.pos !== undefined) { const node = editor.state.doc.nodeAt(panel.pos); if (!node) return; if (latex) setNode(panel.pos, { latex }); else editor.view.dispatch(editor.state.tr.delete(panel.pos, panel.pos + node.nodeSize)); return; } if (!latex) return;
       if (panel.inline) editor.chain().insertContentAt({ from: panel.from!, to: panel.to! }, { type: 'inlineMath', attrs: { latex } }).run(); else insertBlocks(editor, [editor.schema.nodes.blockMath.create({ latex })]); }}/>}
     {panel?.kind === 'link' && <LinkEditor editor={editor} range={panel} anchor={panel.anchor} close={close}/>}
@@ -211,7 +226,10 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
     {panel?.kind === 'page-link' && <Popover anchor={panel.anchor} label="Link to page" close={close}><PagePicker placeholder="Link to page…" choose={page => { close(); insertBlocks(editor, [editor.schema.nodes.pageLink.create({ id: page.id, label: page.label })]); }}/></Popover>}
     {panel?.kind === 'linked' && <Popover anchor={panel.anchor} label="Choose a database" close={close}><PagePicker kinds={['database']} placeholder="Search databases…" choose={page => { close(); run(async () => { let target: { id: string; label: string } = page; try { target = await callNotes<{ id: string; label: string }>('databaseLinked', { parentId: noteId, sourceId: page.id, name: page.label }); } catch (failure) { if (!/Unknown notes operation/.test(String(failure))) throw failure; } insertBlocks(editor, [editor.schema.nodes.databaseEmbed.create({ id: target.id, label: target.label || page.label })]); }); }}/></Popover>}
     {panel?.kind === 'move' && <Popover anchor={panel.anchor} label="Move to" close={close}><PagePicker kinds={['note', 'database']} exclude={noteId ? [noteId] : []} placeholder="Move blocks to…" choose={page => { close(); run(() => moveToPage(editor, page.id, page.kind)); }}/></Popover>}
-    {panel?.kind === 'page-in' && <Popover anchor={panel.anchor} label="Turn into page in" close={close}><PagePicker placeholder="New page in…" choose={page => { close(); run(() => pagesFromBlocks(editor, page.id)); }}/></Popover>}
+    {panel?.kind === 'page-in' && <Popover anchor={panel.anchor} label="Turn into page in" close={close}><PagePicker placeholder="New page in…" choose={page => { const anchor = panel.anchor; if (page.kind !== 'database') { close(); run(() => pagesFromBlocks(editor, page.id)); return; } run(async () => { if ((await databaseTemplates(page.id)).length) setPanel({ kind: 'page-in-template', database: page, anchor }); else { close(); await pagesFromBlocks(editor, page.id); } }); }}/></Popover>}
+    {panel?.kind === 'page-in-template' && <TemplateChoice editor={editor} database={panel.database} anchor={panel.anchor} close={close}/>}
+    {panel?.kind === 'agent-work' && <AgentWork editor={editor} agent={panel.agent} pageId={noteId} anchor={panel.anchor} close={close}/>}
+    {panel?.kind === 'agent-choose' && <AgentChooser anchor={panel.anchor} close={close} choose={agent => { const anchor = panel.anchor; editor.chain().focus().insertContent([{ type: 'mention', attrs: { kind: 'agent', id: agent.id, label: agent.name, icon: agent.icon || null } }, { type: 'text', text: ' ' }]).run(); setPanel({ kind: 'agent-work', agent, anchor }); }}/>}
     {panel?.kind === 'create' && <Popover anchor={panel.anchor} label="New page in" close={close}><PagePicker placeholder={`Create “${panel.title}” in…`} choose={page => { close(); run(async () => { const made = await window.localflow.notesCreate({ label: panel.title.slice(0, 300), parentId: page.id }); editor.chain().focus().insertContent([{ type: 'mention', attrs: { kind: 'page', id: made.id, label: made.label } }, { type: 'text', text: ' ' }]).run(); }); }}/></Popover>}
   </div>;
 }

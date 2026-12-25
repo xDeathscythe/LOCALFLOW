@@ -1,3 +1,4 @@
+import { CaptionField } from './caption';
 import { useEffect, useId, useRef, useState } from 'react';
 import CodeBlock from '@tiptap/extension-code-block';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
@@ -75,7 +76,7 @@ function CodeView({ node, editor, updateAttributes }: NodeViewProps) {
     </div>
     <div className="noteCodeBody">{lines > 0 && view !== 'preview' && <div className="noteCodeLines" aria-hidden contentEditable={false}>{Array.from({ length: lines }, (_, index) => <span key={index}>{index + 1}</span>)}</div>}<pre hidden={view === 'preview'} spellCheck={false}><NodeViewContent<'code'> as="code"/></pre>{view !== 'code' && <Diagram code={node.textContent}/>}</div>
     {error && <p className="noteCodeError" role="alert" contentEditable={false}>{error}</p>}
-    {(attrs.caption || captioning) && <figcaption contentEditable={false}>{editable ? <input autoFocus={captioning} aria-label="Code caption" placeholder="Write a caption" value={attrs.caption || ''} onChange={event => updateAttributes({ caption: event.target.value || null })} onBlur={() => setCaptioning(false)}/> : attrs.caption}</figcaption>}
+    {(attrs.caption || captioning) && <figcaption contentEditable={false}><CaptionField value={attrs.caption || ''} editable={editable} autoFocus={captioning} label="Code caption" change={caption => updateAttributes({ caption })} blur={() => setCaptioning(false)} leave={() => { setCaptioning(false); editor.commands.focus(); }}/></figcaption>}
     {picker && <Popover anchor={picker} label="Code language" close={() => { setPicker(null); setQuery(''); }} className="noteSmallMenu noteLanguagePicker"><div onKeyDown={event => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement && names[0]) { event.preventDefault(); choose(names[0]); } else moveFocus(event, 'input,button'); }}><input autoFocus aria-label="Search languages" placeholder="Search languages…" value={query} onChange={event => setQuery(event.target.value)}/><div role="listbox" aria-label="Languages">{names.map(value => <button key={value} type="button" role="option" aria-selected={value === name} onClick={() => choose(value)}><span>{value}</span>{value === name && <Check size={13}/>}</button>)}{!names.length && <small>No language found</small>}</div></div></Popover>}
     {menu && <Popover anchor={menu} label="Code options" role="menu" close={() => setMenu(null)} className="noteSmallMenu"><div onKeyDown={moveFocus}>
       <button type="button" role="menuitemcheckbox" aria-checked={wrapped} onClick={() => updateAttributes({ wrap: wrapped ? null : true })}><WrapText size={14}/><span>Wrap lines</span>{wrapped && <Check size={13}/>}</button>

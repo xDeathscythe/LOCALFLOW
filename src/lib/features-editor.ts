@@ -15,7 +15,9 @@ export interface EditorFeatures {
   versionList(value: { id: string }): PageVersion[];
   versionRead(value: { id: string; revision: string }): { revision: string; label: string; content: string; document?: JSONContent; html?: string; updatedAt?: string; name?: string };
   versionName(value: { id: string; revision: string; name: string }): PageVersion[];
-  versionRestore(value: { id: string; revision: string }): import('./workspace').MarkdownNote;
+  /** databases: also takes the inline databases back to that time */
+  versionRestore(value: { id: string; revision: string; databases?: boolean }): import('./workspace').MarkdownNote;
+  versionDatabases(value: { id: string; revision: string }): { id: string; label: string; changed: boolean; kept: boolean }[];
   tableToDatabase(value: { parentId?: string; label?: string; header?: boolean; rows: string[][] }): { id: string; label: string };
   syncedPlaces(value: { sourceId: string }): { id: string; label: string }[];
   linkPreview(value: { url: string }): LinkPreview;

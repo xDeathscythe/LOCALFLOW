@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { assetUrl } from '../../../lib/asset-url';
+import { plainCaption } from './caption';
 
 export type Picture = { src: string; alt?: string; caption?: string };
 export const saveAsset = (url: string, name?: string) => url.startsWith('localflow-asset:') ? window.localflow.notesCall('assetSaveAs', { url, name }) : Promise.resolve(null);
@@ -15,6 +16,6 @@ export function Lightbox({ pictures, start, close }: { pictures: Picture[]; star
     <header><span>{pictures.length > 1 ? `${index + 1} / ${pictures.length}` : ''}</span><button type="button" aria-label="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(Math.max(1, zoom / 1.3))}><ZoomOut size={17}/></button><button type="button" aria-label="Zoom in" onClick={() => setZoom(Math.min(6, zoom * 1.3))}><ZoomIn size={17}/></button>{picture.src.startsWith('localflow-asset:') && <button type="button" aria-label="Download picture" onClick={() => void saveAsset(picture.src, picture.alt)}><Download size={17}/></button>}<button type="button" aria-label="Close picture viewer" onClick={close}><X size={17}/></button></header>
     <div className="noteLightboxStage" onWheel={event => { if (event.ctrlKey || event.metaKey) setZoom(value => Math.max(1, Math.min(6, value * (event.deltaY < 0 ? 1.1 : 1 / 1.1)))); }}><img src={assetUrl(picture.src)} alt={picture.alt || ''} style={zoom > 1 ? { maxWidth: 'none', maxHeight: 'none', height: `${zoom * 82}vh` } : undefined} onDoubleClick={() => setZoom(zoom > 1 ? 1 : 2)}/></div>
     {pictures.length > 1 && <><button type="button" className="noteLightboxStep" data-side="left" aria-label="Previous picture" onClick={() => step(-1)}><ChevronLeft size={24}/></button><button type="button" className="noteLightboxStep" data-side="right" aria-label="Next picture" onClick={() => step(1)}><ChevronRight size={24}/></button></>}
-    {picture.caption && <footer>{picture.caption}</footer>}
+    {picture.caption && <footer>{plainCaption(picture.caption)}</footer>}
   </div>, document.body);
 }

@@ -7,10 +7,9 @@ import './blocks/page.css';
 
 /** One page that loads, edits and saves itself: title, icon, cover, comments and text. For row peeks, templates and side peeks.
  *  `header` goes between the title and the comments, for example <RowProperties>. */
-export function PageBody({ noteId, editable = true, onOpenNote, compact = false, showTitle = true, blockTarget, header, onStatus }: { noteId: string; editable?: boolean; onOpenNote?: (id: string) => void; compact?: boolean; showTitle?: boolean; blockTarget?: string; header?: React.ReactNode; onStatus?: (state: 'saved' | 'saving' | 'error') => void }) {
+export function PageBody({ noteId, editable = true, onOpenNote, compact = false, showTitle = true, blockTarget, header }: { noteId: string; editable?: boolean; onOpenNote?: (id: string) => void; compact?: boolean; showTitle?: boolean; blockTarget?: string; header?: React.ReactNode }) {
   const page = usePageDraft(noteId), { note } = page, title = useRef<HTMLTextAreaElement>(null), root = useRef<HTMLDivElement>(null);
   const canEdit = editable && !note?.presentation?.locked, look = note?.presentation || {};
-  useEffect(() => { onStatus?.(page.error ? 'error' : page.saved ? 'saved' : 'saving'); }, [page.saved, page.error]);
   useEffect(() => { if (note && canEdit && showTitle && /^Untitled( \d+)?$/.test(note.label) && !note.content.trim()) title.current?.select(); }, [note?.id]);
   const open = onOpenNote || ((id: string) => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })));
   if (page.missing) return <p className="notePageBodyState">This page was deleted or moved to Trash.</p>;

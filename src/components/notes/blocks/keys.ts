@@ -102,6 +102,8 @@ export const BlockKeys = Extension.create({
         if (known) { const char = pick(known); if (!char) return null; state.tr.insertText(char, from, range.to); rememberEmoji(char); return; }
         void loadEmoji().then(emojis => { const char = pick(emojis), text = `:${name}:`; if (char && !editor.isDestroyed && editor.state.doc.textBetween(from, Math.min(from + text.length, editor.state.doc.content.size)) === text) editor.view.dispatch(editor.state.tr.insertText(char, from, from + text.length)); }); return null;
       } }),
+      // ~text~ strikes through like ~~text~~; a lone ~ (about, approx.) stays.
+      new InputRule({ find: /(?:^|[^~\p{L}\p{N}])~([^~\s](?:[^~\n]*[^~\s])?)~$/u, handler: ({ state, range, match }) => { const { $from } = state.selection; if ($from.parent.type.spec.code || !state.schema.marks.strike) return null; const text = match[1], from = range.to - text.length - 1; state.tr.delete(from, from + 1).addMark(from, from + text.length, state.schema.marks.strike.create()).removeStoredMark(state.schema.marks.strike); } }),
       replace(/<->$/, '↔'), replace(/(?<![-<])->$/, '→'), replace(/<-(?!>)$/, '←'), replace(/=>$/, '⇒'), replace(/\.\.\.$/, '…'),
     ];
   },
