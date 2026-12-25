@@ -56,7 +56,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   page.on('pageerror', error => errors.push(error.stack || error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.route('http://localflow-asset.localhost/**', route => {
-    try { const target = resolveAsset(path.join(profile, 'notes'), 'localflow-asset://' + new URL(route.request().url()).pathname.slice(1)); return route.fulfill({ status: 200, contentType: types[path.extname(target).toLowerCase()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(target) }); }
+    try { const target = resolveAsset(path.join(profile, 'notes'), 'localflow-asset://' + new URL(route.request().url()).pathname.slice(1)); return route.fulfill({ status: 200, contentType: types[path.extname(target).toLowerCase()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', /* the rules src-tauri/src/assets.rs sends */ 'Content-Security-Policy': /\.html?$/i.test(target) ? "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:" : "default-src 'none'" }, body: fs.readFileSync(target) }); }
     catch { return route.fulfill({ status: 404, body: '' }); }
   });
   await page.exposeFunction('__harnessInvoke', async (command, value) => {

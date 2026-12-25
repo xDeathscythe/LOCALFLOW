@@ -101,7 +101,9 @@ export function storedPage(storage, request, env = {}) {
   const limit = Math.max(1, Math.min(1000, Math.floor(Number(request.limit) || view.limit || (groupProperty ? 50 : 100)))), wanted = Math.max(0, Math.floor(Number(request.offset) || 0));
   const pageOffset = total => Math.max(0, Math.min(wanted, Math.max(0, Math.ceil(total / limit) - 1) * limit));
   const resolver = storedResolver(storage, env); let selected, total, offset, earliestDate, queryError = '', groups, rowGroups, totals, chart; const children = new Map();
-  const scan = view.filter || search || dateProperty || groupProperty || nested || calculations.length || ['chart', 'dashboard'].includes(view.type) || request.parentRow;
+  // Archived rows (pages of the database with presentation.archived) are left out by viewRows.
+  const archive = request.archived || (env.page?.(source.id)?.children || []).some(item => item.presentation?.archived);
+  const scan = archive || view.filter || search || dateProperty || groupProperty || nested || calculations.length || ['chart', 'dashboard'].includes(view.type) || request.parentRow;
   const numericSort = !scan && view.sorts?.length === 1 && property(view.sorts[0].property)?.type === 'number', index = numericSort && storage.database.sortIndex(source.id, view.sorts[0].property), type = numericSort && storage.database.sortType(view.sorts[0].property);
   const indexed = index && db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?").get(index) && !db.prepare(`SELECT 1 FROM database_rows INDEXED BY ${index} WHERE database_id=${storage.database.literal(source.id)} AND ${type} IS NOT NULL AND ${type} NOT IN ('integer','real','null') LIMIT 1`).get();
   if (!scan && (!view.sorts?.length || indexed)) {
