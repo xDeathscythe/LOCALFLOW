@@ -90,6 +90,10 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 .appShell[data-sidebar-peek] .sidebar { inset: 0 auto 0 0; z-index: 7; width: min(300px, 85vw); height: auto; padding-bottom: 12px; background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; }
 .appShell:not([data-mac])[data-sidebar-collapsed]:not([data-sidebar-peek]) .sidebar { display: none; }
 .appShell:not([data-mac])[data-sidebar-collapsed] .workspaceHeader { margin-left: 44px; }
+/* Windows: the window buttons stand above the right end of the header; Ask AI must not slide under them. */
+.appShell:not([data-mac]):not(.notesWindow) .workspaceHeader { padding-right: 150px; }
+/* The drag strip of the Windows title bar lies over the header; its buttons and links stay clickable above it. */
+.appShell:not([data-mac]) .workspaceHeader :is(button, a, input, nav, [role="button"]) { position: relative; z-index: 101; }
 .sidebarShow { position: absolute; z-index: 5; left: 12px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; color: var(--color-text-soft); }
 .sidebarShow:hover { background: var(--niwa-control-hover); }
 @media (max-width: 640px) { .appShell[data-mac] { --collapsed-controls-width: 176px; }.appShell:not([data-sidebar-collapsed]) { grid-template-columns: minmax(0, 1fr); }.appShell:not([data-sidebar-collapsed]) .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 7; width: min(310px, 88vw); background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; } }
