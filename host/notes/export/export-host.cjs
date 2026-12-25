@@ -26,8 +26,8 @@ exports.createExportHost = context => {
   }
   const methods = {
     /** options: see export-job.mjs; format html, markdown, pdf or site. Returns null when the dialog is closed. */
-    async exportStart({ title, ...options }) {
-      if (!['html', 'markdown', 'pdf', 'site'].includes(options.format)) throw new Error('Choose a format.'); const name = safeName(title), site = options.format === 'site';
+    async exportStart(options) {
+      if (!['html', 'markdown', 'pdf', 'site'].includes(options.format)) throw new Error('Choose a format.'); const name = safeName(options.title), site = options.format === 'site';
       const target = site ? (await native('open-dialog', { title: 'Choose a folder for the website', directory: true }))[0] : await native('save-dialog', { title: 'Export', defaultName: `${name}.${options.format === 'pdf' ? 'pdf' : 'zip'}`, extensions: [options.format === 'pdf' ? 'pdf' : 'zip'] }); if (!target) return null;
       const notes = await getNotes(); return view(start(options.format, async tools => options.format === 'pdf' ? print({ ...options, path: target }) : site ? (await import('./site.mjs')).exportSite({ notes, root, target, options, ...tools }) : (await import('./export-job.mjs')).exportArchive({ notes, root, target, options, ...tools })));
     },

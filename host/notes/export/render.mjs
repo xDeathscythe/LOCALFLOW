@@ -51,6 +51,8 @@ export function pageMarkdown(note, { address = value => value, title } = {}) {
   const document = documentOf(note.document ? documentHtml(note.document, title) : note.html || ''), body = note.document || note.html ? (() => { for (const element of document.querySelectorAll('[href],[src]')) for (const name of ['href', 'src']) if (element.getAttribute(name)) element.setAttribute(name, address(element.getAttribute(name)) || ''); for (const element of document.querySelectorAll('[data-type="database-embed"]')) { const anchor = document.createElement('a'); anchor.setAttribute('href', address(`localflow-note://${element.getAttribute('data-id')}`)); anchor.textContent = element.getAttribute('data-label'); element.replaceWith(anchor); } return markdownOf(document.body); })() : (note.content || '').replace(/(localflow-(?:note|asset):\/\/[^\s)"'<>]+)/g, value => address(value) || value);
   return body;
 }
+/** Emoji of a page. App icons ("i:Rocket:blue") are drawn by the app only. */
+export const emojiOf = look => look?.iconText && !/^i:/.test(look.iconText) ? look.iconText : '';
 export const cellText = (value, property, title = id => id) => {
   if (value === null || value === undefined || value === '') return ''; if (property.type === 'checkbox') return value === true ? 'Yes' : 'No'; if (property.type === 'relation') return (Array.isArray(value) ? value : [value]).map(id => title(id) || '').filter(Boolean).join(', ');
   if (property.type === 'unique_id') return property.prefix ? `${property.prefix}-${value}` : String(value); if (typeof value === 'object' && !Array.isArray(value) && ('start' in value || 'end' in value)) return [value.start, value.end].filter(Boolean).map(part => String(part).replace('T', ' ')).join(' → ');

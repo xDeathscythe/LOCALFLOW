@@ -32,7 +32,7 @@ export type ImportJob = { id: string; status: 'running' | 'question' | 'saving' 
 export type ExportOptions = { format: 'html' | 'markdown' | 'pdf' | 'site'; title?: string; /** everything when missing */ ids?: string[]; subpages?: boolean; folders?: boolean; files?: boolean; content?: boolean; databases?: 'all' | 'view'; comments?: boolean; paper?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Tabloid'; landscape?: boolean; scale?: number; margin?: number; theme?: 'system' | 'light' | 'dark'; description?: string; index?: boolean };
 export type ExportJob = { id: string; kind: ExportOptions['format'] | 'backup' | 'restore'; status: 'running' | 'done' | 'failed' | 'cancelled'; progress?: JobProgress; result?: { path: string; pages?: number; files?: number; bytes?: number; warnings?: string[] }; error?: string };
 export type BackupInfo = { path: string; bytes: number; app: string; createdAt: string; counts: { pages: number; databases: number; rows: number; files: number } };
-export type NotesEvent = { type: 'import'; job: ImportJob } | { type: 'export'; job: ExportJob } | { type: 'clip'; id: string; title: string } | { type: 'open'; id: string } | { type: 'google-calendar' };
+export type NotesEvent = { type: 'import'; job: ImportJob } | { type: 'export'; job: ExportJob } | { type: 'clip'; id: string; title: string } | { type: 'open'; id: string } | { type: 'clipper' };
 export type InboxEvent = { unread: number; items: { id?: number; title: string; text: string; pageId?: string }[] };
 
 export interface WorkspaceFeatures {

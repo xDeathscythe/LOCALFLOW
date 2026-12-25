@@ -50,6 +50,8 @@ function describe(html, base) {
   };
 }
 
+/** Fetches a public address with the checks of a preview: no private network, a size limit, few redirects. */
+exports.fetchPublic = get;
 exports.createLinkPreview = ({ directory, native }) => {
   const root = join(directory, 'notes');
   const keep = async (value, name) => {
