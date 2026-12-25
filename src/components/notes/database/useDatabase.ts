@@ -92,7 +92,7 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
       }
     });
     chain.current = next.catch(() => {});
-    return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule(0); } });
+    return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule((live.current.data?.rows.length || 0) < 300 ? 0 : 900); } });
   }, [schedule]);
   const record = useCallback((entry: Undo) => { if (quiet.current) return; past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
   const step = useCallback(async (from: Undo[], to: Undo[], kind: 'undo' | 'redo') => {
@@ -111,7 +111,11 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
     const current = live.current.data; if (!current || !changes.length) return Promise.resolve();
     const source = current.database.id, before = changes.map(change => { const row = current.database.rows.find(row => row.id === change.rowId) || current.rows.find(row => row.id === change.rowId); return { rowId: change.rowId, values: Object.fromEntries(Object.keys(change.values).map(key => [key, row?.values[key] ?? null])) }; });
     record({ label, undo: () => patchRows(source, before), redo: () => patchRows(source, changes) });
-    return patchRows(source, changes).catch(() => {});
+    const refresh = async () => {
+      if (current.rows.length < 300 || changes.length > 20) return; const fresh = await Promise.all(changes.map(change => window.localflow.notesDatabaseRow({ id: source, rowId: change.rowId }))), byId = new Map(fresh.flatMap(result => result.rows).map(row => [row.id, row]));
+      if (mounted.current && !writing.current) setData(now => now && now.database.id === source ? { ...now, rows: now.rows.map(row => byId.has(row.id) ? { ...row, ...byId.get(row.id) } : row) } : now);
+    };
+    return patchRows(source, changes).then(refresh).catch(() => {});
   }, [patchRows, record]);
 
   const showStructure = (databaseId: string, patch: Patch) => setData(current => {
@@ -189,8 +193,8 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   }, [data?.groups, data?.rowGroups, data?.rows, grouping?.property]);
   const loadMore = useCallback((group?: string) => {
     const now = live.current.data, amount = saved?.limit || 100; if (!now) return;
-    if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + amount })); }
-    else setWanted(now.rows.length + amount);
+    if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + Math.max(amount, Math.min(1000, count)) })); }
+    else setWanted(now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)));
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
   const run = useCallback(async (row: DatabaseRow, property: Property, confirmed = false): Promise<{ message: string; confirmLabel?: string; cancelLabel?: string } | undefined> => {
