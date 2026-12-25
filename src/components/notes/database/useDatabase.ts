@@ -32,7 +32,7 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   const [draft, setDraftState] = useState<Draft>({}), [wanted, setWanted] = useState(0), [groupWanted, setGroupWanted] = useState<Record<string, number>>({}), [fresh, setFresh] = useState<string | null>(null), [ready, setReady] = useState(0), [expanded, setExpanded] = useState<string[]>([]), [checked, setChecked] = useState<string[]>([]), [peek, setPeek] = useState<{ rowId: string; pageId: string; mode: 'side' | 'center' } | null>(null), [settings, setSettings] = useState<SettingsPane | null>(null), [asking, setAsking] = useState<{ message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; run: () => void } | null>(null), [folded, setFolded] = useState<string[] | null>(null);
   const order = useRef<DatabaseRow[]>([]), setOrder = useCallback((rows: DatabaseRow[]) => { order.current = rows; }, []);
   const live = useRef({ data, viewId, search, draft, wanted, groupWanted, range, pageId, extraFilter, expanded, folded }); live.current = { data, viewId, search, draft, wanted, groupWanted, range, pageId, extraFilter, expanded, folded };
-  const revisions = useRef(new Map<string, string>()), sequence = useRef(0), writing = useRef(0), chain = useRef<Promise<unknown>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), mounted = useRef(true);
+  const revisions = useRef(new Map<string, string>()), /** properties and views as they are stored, without changes on their way */ stored = useRef(new Map<string, { revision: string; database: Pick<NotesDatabase, 'properties' | 'views'> }>()), sequence = useRef(0), writing = useRef(0), chain = useRef<Promise<unknown>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), mounted = useRef(true);
   const past = useRef<Undo[]>([]), future = useRef<Undo[]>([]), quiet = useRef(false);
 
   const load = useCallback(async () => {
@@ -57,7 +57,7 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
       if (current !== sequence.current || !mounted.current) return;
       // A write is on its way: what we just read is already old.
       if (writing.current) { schedule(); return; }
-      revisions.current.set(result.database.id, result.database.revision); if (result.container) revisions.current.set(result.container.id, result.container.revision);
+      stored.current.clear(); stored.current.set(result.database.id, { revision: result.database.revision, database: result.database }); if (result.container) revisions.current.set(result.container.id, result.container.revision); revisions.current.set(result.database.id, result.database.revision);
       setData({ ...result, nested }); setError(''); setReady(count => count + 1);
     } catch (failure) { if (current === sequence.current && mounted.current) setError(errorText(failure)); }
     finally { if (current === sequence.current && mounted.current) setLoading(false); }
@@ -120,12 +120,11 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   });
   const patchStructure = useCallback((databaseId: string, build: (database: Pick<NotesDatabase, 'properties' | 'views'>) => Patch) => {
     const current = live.current.data; if (!current) return Promise.resolve();
-    const known = databaseId === current.database.id ? current.database : { properties: [] as Property[], views: current.container!.views }; showStructure(databaseId, build(known));
-    let first = true;
+    showStructure(databaseId, build(databaseId === current.database.id ? current.database : { properties: [], views: current.container!.views }));
     return write(databaseId, async revision => {
-      // On a conflict the change is made again on what is stored now.
-      const latest = first ? live.current.data!.database.id === databaseId ? live.current.data!.database : { properties: known.properties, views: live.current.data!.container?.views || known.views } : (await window.localflow.notesDatabasePage({ id: databaseId, metadataOnly: true })).database; const base = first ? known : latest; first = false;
-      return window.localflow.notesDatabasePatch({ id: databaseId, revision, ...build(base) });
+      // The change is made on what is stored now, also when another write changed views or properties meanwhile.
+      const known = stored.current.get(databaseId), base = known?.revision === revision ? known.database : (await window.localflow.notesDatabasePage({ id: databaseId, metadataOnly: true })).database, patch = build(base), result = await window.localflow.notesDatabasePatch({ id: databaseId, revision, ...patch });
+      stored.current.set(databaseId, { revision: result.revision, database: { ...base, ...(patch.properties ? { properties: patch.properties } : {}), ...(patch.views ? { views: patch.views } : {}), ...patch.metadata } }); return result;
     });
   }, [write]);
   const holder = container?.id || id;

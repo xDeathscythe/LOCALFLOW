@@ -30,7 +30,7 @@ export async function convertProperty(db: LoadedApi, property: Property, type: P
   if (type === property.type) return; const id = db.database.id;
   const run = async () => { try { await db.write(id, revision => store('databaseConvertProperty', { id, revision, property: property.id, type })); if (['relation', 'rollup', 'formula', 'button'].includes(type)) db.setSettings({ pane: 'property', id: property.id }); } catch { /* Shown above the view. */ } };
   try {
-    const preview = await store('databaseConvertProperty', { id, revision: db.database.revision, property: property.id, type, preview: true });
+    const preview = await db.write(id, revision => store('databaseConvertProperty', { id, revision, property: property.id, type, preview: true }));
     if (preview.lost) db.setAsking({ message: `${preview.lost} ${preview.lost === 1 ? 'value does' : 'values do'} not fit the new type and will be emptied.`, confirmLabel: 'Change type', danger: true, run: () => void run() }); else await run();
   } catch (error) { toast(errorText(error), true); }
 }
