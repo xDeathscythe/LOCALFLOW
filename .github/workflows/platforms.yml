@@ -56,7 +56,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        group: [host, store, pages, databases, input]
+        group: [host, store, pages, workspace, databases, input]
         include:
           - { os: windows-latest, name: Windows }
           - { os: macos-latest, name: macOS }
@@ -98,17 +98,32 @@ jobs:
           npm run test:import
           npm run test:export
           npm run test:workspace-notes
+          npm run test:tabs
+          npm run test:calendar-site
+          npm run test:pptx
+          npm run test:account
+          npm run test:sync
+          npm run test:workspace
+          npm run test:brainstorm
       - name: Page editor and workspace in the interface
         if: matrix.group == 'pages'
         run: |
           node tests/ui-editor.test.mjs
           node tests/ui-editor.test.mjs --windows --light
+      - name: Workspace, tabs, sync settings and shell settings in the interface
+        if: matrix.group == 'workspace'
+        run: |
           npm run test:ui:workspace
+          npm run test:ui:workspaces
+          npm run test:ui:tabs
+          npm run test:sync:ui
+          npm run test:shell
       - name: Databases in the store and in the interface
         if: matrix.group == 'databases'
         run: |
           npm run test:notes-databases
           npm run test:database-ui
+          npm run test:database-parity
       - name: Notch springs, note anywhere and shortcuts
         if: matrix.group == 'input'
         run: |
