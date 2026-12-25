@@ -7,15 +7,24 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createRequire, builtinModules } = require('node:module');
 
+const pattern = /(?:\brequire\s*\(\s*|\bimport\s*\(\s*|\bfrom\s+|^\s*import\s+)(['"])([^'"\n]+)\1/gm;
+const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
+  const file = path.join(directory, entry.name);
+  return entry.isDirectory() ? (entry.name === 'node_modules' ? [] : walk(file)) : /\.(c|m)?js$/.test(entry.name) ? [file] : [];
+});
+/** The packages that the code in desktop/ and host/ imports by name; scripts/stage-native-runtime.cjs stages all of them. */
+function hostPackages(root) {
+  const builtin = new Set(builtinModules), names = new Set();
+  for (const area of ['desktop', 'host']) for (const file of walk(path.join(root, area))) for (const [, , name] of strip(fs.readFileSync(file, 'utf8')).matchAll(pattern)) {
+    if (name.startsWith('.') || name.startsWith('node:') || builtin.has(name.split('/')[0])) continue;
+    names.add(name.split('/').slice(0, name.startsWith('@') ? 2 : 1).join('/'));
+  }
+  return [...names].sort();
+}
 function check(root) {
-  const problems = [], seen = new Set(), builtin = new Set(builtinModules);
-  const walk = directory => fs.readdirSync(directory, { withFileTypes: true }).flatMap(entry => {
-    const file = path.join(directory, entry.name);
-    return entry.isDirectory() ? (entry.name === 'node_modules' ? [] : walk(file)) : /\.(c|m)?js$/.test(entry.name) ? [file] : [];
-  });
   // Only literal names; a computed name is the business of the code that builds it.
-  const pattern = /(?:\brequire\s*\(\s*|\bimport\s*\(\s*|\bfrom\s+|^\s*import\s+)(['"])([^'"\n]+)\1/gm;
-  const strip = text => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"\\])\/\/.*$/gm, '$1');
+  const problems = [], seen = new Set(), builtin = new Set(builtinModules);
   for (const area of ['desktop', 'host']) {
     if (!fs.existsSync(path.join(root, area))) { problems.push(`${area}/ is missing`); continue; }
     for (const file of walk(path.join(root, area))) {
@@ -45,7 +54,7 @@ function check(root) {
   return problems;
 }
 
-module.exports = { check };
+module.exports = { check, hostPackages };
 if (require.main === module) {
   const root = path.resolve(process.argv[2] || '.');
   const problems = check(root);
