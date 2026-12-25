@@ -156,11 +156,11 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
       if (options.edit !== false) setFresh(rowId); return { ...result, rowId };
     } catch { return null; }
   }, [holder, saved?.id, write, record]);
-  const removeRows = useCallback(async (rowIds: string[]) => {
+  const removeRows = useCallback(async (rowIds: string[], silent = false) => {
     const source = live.current.data?.database; if (!source || !rowIds.length) return; const remove = () => write(source.id, revision => store('databaseRowsRemove', { id: source.id, revision, rowIds }));
     setChecked(current => current.filter(rowId => !rowIds.includes(rowId)));
     setData(current => current && { ...current, rows: current.rows.filter(row => !rowIds.includes(row.id)), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.filter(row => !rowIds.includes(row.id))])), total: current.total - rowIds.length });
-    try { const { removed } = await remove(); const restore = () => write(source.id, () => store('databaseRowsRestore', { id: source.id, rowIds: removed || rowIds })); record({ label: rowIds.length === 1 ? 'Delete row' : `Delete ${rowIds.length} rows`, undo: restore, redo: remove }); if (!quiet.current) toast(rowIds.length === 1 ? 'Row moved to the trash' : `${rowIds.length} rows moved to the trash`, false, { label: 'Undo', run: () => void undo() }); } catch { schedule(0); }
+    try { const { removed } = await remove(); const restore = () => write(source.id, () => store('databaseRowsRestore', { id: source.id, rowIds: removed || rowIds })); record({ label: rowIds.length === 1 ? 'Delete row' : `Delete ${rowIds.length} rows`, undo: restore, redo: remove }); if (!quiet.current && !silent) toast(rowIds.length === 1 ? 'Row moved to the trash' : `${rowIds.length} rows moved to the trash`, false, { label: 'Undo', run: () => void undo() }); } catch { schedule(0); }
   }, [write, record, undo, schedule]);
   const duplicateRows = useCallback(async (rowIds: string[]) => {
     const source = live.current.data?.database.id; if (!source) return; try { const result = await write(source, revision => store('databaseRowsDuplicate', { id: source, revision, rowIds })); record({ label: 'Duplicate', undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds: result.rowIds })), redo: () => write(source, () => store('databaseRowsRestore', { id: source, rowIds: result.rowIds })) }); } catch { /* Shown above the view. */ }

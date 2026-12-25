@@ -32,7 +32,7 @@ export function toast(message: string, error = false, action?: { label: string; 
   let host = document.querySelector<HTMLElement>('.dbToasts'); if (!host) { host = document.createElement('div'); host.className = 'dbToasts dbTheme'; host.setAttribute('role', 'status'); document.body.append(host); }
   const item = document.createElement('div'); item.className = 'dbToast'; if (error) item.dataset.error = ''; const text = document.createElement('span'); text.textContent = message; item.append(text);
   if (action) { const button = document.createElement('button'); button.type = 'button'; button.textContent = action.label; button.onclick = () => { item.remove(); action.run(); }; item.append(button); }
-  host.append(item); while (host.children.length > 4) host.firstElementChild!.remove(); setTimeout(() => item.remove(), error ? 9000 : 5000);
+  host.append(item); while (host.children.length > 2) host.firstElementChild!.remove(); setTimeout(() => item.remove(), error ? 9000 : 5000);
 }
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
