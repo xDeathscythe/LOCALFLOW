@@ -267,12 +267,6 @@ const handlers = {
   'notes-pick-assets': async () => { const files = await native('open-dialog', { title:'Add images or files', multiple:true }); return (await import('../host/notes/uploads.mjs')).importUploadPaths(path.join(directory,'notes'), files); },
   'notes-open-asset': url => native('reveal-path', require('../host/notes/asset-path.cjs').resolveAsset(path.join(directory,'notes'), url)),
   'notes-export-pdf': async value => { const target = await native('save-dialog', { title:'Export PDF', defaultName:String(value.title || 'Page').replace(/[<>:"/\\|?*]/g,'-')+'.pdf', extensions:['pdf'] }); if (!target) return null; const html = await require('../host/notes/pdf.cjs').printableHtml(path.join(directory,'notes'), value); const request = {html, path:target, landscape:value.landscape === true}; return process.platform === 'darwin' ? require('../host/notes/pdf-browser.cjs').printPdf(request) : native('print-pdf', request); },
-  'notes-import-notion': async () => {
-    const files = await native('open-dialog', { title:'Import Notion export', extensions:['zip'] }); if (!files.length) return null;
-    const target = await native('open-dialog', { title:'Choose where to keep imported attachments', directory:true }); if (!target.length) return null;
-    const bundle = await (await import('../host/notes/notion-import.mjs')).prepareNotionImport(files[0], path.join(directory,'notes'), { python:runtime.resolvePython(), storageRoot:path.join(target[0],'LocalFlow Notes') });
-    return { ...await (await getNotes()).importBundle(bundle), report:bundle.report };
-  },
   'notes-skill': async value => { if (handlers.writingBusy) throw new Error('A writing skill is already running.'); handlers.writingBusy = true; try { return await require('../host/notes/skills.cjs').runNoteSkill({ directory, binary:runtime.resolveNiwaCodexBinary, settings:(await getAgent()).snapshot().settings }, value); } finally { handlers.writingBusy = false; } },
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },

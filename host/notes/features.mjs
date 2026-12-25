@@ -1,4 +1,10 @@
 // Every notes feature module, in load order. See the context in ../notes-store.mjs.
 //   export const createExample = context => ({ methods: { exampleRead(value) {…}, exampleSave(value) {…} }, reads: ['exampleRead'] });
 // The interface calls them with window.localflow.notesCall('exampleRead', value).
-export const features = [];
+import { createImports } from './import/import-store.mjs';
+import { createContentIndex } from './workspace/content-index.mjs';
+import { createReminders } from './workspace/reminders.mjs';
+import { createWorkspace } from './workspace/workspace.mjs';
+export const features = [
+  createImports, createContentIndex, createReminders, createWorkspace,
+];

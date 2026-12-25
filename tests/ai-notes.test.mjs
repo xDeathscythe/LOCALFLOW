@@ -6,7 +6,8 @@ import { createNotesService } from '../host/notes-service.mjs';
 import { createAiService } from '../host/notes/ai/service.mjs';
 import { createNotesAccess, undoChanges } from '../host/notes/ai/access.mjs';
 import { nextRun } from '../host/notes/ai/schedule.mjs';
-import { readAttachment, readZip } from '../host/notes/ai/files.mjs';
+import { readAttachment } from '../host/notes/ai/files.mjs';
+import { openZip } from '../host/notes/zip.mjs';
 import { toCsv, toDocx, toXlsx } from '../host/notes/ai/export.mjs';
 import { FakeClient } from './ai-fixture.mjs';
 
@@ -126,7 +127,7 @@ try {
     const markdown = '# Report\n\nA **bold** [link](https://example.com) & more\n\n- [x] Done\n- Item\n  - Inner\n\n## Costs\n\n| Name | Amount |\n| --- | --- |\n| Čaj, green | 12.5 |\n| =1+1 | 007 |';
     writeFileSync(join(directory, 'a.docx'), toDocx('Report', markdown)); writeFileSync(join(directory, 'a.xlsx'), toXlsx(markdown));
     const word = (await readAttachment(join(directory, 'a.docx'))).text, sheet = (await readAttachment(join(directory, 'a.xlsx'))).text; assert.match(word, /A bold link & more/); assert.match(word, /Čaj, green \| 12\.5/); assert.match(sheet, /## Costs\nName,Amount\n"Čaj, green",12\.5\n=1\+1,007/);
-    assert(!readZip(readFileSync(join(directory, 'a.xlsx'))).get('xl/worksheets/sheet1.xml')().toString().includes('<f>')); assert.equal(toCsv(markdown), '\ufeffName,Amount\r\n"Čaj, green",12.5\r\n=1+1,007');
+    const zip = openZip(readFileSync(join(directory, 'a.xlsx'))); assert(!zip.read(zip.entries.find(item => item.name === 'xl/worksheets/sheet1.xml')).toString().includes('<f>')); zip.close(); assert.equal(toCsv(markdown), '\ufeffName,Amount\r\n"Čaj, green",12.5\r\n=1+1,007');
     assert.equal(await ai.aiExport({ title: 'Report', markdown, format: 'docx' }), join(directory, 'answer.docx')); writeFileSync(join(directory, 'x.bin'), Buffer.from([0, 1, 2])); await assert.rejects(readAttachment(join(directory, 'x.bin')), /not a file type/);
     const content = 'BT /F1 12 Tf 72 700 Td (Hello \\(PDF\\)) Tj 0 -14 Td [(Sec) 20 (ond) -300 (line)] TJ ET', pdf = `%PDF-1.4\n1 0 obj <</Type /Catalog /Pages 2 0 R>> endobj\n2 0 obj <</Type /Pages /Kids [3 0 R] /Count 1>> endobj\n3 0 obj <</Type /Page /Parent 2 0 R /Contents 4 0 R /Resources <</Font <</F1 5 0 R>>>>>> endobj\n4 0 obj <</Length ${content.length}>>\nstream\n${content}\nendstream endobj\n5 0 obj <</Type /Font /Subtype /Type1 /BaseFont /Helvetica>> endobj\ntrailer <</Root 1 0 R>>`;
     writeFileSync(join(directory, 'a.pdf'), pdf); assert.equal((await readAttachment(join(directory, 'a.pdf'))).text, '[Page 1]\nHello (PDF)\nSecond line');
