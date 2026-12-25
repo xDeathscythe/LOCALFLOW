@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { createServer } from 'node:net';
 
 /** The copy that comes with LocalFlow (scripts/stage-cloudflared.cjs). */
-export const bundledCloudflared = resources => { const file = join(resources, 'runtime', 'tools', 'cloudflared', process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'); return existsSync(file) ? file : ''; };
+export const bundledCloudflared = resources => { const name = process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared'; return [join(resources, 'runtime', 'tools', 'cloudflared', name), join(resources, 'tools', 'cloudflared', name)].find(file => existsSync(file)) || ''; };
 async function freePort() { const server = createServer(); await new Promise(resolve => server.listen(0, '127.0.0.1', resolve)); const port = server.address().port; await new Promise(resolve => server.close(resolve)); return port; }
 export async function startTunnel({ token, localPort, command, publishEndpoint = async () => {}, changed = () => {}, bundled = '' }) {
   const installed = process.env['ProgramFiles(x86)'] && join(process.env['ProgramFiles(x86)'], 'cloudflared', 'cloudflared.exe');

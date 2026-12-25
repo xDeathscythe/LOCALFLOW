@@ -40,6 +40,7 @@ for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/insta
 copy('runtime/node/node');
 copy('runtime/tools/localflow-input');
 copy('runtime/tools/localflow-ocr');
+copy('runtime/tools/cloudflared');
 if(fs.existsSync(path.join(root,'runtime/tools/uv')))copy('runtime/tools/uv');
 copy('runtime/native-host/node_modules','node_modules');
 copy('runtime/native-host/manifest.json','host-manifest.json');
