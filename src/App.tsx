@@ -28,6 +28,7 @@ import { ProfileMenu } from "./components/ProfileMenu";
 import { PanelResize } from "./components/PanelResize";
 import { RecordingOverlay } from './components/RecordingStatus';
 import { AppearanceSettings } from "./components/AppearanceSettings";
+import { ShellSettings } from "./components/ShellSettings";
 import { TranscribePage } from "./components/TranscribePage";
 import { FilesPage, HistoryPage } from "./components/HistoryPage";
 import { formatDuration, type HistoryItem } from "./lib/history";
@@ -871,6 +872,7 @@ export function App() {
             {settingsTab === "general" && <>
             <AppearanceSettings />
             <EdgeSettings />
+            <ShellSettings />
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Account, calendar and devices</strong><span>Google sign-in, meeting calendar and access from your other devices.</span></div><button onClick={() => setActiveSection('account')}>Open account<ChevronRight size={14} /></button></div>
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Shortcuts</strong><span>Dictation, Niwa, notes and text tools.</span></div><button onClick={() => setActiveSection('shortcuts')}>Open shortcuts<ChevronRight size={14} /></button></div>
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>History</strong><span>Turn saving on or off and choose how long recordings are kept.</span></div><button onClick={() => setActiveSection('history')}>Open history<ChevronRight size={14} /></button></div>

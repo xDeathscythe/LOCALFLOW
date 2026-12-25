@@ -10,9 +10,9 @@ import { pathToFileURL } from 'node:url';
 const graphical = [
   /^src\/(?!types\.ts$|katex\.d\.ts$|lib\/).+/, // React components, pages, styles and pictures
   /^src\/lib\/(desktop|asset-url|quick-note|lazy-math|audio-recording)\.ts$/, // parts that talk to the window
-  /^(index|note)\.html$/, /^public\//, /^assets\/(?!tts\/)/, /^vite\.config\.ts$/, /^components\.json$/,
+  /^(index|note|notes|command)\.html$/, /^public\//, /^assets\/(?!tts\/)/, /^vite\.config\.ts$/, /^components\.json$/,
   /^src-tauri\/(icons|capabilities)\//, /^src-tauri\/(tauri[^/]*\.conf\.json|build\.rs|Info\.plist|Cargo\.(toml|lock))$/,
-  /^src-tauri\/src\/(main|native|edge|edge_region|panel|quick_note|text_tools|capture|assets)\.rs$/,
+  /^src-tauri\/src\/(main|native|edge|edge_region|panel|quick_note|command_search|shell|notes_shell|text_tools|capture|assets)\.rs$/,
   /^scripts\/macos-input\.swift$/,
   /^tests\/(native-|tree-motion|macos-(target|windows)|brainstorm-fixture|meeting-note-fixture|text-selection-fixture)/,
 ];
