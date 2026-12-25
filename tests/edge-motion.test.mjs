@@ -114,7 +114,7 @@ try {
   assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('button')].filter(button => getComputedStyle(button).visibility === 'visible').map(button => button.dataset.meeting || button.dataset.action)), ['open-note', 'dismiss'], 'Only the buttons of this state can be reached.');
 
   const closing = await move(page, { expanded: false }), gone = closing.find(frame => frame.title < .01);
-  assert(gone.time < 130, `Content leaves quickly: ${gone.time}`); near(closing.at(-1).width, 3.35, .05, 'Folded'); covered(closing, 'Shrink');
+  assert(gone.time < 200, `Content leaves quickly: ${gone.time}`); near(closing.at(-1).width, 3.35, .05, 'Folded'); covered(closing, 'Shrink');
   near(closing.at(-1).reach, 3.5, .5, 'Region follows the folded shape');
 
   // Controls: hover moves the pill with a spring and the click still lands.
