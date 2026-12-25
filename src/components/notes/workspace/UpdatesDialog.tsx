@@ -4,7 +4,7 @@ import type { PageUpdate } from '../../../lib/features-workspace';
 import { dateKey, showDay, showMoment, showTime } from '../../../lib/dates';
 import { PageIcon } from '../PageIcon';
 import { errorText } from './data';
-import { Dialog, Switch } from './parts';
+import { Dialog } from './parts';
 
 const top = 'the top level';
 const text = (item: PageUpdate): string => ({
@@ -18,7 +18,7 @@ export function UpdatesDialog({ id, label, close, open }: { id: string; label: s
   const load = (before?: number) => window.localflow.notesCall('pageUpdates', { id, subpages: inside, before }).then(value => { setItems(current => before ? [...current || [], ...value.items] : value.items); setMore(value.more); }).catch(failure => setError(errorText(failure)));
   useEffect(() => { void load(); }, [id, inside]);
   const days = useMemo(() => { const map = new Map<string, PageUpdate[]>(); for (const item of items || []) { const key = dateKey(new Date(item.at)); map.set(key, [...map.get(key) || [], item]); } return [...map]; }, [items]);
-  return <Dialog label={`Updates of “${label}”`} close={close} wide className="wsUpdates"><Switch label="Also the pages inside" checked={inside} change={setInside}/>{error && <p role="alert" className="wsError">{error}</p>}
+  return <Dialog label={`Updates of “${label}”`} close={close} wide className="wsUpdates"><label className="wsCheck"><input type="checkbox" checked={inside} onChange={event => setInside(event.target.checked)}/>Also the pages inside</label>{error && <p role="alert" className="wsError">{error}</p>}
     {days.map(([day, list]) => <section key={day}><h4>{showDay(day, { length: 'long', weekday: 'long' })}</h4>{list.map(item => { const Icon = icons[item.kind], place = item.blockId ? `${item.pageId}#block-${item.blockId}` : item.pageId; return <article key={item.id}><Icon size={14}/><p><strong dir="auto">{item.by}</strong> {text(item)}{item.count > 1 && <small> · {item.count} saves</small>}{inside && item.page && item.pageId !== id && <button type="button" onClick={() => { close(); open(place); }}><PageIcon value={item} kind="note" size={13}/>{item.page}</button>}{item.text && <q dir="auto">{item.text}</q>}</p><time title={showMoment(item.at)}>{item.at - item.since > 60_000 ? `${showTime(item.since)} – ${showTime(item.at)}` : showTime(item.at)}</time></article>; })}</section>)}
     {items && !items.length && <p className="wsEmpty">Nothing is written down yet. LocalFlow notes from now on what happens to this page.</p>}{more && <button type="button" onClick={() => void load(items!.at(-1)!.id)}>Show earlier updates</button>}</Dialog>;
 }
