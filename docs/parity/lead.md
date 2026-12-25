@@ -60,3 +60,30 @@
 | mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.agents-app | not applicable | A second phone app only for agents; the phone app itself is still missing. |
+
+## Decided over several areas
+
+| id | status | where, or what it takes |
+| --- | --- | --- |
+| nav.recents-sync | done | the sync between the owner's computers carries recent pages, favorites, sections and settings (host/sync, tests/sync-stores.test.mjs); real sign-in and tunnel not run |
+| page.translate | done | Ask AI and the page menu (tests/ui-ai.test.mjs) |
+| db.convert-from-table | done | menu of the simple table (tests/ui-editor.test.mjs, tests/database-transfer.test.mjs) |
+| db.build-with-ai | done | Ask AI, Build a database, with a preview (tests/ui-ai.test.mjs) |
+| prop.date-natural | done | date picker reads words such as "tomorrow 5pm" (tests/dates.test.ts), the store reads written dates |
+| prop.person | done | local people, "me", limit, default. Groups and notices to other people need accounts of others |
+| formula.editor | done | tests/ui-database-setup.test.mjs, tests/database-formulas.test.mjs |
+| form.ai | done | Ask AI, Build a form (tests/ui-ai.test.mjs) |
+| btn.action.notify | done | notice and inbox on the owner's computers; notices to other people need accounts of others |
+| auto.action.notify | done | notice and inbox on the owner's computers; notices to other people need accounts of others |
+| ws.multi-account | needs | one profile belongs to one owner by design; a second account needs a second profile |
+| notif.push | needs | the phone app and a push service |
+| set.open-links-app | not applicable | localflow-note links always open the app; there is no browser version to choose |
+| set.beta-channel | not applicable | LocalFlow has one release line |
+| block.meeting-notes | other area | docs/parity/meetings.md on the meetings branch |
+| int.zapier | needs | these services cannot reach a home computer; a public server is needed. Webhooks from LocalFlow can call their addresses |
+| int.siri-ifttt | needs | a public server and an app at these services |
+| site.publish | needs | a host: the website export writes a complete folder that any host can serve |
+| cal.scheduling | needs | booking links need a server others can reach; "Free times" writes the free hours as text |
+| page.last-edited | done | date everywhere; "by whom" is the owner, other people need sharing |
+| page.analytics | done | own views per day; views of other people need sharing |
+| int.tokens | done | own tokens with scope and page list; OAuth would need a server |
