@@ -15,6 +15,8 @@ type Entry = { kind: 'page'; result: SearchResult } | { kind: 'command'; command
 const day = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const dates: Record<string, [string, number]> = { today: ['Today', 1], week: ['Last 7 days', 7], month: ['Last 30 days', 30], year: ['Last year', 365] };
 
+// The saved Markdown keeps callouts, toggles and columns as HTML lines, which a preview would show as code: they become plain text.
+const previewText = (markdown: string) => markdown.split(/^(```[^]*?^```)/m).map((part, at) => at % 2 ? part : part.replace(/^<summary>(.*)<\/summary>$/gm, '**$1**').replace(/^[ \t]*<\/?(?:aside|details|div|figure|section|span)\b[^>\n]*>[ \t]*$/gm, '')).join('');
 /** Search over every page, and every command of Notes. Mod+K or Mod+P. */
 export function Palette({ items, commands, within, close, open, create }: { items: NoteNode[]; commands: PaletteCommand[]; /** the open page, for "only in this page" */ within?: string; close: () => void; open: (ref: string, options?: { newTab?: boolean; peek?: 'side' }) => void; create: (label: string) => void }) {
   const workspace = useWorkspace(), [query, setQuery] = useState(''), [filters, setFilters] = useState<SearchFilters>({}), [sort, setSort] = useState<SearchSort>('best'), [when, setWhen] = useState({ field: 'edited' as 'edited' | 'created', range: '', from: '', to: '' }), [tools, setTools] = useState(false), [picking, setPicking] = useState(false);
@@ -35,7 +37,7 @@ export function Palette({ items, commands, within, close, open, create }: { item
   }, [found, recent, commands, words, only, narrowed, query]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
-  useEffect(() => { if (!shown || shown.kind !== 'note' || innerWidth < 900) { setPreview(null); return; } let live = true; const timer = setTimeout(() => { void window.localflow.notesRead(shown.id).then(note => { if (live) setPreview({ id: note.id, text: note.content.slice(0, 6000) }); }).catch(() => {}); }, 140); return () => { live = false; clearTimeout(timer); }; }, [shown?.id]);
+  useEffect(() => { if (!shown || shown.kind !== 'note' || innerWidth < 900) { setPreview(null); return; } let live = true; const timer = setTimeout(() => { void window.localflow.notesRead(shown.id).then(note => { if (live) setPreview({ id: note.id, text: previewText(note.content.slice(0, 6000)) }); }).catch(() => {}); }, 140); return () => { live = false; clearTimeout(timer); }; }, [shown?.id]);
   const run = (entry: Entry | undefined, event?: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }) => { if (!entry) return; close(); if (entry.kind === 'command') entry.command.run(); else if (entry.kind === 'create') create(entry.label); else open(entry.result.blockId ? `${entry.result.id}#block-${entry.result.blockId}` : entry.result.id, event && modKey(event) ? { newTab: true } : event?.altKey ? { peek: 'side' } : undefined); };
   // Enter right after typing belongs to the words just typed, not to the list still on the screen.
   const waiting = useRef<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean } | null>(null), fresh = only || !query.trim() || found?.query === query;

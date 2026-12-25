@@ -31,6 +31,7 @@ import type { AppearanceTheme } from '../types';
 import '../styles/note-pages.css';
 import '../styles/note-layout.css';
 import './notes/workspace/workspace.css';
+import './notes/workspace/polish.css';
 import { draftJournal, restoredDraft, type DraftEntry } from '../lib/features-drafts';
 const DatabasePage = lazy(() => import('./notes/DatabasePage').then(module => ({ default: module.DatabasePage })));
 const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: module.NoteEditor })));
