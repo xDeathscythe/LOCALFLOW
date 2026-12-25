@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useEditorState, type Editor } from '@tiptap/react';
-import { AtSign, Bell, CalendarDays, FilePlus2, FolderInput, User } from 'lucide-react';
+import { AtSign, Bell, Bot, CalendarDays, FilePlus2, FolderInput, User } from 'lucide-react';
+import { useAgents, type AgentInfo } from './agents';
 import { formatDate, parseDateWords } from '../../../lib/dates';
 import { PageIcon } from '../PageIcon';
 import { rememberItem, searchItems, type InsertApi, type Item } from './catalog';
@@ -29,7 +30,7 @@ const listKey = (event: { key: string; shiftKey?: boolean }, rows: Row[], active
 };
 const itemRows = (items: Item[], run: (item: Item) => void): Row[] => items.map(item => ({ id: item.id, group: item.group, label: item.label, icon: <ItemIcon item={item}/>, keys: item.hint || item.keys, run: () => { rememberItem(item.id); run(item); } }));
 
-function mentionRows(kind: TriggerKind, query: string, pages: PageInfo[], insert: (attrs: MentionAttrs) => void, api: InsertApi & { createPage: (title: string, choose: boolean) => void }, template: boolean): Row[] {
+function mentionRows(kind: TriggerKind, query: string, pages: PageInfo[], insert: (attrs: MentionAttrs) => void, api: InsertApi & { createPage: (title: string, choose: boolean) => void }, template: boolean, agents: AgentInfo[] = [], toAgent?: (agent: AgentInfo) => void): Row[] {
   const text = query.trim(), rows: Row[] = [], page = (info: PageInfo): Row => ({ id: info.id, group: 'Pages', label: info.label, detail: info.path.map(step => step.label).join(' / '), icon: <PageIcon value={info.presentation} kind={info.kind} size={17}/>, run: () => insert({ kind: 'page', id: info.id, label: info.label }) });
   const create: Row[] = api.hasPage && text ? [{ id: 'new', group: 'New', label: `New page “${text}” here`, icon: <FilePlus2 size={16}/>, run: () => api.createPage(text, false) }, { id: 'new-in', group: 'New', label: `New page “${text}” in…`, icon: <FolderInput size={16}/>, run: () => api.createPage(text, true) }] : [];
   if (kind === 'mention') {
@@ -39,15 +40,16 @@ function mentionRows(kind: TriggerKind, query: string, pages: PageInfo[], insert
     else if (!words) { if (!remind) for (const word of ['today', 'tomorrow']) { const value = parseDateWords(word)!; rows.push({ id: word, group: 'Date', label: word[0].toUpperCase() + word.slice(1), detail: formatDate(value), icon: <CalendarDays size={16}/>, run: () => insert({ kind: 'date', value }) }); } rows.push({ id: 'remind', group: 'Date', label: 'Reminder…', detail: 'or write: remind tomorrow 9am', icon: <Bell size={16}/>, run: () => api.date(true) }); }
     if (!remind) { const people = knownPeople().filter(person => person.name.toLowerCase().includes(text.toLowerCase())).slice(0, 6); for (const person of people) rows.push({ id: `person-${person.name}`, group: 'People', label: person.name, detail: person.name === localUser().name ? 'you' : undefined, icon: <User size={16}/>, run: () => insert({ kind: 'person', label: person.name }) }); if (text && !date && !people.some(person => person.name.toLowerCase() === text.toLowerCase())) create.push({ id: 'person-new', group: 'New', label: `Person “${text}”`, icon: <AtSign size={16}/>, run: () => { rememberPerson(text); insert({ kind: 'person', label: text }); } }); }
     if (remind) return rows;
+    if (toAgent) for (const agent of agents.filter(agent => agent.name.toLowerCase().includes(text.toLowerCase())).slice(0, 5)) rows.push({ id: `agent-${agent.id}`, group: 'Agents', label: agent.name, detail: 'give it work', icon: agent.icon ? <span className="noteMenuEmoji">{agent.icon}</span> : <Bot size={16}/>, run: () => toAgent(agent) });
   }
   const found = findPages(pages, text, text ? 12 : 8).map(page); return kind === 'plus' ? [...create, ...rows, ...found] : [...rows, ...found, ...create];
 }
 
-export type MenuApi = InsertApi & { createPage: (title: string, choose: boolean) => void; noteId?: string };
+export type MenuApi = InsertApi & { createPage: (title: string, choose: boolean) => void; noteId?: string; /** after an agent was mentioned */ agentWork: (agent: AgentInfo) => void };
 /** The menu under the caret while /, @, [[, + or : is being typed. The words stay in the text and filter the list. */
 export function TriggerMenu({ editor, bridge, api }: { editor: Editor; bridge: Bridge; api: MenuApi }) {
   const trigger = useEditorState({ editor, selector: ({ editor }) => triggerOf(editor.state), equalityFn: (a, b) => a === b || Boolean(a && b && a.kind === b.kind && a.from === b.from && a.query === b.query) });
-  const [pages, setPages] = useState<PageInfo[]>([]), [emojis, setEmojis] = useState<Emoji[]>([]), menu = useRef<HTMLDivElement>(null), [place, setPlace] = useState<{ left: number; top: number } | null>(null), kind = trigger?.kind, query = trigger?.query || '';
+  const agents = useAgents(trigger?.kind === 'mention' && api.hasPage && api.aiAvailable), [pages, setPages] = useState<PageInfo[]>([]), [emojis, setEmojis] = useState<Emoji[]>([]), menu = useRef<HTMLDivElement>(null), [place, setPlace] = useState<{ left: number; top: number } | null>(null), kind = trigger?.kind, query = trigger?.query || '';
   useEffect(() => { if (kind === 'emoji') void loadEmoji().then(setEmojis); if (kind && kind !== 'slash' && kind !== 'emoji') void allPages().then(list => setPages(list.filter(page => page.id !== api.noteId))); }, [kind]);
   const close = () => { if (!editor.isDestroyed) editor.view.dispatch(closeTrigger(editor.state)); };
   const take = (work: () => void) => { const open = triggerOf(editor.state); if (!open) return; editor.view.dispatch(closeTrigger(editor.state).delete(open.from, open.to)); work(); };
@@ -56,8 +58,8 @@ export function TriggerMenu({ editor, bridge, api }: { editor: Editor; bridge: B
     if (!kind) return [];
     if (kind === 'slash') return itemRows(searchItems(query, api), item => take(() => { void item.run(editor, api); }));
     if (kind === 'emoji') return query.length < 1 ? [] : searchEmoji(emojis, query, 12).map(emoji => ({ id: emoji.char, group: 'Emoji', label: emoji.name, icon: withTone(emoji), run: () => take(() => { const char = withTone(emoji); rememberEmoji(char); editor.chain().focus().insertContent(char).run(); }) }));
-    const template = pageInfo(api.noteId || '')?.presentation?.template; return mentionRows(kind, query, pages, insert, { ...api, createPage: (title, choose) => take(() => api.createPage(title, choose)), date: reminder => take(() => api.date(reminder)) }, Boolean(template && template !== 'synced'));
-  }, [kind, query, pages, emojis, trigger?.from, api.aiAvailable, api.hasPage]);
+    const template = pageInfo(api.noteId || '')?.presentation?.template; return mentionRows(kind, query, pages, insert, { ...api, createPage: (title, choose) => take(() => api.createPage(title, choose)), date: reminder => take(() => api.date(reminder)) }, Boolean(template && template !== 'synced'), agents, api.hasPage && api.aiAvailable ? agent => take(() => { editor.chain().focus().insertContent([{ type: 'mention', attrs: { kind: 'agent', id: agent.id, label: agent.name, icon: agent.icon || null } }, { type: 'text', text: ' ' }]).run(); api.agentWork(agent); }) : undefined);
+  }, [kind, query, pages, emojis, agents, trigger?.from, api.aiAvailable, api.hasPage]);
   const [active, setActive] = useActive(rows, `${kind}-${query}`);
   // Words that match nothing are normal text.
   useEffect(() => { if (kind && !rows.length && (kind === 'slash' ? /\s/.test(query) || query.length > 14 : kind === 'plus' ? !api.hasPage : query.length > 24)) close(); }, [kind, query, rows.length]);

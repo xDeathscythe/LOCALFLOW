@@ -24,17 +24,3 @@
 .noteNoBlocks { padding:12px 8px; color:var(--color-text-soft); }
 .noteDatabaseEmbed { margin:24px 0; min-width:0; font-family:var(--font-family, sans-serif); }
 .databaseEmbedPlaceholder { min-height:180px; padding:16px; color:var(--color-text-soft); }
-.noteProse .embeddedDatabase { height:auto; max-height:none; border:0; border-radius:0; font-size:13px; background:transparent; }
-.noteProse .embeddedDatabase > header { padding:0 0 10px; gap:8px; }
-.noteProse .embeddedDatabase > header > svg { width:17px; height:17px; }
-.noteProse .embeddedDatabase h1 { margin:0; font-size:17px; line-height:26px; }
-.noteProse .embeddedDatabase .databaseToolbar { padding:0 0 7px; gap:3px; flex-wrap:nowrap; }
-.noteProse .embeddedDatabase .databaseContent { padding:0 0 12px; flex:none; max-height:360px; }
-.noteProse .embeddedDatabase .notesDatabaseTable { margin:0; border:0; min-width:0; }
-.noteProse .embeddedDatabase .notesDatabaseTable :is(th,td) { padding:0; min-width:0; background:transparent; }
-.noteProse .embeddedDatabase .notesDatabaseTable th { top:0; background:var(--workspace-bg); }
-.noteProse .embeddedDatabase :is(input,textarea,select) { font-size:13px; line-height:20px; }
-.noteProse .embeddedDatabase .databasePropertyEditor { position:fixed; top:110px; left:auto; right:30px; max-height:calc(100vh - 140px); }
-.noteProse .embeddedDatabase .databaseViewSettings { position:fixed; top:110px; right:30px; bottom:auto; max-height:calc(100vh - 140px); }
-
-.noteProse .embeddedDatabase .notesDatabaseTable :is(th,td) { border-color:var(--color-border); }

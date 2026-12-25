@@ -6,7 +6,7 @@ import { bridgeOf, drawIcon, openPage, releaseIcon } from './bridge';
 import { pageInfo, pagesLoaded, subscribePages } from './pages';
 
 /** A chip in the text: a page, a date with an optional reminder, a person, or a web link with its icon and title. */
-export type MentionAttrs = { kind: 'page' | 'date' | 'person' | 'link'; id?: string | null; label?: string | null; value?: DateValue & { format?: 'full' | 'short' | 'relative' | 'ymd' } | null; url?: string | null; icon?: string | null; /** Template: becomes the date of use */ template?: 'today' | 'now' | 'me' | null };
+export type MentionAttrs = { kind: 'page' | 'date' | 'person' | 'link' | 'agent'; id?: string | null; label?: string | null; value?: DateValue & { format?: 'full' | 'short' | 'relative' | 'ymd' } | null; url?: string | null; icon?: string | null; /** Template: becomes the date of use */ template?: 'today' | 'now' | 'me' | null };
 export const dateText = (value: MentionAttrs['value'], relative = true) => formatDate(value, { format: value?.format || (relative ? 'relative' : 'full') });
 /** Dates in Markdown: [Tomorrow](localflow-date:2026-12-26T09:00/2026-12-27?remind=30&at=09:00) */
 export function dateHref(value: DateValue & { format?: string } = {}) {
@@ -21,6 +21,7 @@ export function readDateHref(href: string): MentionAttrs['value'] {
 const escape = (text: string) => text.replace(/[[\]\\]/g, '\\$&').replace(/\n/g, ' ');
 export function mentionFromLink(href: string, title: string | null | undefined, text: string): MentionAttrs | null {
   if (href.startsWith('localflow-date:')) { const value = readDateHref(href); return value ? { kind: 'date', value } : null; }
+  if (href.startsWith('localflow-agent:')) return { kind: 'agent', id: href.slice('localflow-agent:'.length), label: text.replace(/^@/, '') };
   if (href.startsWith('localflow-person:')) return { kind: 'person', label: decodeURIComponent(href.slice('localflow-person:'.length)) || text.replace(/^@/, '') };
   if (title !== 'mention') return null;
   if (href.startsWith('localflow-note://')) return { kind: 'page', id: href.slice('localflow-note://'.length), label: text };
@@ -41,13 +42,13 @@ export const Mention = Node.create({
   renderText: ({ node }) => mentionText(node.attrs as MentionAttrs),
   renderMarkdown: node => {
     const attrs = node.attrs as MentionAttrs, text = escape(mentionText(attrs, false));
-    return attrs.kind === 'page' ? `[${text}](localflow-note://${attrs.id} "mention")` : attrs.kind === 'date' ? `[${text}](${dateHref(attrs.value || {})})` : attrs.kind === 'person' ? `[${text}](localflow-person:${encodeURIComponent(attrs.label || '')})` : `[${text}](${attrs.url} "mention")`;
+    return attrs.kind === 'page' ? `[${text}](localflow-note://${attrs.id} "mention")` : attrs.kind === 'date' ? `[${text}](${dateHref(attrs.value || {})})` : attrs.kind === 'person' ? `[${text}](localflow-person:${encodeURIComponent(attrs.label || '')})` : attrs.kind === 'agent' ? `[${text}](localflow-agent:${String(attrs.id || '').replace(/[^\w-]/g, '')})` : `[${text}](${attrs.url} "mention")`;
   },
   addNodeView: () => ({ node, editor, getPos }: NodeViewRendererProps) => {
     const dom = document.createElement('span'), icon = document.createElement('span'), label = document.createElement('span'); let current = node, stop: (() => void) | null = null;
     dom.className = 'noteMention'; dom.contentEditable = 'false'; icon.className = 'noteMentionIcon'; dom.append(icon, label);
     const paint = () => {
-      const attrs = current.attrs as MentionAttrs; dom.dataset.kind = attrs.kind; dom.dataset.type = 'mention'; let text = mentionText(attrs); icon.hidden = attrs.kind === 'date' || attrs.kind === 'person';
+      const attrs = current.attrs as MentionAttrs; dom.dataset.kind = attrs.kind; dom.dataset.type = 'mention'; let text = mentionText(attrs); icon.hidden = attrs.kind === 'date' || attrs.kind === 'person'; if (attrs.kind === 'agent') { icon.textContent = attrs.icon || '🤖'; dom.title = `Agent ${attrs.label || ''} · click to see its work`; }
       if (attrs.kind === 'page') { const [id] = (attrs.id || '').split('#'), page = pageInfo(id); dom.dataset.missing = String(pagesLoaded() && !page); text = page?.label || attrs.label || 'Untitled'; drawIcon(icon, page?.presentation || {}, 15, page?.kind || 'note'); dom.title = page ? [...page.path.map(step => step.label), page.label].join(' / ') : 'This page was deleted'; }
       if (attrs.kind === 'link') { dom.title = attrs.url || ''; icon.replaceChildren(); if (attrs.icon) { const image = document.createElement('img'); image.src = assetUrl(attrs.icon)!; image.alt = ''; icon.append(image); } else icon.textContent = '↗'; }
       if (attrs.kind === 'date') { const at = attrs.value && reminderAt(attrs.value); dom.dataset.reminder = at ? Date.parse(at) <= Date.now() ? 'due' : 'set' : ''; dom.title = formatDate(attrs.value) + (at ? ` · reminder ${new Date(at).toLocaleString()}` : ''); }
@@ -57,6 +58,7 @@ export const Mention = Node.create({
     dom.addEventListener('click', event => {
       const attrs = current.attrs as MentionAttrs; if (event.shiftKey) return; event.preventDefault();
       if (attrs.kind === 'page' && attrs.id) { if (event.metaKey || event.ctrlKey) window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id: attrs.id, newTab: true } })); else openPage(editor, attrs.id); }
+      if (attrs.kind === 'agent') window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { view: 'agents' } }));
       if (attrs.kind === 'link' && attrs.url) { const link = document.createElement('a'); link.href = attrs.url; link.rel = 'noreferrer'; document.body.append(link); link.click(); link.remove(); }
       const pos = getPos(); if (attrs.kind === 'date' && editor.isEditable && typeof pos === 'number') bridgeOf(editor).request?.({ type: 'date', pos, element: dom });
     });
@@ -67,7 +69,7 @@ export const Mention = Node.create({
 export function mentionText(attrs: MentionAttrs, relative = true) {
   if (attrs.template) return `@${attrs.template}`;
   if (attrs.kind === 'date') return `@${dateText(attrs.value, relative) || 'date'}`;
-  if (attrs.kind === 'person') return `@${attrs.label || ''}`;
+  if (attrs.kind === 'person' || attrs.kind === 'agent') return `@${attrs.label || ''}`;
   if (attrs.kind === 'page') return pageInfo((attrs.id || '').split('#')[0])?.label || attrs.label || 'Untitled';
   return attrs.label || attrs.url || '';
 }

@@ -21,7 +21,6 @@ export function useComments(pageId?: string) {
   }, [pageId]);
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pageId ? pages.get(pageId)?.threads || none : none);
 }
-export const commentThreads = (pageId?: string) => pageId ? pages.get(pageId)?.threads || none : none;
 export const newComment = (value: Pick<PageComment, 'text' | 'document' | 'files'>): PageComment => ({ id: crypto.randomUUID(), by: localUser().name, createdAt: new Date().toISOString(), ...value });
 export async function saveThread(pageId: string, thread: Partial<CommentThread> & Pick<CommentThread, 'id' | 'kind' | 'comments'>) {
   const saved = await window.localflow.notesCall('commentsSave', { pageId, thread: { resolved: false, ...thread } });

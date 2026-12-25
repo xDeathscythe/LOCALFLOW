@@ -34,8 +34,17 @@ export function createPageVersions({ storage, methods, find, assertUnlocked }) {
     if (!page) throw new Error('Page version not found.');
     return page;
   };
+  // Inline databases have their own history: a page version takes them back to the newest database version of that time.
+  const inline = (id, page) => {
+    const text = `${JSON.stringify(page.document || '')}${page.content || ''}${page.html || ''}`, at = Date.parse(page.updatedAt) || 0;
+    return (find(id)?.children || []).filter(child => child.kind === 'database' && text.includes(child.id)).map(child => {
+      let then = null, newest = null; try { then = db.prepare('SELECT max(version) AS version FROM database_versions WHERE database_id=? AND created<=?').get(child.id, at).version; newest = db.prepare('SELECT max(version) AS version FROM database_versions WHERE database_id=?').get(child.id).version; } catch { /* Without history nothing can go back. */ }
+      const changed = then !== null && newest !== null && newest > then;
+      return { id: child.id, label: child.label || 'Database', version: changed ? then : undefined, changed, kept: then !== null || newest === null };
+    });
+  };
   return {
-    reads: ['versionList', 'versionRead'],
+    reads: ['versionList', 'versionRead', 'versionDatabases'],
     methods: {
       versionList({ id }) {
         methods.read(id);
@@ -50,10 +59,13 @@ export function createPageVersions({ storage, methods, find, assertUnlocked }) {
         if (!name.trim()) db.prepare('UPDATE page_checkpoints SET name=NULL WHERE page_id=? AND revision=?').run(id, revision);
         return this.versionList({ id });
       },
-      versionRestore({ id, revision }) {
+      /** The inline databases of a version and whether they changed since. */
+      versionDatabases({ id, revision }) { methods.read(id); return inline(id, one({ id, revision })).map(({ version, ...entry }) => { void version; return entry; }); },
+      versionRestore({ id, revision, databases = false }) {
         const current = methods.read(id); assertUnlocked(find(id));
         keep(current);
         const page = one({ id, revision });
+        if (databases) for (const entry of inline(id, page)) if (entry.version !== undefined) methods.databaseRestoreVersion({ id: entry.id, version: entry.version, revision: methods.databaseSource({ id: entry.id }).revision });
         return methods.save({ id, label: page.label, content: page.content, document: page.document || undefined, html: page.html || undefined, presentation: { ...current.presentation, ...page.presentation }, revision: current.revision });
       },
     },

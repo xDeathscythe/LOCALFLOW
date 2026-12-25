@@ -77,16 +77,28 @@ export function TableControls({ editor, container }: { editor: Editor; container
 
 /** The space between two columns can be dragged. */
 export function ColumnResizer({ editor, container }: { editor: Editor; container: React.RefObject<HTMLDivElement | null> }) {
-  const [edge, setEdge] = useState<{ group: HTMLElement; index: number; left: number; top: number; height: number } | null>(null), dragging = useRef(false);
+  const [edge, setEdge] = useState<{ group: HTMLElement; index: number; left: number; top: number; height: number; side?: 'left' | 'right' } | null>(null), dragging = useRef(false);
   useEffect(() => {
     const move = (event: MouseEvent) => {
       if (dragging.current || !editor.isEditable || event.buttons || !container.current) return; if ((event.target as HTMLElement).closest('.noteColumnEdge')) return; const group = (event.target as HTMLElement).closest<HTMLElement>('[data-type=columns]');
       if (!group || !editor.view.dom.contains(group) || group.closest('.noteNested') && !group.closest('.noteNested')!.contains(editor.view.dom) || getComputedStyle(group).flexDirection === 'column') { setEdge(null); return; }
-      const columns = [...group.children] as HTMLElement[], base = container.current.getBoundingClientRect(); for (let index = 0; index < columns.length - 1; index++) { const from = columns[index].getBoundingClientRect(), next = columns[index + 1].getBoundingClientRect(); if (event.clientX > from.right - 5 && event.clientX < next.left + 5) { const middle = (from.right + next.left) / 2; setEdge(current => current?.group === group && current.index === index ? current : { group, index, left: middle - base.left, top: from.top - base.top, height: Math.max(from.height, next.height) }); return; } } setEdge(null);
+      const columns = [...group.children] as HTMLElement[], base = container.current.getBoundingClientRect(), outer = group.getBoundingClientRect();
+      // The outer edges of columns at the top of the page reach into the margin.
+      if (group.parentElement === editor.view.dom) for (const side of ['left', 'right'] as const) { const x = side === 'left' ? outer.left : outer.right; if (Math.abs(event.clientX - x) < 6) { setEdge(current => current?.group === group && current.side === side ? current : { group, index: -1, side, left: x - base.left + (side === 'left' ? -4 : 4), top: outer.top - base.top, height: outer.height }); return; } }
+      for (let index = 0; index < columns.length - 1; index++) { const from = columns[index].getBoundingClientRect(), next = columns[index + 1].getBoundingClientRect(); if (event.clientX > from.right - 5 && event.clientX < next.left + 5) { const middle = (from.right + next.left) / 2; setEdge(current => current?.group === group && current.index === index ? current : { group, index, left: middle - base.left, top: from.top - base.top, height: Math.max(from.height, next.height) }); return; } } setEdge(null);
     }, clear = () => { if (!dragging.current) setEdge(null); }; document.addEventListener('mousemove', move); document.addEventListener('scroll', clear, true); return () => { document.removeEventListener('mousemove', move); document.removeEventListener('scroll', clear, true); };
   }, [editor]);
   if (!edge) return null;
+  const spread = (event: React.PointerEvent, side: 'left' | 'right') => {
+    event.preventDefault(); dragging.current = true; const group = edge.group, x = event.clientX, base = container.current!.getBoundingClientRect(), scroller = group.closest<HTMLElement>('.noteEditorScroll') || editor.view.dom, box = editor.view.dom.getBoundingClientRect(), style = getComputedStyle(editor.view.dom);
+    let at: number; try { at = editor.view.posAtDOM(group, 0) - 1; } catch { dragging.current = false; return; }
+    const content = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), free = Math.max(0, (scroller.clientWidth - content) / 2 - 28), name = `--spread-${side}`, from = (Number(group.style.getPropertyValue(name)) || 0) * free, start = group.getBoundingClientRect(); let value = from / (free || 1);
+    const move = (moved: PointerEvent) => { const px = Math.max(0, Math.min(free, from + (moved.clientX - x) * (side === 'left' ? -1 : 1))); value = free ? px / free : 0; group.style.setProperty(name, String(value)); setEdge(current => current && { ...current, left: (side === 'left' ? start.left - (px - from) - 4 : start.right + (px - from) + 4) - base.left }); };
+    const end = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); dragging.current = false; const node = editor.state.doc.nodeAt(at); if (node?.type.name === 'columns') editor.view.dispatch(editor.state.tr.setNodeAttribute(at, side === 'left' ? 'spreadLeft' : 'spreadRight', value > 0.01 ? Math.round(Math.min(1, value) * 1000) / 1000 : null)); setEdge(null); };
+    document.addEventListener('pointermove', move); document.addEventListener('pointerup', end);
+  };
   const start = (event: React.PointerEvent) => {
+    if (edge.side) { spread(event, edge.side); return; }
     event.preventDefault(); dragging.current = true; const columns = [...edge.group.children] as HTMLElement[], widths = columns.map(column => column.offsetWidth), x = event.clientX, base = container.current!.getBoundingClientRect(); let next = widths;
     let at: number; try { at = editor.view.posAtDOM(edge.group, 0) - 1; } catch { dragging.current = false; return; }
     const move = (moved: PointerEvent) => { const shift = Math.max(60 - widths[edge.index], Math.min(widths[edge.index + 1] - 60, moved.clientX - x)); next = widths.map((width, index) => index === edge.index ? width + shift : index === edge.index + 1 ? width - shift : width); const sum = next.reduce((a, b) => a + b, 0); apply(next.map(width => width / sum * 100), true); setEdge(current => current && { ...current, left: x + shift - base.left }); };
@@ -95,5 +107,5 @@ export function ColumnResizer({ editor, container }: { editor: Editor; container
     const apply = (values: number[], live: boolean) => { if (live) { style.textContent = values.map((value, index) => `[data-column-drag] > :nth-child(${index + 1}) { flex: ${value} 1 0% !important; }`).join(''); return; } const node = editor.state.doc.nodeAt(at); if (node?.type.name !== 'columns') return; const { tr } = editor.state; node.forEach((_column, offset, index) => tr.setNodeAttribute(at + 1 + offset, 'width', Math.round(values[index] * 10) / 10)); editor.view.dispatch(tr); };
     const end = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); dragging.current = false; style.remove(); edge.group.removeAttribute('data-column-drag'); if (next !== widths) { const sum = next.reduce((a, b) => a + b, 0); apply(next.map(width => width / sum * 100), false); } setEdge(null); }; document.addEventListener('pointermove', move); document.addEventListener('pointerup', end);
   };
-  return <div className="noteColumnEdge" role="separator" aria-orientation="vertical" aria-label="Resize columns" style={{ left: edge.left - 6, top: edge.top, height: edge.height }} onPointerDown={start}/>;
+  return <div className="noteColumnEdge" role="separator" aria-orientation="vertical" aria-label={edge.side ? `Widen columns to the ${edge.side}` : 'Resize columns'} data-side={edge.side} style={{ left: edge.left - 6, top: edge.top, height: edge.height }} onPointerDown={start}/>;
 }

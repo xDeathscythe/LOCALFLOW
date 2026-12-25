@@ -7,8 +7,6 @@
 .noteColumnLayout output { width:34px; font-variant-numeric:tabular-nums; text-align:right; }
 .noteColumnPresets { display:flex; gap:4px; }
 .noteColumnPresets button { flex:1; text-align:center; }
-.noteBlockTones { display:flex; flex-wrap:wrap; gap:6px; padding:8px; }
-.noteContextMenu .noteBlockTones button { width:32px; height:30px; padding:4px; text-align:center; border:1px solid var(--color-border); }
 [data-block-tone=gray] { --note-block-fill:#96969626; }
 [data-block-tone=brown] { --note-block-fill:#b2876526; }
 [data-block-tone=orange] { --note-block-fill:#db94532e; }
@@ -18,7 +16,7 @@
 [data-block-tone=purple] { --note-block-fill:#ad89d326; }
 [data-block-tone=pink] { --note-block-fill:#d988b126; }
 [data-block-tone=red] { --note-block-fill:#dd787826; }
-.noteProse [data-block-tone],.noteDocumentScroll .noteProse [data-type=callout][data-block-tone],.noteBlockTones [data-block-tone] { background:var(--note-block-fill,transparent); border-radius:5px; }
+.noteProse [data-block-tone],.noteDocumentScroll .noteProse [data-type=callout][data-block-tone] { background:var(--note-block-fill,transparent); border-radius:5px; }
 .noteProse :is(p,h1,h2,h3,h4,h5,h6)[data-block-tone],.noteProse [data-type=column][data-block-tone] { padding:10px 14px; }
 @container (max-width:680px) {
   .noteDocumentScroll .noteProse [data-type=columns] { flex-direction:column; gap:24px; }

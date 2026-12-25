@@ -318,6 +318,7 @@ export function App() {
     window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
     return () => { window.removeEventListener('localflow-open-page', openNote); window.removeEventListener('localflow-ask', ask); window.removeEventListener('keydown', key); };
   }, []);
+  useEffect(() => { const open = (event: Event) => { const section = (event as CustomEvent<{ section?: NavSection }>).detail?.section; if (section && navItems.some(item => item.id === section)) setActiveSection(section); }; window.addEventListener('localflow-open-section', open); return () => window.removeEventListener('localflow-open-section', open); }, []);
   useEffect(() => window.localflow.onNotesAi(event => { if (event.type === 'agent-attention') setAgentNotice(event.name); if (event.type === 'agent-run' && event.run.status !== 'waiting') setAgentNotice(''); }), []);
   useEffect(() => { void (window.localflow.notesCall as unknown as (method: string) => Promise<{ settings?: { spellcheck?: boolean } }>)('workspaceRead').then(value => { document.documentElement.spellcheck = value.settings?.spellcheck !== false; }).catch(() => {}); }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {

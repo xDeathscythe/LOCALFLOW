@@ -53,3 +53,7 @@
 .notePageLook .notePageIconButton { max-width:none; margin:0 0 0 -6px!important; padding:6px!important; }.notePageIconButton img { width:72px; height:72px; }
 .notePresentation > footer { justify-content:flex-end!important; }
 .noteHtmlEditor { display:grid; gap:8px; padding:10px; border:1px solid var(--color-border); border-radius:7px; background:var(--diff-card-bg); }.noteHtmlEditor textarea { min-height:190px; padding:4px; border:0; outline:0; background:transparent; color:inherit; font:12.5px/1.6 var(--font-mono); resize:vertical; }.noteHtmlEditor footer { display:flex; justify-content:flex-end; gap:6px; }.noteHtmlEditor button { display:flex; align-items:center; gap:6px; padding:6px 11px; border-radius:6px; background:var(--niwa-control-hover); color:inherit; font-size:12.5px; }.noteHtmlEditor button.primary { background:var(--color-text); color:var(--workspace-bg); }.noteHtml .noteEmbedBox { border:1px solid var(--color-border); }
+
+/* Columns at the top of a page can reach into the margins: --spread-left/right is the part of the free space they take. */
+.contextualNoteEditor .noteEditorScroll { container-type:inline-size; }
+.noteProse > [data-type=columns]:is([data-spread-left],[data-spread-right]) { margin-left:min(0px, calc(((100% - 100cqw) / 2 + 28px) * var(--spread-left, 0))); margin-right:min(0px, calc(((100% - 100cqw) / 2 + 28px) * var(--spread-right, 0))); }

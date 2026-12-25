@@ -5,9 +5,9 @@ import { bridgeOf } from './bridge';
 import { pageDocument } from './page-document';
 
 // Blocks that become pages: alone, inside another page, or as rows of a database.
-const title = (node: ProseNode) => { const first = node.isTextblock ? node : (() => { let found: ProseNode | null = null; node.descendants(child => { if (!found && child.isTextblock) found = child; return !found; }); return found as ProseNode | null; })(); return (first?.textBetween(0, first.content.size, ' ', ' ') || '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'Untitled'; };
+export const title = (node: ProseNode) => { const first = node.isTextblock ? node : (() => { let found: ProseNode | null = null; node.descendants(child => { if (!found && child.isTextblock) found = child; return !found; }); return found as ProseNode | null; })(); return (first?.textBetween(0, first.content.size, ' ', ' ') || '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'Untitled'; };
 /** What is left when the first line is the title. */
-function body(node: ProseNode): JSONContent[] {
+export function body(node: ProseNode): JSONContent[] {
   if (node.isTextblock && node.type.name !== 'codeBlock') return [];
   if (node.type.name === 'details') return node.child(1).toJSON().content || [];
   if (isItem(node.type.name) || node.type.name === 'callout' || node.type.name === 'blockquote') return (node.toJSON().content || []).slice(1);
@@ -15,7 +15,7 @@ function body(node: ProseNode): JSONContent[] {
 }
 export const markdownOf = (editor: Editor, content: JSONContent[]) => editor.markdown!.serialize({ type: 'doc', content });
 async function make(editor: Editor, node: ProseNode, parentId?: string) { const content = body(node); return window.localflow.notesCreate({ label: title(node), parentId, content: content.length ? markdownOf(editor, content) : '', ...(content.length ? { document: { type: 'doc', content } } : {}) }); }
-const unchanged = (editor: Editor, positions: number[], nodes: ProseNode[]) => { if (editor.isDestroyed || positions.some((pos, index) => !editor.state.doc.nodeAt(pos)?.eq(nodes[index]))) throw new Error('The page changed in the meantime. The new pages were made; the text is still here.'); };
+export const unchanged = (editor: Editor, positions: number[], nodes: ProseNode[]) => { if (editor.isDestroyed || positions.some((pos, index) => !editor.state.doc.nodeAt(pos)?.eq(nodes[index]))) throw new Error('The page changed in the meantime. The new pages were made; the text is still here.'); };
 export async function rowsFromBlocks(editor: Editor, positions: number[], databaseId: string, copy = false) {
   const nodes = positions.map(pos => editor.state.doc.nodeAt(pos)!); for (const node of nodes) await make(editor, node, databaseId);
   if (copy) return; unchanged(editor, positions, nodes); const { tr } = editor.state; removeBlocks(tr, positions); editor.view.dispatch(tr);

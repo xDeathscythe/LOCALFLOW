@@ -33,7 +33,7 @@ const PageIcon = Node.create({
 // Markdown remains readable; rich structure is also saved with a matching Markdown revision.
 export const noteExtensions = (openNote?: (id: string) => void, bridge: Bridge = { openNote }): Extensions => [
   StarterKit.configure({ link: false, codeBlock: false, blockquote: false, dropcursor: false }),
-  NoteLink.configure({ openOnClick: false, protocols: ['localflow-note', 'localflow-asset', 'localflow-date', 'localflow-person'] }),
+  NoteLink.configure({ openOnClick: false, protocols: ['localflow-note', 'localflow-asset', 'localflow-date', 'localflow-person', 'localflow-agent'] }),
   Markdown, NoteBridge.configure({ bridge: () => bridge }), NoteBoxes, Quote, NoteCode,
   TableKit.configure({ table: { resizable: true } }), TaskList, TaskItem.configure({ nested: true }),
   Toggle.configure({ persist: true }), ToggleSummary, ToggleContent, NoteImage.configure({ allowBase64: false }),

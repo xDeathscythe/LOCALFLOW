@@ -1,5 +1,6 @@
 import type { Editor, JSONContent } from '@tiptap/core';
 import { Fragment, Slice, type Node as ProseNode } from '@tiptap/pm/model';
+import { closeHistory } from '@tiptap/pm/history';
 import type { EditorView } from '@tiptap/pm/view';
 import { isItem, withoutIdentity } from './block-ops';
 
@@ -49,6 +50,7 @@ export function markdownSlice(editor: Editor, text: string): Slice | null {
   const fragment = Fragment.fromJSON(editor.schema, content), open = (node: ProseNode | null | undefined) => node?.type.name === 'paragraph' ? 1 : 0;
   return new Slice(fragment, open(fragment.firstChild), open(fragment.lastChild));
 }
+export type PasteOffer = { url: string; from: number; to: number; page: boolean; /** the short text shown for a long address */ shown?: string; block?: { pageId: string; blockId: string } };
 const known = (doc: ProseNode) => { const ids = new Set<string>(); doc.descendants(node => { if (node.attrs.blockId) ids.add(node.attrs.blockId); }); return ids; };
 /** Copies get their own identity; blocks that were cut keep links and comments. */
 export function pastedSlice(slice: Slice, view: EditorView): Slice {
@@ -62,8 +64,14 @@ export function clipboardText(editor: Editor, slice: Slice): string {
   const first = content.firstChild; if (!first || first.isInline || content.childCount === 1 && first.isTextblock && slice.openStart > 0 || ['tableRow', 'tableCell', 'tableHeader'].includes(first.type.name)) return plain();
   try { const nodes = content.toJSON() as JSONContent[]; return editor.markdown!.serialize({ type: 'doc', content: isItem(first.type.name) ? [{ type: first.type.name === 'taskItem' ? 'taskList' : 'bulletList', content: nodes }] : nodes }).trim(); } catch { return plain(); }
 }
+/** A long address as a short text: example.com/…/last-part. Short ones stay as they are. */
+export function shortAddress(url: string) {
+  if (url.length <= 48) return url; let parsed: URL; try { parsed = new URL(url); } catch { return url; }
+  const host = parsed.host.replace(/^www\./, ''), parts = parsed.pathname.split('/').filter(Boolean), last = decodeURIComponent(parts.at(-1) || '').replace(/\.(html?|php|aspx?)$/i, ''), tail = last.length > 30 ? `${last.slice(0, 29)}…` : last;
+  return !parts.length ? host : parts.length === 1 ? `${host}/${tail}` : `${host}/…/${tail}`;
+}
 /** Handles text; true when it was inserted. Links offer their choices afterwards through `offer`. */
-export function pasteText(editor: Editor, view: EditorView, event: ClipboardEvent, offer: (value: { url: string; from: number; to: number; page: boolean }) => void): boolean {
+export function pasteText(editor: Editor, view: EditorView, event: ClipboardEvent, offer: (value: PasteOffer) => void): boolean {
   const data = event.clipboardData; if (!data) return false; const text = data.getData('text/plain'), html = data.getData('text/html'), trimmed = text.trim(), { state } = view, { selection, schema } = state;
   if (selection.$from.parent.type.spec.code || (view as unknown as { input?: { shiftKey?: boolean } }).input?.shiftKey) return false;
   const lines = trimmed.split(/\s*\n\s*/);
@@ -73,7 +81,11 @@ export function pasteText(editor: Editor, view: EditorView, event: ClipboardEven
     const mark = schema.marks.link.create({ href: trimmed }); if (!selection.empty && selection.$from.sameParent(selection.$to) && selection.$from.parent.inlineContent) { view.dispatch(state.tr.addMark(selection.from, selection.to, mark).setMeta('paste', true)); return true; }
     if (!selection.$from.parent.inlineContent) return false; const from = selection.from, tr = state.tr;
     if (page) { tr.replaceSelectionWith(schema.nodes.mention.create({ kind: 'page', id: trimmed.slice('localflow-note://'.length) }), false); } else tr.replaceSelectionWith(schema.text(trimmed, [mark]), false);
-    const to = page ? from + 1 : from + trimmed.length; tr.removeStoredMark(schema.marks.link); view.dispatch(tr.setMeta('paste', true).scrollIntoView()); offer({ url: trimmed, from, to, page }); return true;
+    const to = page ? from + 1 : from + trimmed.length; tr.removeStoredMark(schema.marks.link); view.dispatch(tr.setMeta('paste', true).scrollIntoView());
+    // A long address is shown short at once; the first undo brings back the whole address.
+    const short = page ? trimmed : shortAddress(trimmed);
+    if (short !== trimmed) { const next = view.state.tr.insertText(short, from, to).addMark(from, from + short.length, mark).removeStoredMark(schema.marks.link); view.dispatch(closeHistory(next).setMeta('paste', true)); offer({ url: trimmed, from, to: from + short.length, page, shown: short }); return true; }
+    offer({ url: trimmed, from, to, page }); return true;
   }
   if (trimmed && (!html || bareHtml(html)) && !data.getData('vscode-editor-data') && looksLikeMarkdown(text)) { const slice = markdownSlice(editor, text); if (slice) { view.dispatch(state.tr.replaceSelection(slice).setMeta('paste', true).scrollIntoView()); return true; } }
   return false;

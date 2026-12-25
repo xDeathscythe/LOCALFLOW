@@ -55,7 +55,7 @@ export function CommentInput({ initial, placeholder = 'Add a comment…', label 
 }
 
 // In a comment the menus insert pages, people, dates and emoji, nothing else.
-const nothing = () => {}, menuApi: MenuApi = { aiAvailable: false, hasPage: false, media: nothing, table: nothing, math: nothing, page: nothing, pageLink: nothing, database: nothing, linkedDatabase: nothing, mention: nothing, date: nothing, emoji: nothing, ai: nothing, comment: nothing, move: nothing, pageIn: nothing, synced: nothing, createPage: nothing };
+const nothing = () => {}, menuApi: MenuApi = { aiAvailable: false, hasPage: false, media: nothing, table: nothing, math: nothing, page: nothing, pageLink: nothing, database: nothing, linkedDatabase: nothing, mention: nothing, date: nothing, emoji: nothing, ai: nothing, comment: nothing, move: nothing, pageIn: nothing, synced: nothing, createPage: nothing, importPages: nothing, meeting: nothing, templates: nothing, template: nothing, agent: nothing, agentWork: nothing };
 /** A stored comment, drawn by the same editor that wrote it. */
 function CommentText({ comment, onOpenNote }: { comment: PageComment; onOpenNote?: (id: string) => void }) {
   const open = useRef(onOpenNote); open.current = onOpenNote; const bridge = useRef<Bridge>({ simple: true, openNote: id => { if (open.current) open.current(id); else window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })); } });

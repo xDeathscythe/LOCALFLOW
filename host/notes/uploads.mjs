@@ -2,8 +2,9 @@ import { copyFile, mkdir, writeFile, readFile, stat } from 'node:fs/promises';
 import { createReadStream } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { createHash } from 'node:crypto';
+import { convertPicture, needsConversion } from './picture-convert.mjs';
 
-const mimeTypes = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.ico':'image/x-icon','.bmp':'image/bmp','.heic':'image/heic','.tif':'image/tiff','.tiff':'image/tiff','.pdf':'application/pdf','.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mp3':'audio/mpeg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac','.ogg':'audio/ogg','.wav':'audio/wav','.html':'text/html','.md':'text/markdown','.zip':'application/zip','.txt':'text/plain','.csv':'text/csv'};
+const mimeTypes = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.ico':'image/x-icon','.bmp':'image/bmp','.heic':'image/heic','.heif':'image/heif','.tif':'image/tiff','.tiff':'image/tiff','.pdf':'application/pdf','.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mp3':'audio/mpeg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac','.ogg':'audio/ogg','.wav':'audio/wav','.html':'text/html','.md':'text/markdown','.zip':'application/zip','.txt':'text/plain','.csv':'text/csv'};
 export async function storeUploads(root, files) {
   if (!Array.isArray(files) || !files.length || files.length > 30) throw new Error('Choose 1–30 files.');
   let total=0;
@@ -14,7 +15,9 @@ export async function storeUploads(root, files) {
     if(!name||name==='.'||name==='..')throw new Error('Invalid filename.');
     return {name,data:file.data};
   });
-  return Promise.all(checked.map(async({name,data})=>{
+  return Promise.all(checked.map(async(file)=>{
+    // HEIC and TIFF are stored as JPEG and PNG, which every web view shows.
+    const converted=needsConversion(file.name)?await convertPicture(file.name,file.data).catch(()=>null):null,{name,data}=converted||file;
     const id=createHash('sha256').update(data).digest('hex').slice(0,32), directory=join(root,'imports',id);
     await mkdir(directory,{recursive:true});await writeFile(join(directory,name),data,{flag:'w'});
     return {name,url:`localflow-asset://${id}/${encodeURIComponent(name)}`,mime:mimeTypes[extname(name).toLowerCase()]||'application/octet-stream',size:data.length};
