@@ -84,7 +84,14 @@ mod pointer {
             #[unsafe(method(mouseMoved:))]
             fn moved(&self, event: &NSEvent) { self.send(Some(event)); }
             #[unsafe(method(mouseExited:))]
-            fn exited(&self, _: &NSEvent) { self.send(None); }
+            fn exited(&self, _: &NSEvent) {
+                // Resizing the window can report an exit although the pointer has not left.
+                let inside = self.ivars().1.window().is_some_and(|window| {
+                    let (point, frame) = (NSEvent::mouseLocation(), window.frame());
+                    point.x >= frame.origin.x && point.x <= frame.origin.x + frame.size.width && point.y >= frame.origin.y && point.y <= frame.origin.y + frame.size.height
+                });
+                if !inside { self.send(None); }
+            }
         }
     );
     impl Pointer {
@@ -367,6 +374,13 @@ pub fn dispatch(app: &tauri::AppHandle, method: &str, value: &Value) -> Result<V
             }
             if value["type"] == "approval" {
                 crate::show(app);
+            }
+            // A background task ended or waits for the user: signal it without taking the focus from other apps.
+            if value["type"] == "attention" {
+                if let Some(window) = app.get_webview_window("main") {
+                    let kind = if value["critical"] == true { tauri::UserAttentionType::Critical } else { tauri::UserAttentionType::Informational };
+                    let _ = window.request_user_attention(Some(kind));
+                }
             }
         }
         _ => return Err("Unknown edge action".into()),

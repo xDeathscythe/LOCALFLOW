@@ -1,0 +1,40 @@
+.niwaChatFooter > :is(.claudeTasks, .claudeSetup) { width: calc(100% - 48px); max-width: 736px; margin: 0 auto 8px; }
+.claudeTasks { display: flex; flex-direction: column; min-height: 0; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); font-size: 13px; overflow: hidden; }
+.niwaPage .claudeTasks button { background: transparent; }
+.niwaPage .claudeTasks button:hover { background: var(--niwa-control-hover); }
+.niwaPage .claudeTasksHeader { justify-content: flex-start; width: 100%; padding: 8px 12px; border-radius: 0; font-size: 12px; }
+.claudeTasks small { color: var(--color-text-soft); font-size: 11px; font-weight: 400; }
+.claudeTasksHeader small { margin-left: auto; }
+.claudeTaskList { max-height: 34vh; overflow: auto; padding: 0 5px 5px; }
+.niwaPage .claudeTaskList button { width: 100%; justify-content: flex-start; padding: 7px 8px; text-align: left; font-size: 12.5px; }
+.claudeTaskTitle { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claudeTaskList small { flex-shrink: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claudeDot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--color-text-soft); }
+.claudeDot.running { background: #dfb265; }
+.claudeDot.waiting { background: #dfb265; box-shadow: 0 0 0 3px #dfb26540; }
+.claudeDot:is(.done, .completed) { background: #83b696; }
+.claudeDot.failed { background: #db6576; }
+.claudeDot:is(.stopped, .interrupted) { background: var(--color-text-soft); }
+.claudeTasks > header { display: flex; align-items: center; gap: 9px; padding: 9px 8px 9px 13px; border-bottom: 1px solid var(--color-border); }
+.claudeTasks > header > div { display: grid; gap: 2px; min-width: 0; margin-right: auto; }
+.claudeTasks > header :is(strong, small) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.claudeTasks > header strong { font-weight: 500; }
+.claudeTasks > header button { flex-shrink: 0; font-size: 12px; }
+.claudeLog { max-height: 42vh; overflow: auto; padding: 10px 13px; display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); }
+.claudeLog p { color: var(--color-text-soft); }
+.claudeMessage { min-width: 0; line-height: 1.6; }
+.claudeMessage .markdownBody p { color: var(--color-text); margin-bottom: 8px; }
+.claudeMessage.user { justify-self: end; max-width: 80%; padding: 7px 12px; border-radius: 13px; background: var(--niwa-control-hover); }
+.claudeMessage.user .markdownBody > :last-child { margin-bottom: 0; }
+.claudeTasks .errorBox { font-size: 12px; overflow-wrap: anywhere; }
+.claudeTasks > .niwaApproval { margin: 0 10px 10px; flex-shrink: 0; }
+.niwaPage .claudeTasks .niwaApproval button { background: var(--niwa-control-bg); }
+.claudeTasks > form { display: flex; gap: 6px; padding: 7px 8px; border-top: 1px solid var(--color-border); }
+.claudeTasks > form input { flex: 1; min-width: 0; padding: 6px 7px; border: 0; background: transparent; color: var(--color-text); font-size: 13px; }
+.claudeSetup { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--niwa-color-surface-base); font-size: 12px; line-height: 1.5; }
+.claudeSetup button { flex-shrink: 0; margin-left: auto; }
+.claudeNotices { position: fixed; right: 18px; bottom: 18px; z-index: 40; display: grid; gap: 8px; width: min(320px, calc(100vw - 36px)); }
+.claudeNotices > div { display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border: 1px solid var(--color-border-strong); border-radius: 12px; background: var(--niwa-color-surface-overlay); color: var(--color-text); box-shadow: 0 8px 28px #0004; font-size: 12px; }
+.claudeNotices button { background: transparent; color: inherit; border: 0; padding: 3px; cursor: pointer; }
+.claudeNotices .claudeNoticeOpen { display: grid; gap: 2px; flex: 1; min-width: 0; text-align: left; }
+.claudeNoticeOpen span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-soft); }

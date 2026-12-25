@@ -21,4 +21,4 @@ Windows reports AltGr as Ctrl + Alt. The keyboard helper recognises AltGr by its
 - `npm run test:edge`, `npm run test:hotkeys`, `npm run test:shortcuts`
 - `npm run build:release && npm run test:quick-note`
 - macOS: `npm run test:native:quick-note:mac -- [shell] [--full-screen] [--keyboard]` drives a built shell with its own profile and waits until nobody is using the computer.
-- Windows: `npm run test:native:edge`, `npm run test:native:meetings` and `npm run test:native:glass`.
+- Windows: `npm run test:native:quick-note`, `npm run test:native:edge`, `npm run test:native:meetings` and `npm run test:native:glass`.

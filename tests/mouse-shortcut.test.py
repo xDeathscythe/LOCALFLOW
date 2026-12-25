@@ -64,9 +64,16 @@ try:
     ctypes.windll.user32.keybd_event(0x72, 0, 2, 0)
     expect(type="hotkey", event="released", action="select-copy")
     ctypes.windll.user32.keybd_event(0x71, 0, 2, 0)
+    # The real Ctrl + Alt + N of the floating note.
+    for key in (0xA2, 0xA4, 0x4E):
+        ctypes.windll.user32.keybd_event(key, 0, 0, 0)
+    expect(type="hotkey", event="pressed", action="quick-note")
+    for key in (0x4E, 0xA4, 0xA2):
+        ctypes.windll.user32.keybd_event(key, 0, 2, 0)
+    expect(type="hotkey", event="released", action="quick-note")
     capture(True)
     capture(False)
-    print("Native mouse capture, dictation and F2 + F3 press/release passed")
+    print("Native mouse capture, dictation, F2 + F3 and Ctrl + Alt + N press/release passed")
 finally:
     child.terminate()
     child.wait(timeout=10)

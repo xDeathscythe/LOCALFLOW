@@ -1,5 +1,6 @@
 import type { NotesIndex, NoteNode, MarkdownNote, Projects, ProjectFolder } from './lib/workspace';
 import type { NiwaSettings, NiwaSnapshot, NiwaEvent, NiwaMemory, NiwaModel } from './lib/niwa';
+import type { ClaudeEntry, ClaudeStatus, ClaudeTask } from './lib/claude';
 export type CleanupLevel = "none" | "light" | "medium" | "high";
 export type TranscriptionLanguage = "sr" | "en" | "auto";
 
@@ -196,6 +197,14 @@ declare global {
       niwaSaveConnector: (config: unknown) => Promise<NiwaSnapshot['connectors']>;
       niwaForget: (id: string) => Promise<NiwaMemory>;
       niwaRespond: (id: string, answer: unknown) => Promise<void>;
+      claudeTasks: () => Promise<ClaudeTask[]>;
+      claudeTask: (id: string) => Promise<ClaudeTask & { entries: ClaudeEntry[] }>;
+      claudeStart: (text: string) => Promise<ClaudeTask>;
+      claudeMessage: (id: string, text: string) => Promise<ClaudeTask>;
+      claudeStop: (id: string) => Promise<ClaudeTask>;
+      claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
+      claudeRemove: (id: string) => Promise<void>;
+      claudeRefresh: () => Promise<ClaudeStatus>;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

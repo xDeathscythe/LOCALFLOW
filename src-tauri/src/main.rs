@@ -314,6 +314,9 @@ fn main() {
         .build(context).expect("Could not initialize LocalFlow")
         .run(|app, event| {
             if let tauri::RunEvent::ExitRequested { ref api, .. } = event { if !app.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_exit(); quit(app.clone()); } }
+            // Clicking the Dock icon brings a closed window back. The edge panel counts as a visible window, so that flag says nothing about this one.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event { show(app); }
             if let tauri::RunEvent::Exit = event { app.state::<Desktop>().bridge.stop(); }
         });
 }
