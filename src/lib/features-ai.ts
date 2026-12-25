@@ -1,25 +1,28 @@
 // AI for notes, agents and local connections behind notesCall. Host side: host/notes/ai/service.mjs and host/notes/local-api.mjs.
-import type { Repeat } from './database';
+import type { ChartData, ChartSettings, Condition, Property, Repeat } from './database';
 
 export type AiTask = 'improve' | 'proofread' | 'shorter' | 'longer' | 'tone' | 'simplify' | 'explain' | 'summarise' | 'translate' | 'action_items' | 'continue' | 'reformat' | 'suggest' | 'title' | 'ask'
   | 'draft' | 'outline' | 'brainstorm' | 'pros_cons' | 'email' | 'agenda' | 'blog' | 'social' | 'story' | 'poem' | 'table' | 'diagram' | 'flowchart';
-export type AiModel = { model: string; label: string; isDefault: boolean; efforts: string[]; defaultEffort?: string; images: boolean };
-export type AiStatus = { enabled: boolean; /** the Claude add-on is set up: aiHandOver starts one of its background tasks */ claude?: boolean; connected: boolean; models: AiModel[]; error?: string };
+export type AiModel = { model: string; label: string; description?: string; isDefault: boolean; efforts: string[]; defaultEffort?: string; images: boolean };
+export type AiStatus = { enabled: boolean; /** the Claude add-on is set up: aiHandOver starts one of its background tasks */ claude?: boolean; connected: boolean; models: AiModel[]; /** the account makes pictures */ images?: boolean; /** MCP connectors from Settings → Connections */ connectors?: { id: string; enabled: boolean; transport: string }[]; error?: string };
 export type AiSettings = { enabled: boolean; name: string; icon: string; model: string; effort: string; pinnedModels: string[]; approval: 'ask' | 'auto'; web: boolean; memory: boolean; instructions: string; instructionPages: string[]; style: string; stylePages: string[] };
 export type AiPrompt = { id: string; name: string; prompt: string; pageId?: string; icon?: string; favorite?: boolean; updatedAt: number };
 export type AiStep = { id: string; name: string; title: string; status: 'running' | 'completed' | 'failed'; error?: string };
 export type AiChange = { id: string; label: string; pageId: string };
-export type AiApproval = { id: string; tool: string; title: string; page?: { id: string; title: string }; before?: string; after?: string; lines: string[] };
+export type AiApproval = { id: string; tool: string; title: string; page?: { id: string; title: string }; before?: string; after?: string; lines: string[]; /** a site or connector tool: label of the button that remembers the answer */ always?: string; key?: string };
+/** A chart of an answer: values and settings as they were then. */
+export type AiChart = { id: string; databaseId: string; viewId: string; title: string; settings: ChartSettings; filter?: Condition; properties: Property[]; data: ChartData };
 export type AiSource = { id: string; title: string };
 export type ChatMode = 'ask' | 'plan' | 'research';
-export type AiMessage = { id: string; role: 'user' | 'assistant'; text: string; at: number; endedAt?: number; status?: 'running' | 'done' | 'failed' | 'stopped'; error?: string; mode?: ChatMode; context?: { id?: string; title: string; kind: 'open' | 'page' | 'selection' | 'file' }[]; steps?: AiStep[]; sources?: AiSource[]; changes?: AiChange[]; undone?: boolean; rating?: 1 | -1 };
+export type AiMessage = { id: string; role: 'user' | 'assistant'; text: string; at: number; endedAt?: number; status?: 'running' | 'done' | 'failed' | 'stopped'; error?: string; mode?: ChatMode; context?: { id?: string; title: string; kind: 'open' | 'page' | 'selection' | 'file' | 'person' | 'date' }[]; steps?: AiStep[]; sources?: AiSource[]; charts?: AiChart[]; changes?: AiChange[]; undone?: boolean; rating?: 1 | -1 };
 export type AiChat = { id: string; title: string; icon?: string; pinned?: boolean; unread?: boolean; allowAll?: boolean; createdAt: number; updatedAt: number; count: number; running: boolean };
-export type AiChatRequest = { chatId?: string; text: string; skillId?: string; mode?: ChatMode; pageId?: string; pageIds?: string[]; selection?: string; files?: string[]; web?: boolean; write?: boolean; approval?: 'ask' | 'auto'; model?: string; effort?: string };
+export type AiChatRequest = { chatId?: string; text: string; skillId?: string; mode?: ChatMode; pageId?: string; pageIds?: string[]; people?: string[]; dates?: { from: string; to?: string; label?: string }[]; /** ids of connectors this question may use; every tool asks first */ connectors?: string[]; /** a separate browser; every site asks first */ browser?: boolean; selection?: string; files?: string[]; web?: boolean; write?: boolean; approval?: 'ask' | 'auto'; model?: string; effort?: string };
 
-export type AgentTrigger = { type: 'manual' } | { type: 'schedule'; repeat: Repeat } | { type: 'page_added' | 'page_removed' | 'page_changed' | 'comment_added'; targetId: string } | { type: 'property_changed'; targetId: string; property: string; /** only when it becomes this value */ value?: string };
-export type AgentInput = { id?: string; name: string; icon?: string; instructions: string; pages: 'all' | string[]; write: boolean; approval: 'ask' | 'auto'; web: boolean; model?: string; effort?: string; trigger: AgentTrigger; paused?: boolean };
+export type AgentTrigger = { type: 'manual' } | { type: 'schedule'; repeat: Repeat } | { type: 'page_added' | 'page_removed' | 'page_changed' | 'comment_added'; targetId: string } | { type: 'property_changed'; targetId: string; property: string; /** only when it becomes this value */ value?: string }
+  /** a row whose property gets this value is a task; `working` and `done` are set at the start and the end */ | { type: 'task'; targetId: string; property: string; value: string; working?: string; done?: string } | { type: 'meeting_finished' };
+export type AgentInput = { id?: string; name: string; icon?: string; instructions: string; pages: 'all' | string[]; write: boolean; /** review: AI checks each change and asks about doubtful ones */ approval: 'ask' | 'auto' | 'review'; web: boolean; model?: string; effort?: string; trigger: AgentTrigger; paused?: boolean; /** answers in a comment when its name is mentioned with @ */ mention?: boolean; /** claude: runs as a background task of the Claude add-on */ engine?: 'claude'; /** agents it may hand work to */ helpers?: string[]; connectors?: string[]; browser?: boolean; /** sites and connector tools that no longer ask */ allowed?: string[] };
 export type Agent = AgentInput & { id: string; createdAt: number; nextAt?: number; lastRunAt?: number; error?: string; running: boolean };
-export type AgentRun = { id: string; agentId: string; reason: string; startedAt: number; endedAt?: number; status: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; text: string; steps: AiStep[]; sources?: AiSource[]; changes?: AiChange[]; undone?: boolean; error?: string; approvals: AiApproval[] };
+export type AgentRun = { id: string; agentId: string; reason: string; startedAt: number; endedAt?: number; status: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; text: string; /** the agent or chat that handed the work over */ from?: string; steps: AiStep[]; sources?: AiSource[]; charts?: AiChart[]; changes?: AiChange[]; undone?: boolean; error?: string; approvals: AiApproval[] };
 
 export type BuiltDatabase = { title: string; description: string; properties: { name: string; type: string; options: string[]; formula: string | null; numberFormat: string | null }[]; views: { name: string; type: string; groupBy: string | null; dateProperty: string | null; sorts: { property: string; direction: 'asc' | 'desc' }[] }[]; rows: { title: string; values: { property: string; value: string }[] }[] };
 export type BuiltFormula = { name: string; expression: string; explanation: string; check?: { error?: string; display?: string } };
@@ -66,6 +69,12 @@ export interface AiFeatures {
   aiChatFeedback(value: { chatId: string; messageId: string; rating: 1 | -1 | 0 }): true;
   aiChatChange(value: { id: string; title?: string; pinned?: boolean; icon?: string; unread?: boolean; allowAll?: boolean }): AiChat;
   aiChatRemove(value: { id: string }): true;
+  /** Saves the whole talk as a page. */
+  aiChatPage(value: { id: string; parentId?: string }): { id: string; title: string; url: string };
+  /** Keeps a chart of an answer as a view of its database. */
+  aiChartSave(value: { chart: AiChart }): { databaseId: string; viewId: string };
+  /** People named in person properties, comments and mentions; the first is the user. */
+  peopleList(): { people: { id?: string; name: string; email?: string; color?: string }[] };
   agentList(): Agent[];
   agentSave(value: AgentInput): Agent;
   agentPause(value: { id: string; paused: boolean }): Agent;
@@ -74,7 +83,7 @@ export interface AiFeatures {
   agentRun(value: { id: string; text?: string; pageIds?: string[] }): true;
   agentRuns(value: { id: string }): AgentRun[];
   agentStop(value: { id: string }): boolean;
-  agentApprove(value: { runId: string; id: string; allow: boolean }): true;
+  agentApprove(value: { runId: string; id: string; allow: boolean | 'all' }): true;
   agentUndo(value: { runId: string }): true;
   /** Shows the folder dialog of the system. */
   pickFolder(value: { title?: string }): string | null;

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { displayValue } from '../database-engine.mjs';
-import { appendHtml, parseMarkdown, replaceInDocument, replaceInMarkdown } from './markdown.mjs';
+import { appendHtml, blockText, parseMarkdown, replaceInDocument, replaceInMarkdown, serializeNodes } from './markdown.mjs';
+import { createSetup, mapCondition } from './setup.mjs';
 import { canWrite, findProperty, fromStored, toStored } from './values.mjs';
 
 // The one way for AI, agents, the MCP server and the local API to reach notes. It knows which pages are granted,
@@ -14,8 +15,10 @@ const missing = error => /Unknown notes operation/.test(error.message);
 /**
  * @param pages null for the whole workspace, or ids: each grants its page with everything below it
  * @param journal collects { label, undo } entries, newest last
+ * @param charts collects the charts an answer shows
+ * @param calendar reads the events of the connected calendar: ({ from, to }) => entries
  */
-export function createNotesAccess({ notes, pages = null, write = false, journal = [], author = 'AI' }) {
+export function createNotesAccess({ notes, pages = null, write = false, journal = [], charts = [], calendar, author = 'AI' }) {
   const load = async () => {
     const { items } = await notes.list(), all = new Map();
     const visit = (nodes, parent, path, granted) => { for (const node of nodes) {
@@ -71,6 +74,13 @@ export function createNotesAccess({ notes, pages = null, write = false, journal 
     views: value.views.map(view => ({ id: view.id, name: view.name, type: view.type })), ...(value.description ? { description: value.description } : {}),
   });
 
+  const setup = createSetup({ notes, database, metadata, patch, record, canChange, savePage, relationTitles, charts });
+  const everything = () => { if (pages !== null) throw new Error('This needs access to all pages.'); };
+  const shared = async items => { if (pages === null) return items; const tree = await load(); return items.filter(item => tree.get(item.pageId || item.id)?.allowed); };
+  const blocksOf = page => page.document?.content || (page.html ? null : parseMarkdown(page.content));
+  /** Changes one block, also inside columns or toggles. */
+  function changeBlock(nodes, blockId, change) { let found = false; const visit = list => list.flatMap(node => { if (node.attrs?.blockId === blockId) { found = true; return change(node); } return [node.content && !found ? { ...node, content: visit(node.content) } : node]; }); const next = visit(nodes); return found ? next : null; }
+
   const api = {
     async list({ parentId, limit = 200, depth = 3 } = {}) {
       const tree = await load(); if (parentId) await get(parentId, tree);
@@ -99,9 +109,9 @@ export function createNotesAccess({ notes, pages = null, write = false, journal 
       const best = Math.max(0, ...results.map(item => item.score));
       return { results: results.filter(item => item.score >= Math.min(best, words.length * 10)).sort((a, b) => b.score - a.score).slice(0, size).map(item => item.value) };
     },
-    async read({ id, offset = 0, comments = false }) {
+    async read({ id, offset = 0, comments = false, setup: full = false }) {
       const tree = await load(), entry = await get(id, tree), { node } = entry, children = (node.children || []).filter(child => !child.presentation?.template);
-      if (node.kind === 'database') return { ...describe(entry), ...schemaOf(await metadata(node.id)), rowCount: children.length };
+      if (node.kind === 'database') return { ...describe(entry), ...schemaOf(await metadata(node.id)), rowCount: children.length, ...(full ? await setup.readSetup(node.id) : {}) };
       if (node.kind === 'folder') return { ...describe(entry), pages: children.map(child => describe(tree.get(child.id))) };
       const page = await notes.read(node.id), text = page.content.slice(offset);
       const row = entry.parent?.kind === 'database' ? await rowOf(node.id, tree) : null;
@@ -165,34 +175,44 @@ export function createNotesAccess({ notes, pages = null, write = false, journal 
       await notes.move({ id: entry.node.id, parentId: parentId || undefined });
       record(`Moved “${entry.node.label}”`, entry.node.id, { type: 'move', id: entry.node.id, parentId: entry.parent?.id, beforeId: next?.id }); return { id: entry.node.id, parentId: parentId || null };
     },
-    async trash({ id }) { canChange(); const { node } = await get(id); if (pages?.includes(node.id)) throw new Error('A page that was shared itself cannot be deleted from here.'); await notes.remove(node.id); record(`Moved “${node.label}” to the trash`, node.id, { type: 'trash', id: node.id }); return { id: node.id, trashed: true }; },
+    async trash({ id }) { canChange(); const { node, parent } = await get(id); if (pages?.includes(node.id)) throw new Error('A page that was shared itself cannot be deleted from here.'); await notes.remove(node.id); record(`Moved “${node.label}” to the trash`, node.id, { type: 'trash', id: node.id, ...(parent?.kind === 'database' ? { databaseId: parent.id, after: (await metadata(parent.id)).revision } : {}) }); return { id: node.id, trashed: true }; },
     async restoreVersion({ id, revision }) {
       const { node } = await get(id); canChange(); const before = await notes.read(node.id), saved = await notes.restoreVersion({ id: node.id, revision });
       record(`Restored a version of “${node.label}”`, node.id, { type: 'save', id: node.id, before: before.revision, after: saved.revision }); return { id: node.id, revision: saved.revision };
     },
-    async comment({ id, text }) {
-      canChange(); const { node } = await get(id), now = new Date().toISOString();
-      const thread = await notes.call('commentsSave', { pageId: node.id, thread: { id: randomUUID(), kind: 'page', resolved: false, comments: [{ id: randomUUID(), text: required(text, 'The comment', 20_000), by: author, createdAt: now }] } });
-      record(`Commented on “${node.label}”`, node.id, { type: 'comment', id: node.id, threadId: thread.id }); return { id: thread.id, pageId: node.id };
+    async comment({ id, text, threadId, resolve }) {
+      canChange(); const { node } = await get(id), now = new Date().toISOString(), old = threadId && (await notes.call('commentsList', { pageId: node.id })).threads.find(thread => thread.id === threadId); if (threadId && !old) throw new Error('This comment thread is no longer there.');
+      const added = text === undefined && resolve !== undefined ? [] : [{ id: randomUUID(), text: required(text, 'The comment', 20_000), by: author, createdAt: now }];
+      const thread = await notes.call('commentsSave', { pageId: node.id, thread: old ? { ...old, resolved: resolve ?? old.resolved, comments: [...old.comments, ...added] } : { id: randomUUID(), kind: 'page', resolved: Boolean(resolve), comments: added } });
+      record(`Commented on “${node.label}”`, node.id, old ? { type: 'reply', id: node.id, thread: old } : { type: 'comment', id: node.id, threadId: thread.id }); return { id: thread.id, pageId: node.id };
     },
-    async query({ id, viewId, view, search, limit = 50, offset = 0, filter, sorts }) {
-      const node = await database(id), value = await metadata(node.id), byName = item => item.filters ? { ...item, filters: item.filters.map(byName) } : { ...item, property: findProperty(value, item.property).id };
-      const selected = view ? value.views.find(item => item.name === view || item.id === view)?.id : viewId;
-      if (view && !selected) throw new Error(`There is no view “${view}”.`);
-      const rows = []; let page, at = offset;
+    async query({ id, viewId, view, search, limit = 50, offset = 0, filter, sorts, groupBy, calculations }) {
+      const node = await database(id), value = await metadata(node.id), chosen = view ? value.views.find(item => item.name === view || item.id === view) : value.views.find(item => item.id === viewId);
+      if (view && !chosen) throw new Error(`There is no view “${view}”.`);
+      const source = chosen?.sourceId && chosen.sourceId !== node.id ? await metadata((await database(chosen.sourceId)).id) : value, p = name => findProperty(source, name).id, group = groupBy && (typeof groupBy === 'string' ? { property: p(groupBy) } : { ...groupBy, property: p(groupBy.property) });
+      const change = { ...(filter ? { filter: mapCondition(filter, p) } : {}), ...(sorts ? { sorts: sorts.map(sort => ({ ...sort, property: p(sort.property) })) } : {}), ...(calculations ? { calculations: Object.fromEntries(Object.entries(calculations).map(([name, aggregation]) => [p(name), aggregation])) } : {}), group, ...(group ? { type: 'table' } : { subgroup: undefined, groupBy: undefined }) };
+      const rows = [], names = new Map(source.properties.map(property => [property.id, property.name])), totals = object => object && Object.fromEntries(Object.entries(object).map(([key, item]) => [names.get(key) || key, item]));
+      // Rows come in the order of the view; a grouped view would only return a part of every group.
+      let page, at = offset;
       do {
-        page = await notes.databasePage({ id: node.id, viewId: selected, search, limit: Math.min(100, limit - rows.length), offset: at, ...(filter || sorts ? { view: { ...(filter ? { filter: byName(filter) } : {}), ...(sorts ? { sorts: sorts.map(sort => ({ ...sort, property: findProperty(value, sort.property).id })) } : {}) } } : {}) });
-        rows.push(...page.rows.map(row => fromStored(page.database, row, page.related))); at += page.rows.length;
-      } while (page.rows.length && rows.length < Math.min(500, limit) && at < page.total);
+        page = await notes.databasePage({ id: node.id, viewId: chosen?.id, search, limit: group ? 1 : Math.max(1, Math.min(100, limit - rows.length)), offset: group ? 0 : at, view: change });
+        if (!group) { rows.push(...page.rows.map(row => fromStored(page.database, row, page.related))); at += page.rows.length; }
+      } while (!group && page.rows.length && rows.length < Math.min(500, limit) && at < page.total);
       if (page.queryError) throw new Error(page.queryError);
-      return { database: { id: node.id, title: node.label }, total: page.total, offset, rows };
+      return { database: { id: node.id, title: node.label }, total: page.total, ...(group ? { groups: (page.groups || []).map(item => ({ label: item.label || 'No value', count: item.count, ...(calculations ? { calculations: totals(item.calculations) } : {}) })) } : { offset, rows }), ...(calculations ? { calculations: totals(page.calculations) } : {}) };
     },
-    async addRow({ id, title, properties = {}, markdown = '' }) {
-      canChange(); const node = await database(id), value = await metadata(node.id), stored = await toStored(value, properties, relationTitles), name = title || displayValue(stored.values[value.properties.find(item => item.type === 'title').id]) || 'Untitled';
-      if (stored.properties) await patch(node.id, () => ({ properties: stored.properties, undo: { properties: value.properties } }), `Added options to “${node.label}”`);
+    async addRow({ id, title, properties = {}, markdown = '', template }) {
+      canChange(); const node = await database(id), value = await metadata(node.id), wanted = template && (value.templates || []).find(item => item.id === template || item.name.toLocaleLowerCase() === String(template).trim().toLocaleLowerCase()); if (template && !wanted) throw new Error(`There is no template “${template}”.`);
+      const stored = await toStored(value, properties, relationTitles), name = title || displayValue(stored.values[value.properties.find(item => item.type === 'title').id]) || 'Untitled';
+      // New options stay after an undo: other rows may use them by then.
+      if (stored.properties) { const before = journal.length; await patch(node.id, () => ({ properties: stored.properties, undo: {} }), ''); journal.length = before; }
+      if (wanted) {
+        const { pageId } = await notes.databasePageAction({ id: node.id, action: 'add', templateId: wanted.id, ...(title ? { label: required(title, 'The title') } : {}), values: stored.values }); record(`Added “${title || wanted.name}” to “${node.label}”`, pageId, { type: 'create', id: pageId, databaseId: node.id, after: (await metadata(node.id)).revision });
+        const start = journal.length; if (markdown) await api.append({ id: pageId, markdown }); journal.length = start; return { pageId, title: (await notes.read(pageId)).label, url: pageUrl(pageId) };
+      }
       const page = await notes.create({ kind: 'note', label: required(name, 'The title'), parentId: node.id, content: markdown, document: markdown ? { type: 'doc', content: parseMarkdown(markdown) } : undefined });
       if (Object.keys(stored.values).length) { const current = await metadata(node.id), titleId = value.properties.find(item => item.type === 'title').id; await notes.databasePatch({ id: node.id, revision: current.revision, rows: [{ id: page.id, values: { ...stored.values, [titleId]: page.label } }] }); }
-      record(`Added “${page.label}” to “${node.label}”`, page.id, { type: 'create', id: page.id }); return { pageId: page.id, title: page.label, url: pageUrl(page.id) };
+      record(`Added “${page.label}” to “${node.label}”`, page.id, { type: 'create', id: page.id, databaseId: node.id, after: (await metadata(node.id)).revision }); return { pageId: page.id, title: page.label, url: pageUrl(page.id) };
     },
     async editRow({ pageId, properties }) {
       canChange(); const found = await rowOf(pageId), stored = await toStored(found.database, properties, relationTitles), before = Object.fromEntries(Object.keys(stored.values).map(key => [key, found.row.values[key] ?? null]));
@@ -212,38 +232,50 @@ export function createNotesAccess({ notes, pages = null, write = false, journal 
       journal.length = start; // undoing the creation removes the rest with it
       return { id: node.id, title: node.label, url: pageUrl(node.id) };
     },
-    async changeSchema({ id, addProperties = [], renameProperties = {}, removeProperties = [], addViews = [], description, first = false }) {
-      const node = await database(id), tree = await load();
-      await patch(node.id, async current => {
-        let properties = structuredClone(current.properties), views = structuredClone(current.views);
-        for (const [from, to] of Object.entries(renameProperties)) findProperty({ properties }, from).name = required(to, 'The property name', 100);
-        for (const name of removeProperties) { const property = findProperty({ properties }, name); if (property.type === 'title') throw new Error('The title property stays.'); properties = properties.filter(item => item !== property); views = views.map(view => JSON.parse(JSON.stringify(view), (key, value) => Array.isArray(value) ? value.filter(item => item !== property.id && item?.property !== property.id) : value)); }
-        for (const item of addProperties) {
-          if (item.type === 'title') { properties.find(property => property.type === 'title').name = required(item.name, 'The property name', 100); continue; }
-          if (item.target) await database(item.target, tree);
-          properties.push({ id: randomUUID(), name: required(item.name, 'The property name', 100), type: item.type || 'text', ...(item.options?.length ? { options: item.options.map(option => typeof option === 'string' ? { name: option } : option) } : {}), ...(item.formula ? { expression: item.formula } : {}), ...(item.target ? { target: item.target } : {}), ...(item.numberFormat ? { numberFormat: item.numberFormat } : {}), ...(item.description ? { description: item.description } : {}) });
-        }
-        const made = addViews.map(item => { const property = name => name ? findProperty({ properties }, name).id : undefined; return { id: randomUUID(), name: required(item.name || item.type, 'The view name', 100), type: item.type || 'table', sorts: (item.sorts || []).map(sort => ({ property: property(sort.property), direction: sort.direction === 'desc' ? 'desc' : 'asc' })), colors: [], ...(item.groupBy ? { groupBy: property(item.groupBy) } : {}), ...(item.dateProperty ? { dateProperty: property(item.dateProperty) } : {}), ...(item.form ? { form: { ...item.form, questions: (item.form.questions || []).map(question => ({ id: randomUUID(), ...question, property: property(question.property) })) } } : {}) }; });
-        views = first && made.length ? made : [...views, ...made];
-        return { properties, views, ...(description === undefined ? {} : { metadata: { description } }), undo: { properties: current.properties, views: current.views } };
-      }, `Changed the setup of “${node.label}”`);
-      return { id: node.id, ...schemaOf(await metadata(node.id)) };
+    async changeSchema(value) { const id = await setup.changeSchema(value); return { id, ...schemaOf(await metadata(id)) }; },
+    changeFeature: setup.changeFeature, changeTemplate: setup.changeTemplate, changeAutomation: setup.changeAutomation, chart: setup.chart,
+
+    /** The blocks of a page with their ids, for changes in one place. */
+    async blocks({ id }) { const { node } = await get(id); if (node.kind !== 'note') throw new Error('Only pages have blocks.'); const page = await notes.read(node.id), list = blocksOf(page); return { id: node.id, revision: page.revision, blocks: (list || []).filter(block => block.attrs?.blockId).slice(0, 2000).map(block => ({ blockId: block.attrs.blockId, type: block.type, text: cut(blockText(block), 4000), url: `${pageUrl(node.id)}#block-${block.attrs.blockId}` })), ...(list ? {} : { note: 'This page has an older form without block ids. Open it once in the editor.' }) }; },
+    async changeBlock({ id, blockId, action = 'replace', markdown = '' }) {
+      const { node } = await get(id); if (action !== 'delete') required(markdown, 'The text', 1_000_000);
+      const saved = await savePage(node.id, current => {
+        const added = action === 'delete' ? [] : parseMarkdown(markdown), old = blocksOf(current); let target; const next = old && changeBlock(old, blockId, block => { target = block; return action === 'before' ? [...added, block] : action === 'after' ? [block, ...added] : added; }); if (!next) throw new Error('This block is not on the page. Read the blocks again.');
+        const document = { type: 'doc', content: next.length ? next : [{ type: 'paragraph' }] }; // The Markdown copy keeps the editor's own form of all other blocks wherever the changed one can be found in it.
+        const before = blockText(target), text = action === 'before' ? `${markdown}\n\n${before}` : action === 'after' ? `${before}\n\n${markdown}` : action === 'delete' ? '' : markdown;
+        if (before && current.content.split(before).length === 2) return { document, html: undefined, content: current.content.replace(before, () => text).replace(/\n{3,}/g, '\n\n').trim() };
+        return { document, html: undefined, content: next.map(block => { try { return serializeNodes([block]).trim() || blockText(block); } catch { return blockText(block); } }).filter(Boolean).join('\n\n') };
+      }, current => `Edited “${current.label}”`);
+      return { id: node.id, revision: saved.revision };
+    },
+    async people({ name } = {}) { if (!name) { everything(); return notes.call('peopleList', {}); } const found = await notes.call('personWork', { name }); return { name, assigned: await shared(found.assigned), comments: await shared(found.comments), mentions: await shared(found.mentions) }; },
+    async agenda({ from, to = from }) { const found = await notes.call('dayWork', { from, to }), events = pages === null && calendar ? await calendar({ from, to }) : []; return { from, to, dated: await shared(found.dated), reminders: await shared(found.reminders), created: await shared(found.created), edited: await shared(found.edited), ...(events.length ? { events } : {}) }; },
+    async inbox({ filter = 'open', kinds, limit = 50 } = {}) { const { items, unread } = await notes.call('inboxList', { filter, kinds, limit: Math.min(200, limit) }); return { unread, items: (pages === null ? items : (await shared(items.filter(item => item.pageId)))).map(({ id, at, kind, pageId, title, text, read, archived, snoozedUntil }) => ({ id, at: new Date(at).toISOString(), kind, pageId, title, text, read, ...(archived ? { archived } : {}), ...(snoozedUntil ? { snoozedUntil: new Date(snoozedUntil).toISOString() } : {}) })) }; },
+    async changeInbox({ ids, action, until }) {
+      canChange(); const known = (await api.inbox({ filter: 'all', limit: 200 })).items.filter(item => ids.includes(item.id)); if (known.length !== new Set(ids).size) throw new Error('An entry is not in the inbox. List the inbox again.');
+      const calls = { read: () => notes.call('inboxRead', { ids }), unread: () => notes.call('inboxRead', { ids, read: false }), archive: () => notes.call('inboxArchive', { ids }), restore: () => notes.call('inboxArchive', { ids, archived: false }), snooze: () => notes.call('inboxSnooze', { ids, until }) }; if (!calls[action]) throw new Error('Choose read, unread, archive, restore or snooze.');
+      const { unread } = await calls[action](); record(`${{ read: 'Marked as read', unread: 'Marked as unread', archive: 'Archived', restore: 'Brought back', snooze: 'Snoozed' }[action]} ${ids.length} inbox ${ids.length === 1 ? 'entry' : 'entries'}`, known.find(item => item.pageId)?.pageId || '', { type: 'inbox', before: known.map(({ id, read, archived }) => ({ id, read, archived: Boolean(archived) })), action }); return { changed: ids.length, unread };
     },
   };
-  return { ...api, journal, load, allowed: async id => Boolean((await load()).get(id)?.allowed) };
+  return { ...api, journal, charts, load, allowed: async id => Boolean((await load()).get(id)?.allowed) };
 }
 
 /** Takes back recorded changes, newest first. Stops with a message when the page changed since. */
 export async function undoChanges(notes, entries) {
   // A restored version gets a new revision, so several changes of one page are followed by what they restored.
-  const restored = new Map();
+  const restored = new Map(), revisionOf = async id => (await notes.databasePage({ id, metadataOnly: true })).database.revision;
   for (const { undo, label } of [...entries].reverse()) {
+    // Taking back a row changes its database as well. As long as nobody else changed it, earlier entries still fit.
+    const chained = undo.databaseId && await revisionOf(undo.databaseId).then(now => now === undo.after || restored.get(undo.databaseId)?.now === now, () => false);
     const changed = () => new Error(`“${label}” cannot be undone: it was changed again later. Use the version history of the page.`);
     if (undo.type === 'create') { try { await notes.remove(undo.id); } catch (error) { if (!/not found/i.test(error.message)) throw error; } }
     if (undo.type === 'save') { const { revision } = await notes.read(undo.id), last = restored.get(undo.id); if (revision !== undo.after && !(last?.now === revision && last.stands === undo.after)) throw changed(); const saved = await notes.restoreVersion({ id: undo.id, revision: undo.before }); restored.set(undo.id, { now: saved.revision, stands: undo.before }); }
     if (undo.type === 'rename') await notes.rename({ id: undo.id, label: undo.label });
     if (undo.type === 'move') { try { await notes.move({ id: undo.id, parentId: undo.parentId, beforeId: undo.beforeId }); } catch (error) { if (!/Invalid position/.test(error.message)) throw error; await notes.move({ id: undo.id, parentId: undo.parentId }); } }
     if (undo.type === 'trash') await notes.restore(undo.id);
+    if (undo.type === 'template') await notes.call('databaseTemplateRemove', { id: undo.id, templateId: undo.templateId });
+    if (undo.type === 'reply') await notes.call('commentsSave', { pageId: undo.id, thread: undo.thread });
+    if (undo.type === 'inbox') for (const read of [true, false]) for (const archived of [true, false]) { const ids = undo.before.filter(item => item.read === read && item.archived === archived).map(item => item.id); if (!ids.length) continue; if (undo.action === 'snooze') await notes.call('inboxWake', { ids }); await notes.call('inboxArchive', { ids, archived }); await notes.call('inboxRead', { ids, read }); }
     if (undo.type === 'comment') await notes.call('commentsRemove', { pageId: undo.id, threadId: undo.threadId });
     if (undo.type === 'patch') {
       const { database } = await notes.databasePage({ id: undo.id, metadataOnly: true });
@@ -251,9 +283,10 @@ export async function undoChanges(notes, entries) {
         const { database: { rows: [now] } } = await notes.databaseRow({ id: undo.id, rowId: row.id });
         if (!now || Object.entries(row.after).some(([key, value]) => JSON.stringify(now.values[key] ?? null) !== JSON.stringify(value ?? null))) throw changed();
       }
-      const last = restored.get(undo.id);
-      if ((undo.properties || undo.views) && database.revision !== undo.after && last?.now !== database.revision) throw changed();
-      const { revision } = await notes.databasePatch({ id: undo.id, revision: database.revision, ...(undo.properties ? { properties: undo.properties } : {}), ...(undo.views ? { views: undo.views } : {}), ...(undo.rows ? { rows: undo.rows.map(row => ({ id: row.id, values: row.before })) } : {}) }); restored.set(undo.id, { now: revision });
+      const last = restored.get(undo.id), untouched = database.revision === undo.after || last?.now === database.revision;
+      if ((undo.properties || undo.views || undo.metadata) && !untouched) throw changed();
+      const { revision } = await notes.databasePatch({ id: undo.id, revision: database.revision, ...(undo.properties ? { properties: undo.properties } : {}), ...(undo.views ? { views: undo.views } : {}), ...(undo.metadata ? { metadata: undo.metadata } : {}), ...(undo.rows ? { rows: undo.rows.map(row => ({ id: row.id, values: row.before })) } : {}) }); if (untouched) restored.set(undo.id, { now: revision });
     }
+    if (chained) restored.set(undo.databaseId, { now: await revisionOf(undo.databaseId) });
   }
 }

@@ -30,6 +30,7 @@
 .askHistoryRow input { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: transparent; color: var(--color-text); }
 .askHistoryOpen { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; padding: 9px 8px; background: transparent; text-align: left; font-size: 12px; }
 .askHistoryOpen span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askHistoryOpen .noteEmojiIcon { flex: none; overflow: visible; }
 .askHistoryOpen small { flex: none; color: var(--color-text-soft); font-size: 11px; }
 .askBody, .askView { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .askBody[hidden], .askView[hidden] { display: none; }
@@ -221,3 +222,28 @@
 .localLog li { display: grid; grid-template-columns: 52px 120px minmax(0, 1fr); gap: 8px; color: var(--color-text-soft); overflow-wrap: anywhere; }
 .localLog li[data-ok="false"] span:last-child { color: var(--color-danger-text); }
 @media (max-width: 600px) { .settingField { grid-template-columns: 1fr; } .askTabs button span { display: none; } }
+
+.aiContextPicker { margin-bottom: 8px; }
+.aiPickerTabs { display: flex; gap: 2px; margin-bottom: 4px; }
+.aiPickerTabs button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; background: transparent; color: var(--color-text-soft); font-size: 11.5px; }
+.aiPickerTabs button[aria-selected="true"] { background: var(--niwa-control-bg); color: var(--color-text); }
+.aiPickerList > button:hover { background: var(--niwa-control-hover); }
+.aiReadyDays { padding: 4px; }
+.askPanel .aiReadyDays button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.aiDayRange { display: flex; align-items: flex-end; gap: 6px; padding: 4px; }
+.aiDayRange label { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--color-text-soft); font-size: 11px; }
+.aiDayRange input { width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-color-surface-sunken); color: var(--color-text); font-size: 12px; }
+.aiPicker .aiDayRange > button { flex: none; padding: 6px 11px; border-radius: 7px; background: var(--niwa-control-bg); font-size: 12px; }
+.aiTools label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 8px; font-size: 12px; }
+.aiTools small { color: var(--color-text-soft); font-size: 11px; }
+.aiTools p { padding: 4px 8px; color: var(--color-text-soft); font-size: 12px; }
+.aiCharts { display: grid; gap: 12px; margin-top: 12px; }
+.aiCharts section { min-width: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 11px; }
+.aiCharts header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.aiCharts header button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: var(--niwa-control-bg); font-size: 11.5px; }
+.aiCharts header button:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.noteName { padding: 0 3px; border-radius: 4px; background: var(--niwa-control-bg); }
+.markdownPicture { display: block; max-width: 100%; margin: 8px 0; border-radius: 9px; }
+.askHistoryRow > button:not(.askHistoryOpen) { width: 26px; }
+.askHistoryRow > button:not(.askHistoryOpen):not([aria-pressed="true"]) { opacity: 0; }
+.askHistoryRow:is(:hover, :focus-within, [data-current]) > button { opacity: 1 !important; }

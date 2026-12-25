@@ -12,4 +12,5 @@ const modules = [
   require('./ai-host.cjs').createAiHost,
   require('./local-api-host.cjs').createLocalApiHost,
 ];
-exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));
+// context.host: the methods of all modules, for one that needs another.
+exports.createNotesHost = context => context.host = Object.assign({}, ...modules.map(create => create(context)));

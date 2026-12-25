@@ -16,8 +16,9 @@ import { createDatabaseComments } from './database-comments.mjs';
 import { createEmojiLibrary } from './emoji-library.mjs';
 import { createPageAnalytics } from './page-analytics.mjs';
 import { createSearchPeople } from './search-people.mjs';
+import { createPeople } from './people.mjs';
 export const features = [
   createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople,
   // Last: page versions wrap the final save.
-  createComments, createDatabaseComments, createPageVersions, createPageBlocks,
+  createComments, createDatabaseComments, createPageVersions, createPageBlocks, createPeople,
 ];
