@@ -23,7 +23,7 @@ public static class MeetingRegion {
         if(window==IntPtr.Zero)throw new Exception("Meeting notch unavailable");
         Rect bounds; if(!GetWindowRect(window,out bounds))throw new Exception("Meeting bounds unavailable");
         double scale=(bounds.bottom-bounds.top)/152.0;
-        if(Math.Abs((bounds.right-bounds.left)/scale-332)>2)throw new Exception("Meeting notch must expand to 320 logical pixels and leave 12 for the overshoot");
+        if(Math.Abs((bounds.right-bounds.left)/scale-312)>2)throw new Exception("Meeting notch must expand to 300 logical pixels and leave 12 for the overshoot");
         var region=CreateRectRgn(0,0,0,0);
         try {
             if(GetWindowRgn(window,region)==0)throw new Exception("No native hit region applied");

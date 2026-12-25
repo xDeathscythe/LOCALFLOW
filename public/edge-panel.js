@@ -1,49 +1,63 @@
+// The state of the notch: what the pointer is on, what LocalFlow is doing, and which layout follows from it.
 const controls = document.querySelector('.controls');
 const buttons = [...controls.querySelectorAll('button')];
 let selected = 'microphone';
 let hovered = null;
 let activeTarget = null;
-const highlight = () => {
+let state = null;
+let meeting = null;
+function refresh() {
+  if (!state) return;
   // ponytail: capture state owns the existing selector; navigation resumes when capture ends.
   controls.dataset.target = activeTarget || hovered || selected;
-  window.edgeShape.select(controls.dataset.target);
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.action === (activeTarget || selected)));
-};
-const trackHover = event => { if (window.edgeShape.contains(event.clientX)) window.edge.hover(event.clientX); };
-document.body.addEventListener('mouseenter', trackHover);
-document.body.addEventListener('mousemove', trackHover);
-const leave = () => { hovered = null; highlight(); window.edge.hover(null); };
+  const dictating = Boolean((state.recording || state.starting) && state.recordingTarget === 'microphone');
+  window.edgeShape.update({ mode: state.expanded ? 'controls' : 'rest', ...meeting, selected: controls.dataset.target, recording: dictating,
+    // Dictation and Niwa keep their sign on the pill during a meeting.
+    busyPart: dictating ? 'microphone' : state.agentListening ? 'agent' : null });
+}
+window.edgePanel = { refresh };
+// The notch is never the active window, so the styles use this mark instead of :hover.
+function mark(target) {
+  const button = target?.closest?.('button') || null;
+  document.querySelectorAll('[data-hover]').forEach(element => { if (element !== button) element.removeAttribute('data-hover'); });
+  button?.setAttribute('data-hover', '');
+  hovered = button && controls.contains(button) ? button.dataset.action : null;
+  refresh();
+}
+const track = event => { if (window.edgeShape.contains(event.clientX)) window.edge.hover(event.clientX); };
+document.body.addEventListener('mouseenter', track);
+document.body.addEventListener('mousemove', track);
+document.body.addEventListener('pointerover', event => mark(event.target));
+document.body.addEventListener('focusin', event => mark(event.target));
+const leave = () => { mark(null); window.edge.hover(null); };
 document.body.addEventListener('mouseleave', leave);
 window.edge.onPointer(point => {
   if (!point) { leave(); return; }
-  trackHover({ clientX: point[0] });
-  hovered = document.elementFromPoint(...point)?.closest('.controls button')?.dataset.action || null;
-  highlight();
+  track({ clientX: point[0] });
+  mark(document.elementFromPoint(...point));
 });
-for (const button of buttons) {
-  const preview = () => { hovered = button.dataset.action; highlight(); };
-  const restore = () => { hovered = null; highlight(); };
-  button.addEventListener('pointerenter', preview);
-  button.addEventListener('pointerleave', restore);
-  button.addEventListener('focus', preview);
-  button.addEventListener('blur', restore);
-  button.addEventListener('click', () => { selected = button.dataset.action; highlight(); window.edge.action(selected); });
-}
-window.edge.onState(state => {
+for (const button of buttons) button.addEventListener('click', () => {
+  selected = button.dataset.action; refresh();
+  // The notch itself asks what to record and grows into the question.
+  if (selected === 'transcribe') void window.edge.meeting({ action: 'offer', kind: 'manual' }).catch(() => window.edge.action('transcribe'));
+  else window.edge.action(selected);
+});
+window.edge.onState(next => {
+  state = next;
   document.body.dataset.theme = state.theme;
   document.body.classList.toggle('collapsed', !state.expanded);
   const capturing = state.recording || state.starting;
-  activeTarget = state.meeting?.active || state.meeting?.offer ? 'transcribe' : state.agentListening ? 'agent' : capturing ? state.recordingTarget : null;
+  activeTarget = state.agentListening ? 'agent' : capturing ? state.recordingTarget : null;
   document.body.classList.toggle('recording', capturing && state.recordingTarget === 'microphone');
   document.body.classList.toggle('listening', state.agentListening);
   document.body.classList.toggle('busy', state.busy);
-  selected = state.selected;
-  highlight();
-  window.edgeShape.update({ expanded: Boolean(state.expanded), meeting: Boolean(state.meetingExpanded), recording: Boolean(capturing && state.recordingTarget === 'microphone') });
+  selected = state.selected || 'microphone';
   const microphone = document.querySelector('.microphone');
-  const label = state.recording || state.starting ? 'Stop dictation' : 'Start dictation';
+  const label = capturing ? 'Stop dictation' : 'Start dictation';
   microphone.title = label; microphone.setAttribute('aria-label', label);
   const seconds = Math.floor(state.elapsedSeconds || 0);
   document.querySelector('output').textContent = state.starting ? '•••' : state.recording ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : '';
-  window.dispatchEvent(new CustomEvent('meeting-edge-state', {detail:state}));
+  meeting = window.edgeMeeting.state(state);
+  refresh();
 });

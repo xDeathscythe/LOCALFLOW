@@ -77,9 +77,9 @@ for (let first = 20; first <= 400; first += 20) for (let second = 20; second <= 
   }
 }
 assert(31 + (31 - 3.35) * beyond <= constant('CONTROLS_WIDTH'), 'controls');
-assert(320 + (320 - 31) * beyond <= constant('MEETING_WIDTH'), 'meeting panel');
+assert(300 + (300 - 31) * beyond <= constant('MEETING_WIDTH'), 'meeting panel');
 assert(73 * (1 - .58) * beyond <= constant('MARGIN'), 'height');
-assert(3.35 + 320 * below > 0, 'The surface never folds past the edge of the screen.');
+assert(3.35 + 300 * below > 0, 'The surface never folds past the edge of the screen.');
 const fold = Number(rust.match(/FOLD.*from_millis\((\d+)\)/)[1]) / 1000;
-assert(settle(springs.shrink, 320, 320 * 9, .5) < fold, 'The window keeps its size until the surface has folded.');
+assert(settle(springs.shrink, 300, 300 * 9, .5) < fold, 'The window keeps its size until the surface has folded.');
 console.log(`SPRING_OK closed form, velocity across reversals, idle, reduced motion; overshoot up to ${(beyond * 100).toFixed(1)}%`);

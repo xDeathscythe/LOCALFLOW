@@ -1,20 +1,31 @@
 * { box-sizing: border-box; }
-html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: system-ui; }
-.edge { height: 152px; width: 31px; position: absolute; right: 0; top: 0; --surface: #080a09; --ink: #888e89; --active: #abf0d1; }
+html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: system-ui; -webkit-user-select: none; user-select: none; }
+.edge { height: 152px; width: 31px; position: absolute; right: 0; top: 0; --surface: #080a09; --ink: #888e89; --active: #abf0d1; --on-active: #18372b; --text: #e9efeb; --ghost: #ffffff12; --ghost-hover: #ffffff24; --line: #ffffff14; --warm: #f3b5a8; }
+body[data-theme=light] .edge { --surface: #eeeee7; --ink: #525b54; }
+body[data-theme=static-white] .edge { --surface: #fff; --ink: #5c625c; }
+body[data-theme=static-black] .edge { --surface: #000; --ink: #a0a0a0; }
+body:is([data-theme=light], [data-theme=static-white]) .edge { --active: #97e3c1; --text: #18231c; --ghost: #0e241a12; --ghost-hover: #0e241a20; --line: #0e241a1f; --warm: #a8412c; }
 /* edge-shape.js draws the surface and moves everything on it; its size must match the svg. */
 .silhouette, .content { position: absolute; right: 0; top: 0; width: 340px; height: 152px; }
-.silhouette { fill: var(--surface); }
+.silhouette { fill: var(--surface); stroke: var(--line); }
 .content { pointer-events: none; }
-.controls { position: absolute; right: 4px; top: 31px; width: 23px; display: flex; align-items: center; flex-direction: column; gap: 3px; transform-origin: right center; pointer-events: auto; }
-.collapsed .controls { pointer-events: none; }
-.selector { position: absolute; inset: 0 2px auto; height: 28px; border-radius: 18px; background: var(--active); pointer-events: none; }
-button { position: relative; flex-shrink: 0; border: 0; border-radius: 18px; background: transparent; color: color-mix(in srgb, #18372b var(--on, 0%), var(--ink)); width: 23px; height: 28px; display: grid; place-items: center; cursor: pointer; padding: 0; outline-offset: -2px; }
-button:focus-visible { outline: 1px solid currentColor; }
-button svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: center; }
+.controls, .meeting { position: absolute; inset: 0; }
+.accent, .track, .controls > button, .meeting > * { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; }
+button { border: 0; padding: 0; background: transparent; color: inherit; cursor: pointer; pointer-events: auto; font: inherit; outline-offset: -2px; }
+button:focus-visible { outline: 1.5px solid currentColor; }
+button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transform-origin: center; }
+.working button { cursor: progress; }
+
+.controls > button { display: grid; place-items: center; width: 23px; height: 28px; border-radius: 18px; color: color-mix(in srgb, var(--on-active) var(--on, 0%), var(--ink)); }
+.controls > button svg { width: 13px; height: 13px; }
 button[data-action=agent] svg { stroke-width: 3.2; }
+/* The icon rides on the main button of the offer. */
+[data-mode^=offer] [data-action=transcribe] { pointer-events: none; }
+.recording[data-mode$=Compact] .microphone { color: var(--active); }
+body:is([data-mode=recording], [data-mode=paused]) .controls > button[data-hover] { color: var(--text); }
 .notes-icon { mask-image: linear-gradient(to bottom, transparent, #000 20% 80%, transparent); }
 .notes-lines { animation: notes-scroll 4s linear infinite; }
-.collapsed .notes-lines { animation-play-state: paused; }
+body:not([data-mode=controls], [data-mode^=offer]) .notes-lines { animation-play-state: paused; }
 .levels { position: absolute; top: 5px; left: 5px; right: 5px; height: 10px; display: flex; align-items: center; justify-content: space-between; opacity: 0; }
 .levels i { width: 1.8px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.25); }
 .recording .levels i { animation: recording-wave 1050ms ease-in-out infinite; }
@@ -26,29 +37,43 @@ output { position: absolute; bottom: 2px; left: 0; right: 0; font-size: 6px; lin
 .busy:not(.listening) button[data-action=agent] svg { animation: star-orbit 4200ms linear infinite, star-breath 1400ms ease-in-out infinite; }
 .listening button[data-action=agent] svg { animation: star-listen 900ms ease-in-out infinite; }
 .listening button[data-action=agent]::after { content: ''; position: absolute; inset: 4px 1.5px; border: 1px solid currentColor; border-radius: 50%; pointer-events: none; animation: listening-ripple 1200ms ease-out infinite; }
-.handle { position: absolute; right: 0; top: 57px; width: 2px; height: 38px; border-radius: 3px 0 0 3px; background: var(--ink); pointer-events: none; }
-body[data-theme=light] .edge { --surface: #eeeee7; --ink: #525b54; }
-body[data-theme=static-white] .edge { --surface: #fff; --ink: #5c625c; }
-body[data-theme=static-black] .edge { --surface: #000; --ink: #a0a0a0; }
-.controls { z-index: 3; }
-.meeting-panel { position:absolute; right:35px; width:266px; top:37px; color:var(--ink); pointer-events:none; }
-.meeting-expanded .meeting-panel { pointer-events:auto; }
-.meeting-panel-heading { display:flex; align-items:center; gap:7px; }
-.meeting-panel-heading strong { color:#dbe7df; font-size:13px; font-weight:550; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.meeting-panel time { font-size:10px; margin-left:auto; font-variant-numeric:tabular-nums; color:var(--active); }
-.meeting-dot { width:5px; height:5px; flex-shrink:0; background:var(--active); border-radius:50%; }
-.meeting-panel p { margin:6px 0 8px 12px; font-size:10px; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.meeting-panel-actions { display:flex; align-items:center; gap:5px; margin-left:12px; }
-.meeting-panel-actions button { width:auto; padding:0 9px; height:25px; border-radius:8px; font-size:10px; background:#ffffff0c; white-space:nowrap; }
-.meeting-panel-actions .meeting-accept { background:#a7e7c8; color:#153e2a; width:36px; }
-.meeting-panel-actions .meeting-stop { color:#f0b0a6; }
-.meeting-panel-actions button[hidden] { display:none; }
-.meeting-panel-actions button:disabled { opacity:.4; cursor:wait; }
-.meeting-panel-actions .meeting-source { margin-left:auto; background:transparent; padding:0 3px; }
-#meeting-error { color:#eda28f; }
-body[data-theme=light] .meeting-panel-heading strong,body[data-theme=static-white] .meeting-panel-heading strong { color:#20382c; }
-body[data-theme=light] .meeting-panel-actions button,body[data-theme=static-white] .meeting-panel-actions button { background:#102d2010; }
-body[data-theme=light] .meeting-panel-actions .meeting-accept,body[data-theme=static-white] .meeting-panel-actions .meeting-accept { background:#a7e7c8; }
+.handle { position: absolute; right: 0; top: 57px; width: 2px; height: 38px; border-radius: 3px 0 0 3px; background: var(--ink); }
+
+.accent { overflow: hidden; background: color-mix(in srgb, var(--active) var(--live, 100%), var(--ink)); color: var(--on-active); }
+.accent button { position: absolute; inset: 0; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.accent .withIcon { padding-left: 23px; }
+.accent button[data-hover] { background: #ffffff38; }
+.accent button:active { background: #0000001c; }
+[data-meeting=error] .accent { background: var(--warm); }
+[data-mode=recordingCompact] .accent { animation: light 2.4s ease-in-out infinite; }
+[data-mode=saving] .accent, [data-mode=savingCompact] .accent { animation: light 1.1s ease-in-out infinite; }
+.track { width: 266px; height: 4px; border-radius: 2px; background: var(--ghost); }
+
+.meeting { color: var(--ink); }
+.eyebrow { width: 226px; margin: 0; font-size: 11.5px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-mode=recording] .eyebrow { width: 260px; color: var(--active); }
+body:is([data-theme=light], [data-theme=static-white])[data-mode=recording] .eyebrow { color: #1d6b48; }
+[data-kind=error] .eyebrow { color: var(--warm); }
+.title { width: 262px; color: var(--text); font-size: 13.5px; line-height: 19px; font-weight: 600; letter-spacing: -.1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-kind=recording] .title, [data-kind=paused] .title, [data-kind=saving] .title { width: 212px; }
+[data-kind=processing] .title { width: 232px; }
+.clock { font-size: 13px; line-height: 17px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+[data-kind=paused] .clock { color: var(--ink); }
+.meter { display: flex; align-items: center; justify-content: space-between; width: 16px; height: 13px; color: var(--active); }
+body:is([data-theme=light], [data-theme=static-white]) .meter { color: #2b8a5f; }
+.meter[data-source=remote] { color: var(--text); opacity: .9; }
+.meter i { width: 2px; height: 100%; border-radius: 1px; background: currentColor; transition: transform 90ms linear; }
+[data-muted] .meter[data-source=microphone] { color: var(--warm); }
+.micLabel, .callLabel { font-size: 11.5px; line-height: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.micLabel { width: 62px; }
+.callLabel { width: 148px; }
+.ghost { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 14px; background: var(--ghost); color: var(--text); font-size: 12px; }
+.ghost svg { width: 14px; height: 14px; }
+.ghost.text { width: auto; padding: 0 12px; }
+.ghost.bare { background: transparent; color: var(--ink); }
+.ghost[data-hover] { background: var(--ghost-hover); color: var(--text); }
+.ghost[aria-pressed=true] { background: color-mix(in srgb, var(--warm) 24%, transparent); color: var(--warm); }
+@keyframes light { 50% { filter: opacity(.35); } }
 @keyframes recording-wave { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(.9); } }
 @keyframes notes-scroll { to { transform: translateY(-20px); } }
 @keyframes star-orbit { to { rotate: 90deg; } }
