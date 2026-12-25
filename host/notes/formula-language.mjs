@@ -194,7 +194,7 @@ const person = value => { const one = Array.isArray(value) ? value[0] : value; i
 const math = name => [name, ['number'], 'number', (_, value) => Math[name](numberOf(value))];
 // name, parameters (… repeats, ? optional, => is evaluated per entry), result, function(env, …values)
 const table = [
-  ['if', ['checkbox', '=>', '=>?'], 'lazy'], ['ifs', ['checkbox', '=>', '=>…'], 'lazy'], ['let', ['=>', '=>', '=>'], 'lazy'], ['lets', ['=>', '=>', '=>', '=>…'], 'lazy'],
+  ['if', ['checkbox', '=>', '=>?'], 'lazy'], ['ifs', ['checkbox', '=>', '=>…'], 'lazy'], ['let', ['=>', '=>', '=>'], 'lazy'], ['lets', ['=>', '=>', '=>', '=>…?'], 'lazy'],
   ['and', ['any…'], 'checkbox', (_, ...args) => args.every(truthy)], ['or', ['any…'], 'checkbox', (_, ...args) => args.some(truthy)], ['not', ['any'], 'checkbox', (_, value) => !truthy(value)],
   ['empty', ['any?'], 'checkbox', (_, value) => emptyValue(value)],
   ['length', ['any'], 'number', (_, value) => Array.isArray(value) ? value.length : [...textOf(value)].length],

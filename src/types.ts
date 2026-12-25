@@ -208,6 +208,7 @@ declare global {
       claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
       claudeRemove: (id: string) => Promise<void>;
       claudeRefresh: () => Promise<ClaudeStatus>;
+      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

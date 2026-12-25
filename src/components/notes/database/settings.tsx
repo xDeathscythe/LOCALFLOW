@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Archive, ArrowDownUp, ChevronRight, Copy, Database, Eye, EyeOff, FileStack, History, Layers, LayoutTemplate, Link, ListFilter, ListTree, Lock, LockOpen, Paintbrush, Plus, RotateCcw, Rows3, SlidersHorizontal, SquareStack, Timer, Trash2, Unlink, Zap, Group as GroupIcon, FileCog, X, Import, Download } from 'lucide-react';
 import type { ChartSettings, Condition, DatabaseView, Grouping, NotesDatabase, Property, ViewType } from '../../../lib/database';
 import type { ArchivedRow, DatabaseVersion } from '../../../lib/features-database';
-import { errorText, store, toast, viewLink } from './api';
+import { call, errorText, store, toast, viewLink } from './api';
 import { aggregationLabels, aggregationsFor, colorLabel, colors, completeFilter, defaultCondition, groupingOf, isComplete, kindOf, layouts, orderedProperties, topRules, typeLabels } from './model';
 import { AutomationsPane } from './automations';
 import { ChartOptions } from './ChartSettings';
@@ -158,7 +158,7 @@ function DatabasePane({ go, openLayoutBuilder }: { go: (pane: SettingsPane['pane
     {anchor && <Menu label="Duplicate database" anchor={anchor} close={() => setAnchor(null)} items={[{ label: 'With its rows', run: () => duplicate(true) }, { label: 'Without rows', run: () => duplicate(false) }]}/>}{csv && <CsvImport close={() => setCsv(false)}/>}</>;
 }
 const isTasks = (database: NotesDatabase) => ['status', 'person', 'date'].every(type => database.properties.some(property => property.type === type));
-export function exportCsv(db: LoadedApi) { const { view } = db; void window.localflow.notesDatabaseExport({ id: db.holder, viewId: view.id, search: db.search, ...(db.pageId ? { pageId: db.pageId } : {}), ...(db.dirty ? { view: { filter: completeFilter(view.filter), sorts: view.sorts } } : {}) }).then(text => window.localflow.exportText({ text, defaultName: `${view.name.replace(/[<>:"/\\|?*]/g, '-')}.csv` })).catch(error => toast(errorText(error), true)); }
+export function exportCsv(db: LoadedApi) { const { view } = db; void window.localflow.notesDatabaseExport({ id: db.holder, viewId: view.id, search: db.search, ...(db.pageId ? { pageId: db.pageId } : {}), ...(db.dirty ? { view: { filter: completeFilter(view.filter), sorts: view.sorts } } : {}) }).then(content => call('fileSave', { name: view.name, extension: 'csv', content })).catch(error => toast(errorText(error), true)); }
 function ArchivedPane() {
   const db = useDb(), id = db.database.id, [rows, setRows] = useState<ArchivedRow[] | null>(null), load = () => void store('databaseArchived', { id }).then(setRows, error => toast(errorText(error), true)); useEffect(load, [id, db.ready]);
   return !rows ? <p className="dbHint">Loading…</p> : rows.length ? <>{rows.map(row => <div className="dbSortRow" key={row.id}><span>{row.label || 'Untitled'}<small>{new Date(row.deletedAt).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}</small></span><button type="button" onClick={() => void db.write(id, () => store('databaseRowsRestore', { id, rowIds: [row.id] })).then(load, () => {})}><RotateCcw size={13}/>Restore</button></div>)}</> : <p className="dbHint">No deleted rows. Rows you delete are listed here until the trash is emptied.</p>;

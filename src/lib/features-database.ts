@@ -70,5 +70,7 @@ export interface DatabaseFeatures {
   /** How many rows an action would touch. */
   databaseCount(value: { id: string; filter?: Condition; pageId?: string }): { count: number };
   /** Repeating templates, scheduled automations and sprints that are due. The host calls it every 30 seconds. */
+  /** Do due work now instead of at the next half minute (host side). */
+  databaseTickNow(): void;
   databaseTick(value?: { now?: string }): { effects: { databaseId?: string; automation?: string; effect: ActionEffect }[]; nextAt?: string };
 }
