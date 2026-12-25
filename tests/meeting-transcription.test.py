@@ -2,8 +2,6 @@
 import math
 import os
 import sys
-import tempfile
-import wave
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -94,20 +92,18 @@ class Canary:
         assert language == target_language, "A meeting is never translated by the recognizer"
         codes.append(language)
         return SimpleNamespace(text=f"{language} text", logprobs=[-0.03 if language == "hr" else -0.2] * 5)
-with tempfile.TemporaryDirectory() as folder:
-    path = Path(folder) / "chunk.wav"
-    with wave.open(str(path), "wb") as output:
-        output.setnchannels(1); output.setsampwidth(2); output.setframerate(16_000); output.writeframes(np.zeros(64_000, np.int16).tobytes())
-    meeting_speech.speech = lambda audio: [(0, 32_000)]
-    codes = []
-    result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, ["sr", "en"], [], {}, lambda: None)
-    assert codes == ["hr", "en"] and result["segments"][0]["language"] == "sr" and result["segments"][0]["text"] == "hr text"
-    codes = []
-    result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, [], ["en", "sr"], {"sr": 100.0}, lambda: None)
-    assert sorted(codes) == ["en", "hr"] and result["language"] == "sr", "auto is not English"
-    parakeet = SimpleNamespace(recognize=lambda audio, sample_rate: " Zdravo ")
-    result = onnx_stt.transcribe_meeting(parakeet, "nemo-parakeet-tdt-0.6b-v3", path, [], [], {}, lambda: None)
-    assert result["segments"] == [{"start": 0.0, "end": 2.0, "text": "Zdravo", "language": "auto"}]
-    meeting_speech.speech = original[0]
+path = Path("chunk.wav")
+onnx_stt.decode_audio = lambda _path: (np.zeros(64_000, np.float32), 4.0)
+meeting_speech.speech = lambda audio: [(0, 32_000)]
+codes = []
+result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, ["sr", "en"], [], {}, lambda: None)
+assert codes == ["hr", "en"] and result["segments"][0]["language"] == "sr" and result["segments"][0]["text"] == "hr text"
+codes = []
+result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, [], ["en", "sr"], {"sr": 100.0}, lambda: None)
+assert sorted(codes) == ["en", "hr"] and result["language"] == "sr", "auto is not English"
+parakeet = SimpleNamespace(recognize=lambda audio, sample_rate: " Zdravo ")
+result = onnx_stt.transcribe_meeting(parakeet, "nemo-parakeet-tdt-0.6b-v3", path, [], [], {}, lambda: None)
+assert result["segments"] == [{"start": 0.0, "end": 2.0, "text": "Zdravo", "language": "auto"}]
+meeting_speech.speech = original[0]
 assert math.isclose(sum(SERBIAN.values()), 0.96)
 print("MEETING_ASR_OK: language per stretch, related languages, chosen and usual languages, one decode per run, silence, Canary and Parakeet, no cleanup")
