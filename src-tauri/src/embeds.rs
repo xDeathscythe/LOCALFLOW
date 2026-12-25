@@ -11,6 +11,8 @@ pub fn allowed(url: &tauri::Url) -> bool {
         "https" => url
             .host_str()
             .is_some_and(|host| HOSTS.iter().any(|allowed| allowed == host)),
+        // Interactive blocks; the answer carries its own rules, see assets.rs.
+        "localflow-asset" => true,
         // Empty helper frames inside those sites.
         "about" => true,
         _ => false,
@@ -25,6 +27,7 @@ mod tests {
         let allow = |url: &str| allowed(&tauri::Url::parse(url).unwrap());
         assert!(allow("https://www.youtube-nocookie.com/embed/x"));
         assert!(allow("about:blank"));
+        assert!(allow("localflow-asset://localhost/00000000000000000000000000000000/block.html"));
         assert!(!allow("http://www.youtube-nocookie.com/embed/x"));
         assert!(!allow("https://example.com/"));
         assert!(!allow("https://www.youtube-nocookie.com.example.com/"));
