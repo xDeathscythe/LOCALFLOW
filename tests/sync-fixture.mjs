@@ -17,7 +17,7 @@ export function repeatable(seed) {
 }
 export function openStore(name, { on = true, directory = mkdtempSync(join(tmpdir(), `localflow-sync-${name}-`)) } = {}) {
   let store = createNotesStore(directory, () => {}); if (on) store.syncConfigure({ on: true });
-  return { name, directory, get store() { return store; }, reopen() { store.close(); store = createNotesStore(directory, () => {}); }, close() { store.close(); rmSync(directory, { recursive: true, force: true }); } };
+  return { name, directory, get store() { return store; }, reopen() { try { store.close(); } catch { /* Closed already. */ } store = createNotesStore(directory, () => {}); }, close() { store.close(); rmSync(directory, { recursive: true, force: true }); } };
 }
 const hello = (from, to) => { const { id, here, known, epoch } = from.store.syncState(), answer = to.store.syncHello({ id, name: from.name, here, known, epoch, protocol: PROTOCOL }); if (answer.clone) { from.store.syncRotate(); return hello(from, to); } return answer; };
 /** Everything `from` has that `to` is missing. stop(step) may throw to break the connection there. */
