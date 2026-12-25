@@ -2,6 +2,7 @@
 import { parseHTML } from 'linkedom';
 import { marked } from 'marked';
 import { parseDate } from './guess.mjs';
+import { notionIcon } from './notion-icons.mjs';
 
 const colors = { gray: '#9b9a97', brown: '#a27763', orange: '#d9730d', yellow: '#cb912f', green: '#448361', blue: '#337ea9', purple: '#9065b0', pink: '#c14c8a', red: '#d44c47' };
 const backgrounds = { gray: '#80808030', brown: '#a2776333', orange: '#d9730d33', yellow: '#cb912f33', green: '#44836133', blue: '#337ea933', purple: '#9065b033', pink: '#c14c8a33', red: '#d44c4733', teal: '#33888833' };
@@ -99,12 +100,12 @@ const frame = element.localName === 'iframe' || element.localName === 'embed', n
     const href = anchor?.getAttribute('href'); if (href && href !== image.getAttribute('src')) image.setAttribute('data-link', href);
     element.replaceWith(image);
   }
-  for (const element of all('figure.link_to_page')) { const anchor = element.querySelector('a'), target = anchor && link(anchor.getAttribute('href') || ''); if (!target?.startsWith('localflow-note://')) { rename(element, 'p'); continue; } anchor.querySelector('.icon')?.remove(); const label = anchor.textContent.trim(); element.replaceWith(box('page-link', { id: target.slice(17).split('#')[0], label }, target, label)); }
+  for (const element of all('figure.link_to_page, figure.link-to-page')) { const anchor = element.querySelector('a'), target = anchor && link(anchor.getAttribute('href') || ''); if (!target?.startsWith('localflow-note://')) { rename(element, 'p'); continue; } anchor.querySelector('.icon')?.remove(); const label = anchor.textContent.trim(); element.replaceWith(box('page-link', { id: target.slice(17).split('#')[0], label }, target, label)); }
   for (const element of all('figure.callout, aside, .callout')) {
     const block = element.localName === 'aside' ? element : rename(element, 'aside', { 'data-type': 'callout', ...(toneOf(element) ? { 'data-block-tone': toneOf(element)[1] } : {}) });
     block.setAttribute('data-type', 'callout');
     const icon = [...block.children].find(child => child.localName === 'div' && child.querySelector(':scope > .icon, :scope > img.icon'));
-    if (icon) { const image = icon.querySelector('img.icon'), text = icon.textContent.trim(); if (text) block.setAttribute('data-icon', text); if (image) { const first = document.createElement('p'); first.append(image); icon.replaceWith(first); } else icon.remove(); }
+    if (icon) { const image = icon.querySelector('img.icon'), text = icon.textContent.trim(), src = image?.getAttribute('src') || '', picture = image && (notionIcon(src) || link(src)); if (text) block.setAttribute('data-icon', text); else if (picture) block.setAttribute('data-icon', picture); icon.remove(); }
     // Markdown writes the icon as the first characters of the text.
     const start = block.getAttribute('data-icon') ? null : [...block.childNodes].find(child => child.textContent.trim()), found = start && /^\s*(\p{Extended_Pictographic}[\p{Emoji_Modifier}\ufe0f\u200d\p{Extended_Pictographic}]*)\s*/u.exec(start.textContent), text = found && (function first(node) { return node.nodeType === 3 ? node : [...node.childNodes].map(first).find(Boolean); })(start);
     if (text?.textContent.startsWith(found[0])) { block.setAttribute('data-icon', found[1]); text.textContent = text.textContent.slice(found[0].length); }
@@ -126,7 +127,7 @@ const frame = element.localName === 'iframe' || element.localName === 'embed', n
     const node = document.createElement('div'); node.setAttribute('data-type', 'database-embed'); node.setAttribute('data-id', target.slice(17)); node.setAttribute('data-label', title?.textContent.trim() || 'Database'); element.replaceWith(node);
   }
   for (const element of all('time')) { const text = document.createElement('span'), label = element.textContent.trim(), date = parseDate(label); text.textContent = label; if (date) { text.setAttribute('data-type', 'mention'); text.setAttribute('data-kind', 'date'); text.setAttribute('data-value', JSON.stringify(date)); } element.replaceWith(text); }
-  for (const element of all('.user')) { element.querySelector('img,.icon')?.remove(); element.replaceWith(document.createTextNode(element.textContent.trim())); }
+  for (const element of all('.user')) { for (const part of element.querySelectorAll('img,.icon,.user-icon')) part.remove(); element.replaceWith(document.createTextNode(element.textContent.trim())); }
   for (const element of all('*')) {
     const tone = toneOf(element), styles = [];
     if (element.classList.contains('column-list')) element.setAttribute('data-type', 'columns');

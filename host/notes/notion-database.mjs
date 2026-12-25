@@ -7,7 +7,7 @@ export { parseCsv };
 const typeOf = { file: 'files', phone_number: 'phone', auto_increment_id: 'unique_id', location: 'place' };
 const known = new Set('title text number select multi_select status date person files checkbox url email phone formula relation rollup created_time created_by last_edited_time last_edited_by unique_id place verification button'.split(' '));
 const colorOf = element => [...element.classList].map(name => name.match(/^select-value-color-(\w+)$/)?.[1]).find(Boolean);
-const personOf = element => { const copy = element.cloneNode(true); copy.querySelector('img,.icon')?.remove(); return { name: copy.textContent.trim() }; };
+const personOf = element => { const copy = element.cloneNode(true); for (const part of copy.querySelectorAll('img,.icon,.user-icon')) part.remove(); return { name: copy.textContent.trim() }; };
 const dateOf = (element, text) => {
   const times = [...element.querySelectorAll('time')], stamps = times.map(time => time.getAttribute('datetime')).filter(Boolean);
   if (stamps.length) return { start: stamps[0], end: stamps[1] || null };
@@ -22,6 +22,8 @@ export function readRowProperties(document, link) {
     if (type === 'date' || type === 'created_time' || type === 'last_edited_time') result.value = text ? dateOf(cell, text) : null;
     if (type === 'number') { const number = parseNumber(text); result.value = number ? number.value : null; result.format = number?.format; result.failed = Boolean(text && !number); }
     if (type === 'checkbox') result.value = Boolean(cell.querySelector('.checkbox-on'));
+    // A formula or rollup that gives yes or no shows only a box.
+    if (['formula', 'rollup'].includes(type) && !text && cell.querySelector('.checkbox')) result.text = result.value = cell.querySelector('.checkbox-on') ? 'Yes' : 'No';
     if (['select', 'status', 'multi_select'].includes(type)) {
       const chips = [...cell.querySelectorAll('.selected-value, .status-value')]; result.options = chips.map(chip => ({ name: chip.textContent.trim(), color: colorOf(chip) }));
       const names = chips.length ? result.options.map(option => option.name) : text ? [text] : []; result.value = type === 'multi_select' ? names : names[0] ?? null;
@@ -41,6 +43,24 @@ export function readReferences(text) {
   const result = []; reference.lastIndex = 0; let end = 0, match;
   while (end < text.length && (match = reference.exec(text))) { result.push({ title: match[1].trim(), href: match[2].trim() }); end = reference.lastIndex; }
   return end >= text.length && result.length ? result : null;
+}
+const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+/** Pairs [entry, page] of CSV titles with "@Month D, YYYY" and page titles that show those days as "@Today", "@Last Monday"… */
+export function relativeDates(entries, pages) {
+  const mention = /@((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4})/g, day = 86_400_000;
+  const dated = entries.map(text => [...text.matchAll(mention)].map(match => Date.parse(`${match[1]} UTC`))); if (!dated.some(list => list.length)) return [];
+  const say = (time, today, start) => {
+    const diff = Math.round((time - today) / day); if (diff === 0) return 'Today'; if (diff === -1) return 'Yesterday'; if (diff === 1) return 'Tomorrow';
+    const week = value => Math.floor((value / day + 4 - start) / 7), name = days[new Date(time).getUTCDay()], gap = week(time) - week(today);
+    return gap === 0 ? name : gap === -1 ? `Last ${name}` : gap === 1 ? `Next ${name}` : null;
+  };
+  let best = [];
+  for (const today of new Set(dated.flat())) for (const start of [1, 0]) {
+    const open = pages.map((title, index) => [title, index]), pairs = [];
+    entries.forEach((text, index) => { let at = 0; const shown = text.replace(mention, full => { const label = say(dated[index][at++], today, start); return label ? `@${label}` : full; }); if (shown === text) return; const found = open.findIndex(([title]) => title === shown); if (found >= 0) pairs.push([index, open.splice(found, 1)[0][1]]); });
+    if (pairs.length > best.length) best = pairs;
+  }
+  return best;
 }
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 12);
 const groups = { to_do: 'todo', todo: 'todo', in_progress: 'in_progress', complete: 'complete' };
@@ -71,10 +91,14 @@ export function databaseFromExport(item, csv, children, { link = value => value,
     let at = 0;
     if (list.length > 1) { const cells = new Map(headers.map((header, index) => [header, normal(entry[index])])); const score = list.map(child => (child.rowProperties || []).reduce((sum, property) => sum + (normal(property.text) === cells.get(property.name) || (property.type === 'date' && JSON.stringify(parseDate(cells.get(property.name) || '')) === JSON.stringify(property.value)) ? 1 : 0), 0)); at = score.indexOf(Math.max(...score)); }
     const child = list.splice(at, 1)[0];
-    if (child) { rows.push({ child, entry }); continue; }
-    const count = (seen.get(name) || 0) + 1; seen.set(name, count);
-    const page = { id: `${item.id}-row-${hash(`${name}\0${count}`)}`, kind: 'note', label: (name || 'Untitled').slice(0, 300), children: [], content: '' };
-    pages.push(page); rows.push({ child: page, entry, only: true });
+    rows.push({ child, entry, name });
+  }
+  // Markdown names a page by its title as Notion showed it on the day of the export: "@Today" where the CSV has the date.
+  const retitled = new Map(), waiting = rows.filter(row => !row.child), left = children.filter(child => !rows.some(row => row.child === child));
+  if (waiting.length && left.length) for (const [row, child] of relativeDates(waiting.map(row => row.name), left.map((child, index) => normal(titles[children.indexOf(child)])))) { waiting[row].child = left[child]; retitled.set(left[child].id, waiting[row].name); }
+  for (const row of rows) {
+    if (row.child) continue; const name = row.name, count = (seen.get(name) || 0) + 1; seen.set(name, count);
+    row.child = { id: `${item.id}-row-${hash(`${name}\0${count}`)}`, kind: 'note', label: (name || 'Untitled').slice(0, 300), children: [], content: '' }; row.only = true; pages.push(row.child);
   }
   for (const child of children) if (!rows.some(row => row.child === child)) rows.push({ child, entry: null });
 
@@ -82,7 +106,7 @@ export function databaseFromExport(item, csv, children, { link = value => value,
   const properties = [], values = rows.map(() => ({})), used = new Set(); let nextUniqueId;
   names.forEach((name, index) => {
     const id = `p${index}`; let label = name; for (let count = 2; used.has(label); count++) label = `${name} ${count}`; used.add(label);
-    if (index === title) { properties.push({ id, name: label, type: 'title' }); rows.forEach((row, at) => { values[at][id] = (row.child.rowTitle ?? row.entry?.[title] ?? row.child.label) || 'Untitled'; }); return; }
+    if (index === title) { properties.push({ id, name: label, type: 'title' }); rows.forEach((row, at) => { values[at][id] = (retitled.get(row.child.id) ?? row.child.rowTitle ?? row.entry?.[title] ?? row.child.label) || 'Untitled'; }); return; }
     const cells = rows.map(row => row.child.rowProperties?.find(property => property.name === name)), texts = rows.map((row, at) => (typed.get(name) ? cells[at]?.text : row.entry?.[index]) ?? row.entry?.[index] ?? cells[at]?.text ?? '');
     let type = typed.get(name), property = { id, name: label, type: type || 'text' }; const put = list => list.forEach((value, at) => { values[at][id] = value; });
     if (type) property.source = { type: cells.find(Boolean)?.source || type };
@@ -135,7 +159,7 @@ export function databaseFromExport(item, csv, children, { link = value => value,
     id: item.id, properties, views: [{ id: 'all', name: 'All', type: 'table', sorts: [], colors: [] }], source: { format: 'notion-export' }, ...(item.description ? { description: item.description } : {}), ...(nextUniqueId ? { nextUniqueId } : {}),
     rows: rows.map((row, at) => ({ id: row.child.id, pageId: row.child.id, values: values[at], ...Object.fromEntries([['createdAt', stamp(at, 'created_time')], ['editedAt', stamp(at, 'last_edited_time')], ['createdBy', person(at, 'created_by')], ['editedBy', person(at, 'last_edited_by')]].filter(entry => entry[1])) })),
   };
-  return { database, pages };
+  return { database, pages, retitled };
 }
 
 /** Targets, mirrored relations, sub-items and dependencies, once every database is known. `parentOf(rowId)` is its database. */
