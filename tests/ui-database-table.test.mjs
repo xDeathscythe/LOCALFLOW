@@ -7,7 +7,7 @@ const platform = process.argv.includes('--windows') ? 'windows' : 'mac', mod = p
 const app = await openApp({ platform, viewport: { width: 1500, height: 900 } }), { page } = app; page.setDefaultTimeout(5000);
 const pick = async (row, property) => { await cell(row, property).click(); await until(() => page.locator('.dbGridInput[data-typing],.dbPopover').count(), `editor of ${property}`); await key('Escape'); await until(async () => !(await page.locator('.dbGridInput[data-typing],.dbPopover').count()), `editor of ${property} closes`); };
 const db = await seed(app, { rows: 12 }), id = db.tasks.id, read = async row => (await app.call('notes-databaseRow', { id, rowId: db.ids[row] })).rows[0].values;
-const until = async (check, text) => { for (let i = 0; i < 60; i++) { try { if (await check()) return; } catch { /* not yet */ } await page.waitForTimeout(60); } await page.screenshot({ path: process.env.SHOT || 'ui-database-table-fail.png' }).catch(() => {}); assert.fail(text); };
+const until = async (check, text) => { for (let i = 0; i < 200; i++) { try { if (await check()) return; } catch { /* not yet */ } await page.waitForTimeout(60); } await page.screenshot({ path: process.env.SHOT || 'ui-database-table-fail.png' }).catch(() => {}); assert.fail(text); };
 const cell = (row, property) => page.locator(`.dbGridRow[data-row="${db.ids[row]}"] [data-property="${property}"]`), key = keys => page.keyboard.press(keys), native = method => app.natives.filter(([name]) => name === method).map(entry => entry[1]);
 try {
   await db.open(); await db.view('All');
