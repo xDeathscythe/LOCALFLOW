@@ -238,6 +238,15 @@ export function App() {
     const away = (event: PointerEvent) => { const right = document.querySelector('.sidebar')?.getBoundingClientRect().right || 0; if (event.clientX > Math.max(40, right + 12) && !document.querySelector('[data-note-popover],.notesPageMenu')) setSidebarPeek(false); };
     window.addEventListener('pointermove', away); return () => window.removeEventListener('pointermove', away);
   }, [sidebarPeek]);
+  // In a narrow window the sidebar lies over the page: it folds away when the window becomes narrow and after a click beside it,
+  // and comes back when the window is wide again, if it was folded that way.
+  useEffect(() => {
+    let wide = innerWidth > 640, folded = false;
+    const resize = () => { const now = innerWidth > 640; if (wide && !now) setSidebarOpen(open => { folded = open; return false; }); if (!wide && now && folded) { folded = false; setSidebarOpen(true); } wide = now; };
+    const beside = (event: PointerEvent) => { if (innerWidth <= 640 && !(event.target as Element | null)?.closest?.('.sidebar, .sidebarShow, [data-note-popover], [role=menu], [role=dialog]')) setSidebarOpen(false); };
+    window.addEventListener('resize', resize); window.addEventListener('pointerdown', beside);
+    return () => { window.removeEventListener('resize', resize); window.removeEventListener('pointerdown', beside); };
+  }, []);
   useEffect(() => {
     const toggle = () => { setSidebarPeek(false); setSidebarOpen(open => !open); };
     window.addEventListener('localflow-toggle-sidebar', toggle);
@@ -1127,7 +1136,7 @@ export function App() {
         </div>}
         {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
         <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen && !sidebarPeek}>
-        <div className="brand">
+        <div className="brand" onPointerDown={isMac ? undefined : startWindowDrag}>
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>
         </div>
@@ -1140,7 +1149,7 @@ export function App() {
         </div>
       </aside>
       <section className="workspace" data-page={activeSection} data-ask={askLayout || undefined}>
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!isMac && !(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
         <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}

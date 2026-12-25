@@ -1,0 +1,6 @@
+/* Small corrections found while using the pages and the workspace at every width and in every theme. */
+/* A right-to-left title in the sidebar stays next to its icon instead of at the far end of the row. */
+.notesPageTreeRow > span[dir=auto] { text-align: left; }
+/* The search preview needs room: a narrow window shows the results alone. */
+@media (max-width: 899px) { .wsPalette .wsPreview { display: none; } }
+.wsPreview .markdownBody ul { list-style: disc; } .wsPreview .markdownBody ol { list-style: decimal; }

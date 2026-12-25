@@ -63,7 +63,8 @@ export function createInitialNotes(legacyText = ""): NotesItem[] {
         updatedAt: new Date().toISOString(),
       }]
     : [];
-  return [{ id: "inbox", kind: "folder", label: "Inbox", children }];
+  // A new profile starts empty: an empty folder named "Inbox" beside the Inbox of reminders only confused people.
+  return children.length ? [{ id: "inbox", kind: "folder", label: "Inbox", children }] : [];
 }
 
 export function loadNotes(storage: Pick<Storage, "getItem">): NotesItem[] {
