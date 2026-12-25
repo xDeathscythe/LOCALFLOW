@@ -117,7 +117,7 @@ export function AiPanel({ editor, anchor, prompt = '', close }: { editor: Editor
   useEffect(() => { live.current = true; if (prompt) void run('ask', 'ask', prompt); return () => { live.current = false; }; }, []);
   // Changes to whole blocks of text can come as suggestions to accept one by one.
   const suggestable = Boolean(text) && suggestRange(editor, range.current.from, range.current.to) !== null;
-  const suggest = () => run2(async () => { const settings = await callNotes<{ name?: string }>('aiSettings').catch(() => ({ name: '' })); if (!suggestEdits(editor, range.current, result, settings.name || 'AI')) throw new Error('These blocks cannot hold suggestions.'); close(); editor.commands.focus(); });
+  const suggest = () => run2(async () => { const settings = await callNotes<{ name?: string }>('aiSettings').catch(() => ({ name: '' })); if (!suggestEdits(editor, range.current, result, settings.name || 'AI')) throw new Error('These blocks cannot hold suggestions.'); close(); editor.chain().focus().setTextSelection(editor.state.selection.to).run(); });
   const run2 = (work: () => Promise<void>) => { setError(''); void work().catch(failure => setError(message(failure))); };
   const take = (belowText: boolean) => { const { from, to } = range.current, slice = markdownSlice(editor, result); if (!slice) return; const { tr } = editor.state; if (belowText && text) { const $to = tr.doc.resolve(to), end = $to.after(Math.max(1, $to.depth)); tr.insert(end, slice.content); } else tr.replaceRange(from, to, slice); editor.view.dispatch(tr.scrollIntoView()); close(); editor.commands.focus(); };
   return <Popover anchor={anchor} label="Ask AI" className="noteAiPanel" close={close}>
