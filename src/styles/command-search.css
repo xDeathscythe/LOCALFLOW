@@ -1,0 +1,7 @@
+/* The command search window (src-tauri/src/command_search.rs) is transparent around the palette in every theme. */
+html, body { background: transparent !important; overflow: hidden; }
+.commandSearch { position: fixed; inset: 0; }
+.commandSearch ~ .wsPaletteShade, body > .wsPaletteShade { padding: 8px; align-items: stretch; background: transparent; }
+body > .wsPaletteShade .wsPalette { width: 100%; max-height: none; box-shadow: 0 4px 16px #0006; }
+:root[data-platform=windows] body > .wsPaletteShade .wsPalette { border-radius: 8px; }
+.commandSearchError { position: fixed; left: 20px; right: 20px; bottom: 18px; z-index: 200; padding: 8px 12px; border-radius: 7px; background: var(--niwa-color-surface-base); color: var(--color-danger-text); font-size: 12px; }

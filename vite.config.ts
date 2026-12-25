@@ -8,7 +8,7 @@ export default defineConfig(({ mode }) => ({
   // An open desktop window may still lazy-load chunks from the previous build.
   build: {
     ...(mode === 'release' ? { outDir: 'runtime/release-ui', emptyOutDir: true } : { emptyOutDir: false }),
-    rollupOptions: { input: ['index.html', 'note.html', 'notes.html'].map(page => fileURLToPath(new URL(page, import.meta.url))) },
+    rollupOptions: { input: ['index.html', 'note.html', 'notes.html', 'command.html'].map(page => fileURLToPath(new URL(page, import.meta.url))) },
   },
   plugins: [react(), tailwindcss()],
   resolve: {

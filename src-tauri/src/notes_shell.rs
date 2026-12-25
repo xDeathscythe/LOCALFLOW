@@ -69,7 +69,7 @@ fn window(app: &tauri::AppHandle, value: &Value) -> Result<(), String> {
     let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::App("notes.html".into()))
         .profile_webview()?
         .title(format!("{} – LocalFlow", value["title"].as_str().unwrap_or("Page"))).inner_size(940., 780.).min_inner_size(380., 420.)
-        .visible(false).transparent(true)
+        .visible(false).transparent(true).disable_drag_drop_handler()
         .initialization_script(script)
         .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0));
