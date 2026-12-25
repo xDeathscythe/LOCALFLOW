@@ -58,8 +58,8 @@ export function Sidebar({ items, selected, disabled, open, menu, create, move, r
           : <NotesTree items={nodesOf(item)} selected={selected} open={open} menu={menu} create={id => create({ parentId: id })} move={moveIn(item)} remove={remove} rename={rename} sort={item.sort} limit={item.limit} label={item.kind === 'private' ? 'Pages' : item.name} dropRoot={ids => moveIn(item)(ids)}/>)}
       </section>)}
       <button type="button" className="wsAddSection" onClick={addGroup}><Plus size={13}/>Add section</button>
+      <nav className="wsNav wsNavFoot" aria-label="Notes tools">{link('templates', 'Templates', LayoutTemplate)}<button type="button" className="wsNavRow" aria-label="Import" disabled={disabled} onClick={startImport}><Upload size={15} strokeWidth={1.7}/><span>Import</span></button>{link('trash', 'Trash', Trash2)}{link('settings', 'Notes settings', Settings)}</nav>
     </div>
-    <nav className="wsNav wsNavFoot" aria-label="Notes tools">{link('templates', 'Templates', LayoutTemplate)}<button type="button" className="wsNavRow" aria-label="Import" disabled={disabled} onClick={startImport}><Upload size={15} strokeWidth={1.7}/><span>Import</span></button>{link('trash', 'Trash', Trash2)}{link('settings', 'Notes settings', Settings)}</nav>
     {panel?.kind === 'new' && <Popover anchor={panel.anchor} close={() => setPanel(null)} label="New" role="menu" className="wsMenu"><div onKeyDown={moveFocus}>
       {([['note', 'New page'], ['database', 'New database'], ['folder', 'New folder']] as const).map(([kind, label]) => <button key={kind} type="button" role="menuitem" aria-label={label} onClick={() => { setPanel(null); create({ kind }); }}><PageIcon kind={kind} size={15}/>{label}</button>)}
       <button type="button" role="menuitem" onClick={() => { setPanel(null); open(viewRef('templates')); }}><LayoutTemplate size={15}/>From a template</button><hr/>
