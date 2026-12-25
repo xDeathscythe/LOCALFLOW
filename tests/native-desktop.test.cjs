@@ -28,13 +28,17 @@ const processHandle = spawn(path.resolve(process.argv[2] || 'src-tauri/target/de
 });
 let logs=''; processHandle.stdout.on('data', bytes => { logs+=bytes; }); processHandle.stderr.on('data', bytes => { logs+=bytes; });
 async function run() {
-  let browser;
+  let browser,connectError;
   for(let i=0;i<200;i++) {
     if(processHandle.exitCode!==null)throw new Error('Native app exited: '+logs);
-    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); break; } catch {}
+    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); break; } catch (error) { connectError=error; }
     await new Promise(resolve => setTimeout(resolve,100));
   }
-  assert(browser,'WebView2 did not start: '+logs);
+  if(!browser) {
+    // Tells a missing debugging port from a web view that never started.
+    const processes=spawnSync('powershell.exe',['-NoProfile','-Command',"Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object CommandLine"],{windowsHide:true,encoding:'utf8'});
+    assert.fail(`WebView2 is not reachable: ${connectError?.message}\n${processes.stdout||'No WebView2 process'}\n${logs}`);
+  }
   try {
     let page;
     for(let i=0;i<100;i++){page=browser.contexts().flatMap(context=>context.pages()).find(page=>/^https?:\/\/tauri\.localhost\/(index\.html)?$/.test(page.url()));if(page)break;await new Promise(resolve=>setTimeout(resolve,100));}

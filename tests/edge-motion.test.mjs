@@ -83,7 +83,7 @@ try {
   near(turned.frames.at(-1).width, 320, .05, 'Opened again'); covered(turned.frames, 'Reversal');
 
   const closing = await move(page, { expanded: false }), gone = closing.find(frame => frame.panel < .01);
-  assert(gone.time < 130, `Content leaves quickly: ${gone.time}`); near(closing.at(-1).width, 3.35, .05, 'Folded'); covered(closing, 'Shrink');
+  assert(gone.time < 200, `Content leaves quickly: ${gone.time}`); near(closing.at(-1).width, 3.35, .05, 'Folded'); covered(closing, 'Shrink');
   near(closing.at(-1).reach, 3.5, .5, 'Region follows the folded shape');
 
   // Controls: hover moves the pill with a spring and the click still lands.

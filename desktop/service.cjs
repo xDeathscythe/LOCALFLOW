@@ -30,10 +30,12 @@ const native = (method, ...args) => new Promise((resolve, reject) => {
   nativePending.set(nativeId, { resolve, reject, timer }); send({ native: method, nativeId, args });
 });
 let notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex, meetings, meetingsReady, account, accountReady;
+const notesListeners = { changed: [], ready: [], close: [] };
 async function getNotes() {
   if (!notesReady) notesReady = (async () => {
     const { createNotesService } = await import('../host/notes-service.mjs');
     notes = createNotesService(directory, change => {
+      for (const listen of notesListeners.changed) try { listen(change); } catch (error) { report(error); }
       notify('niwa-event', { type: 'notes-changed', ...change });
     });
     return notes;
@@ -66,6 +68,8 @@ async function getBrainstorm() {
   })().catch(error => { brainstormReady = null; throw error; });
   return brainstormReady;
 }
+let history;
+async function getHistory() { return history ||= (await import('../host/history-store.mjs')).createHistoryStore(directory, { temporary: path.join(directory, 'runtime/temp') }); }
 async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
@@ -170,6 +174,8 @@ function startHotkey() {
 const paste = createPasteHandler({ clipboard: { writeText: text => native('copy-text', text) }, getWorker: startHotkey });
 const configure = async (key, value, params) => { await transcription.send('configure', params); process.env[key] = value; runtime.persistDotEnvValue(key, value); };
 const textRequests = new Map();
+// Node reports the kernel version on macOS; sw_vers has the one the user knows.
+const systemName = () => { const os = require('node:os'); if (process.platform === 'darwin') try { return `macOS ${require('node:child_process').execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 3000 }).trim()}`; } catch { return 'macOS'; } return `${os.version()} (${os.release()})`; };
 const handlers = {
   'text-tools-run': async value => {
     const owner = value?.owner || 'main';
@@ -180,6 +186,7 @@ const handlers = {
   },
   'text-tools-cancel': owner => { textRequests.get(owner)?.abort(); },
   'desktop-ready': () => {
+    notesListeners.ready.splice(0).forEach(run => run());
     if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey();
     if (!process.env.LOCALFLOW_TEST_NO_WARMUP) void transcription.send('warmup').catch(report);
     void getMeetings().catch(report);
@@ -200,7 +207,21 @@ const handlers = {
   'brainstorm-call': async (method, value) => (await getBrainstorm()).call(method, value),
   'transcribe-file': async value => {
     if (!value || typeof value.path !== 'string' || !path.isAbsolute(value.path) || !fs.statSync(value.path).isFile()) throw new Error('Choose an existing audio file.');
-    return transcription.send('transcribe', value, value.requestId);
+    const result = await transcription.send('transcribe', value, value.requestId);
+    try {
+      const entry = (await getHistory()).add({ id: value.requestId, name: value.name || path.basename(value.path), kind: value.kind, path: value.path, result, model: transcriptionConfig?.whisperModel });
+      if (entry.id) notify('history-changed', { id: entry.id });
+      return { ...result, path: entry.path, historyId: entry.id };
+    } catch (error) { report(new Error(`The transcript could not be saved to History: ${error.message}`)); return result; }
+  },
+  'app-info': () => ({ data: directory, models: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || '', system: `${systemName()} · ${process.arch}` }),
+  'history-call': async (method, value) => {
+    const store = await getHistory();
+    if (method === 'reveal') return native('reveal-path', store.call('path', value));
+    if (method === 'openFolder') return native('reveal-path', store.call('storage').folder);
+    const result = store.call(method, value);
+    if (['configure','rename','remove','removeAudio','clear','removeLeftovers'].includes(method)) notify('history-changed', { id: value?.id });
+    return result;
   },
   'cancel-transcription': requestId => transcription.cancel(requestId),
   'set-whisper-model': async model => {
@@ -248,23 +269,18 @@ const handlers = {
   'notes-pick-assets': async () => { const files = await native('open-dialog', { title:'Add images or files', multiple:true }); return (await import('../host/notes/uploads.mjs')).importUploadPaths(path.join(directory,'notes'), files); },
   'notes-open-asset': url => native('reveal-path', require('../host/notes/asset-path.cjs').resolveAsset(path.join(directory,'notes'), url)),
   'notes-export-pdf': async value => { const target = await native('save-dialog', { title:'Export PDF', defaultName:String(value.title || 'Page').replace(/[<>:"/\\|?*]/g,'-')+'.pdf', extensions:['pdf'] }); if (!target) return null; const html = await require('../host/notes/pdf.cjs').printableHtml(path.join(directory,'notes'), value); const request = {html, path:target, landscape:value.landscape === true}; return process.platform === 'darwin' ? require('../host/notes/pdf-browser.cjs').printPdf(request) : native('print-pdf', request); },
-  'notes-import-notion': async () => {
-    const files = await native('open-dialog', { title:'Import Notion export', extensions:['zip'] }); if (!files.length) return null;
-    const target = await native('open-dialog', { title:'Choose where to keep imported attachments', directory:true }); if (!target.length) return null;
-    const bundle = await (await import('../host/notes/notion-import.mjs')).prepareNotionImport(files[0], path.join(directory,'notes'), { python:runtime.resolvePython(), storageRoot:path.join(target[0],'LocalFlow Notes') });
-    return { ...await (await getNotes()).importBundle(bundle), report:bundle.report };
-  },
   'notes-skill': async value => { if (handlers.writingBusy) throw new Error('A writing skill is already running.'); handlers.writingBusy = true; try { return await require('../host/notes/skills.cjs').runNoteSkill({ directory, binary:runtime.resolveNiwaCodexBinary, settings:(await getAgent()).snapshot().settings }, value); } finally { handlers.writingBusy = false; } },
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
-  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
+  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,...notesListeners.close.map(async run => run())]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
 // Notes features: a method of host/notes/features.mjs, or a host-side one that needs files, dialogs or the network.
 const { createNotesHost } = require('../host/notes/host-features.cjs');
-const notesHost = createNotesHost({ directory, native, notify, runtime, report, getNotes, getAgent });
+const notesHost = createNotesHost({ directory, native, notify, runtime, report, getNotes, getAgent,
+  onNotesChanged: run => notesListeners.changed.push(run), onReady: run => notesListeners.ready.push(run), onClose: run => notesListeners.close.push(run) });
 handlers['notes-call'] = async (method, value) => Object.hasOwn(notesHost, method) ? notesHost[method](value ?? {}) : (await getNotes()).call(method, value ?? {});
-const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
+const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','toggle-connector':'toggleConnector','remove-connector':'removeConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
 for (const [channel, method] of Object.entries(agentMethods)) handlers['niwa-'+channel] = async (...args) => (await getAgent())[method](...args);
 for (const method of ['list','read','create','save','remove','duplicate','importLegacy','rename','move','trash','restore','history','restoreVersion','databaseRead','databaseSave','databaseAddRow','databaseMoveRow','databaseRunButton','databaseQuery','databasePage','databasePatch','databasePageAction','databaseOptions','databaseExport']) handlers['notes-'+method] = async (...args) => (await getNotes())[method](...args);
 

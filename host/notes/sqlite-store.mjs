@@ -21,6 +21,10 @@ export function openNotesDatabase(root) {
     CREATE INDEX IF NOT EXISTS database_rows_page ON database_rows(database_id,json_extract(payload,'$.pageId'));
     CREATE TABLE IF NOT EXISTS database_sizes(database_id TEXT PRIMARY KEY,revision INTEGER NOT NULL,units INTEGER NOT NULL,row_count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS database_search(database_id TEXT NOT NULL,id TEXT NOT NULL,text TEXT NOT NULL,PRIMARY KEY(database_id,id));
+    CREATE TABLE IF NOT EXISTS database_versions(version INTEGER PRIMARY KEY AUTOINCREMENT,database_id TEXT NOT NULL,created INTEGER NOT NULL,by TEXT,summary TEXT NOT NULL,metadata TEXT,rows TEXT NOT NULL,row_count INTEGER NOT NULL,bytes INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS database_versions_order ON database_versions(database_id,version);
+    CREATE TABLE IF NOT EXISTS database_deleted(database_id TEXT NOT NULL,kind TEXT NOT NULL,id TEXT NOT NULL,deleted INTEGER NOT NULL,payload TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(database_id,kind,id));
+    CREATE TABLE IF NOT EXISTS database_effects(seq INTEGER PRIMARY KEY AUTOINCREMENT,created INTEGER NOT NULL,effect TEXT NOT NULL);
     CREATE TRIGGER IF NOT EXISTS database_search_update AFTER UPDATE OF payload ON database_rows BEGIN DELETE FROM database_search WHERE database_id=new.database_id AND id=new.id; END;
     CREATE TRIGGER IF NOT EXISTS database_search_delete AFTER DELETE ON database_rows BEGIN DELETE FROM database_search WHERE database_id=old.database_id AND id=old.id; END;
   `);

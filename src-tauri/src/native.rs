@@ -61,13 +61,13 @@ pub fn appearance(window: &WebviewWindow, theme: &str) -> Result<(), String> {
             &DWMWCP_ROUND as *const _ as _,
             4,
         );
-        acrylic(hwnd, glass)?;
+        acrylic(hwnd, glass, 0x01000000)?;
     }
     Ok(())
 }
-// Blurs what is behind the whole window, inside its region when it has one.
+// Blurs what is behind the whole window. Its region does not cut the blur.
 #[cfg(windows)]
-pub unsafe fn acrylic(hwnd: windows::Win32::Foundation::HWND, glass: bool) -> Result<(), String> {
+pub unsafe fn acrylic(hwnd: windows::Win32::Foundation::HWND, glass: bool, color: u32) -> Result<(), String> {
     #[repr(C)]
     struct Accent {
         state: i32,
@@ -84,7 +84,7 @@ pub unsafe fn acrylic(hwnd: windows::Win32::Foundation::HWND, glass: bool) -> Re
     let mut accent = Accent {
         state: if glass { 4 } else { 0 },
         flags: 0,
-        color: 0x01000000,
+        color,
         animation: 0,
     };
     let composition = Composition {

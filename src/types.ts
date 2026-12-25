@@ -114,7 +114,11 @@ declare global {
       setAppearance: (theme: AppearanceTheme) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string }) => Promise<string>;
-      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string }) => Promise<TranscriptResult>;
+      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
+      historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
+      onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
+      onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;
+      onNotesAi: (callback: (event: import('./lib/features-ai').AiEvent) => void) => () => void;
       cancelTranscription: (requestId?: string) => Promise<void>;
       meetingCall: <T = import('./lib/meetings').MeetingState>(method: string, value?: unknown) => Promise<T>;
       onMeetingEvent: (callback: (event: import('./lib/meetings').MeetingEvent) => void) => () => void;
@@ -140,6 +144,8 @@ declare global {
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
       setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding }) => Promise<ShortcutConfig>;
       openPath: (filePath: string) => Promise<string>;
+      openUrl: (url: string) => Promise<void>;
+      appInfo: () => Promise<{ data: string; models: string; system: string }>;
       pasteText: (text: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
@@ -197,6 +203,8 @@ declare global {
       niwaInterrupt: () => Promise<void>;
       niwaConfigure: (patch: Partial<NiwaSettings>) => Promise<NiwaSettings>;
       niwaSaveConnector: (config: unknown) => Promise<NiwaSnapshot['connectors']>;
+      niwaToggleConnector: (id: string, enabled: boolean) => Promise<NiwaSnapshot['connectors']>;
+      niwaRemoveConnector: (id: string) => Promise<NiwaSnapshot['connectors']>;
       niwaForget: (id: string) => Promise<NiwaMemory>;
       niwaRespond: (id: string, answer: unknown) => Promise<void>;
       claudeTasks: () => Promise<ClaudeTask[]>;
@@ -207,6 +215,7 @@ declare global {
       claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
       claudeRemove: (id: string) => Promise<void>;
       claudeRefresh: () => Promise<ClaudeStatus>;
+      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

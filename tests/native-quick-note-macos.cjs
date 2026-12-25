@@ -10,6 +10,8 @@ const { DatabaseSync } = require('node:sqlite');
 const root = path.resolve('.'), directory = fs.mkdtempSync(path.join(root, 'runtime/native-check-')), profile = path.join(directory, 'profile'), appRoot = path.join(directory, 'app');
 fs.mkdirSync(profile); fs.mkdirSync(path.join(appRoot, 'runtime/tools'), { recursive: true });
 for (const entry of ['desktop', 'host', 'backend', 'assets', 'node_modules', 'extensions', 'package.json']) fs.symlinkSync(path.join(root, entry), path.join(appRoot, entry));
+// A release shell uses only the bundled Node (npm run runtime:native).
+if (fs.existsSync(path.join(root, 'runtime/node'))) fs.symlinkSync(path.join(root, 'runtime/node'), path.join(appRoot, 'runtime/node'));
 const keys = path.join(directory, 'keys.jsonl'); fs.writeFileSync(keys, '');
 const keyboard = process.argv.includes('--keyboard'), helper = path.join(appRoot, 'runtime/tools/localflow-input');
 if (keyboard) fs.copyFileSync(path.join(root, 'runtime/tools/localflow-input'), helper);

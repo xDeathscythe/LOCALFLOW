@@ -151,6 +151,19 @@ const parts = {
     // Through HTML, as copy and paste takes it.
     const html = await inEditor(editor => { const json = JSON.stringify(editor.getJSON()), html = editor.getHTML(); editor.commands.setContent(html, { contentType: 'html', emitUpdate: false }); const names = value => JSON.parse(value).content.map(node => node.type).join(); return [names(json), names(JSON.stringify(editor.getJSON()))]; }); assert.equal(html[1], html[0]);
   },
+  async untouched() {
+    // Opening, reading, clicking and refreshing a page is no change: the revision and the date stay. Each page has something the editor would like to repair.
+    const cell = (...content) => ({ type: 'tableCell', content }), documents = [[p('Text'), { type: 'table', content: [{ type: 'tableRow', content: [cell(p('a')), cell(p('b'))] }, { type: 'tableRow', content: [cell(p('only one'))] }] }], [p('Text'), { type: 'bookmark', attrs: { url: 'https://example.invalid/page' } }], [p('Text'), { type: 'buttonBlock', attrs: { label: 'Go' } }, { type: 'paragraph', attrs: { comments: [{ id: 'c', text: 'Old', createdAt: '2026-01-01T00:00:00.000Z' }] }, content: [{ type: 'text', text: 'Commented' }] }, { type: 'horizontalRule' }]];
+    const label = index => `Old page ${index}`, bodies = [...documents.map(content => ({ content: 'Text', document: { type: 'doc', content } })), { content: '# Text\n\n- a\n  - b\n\n:::details\nold\n:::\n' }, { content: 'Text', html: '<h2>Text</h2><aside>Box</aside><div class="column-list"><div class="column">A</div><div class="column">B</div></div>' }];
+    const saves = () => app.events.filter(event => event.value?.type === 'notes-changed').length;
+    for (const [index, body] of bodies.entries()) {
+      const made = await app.call('notes-create', { label: label(index), ...body }), before = await app.call('notes-read', made.id); await page.locator('.notesPageTreeRow', { hasText: label(index) }).first().click(); await page.waitForFunction(id => document.querySelector(`.richNoteEditor[data-note-id="${id}"] .noteProse`)?.editor, made.id); await wait(150); const count = saves();
+      await page.locator('.noteDocumentScroll .noteProse :is(p,h1,h2)').first().click(); const area = await page.locator('.noteDocumentScroll .noteProse').boundingBox(); await page.mouse.click(area.x + 200, area.y + Math.min(area.height, 640) - 12); await page.mouse.click(area.x + area.width - 6, area.y + 30); await key('ArrowDown', 'Escape', 'ArrowDown', 'Escape'); await wait(1000);
+      const after = await app.call('notes-read', made.id); assert.equal(after.revision, before.revision, `${label(index)} keeps its revision.`); assert.equal(after.updatedAt, before.updatedAt); assert.equal(saves(), count, 'Nothing was saved.');
+      // Changed elsewhere while it is open, then only clicked.
+      const changed = await app.call('notes-save', { ...after, content: 'Fresh text', document: undefined, html: undefined }); await page.waitForFunction(() => document.querySelector('.noteDocumentScroll .noteProse').textContent === 'Fresh text'); await page.locator('.noteDocumentScroll .noteProse').click(); await wait(900); assert.equal((await app.call('notes-read', made.id)).revision, changed.revision, 'A refreshed page is not saved back.');
+    }
+  },
   async old() {
     // Everything version 0.3.23 could store: it opens, survives an edit and is saved without a loss.
     const file = 'localflow-asset://00000000000000000000000000000000/file.zip', content = [h(6, 'Six'), { type: 'paragraph', attrs: { tone: 'red', blockId: 'b1', textAlign: 'center', comments: [{ id: 'c1', text: 'Old comment', createdAt: '2026-01-01T00:00:00.000Z' }] }, content: [{ type: 'text', text: 'Colored', marks: [{ type: 'textStyle', attrs: { color: '#76aadd', backgroundColor: '#53442b' } }, { type: 'link', attrs: { href: 'localflow-note://abc#block-x' } }] }] },

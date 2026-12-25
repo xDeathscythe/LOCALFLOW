@@ -29,6 +29,8 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const native = (method, args) => {
     natives.push([method, ...args]);
     if (answers[method]) return answers[method].shift() ?? (method === 'open-dialog' ? [] : null);
+    // A recorder that is idle and has nothing to offer, as on a computer without meeting audio.
+    if (method === 'meeting-call') return args[0]?.action === 'probe' ? { supported: false, devices: [], sessions: [], candidates: [], warnings: [] } : { state: 'idle' };
     if (method === 'get-appearance') return theme;
     if (method === 'set-appearance') return args[0];
     if (method === 'get-edge-settings' || method === 'set-edge-settings') return args[0] || {};
@@ -91,10 +93,10 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
   return { page, profile, call, emit, natives, events, errors, answers, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
-    async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); },
+    async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {
       await browser.close(); server.closeAllConnections(); server.close();
       await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); child.kill();
-      if (temporary) fs.rmSync(profile, { recursive: true, force: true });
+      if (temporary) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     } };
 }

@@ -1,27 +1,27 @@
 import { ArrowRight, ArrowUpRight, AudioLines, ChevronDown, Clipboard, FileDown, Globe, Mic, NotebookPen, Plus, RotateCcw, Sparkles, Square, Upload } from "lucide-react";
 import { Waveform } from "./Waveform";
+import { formatDuration } from "../lib/history";
+import { useHistory } from "./HistoryPage";
 import { RecordingClock } from './RecordingStatus';
 import type { CleanupLevel, TranscriptResult, TranscriptionLanguage } from "../types";
 
-export type RecentSession = { id: string; name: string; path: string; createdAt: number; result: TranscriptResult };
 type Props = {
   result: TranscriptResult | null; name: string; state: string; status: string; error: string;
   seconds: number; startedAt: number; stream: MediaStream | null; visible: boolean; busy: boolean; hasAudio: boolean;
   model: string; language: TranscriptionLanguage; cleanup: CleanupLevel; shortcut: string; hold: boolean;
-  sessions: RecentSession[];
   onLanguage: (language: TranscriptionLanguage) => void; onCleanup: (level: CleanupLevel) => void;
   onRecord: () => void; onStop: () => void; onReset: () => void; onImport: () => void; onRetry: () => void;
   onCopy: (text?: string) => void; onExport: (text: string | undefined, name: string) => void;
-  onSaveNote: () => void; onHistory: () => void; onOpenSession: (session: RecentSession) => void;
+  onSaveNote: () => void; onHistory: () => void; onOpenSession: (id: string) => void;
   onDrop: (event: React.DragEvent<HTMLElement>) => void;
 };
-const duration = (seconds: number) => `${Math.floor(seconds / 60).toString().padStart(2, "0")}:${Math.floor(seconds % 60).toString().padStart(2, "0")}`;
 const segmenter = new Intl.Segmenter(undefined, { granularity: "word" });
 const words = (text = "") => Array.from(segmenter.segment(text)).filter(part => part.isWordLike).length;
 
 export function TranscribePage(p: Props) {
   const recording = p.state === "recording";
   const locked = recording || p.busy;
+  const recent = useHistory({ limit: 2 }).items.slice(0, 2);
   const raw = p.result?.rawText;
   const clean = p.result?.polishedText;
   return <section className="transcribeView" onDrop={p.onDrop} onDragOver={event => event.preventDefault()} aria-label="Transcription workspace">
@@ -79,10 +79,10 @@ export function TranscribePage(p: Props) {
     </div></div>
     {p.error && <div className="errorBox" role="alert">{p.error}</div>}
     <section className="recentSessions"><header><h2>Recent recordings</h2><button className="flowTextButton" onClick={p.onHistory}>View history<ArrowRight size={13} /></button></header>
-      <div className="recentGrid">{p.sessions.slice(0, 2).map(session => <button className="recentCard" key={session.id} onClick={() => p.onOpenSession(session)} disabled={locked}>
-        <span className="sessionSymbol"><AudioLines size={16} /></span><span><strong>{session.name}</strong><small>{new Date(session.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}<span>{duration(session.result.duration || 0)}</span></small></span><ArrowUpRight size={14} />
+      <div className="recentGrid">{recent.map(session => <button className="recentCard" key={session.id} onClick={() => p.onOpenSession(session.id)} disabled={locked}>
+        <span className="sessionSymbol"><AudioLines size={16} /></span><span><strong>{session.name}</strong><small>{new Date(session.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}<span>{formatDuration(session.duration)}</span></small></span><ArrowUpRight size={14} />
       </button>)}</div>
-      {!p.sessions.length && <p className="recentEmpty">Your recent recordings will appear here.</p>}
+      {!recent.length && <p className="recentEmpty">Your recent recordings will appear here.</p>}
     </section>
   </section>;
 }

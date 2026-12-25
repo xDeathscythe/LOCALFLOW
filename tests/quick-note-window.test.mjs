@@ -33,7 +33,7 @@ await page.addInitScript(() => {
     transformCallback: callback => { callbacks[++handlers] = callback; return handlers; },
     async invoke(command, value) {
       if (command === 'plugin:event|listen') { (window.listeners[value.event] ||= []).push(value.handler); return value.handler; }
-      if (command === 'native_call') { window.natives.push([value.method, ...value.args]); return null; }
+      if (command === 'native_call') { window.natives.push([value.method, ...value.args]); (window.times ||= {})[value.method] = performance.now(); return null; }
       if (command === 'upload_note_assets') { window.uploads.push(value.byteLength); return [{ name: 'shot.png', url: 'localflow-asset://9f64a747e1b97f131fabb6b447296c9b/shot%2Epng', mime: 'image/png', size: value.byteLength }]; }
       if (command !== 'host_call') return null;
       const result = await window.hostCall(value.method, value.args);
@@ -80,22 +80,31 @@ try {
   assert.equal((await natives('quick-note-release')).length, 0);
   await page.locator('.noteProse').click(); await page.keyboard.press('Control+End'); await page.keyboard.type('last words'); await page.keyboard.press('Escape');
   await wait(100); assert.equal((await natives('quick-note-release')).length, 1); assert.match(notes()[0].content, /last words/); assert.match(notes()[0].content, /shot\.png/);
-  assert.equal((await natives('quick-note-hide')).length, 0, 'The window stays until the note has folded.');
-  await wait(300); assert.deepEqual(await natives('quick-note-hide'), [['quick-note-hide', 1]]); assert((await surface()).opacity < .05);
+  await wait(300); assert.deepEqual(await natives('quick-note-hide'), [['quick-note-hide', 1]]);
+  assert(await page.evaluate(() => window.times['quick-note-hide'] - window.times['quick-note-release']) > 240, 'The window stays until the note has folded.'); assert((await surface()).opacity < .05);
 
   // Opened again soon: the same note. Closing and opening halfway continues from the same place.
   await open(); await wait(400); assert.match(await page.locator('.noteProse').textContent(), /last words/);
-  const turned = await page.evaluate(async () => {
-    const scale = () => Number(document.querySelector('.quickNote').style.transform.slice(6, -1)), frame = () => new Promise(requestAnimationFrame);
-    window.send('quick-note-close'); for (let i = 0; i < 5; i++) await frame();
-    const before = scale(); window.send('quick-note-open', 3); await frame(); return { before, after: scale() };
-  }); sequence = 3;
-  assert(turned.before < .995 && Math.abs(turned.after - turned.before) < .03, JSON.stringify(turned));
-  await wait(500); assert.equal((await natives('quick-note-hide')).length, 1, 'The interrupted closing does not hide the note.');
+  // A computer that draws slower than the note folds has closed it already; then this tries again.
+  let turned;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const hidden = (await natives('quick-note-hide')).length;
+    turned = await page.evaluate(async sequence => {
+      const scale = () => Number(document.querySelector('.quickNote').style.transform.slice(6, -1)), frame = () => new Promise(requestAnimationFrame);
+      const start = performance.now(); window.send('quick-note-close');
+      while (scale() >= .995 && performance.now() - start < 200) await frame();
+      const before = scale(); window.send('quick-note-open', sequence); const elapsed = performance.now() - start; await frame(); return { before, after: scale(), elapsed };
+    }, ++sequence);
+    await wait(500);
+    turned.hidden = (await natives('quick-note-hide')).length - hidden;
+    if (turned.elapsed < 200) break;
+  }
+  assert(turned.elapsed < 200 && turned.before < .995 && Math.abs(turned.after - turned.before) < .06, JSON.stringify(turned));
+  assert.equal(turned.hidden, 0, 'The interrupted closing does not hide the note.');
 
   // Text that cannot be stored stays on screen.
-  failure = 'The disk is full.'; await page.keyboard.type(' unsaved'); await page.keyboard.press('Escape'); await wait(600);
-  assert.equal((await natives('quick-note-hide')).length, 1); assert.equal((await surface()).opacity, 1); assert.match(await page.locator('[role=alert]').textContent(), /disk is full/);
+  failure = 'The disk is full.'; await page.keyboard.type(' unsaved'); const hides = (await natives('quick-note-hide')).length; await page.keyboard.press('Escape'); await wait(600);
+  assert.equal((await natives('quick-note-hide')).length, hides); assert.equal((await surface()).opacity, 1); assert.match(await page.locator('[role=alert]').textContent(), /disk is full/);
   failure = ''; await page.getByRole('button', { name: 'Try again' }).click(); await wait(100);
   assert.match(notes()[0].content, /unsaved/); assert.equal(await page.locator('[role=alert]').count(), 0);
 

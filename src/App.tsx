@@ -14,7 +14,7 @@ import {
   NotebookPen,
   PanelLeft,
   Settings,
-  Upload,
+  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
@@ -28,12 +28,16 @@ import { ProfileMenu } from "./components/ProfileMenu";
 import { PanelResize } from "./components/PanelResize";
 import { RecordingOverlay } from './components/RecordingStatus';
 import { AppearanceSettings } from "./components/AppearanceSettings";
-import { TranscribePage, type RecentSession } from "./components/TranscribePage";
+import { TranscribePage } from "./components/TranscribePage";
+import { FilesPage, HistoryPage } from "./components/HistoryPage";
+import { formatDuration, type HistoryItem } from "./lib/history";
 import { createAudioRecording, type AudioRecording } from "./lib/audio-recording";
 import { EdgeSettings } from './components/EdgeSettings';
 import { NiwaAgent } from './components/NiwaAgent';
 import { ModelSettings } from './components/ModelSettings';
 import { BrowserConnection } from './components/BrowserConnection';
+import { AskPanel, type AskRequest } from "./components/ai/AskPanel";
+import { AboutPage } from "./components/AboutPage";
 import { ShortcutsPage } from "./components/ShortcutsPage";
 import type {
   CleanupLevel,
@@ -51,14 +55,18 @@ type RunState = "idle" | "starting" | "recording" | "saving" | "ready" | "proces
 type NavSection = "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "files" | "history" | "account" | "settings" | "shortcuts" | "about";
 type WhisperModelId = "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2";
 type HotkeyMode = "hold" | "press";
+type SettingsTab = "general" | "dictation" | "niwa" | "notes" | "connections";
 type RecordingMode = "manual" | "paste" | "notes" | "niwa";
 const isMac = navigator.platform.startsWith("Mac");
 const NotesPage = lazy(() => import('./components/NotesPage').then(module => ({ default: module.NotesPage })));
 const MeetingsPage = lazy(() => import('./components/MeetingsPage').then(module => ({ default: module.MeetingsPage })));
 const AccountSettings = lazy(() => import('./components/AccountSettings').then(module => ({ default: module.AccountSettings })));
+const NotesSettings = lazy(() => import("./components/ai/NotesSettings").then(module => ({ default: module.NotesSettings })));
+const LocalAccess = lazy(() => import("./components/ai/LocalAccess").then(module => ({ default: module.LocalAccess })));
 const ScrubBoard = lazy(() => import('./components/ScrubBoard').then(module => ({default:module.ScrubBoard})));
 const CLEANUP_LEVEL_STORAGE_KEY = "localflow.cleanup-level.v1";
 const HOTKEY_MODE_STORAGE_KEY = "localflow.hotkey-mode.v1";
+const settingsTabs: { id: SettingsTab; label: string }[] = [{ id: "general", label: "General" }, { id: "dictation", label: "Dictation" }, { id: "niwa", label: "Niwa & AI" }, { id: "notes", label: "Notes" }, { id: "connections", label: "Connections" }];
 const cleanupLevels = new Set<CleanupLevel>(["none", "light", "medium", "high"]);
 
 function polishOptions(level: CleanupLevel): PolishOptions {
@@ -90,40 +98,7 @@ const defaultConfig = {
   cleanupModel: "gpt-5.6-terra",
 };
 
-const defaultVoiceOutputConfig: VoiceOutputConfig = {
-  model: "piper",
-  voiceRoot: "",
-  options: [
-    {
-      id: "piper",
-      label: "Piper",
-      description: "Brz ženski English glas. Ne zauzima GPU.",
-      available: false,
-      detail: "Proveravam instalaciju…",
-    },
-    {
-      id: "xtts",
-      label: "XTTS",
-      description: "CUDA voice cloning sa English Niwa odgovorima.",
-      available: false,
-      detail: "Proveravam instalaciju…",
-    },
-    {
-      id: "omnivoice",
-      label: "OmniVoice",
-      description: "CUDA voice cloning sa podrškom za više od 600 jezika.",
-      available: false,
-      detail: "Proveravam instalaciju…",
-    },
-    {
-      id: "xvasynth",
-      label: "xVASynth",
-      description: "Character voice engine. Zahteva Steam aplikaciju i voice pack.",
-      available: false,
-      detail: "Proveravam instalaciju…",
-    },
-  ],
-};
+const defaultVoiceOutputConfig: VoiceOutputConfig = { model: "piper", voiceRoot: "", options: [] };
 
 const defaultCleanupAuthStatus: CleanupAuthStatus = {
   connected: false,
@@ -144,23 +119,23 @@ const whisperModelOptions: Array<{
   { id: "small", label: "Whisper Small", description: "Multilingual dictation for CPU and smaller GPUs." },
   {
     id: "large-v3-turbo",
-    label: "large-v3-turbo",
-    description: "Fast dictation mode.",
+    label: "Whisper Large v3 Turbo",
+    description: "Fast multilingual dictation.",
   },
   {
     id: "large-v3",
-    label: "large-v3",
-    description: "Higher accuracy mode.",
+    label: "Whisper Large v3",
+    description: "Higher accuracy, slower.",
   },
   {
     id: "nemo-parakeet-tdt-0.6b-v3",
     label: "Parakeet TDT 0.6B V3",
-    description: "Brz lokalni ONNX model sa automatskim izborom između 25 jezika.",
+    description: "Fast local ONNX model that detects 25 languages by itself.",
   },
   {
     id: "nemo-canary-1b-v2",
     label: "Canary 1B V2",
-    description: "Precizniji lokalni ONNX model. Srpski koristi najbliži Croatian token.",
+    description: "More accurate local ONNX model. Serbian uses its closest language, Croatian.",
   },
 ];
 
@@ -169,9 +144,9 @@ const transcriptionLanguageOptions: Array<{
   label: string;
   description: string;
 }> = [
-  { id: "sr", label: "Srpski", description: "Srpski govor, izlaz latinicom." },
+  { id: "sr", label: "Serbian", description: "Serbian speech, written in Latin script." },
   { id: "en", label: "English", description: "English speech and output." },
-  { id: "auto", label: "Auto detect", description: "Podržani modeli biraju jezik za svaki snimak." },
+  { id: "auto", label: "Auto detect", description: "The model picks the language of each recording." },
 ];
 
 const hotkeyModeOptions: Array<{
@@ -179,8 +154,8 @@ const hotkeyModeOptions: Array<{
   label: string;
   description: string;
 }> = [
-  { id: "hold", label: "Hold to speak", description: "Drži shortcut dok govoriš; pusti za slanje." },
-  { id: "press", label: "Press to speak", description: "Pritisni za početak; pritisni ponovo za kraj." },
+  { id: "hold", label: "Hold to speak", description: "Hold the shortcut while you speak; release it to finish." },
+  { id: "press", label: "Press to speak", description: "Press to start; press again to finish." },
 ];
 
 const HOTKEY_RELEASE_BUFFER_MS = 450;
@@ -229,13 +204,6 @@ const navItems = [
   icon: typeof Mic;
 }>;
 
-function formatDuration(seconds: number) {
-  const safeSeconds = Math.max(0, Math.round(seconds));
-  const minutes = Math.floor(safeSeconds / 60);
-  const rest = (safeSeconds % 60).toString().padStart(2, "0");
-  return `${minutes.toString().padStart(2, "0")}:${rest}`;
-}
-
 function audioExtensionFromMime(mimeType: string) {
   if (mimeType.includes("ogg")) return ".ogg";
   if (mimeType.includes("mp4")) return ".m4a";
@@ -245,6 +213,7 @@ function audioExtensionFromMime(mimeType: string) {
 
 export function App() {
   const [speechRuntime, setSpeechRuntime] = useState<WorkerProgress["speechRuntime"]>();
+  const [speechNotice, setSpeechNotice] = useState("");
   const [notesSidebar, setNotesSidebar] = useState<HTMLDivElement | null>(null);
   const [notesHeader, setNotesHeader] = useState<HTMLElement | null>(null);
   const [state, setState] = useState<RunState>("idle");
@@ -253,7 +222,6 @@ export function App() {
   const [status, setStatus] = useState("Ready");
   const [options, setOptions] = useState<PolishOptions>(() => polishOptions(savedCleanupLevel()));
   const [result, setResult] = useState<TranscriptResult | null>(null);
-  const [recentSessions, setRecentSessions] = useState<RecentSession[]>([]);
   const [config, setConfig] = useState(defaultConfig);
   const [navigation, setNavigation] = useState<{ sections: NavSection[]; position: number }>({
     sections: ["niwa"],
@@ -279,6 +247,11 @@ export function App() {
   const [openMeetingNote, setOpenMeetingNote] = useState<{id:string;request:number} | null>(null);
   const [exportedPath, setExportedPath] = useState("");
   const [error, setError] = useState("");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [askOpen, setAskOpen] = useState(false);
+  const [agentNotice, setAgentNotice] = useState('');
+  const [askLayout, setAskLayout] = useState<"side" | "float" | "full" | "">("");
+  const [askRequest, setAskRequest] = useState<{ id: number; value: AskRequest } | null>(null);
   const [switchingModel, setSwitchingModel] = useState(false);
   const [switchingLanguage, setSwitchingLanguage] = useState(false);
   const [hotkeyMode, setHotkeyMode] = useState<HotkeyMode>(() => savedHotkeyMode());
@@ -324,6 +297,16 @@ export function App() {
     const stops = [window.localflow.onMeetingEvent(event => { if (event.type === 'meeting-open-note') open(event.noteId); }), window.localflow.onOpenNote(open)];
     return () => stops.forEach(stop => stop());
   }, []);
+  useEffect(() => {
+    // Links to notes in chats, answers and other pages. NotesPage may take the event itself with preventDefault().
+    const openNote = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail; setTimeout(() => { if (event.defaultPrevented) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
+    const ask = (event: Event) => { setAskRequest({ id: Date.now(), value: (event as CustomEvent<AskRequest>).detail || {} }); setAskOpen(true); setNotesOpened(true); setActiveSection('notes'); };
+    const key = (event: KeyboardEvent) => { if ((isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'j') { event.preventDefault(); if (event.shiftKey) window.dispatchEvent(new CustomEvent('localflow-ask', { detail: {} })); else if (document.querySelector('.workspace[data-page="notes"]')) setAskOpen(open => !open); } };
+    window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('localflow-open-page', openNote); window.removeEventListener('localflow-ask', ask); window.removeEventListener('keydown', key); };
+  }, []);
+  useEffect(() => window.localflow.onNotesAi(event => { if (event.type === 'agent-attention') setAgentNotice(event.name); if (event.type === 'agent-run' && event.run.status !== 'waiting') setAgentNotice(''); }), []);
+  useEffect(() => { void (window.localflow.notesCall as unknown as (method: string) => Promise<{ settings?: { spellcheck?: boolean } }>)('workspaceRead').then(value => { document.documentElement.spellcheck = value.settings?.spellcheck !== false; }).catch(() => {}); }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {
     if (event.type === 'approval') setActiveSection('niwa');
   }), []);
@@ -368,15 +351,16 @@ export function App() {
     return () => { active = false; };
   }, []);
 
+  // A failed check says so and can be repeated; it never stays at "Checking".
+  const readCleanupAuth = (wanted: () => boolean = () => true) => {
+    setCleanupAuthStatus(defaultCleanupAuthStatus); setCleanupAuthError("");
+    void window.localflow.getCleanupAuthStatus().then(next => { if (wanted()) setCleanupAuthStatus(next); }).catch(authError => {
+      if (wanted()) setCleanupAuthStatus({ ...defaultCleanupAuthStatus, stage: "error", message: `The account could not be read. ${authError instanceof Error ? authError.message : String(authError)}` });
+    });
+  };
   useEffect(() => {
     let active = true;
-    if (options.cleanup) window.localflow.getCleanupAuthStatus()
-      .then((nextStatus) => {
-        if (active) setCleanupAuthStatus(nextStatus);
-      })
-      .catch((authError) => {
-        if (active) setCleanupAuthError(authError instanceof Error ? authError.message : String(authError));
-      });
+    readCleanupAuth(() => active);
     const unsubscribe = window.localflow.onCleanupAuthEvent((nextStatus) => {
       if (!active) return;
       setCleanupAuthStatus(nextStatus);
@@ -386,14 +370,17 @@ export function App() {
       active = false;
       unsubscribe();
     };
-  }, [options.cleanup]);
+  }, []);
 
   useEffect(() => {
     let current = true;
     let receivedConfig = false;
     const unsubscribe = window.localflow.onWorkerProgress((payload: WorkerProgress) => {
+      if (payload.type === "stderr") { if (payload.message) console.warn(payload.message); return; }
       if (payload.action === "transcribe" && payload.id !== activeRequest.current) return;
-      if (payload.speechRuntime) setSpeechRuntime(payload.speechRuntime);
+      if (payload.speechRuntime) { setSpeechRuntime(payload.speechRuntime); setSpeechNotice(""); }
+      if (payload.stage === "loading-whisper" || payload.stage === "loading-stt") setSpeechNotice("Loading the model…");
+      if (payload.stage === "warmup-failed") setSpeechNotice(payload.message || "The model could not be loaded");
       if (payload.stage === "loading-whisper" || payload.stage === "loading-stt" || payload.stage === "warmup-failed") setSpeechRuntime(undefined);
       if (payload.config) {
         receivedConfig = true;
@@ -439,11 +426,12 @@ export function App() {
     return window.localflow.onDictationHotkey((payload) => {
       const action = payload.action || "dictation";
       if (action === "import-audio") {
-        if (payload.event === "pressed") void chooseFile();
+        // Ctrl + O belongs to the app in front; LocalFlow answers only when it is that app.
+        if (payload.event === "pressed" && document.hasFocus()) void chooseFile();
         return;
       }
       if (action === "reset-session") {
-        if (payload.event === "pressed") reset();
+        if (payload.event === "pressed" && (document.hasFocus() || hotkeyRecordingRef.current)) reset();
         return;
       }
       if (action === 'niwa-agent' && niwaModeRef.current === 'realtime') {
@@ -512,7 +500,7 @@ export function App() {
     setStatus(`${mode === "hold" ? "Hold" : "Press"} to speak selected`);
   };
 
-  const transcribePath = async (path: string, name: string) => {
+  const transcribePath = async (path: string, name: string, kind: HistoryItem["kind"] = "recording") => {
     const previous = activeRequest.current;
     const requestId = crypto.randomUUID();
     activeRequest.current = requestId;
@@ -525,11 +513,12 @@ export function App() {
     try {
       if (previous) await window.localflow.cancelTranscription();
       if (activeRequest.current !== requestId) return null;
-      const data = await window.localflow.transcribeFile({ path, options: optionsRef.current, requestId });
+      const data = await window.localflow.transcribeFile({ path, name, kind, options: optionsRef.current, requestId });
       if (activeRequest.current !== requestId) return null;
       activeRequest.current = null;
       setResult(data);
-      setRecentSessions(current => [{ id: requestId, name, path, createdAt: Date.now(), result: data }, ...current].slice(0, 20));
+      // History keeps the recording in its own folder; "Transcribe again" uses it there.
+      if (data.path) setAudioPath(data.path);
       if (data.duration !== undefined) setRecordingSeconds(data.duration);
       setStatus("Transcript ready");
       setState("done");
@@ -553,7 +542,7 @@ export function App() {
       return;
     }
     const name = selected.split(/[\\/]/).pop() || selected;
-    await transcribePath(selected, name);
+    await transcribePath(selected, name, "import");
   };
 
   const saveDroppedFile = async (file: File) => {
@@ -564,7 +553,7 @@ export function App() {
     const extension = file.name.includes(".") ? `.${file.name.split(".").pop()}` : audioExtensionFromMime(file.type);
     const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension });
     if (generation !== recordingGeneration.current) return;
-    await transcribePath(savedPath, file.name);
+    await transcribePath(savedPath, file.name, "import");
   };
 
   const onDrop = async (event: React.DragEvent<HTMLElement>) => {
@@ -609,7 +598,7 @@ export function App() {
       const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension });
       if (generation !== recordingGeneration.current) return;
       const name = `Recording ${new Date().toLocaleTimeString()}`;
-      const data = await transcribePath(savedPath, name);
+      const data = await transcribePath(savedPath, name, mode === "paste" ? "dictation" : mode === "manual" ? "recording" : mode);
       if (generation !== recordingGeneration.current) return;
       const completedMode = recordingModeRef.current;
       if (completedMode === "paste" && data) {
@@ -736,11 +725,14 @@ export function App() {
     setStatus("Ready");
   };
 
-  const openSession = (session: RecentSession) => {
+  const openSession = async (id: string) => {
     if (stateRef.current === "recording" || activeRequest.current) return;
-    setAudioPath(session.path); setAudioName(session.name); setResult(session.result);
-    setRecordingSeconds(session.result.duration || 0); setState("done"); setStatus("Transcript ready");
-    setError(""); setActiveSection("transcribe");
+    try {
+      const session = await window.localflow.historyCall("read", { id });
+      setAudioPath(session.available ? session.path : ""); setAudioName(session.name); setResult(session.result);
+      setRecordingSeconds(session.duration); setState("done"); setStatus("Transcript ready");
+      setError(""); setActiveSection("transcribe");
+    } catch (openError) { setError(openError instanceof Error ? openError.message : String(openError)); }
   };
 
   const isBusy = niwaMicrophone || state === "starting" || state === "processing" || state === "saving" || switchingModel || switchingLanguage || switchingVoiceOutput;
@@ -843,62 +835,10 @@ export function App() {
     if (activeSection === 'niwa') return null;
     if (activeSection === 'account') return <section className="utilityPanel"><Suspense fallback={<p>Loading account…</p>}><AccountSettings call={window.localflow.accountCall} onState={window.localflow.onAccountState} /></Suspense></section>;
 
-    if (activeSection === "files") {
-      return (
-        <section className="utilityPanel">
-          <header>
-            <FolderOpen size={24} />
-            <div>
-              <h2>Files</h2>
-              <p>Import audio files and inspect the current local session.</p>
-            </div>
-          </header>
-          <div className="utilityActions">
-            <button onClick={chooseFile} disabled={isBusy || state === "recording"}>
-              <Upload size={18} /> Import audio
-            </button>
-            <button onClick={() => setActiveSection("transcribe")}>
-              <Mic size={18} /> Open recorder
-            </button>
-          </div>
-          <div className="infoGrid">
-            <div>
-              <small>Current audio</small>
-              <strong>{audioPath ? audioName : "No audio loaded"}</strong>
-            </div>
-            <div>
-              <small>Audio path</small>
-              <strong>{audioPath || "Import or record audio first"}</strong>
-            </div>
-            <div>
-              <small>Last export</small>
-              <strong>{exportedPath || "Nothing exported yet"}</strong>
-            </div>
-          </div>
-        </section>
-      );
-    }
-
-    if (activeSection === "history") {
-      return (
-        <section className="utilityPanel">
-          <header>
-            <History size={24} />
-            <div>
-              <h2>History</h2>
-              <p>Return to recordings from this app session.</p>
-            </div>
-          </header>
-          <div className="historyList">
-            {recentSessions.map(session => <article key={session.id}>
-              <FileAudio size={20} /><div><strong>{session.name}</strong><small>{new Date(session.createdAt).toLocaleString()} � {formatDuration(session.result.duration || 0)}</small></div>
-              <button onClick={() => openSession(session)} disabled={isBusy || state === "recording"}>Open</button>
-            </article>)}
-            {!recentSessions.length && <div className="emptyNiwaState"><History size={28} /><strong>No recordings yet.</strong><span>Your completed recordings will be listed here.</span></div>}
-          </div>
-        </section>
-      );
-    }
+    if (activeSection === "files") return <FilesPage disabled={isBusy || state === "recording"} exportedPath={exportedPath} onImport={() => { setActiveSection("transcribe"); void chooseFile(); }} onRecorder={() => setActiveSection("transcribe")}
+      onTranscribe={item => { setActiveSection("transcribe"); void transcribePath(item.path, item.name, item.kind); }} />;
+    if (activeSection === "history") return <HistoryPage disabled={isBusy || state === "recording"} onOpen={id => void openSession(id)} onStatus={setStatus}
+      onNote={text => { setNotesCapture({ id: Date.now(), text }); setActiveSection("notes"); }} />;
 
     if (activeSection === "settings") {
       return (
@@ -909,13 +849,114 @@ export function App() {
               <h2>Settings</h2>
             </div>
           </header>
-          <div className="settingsList">
+          <div className="settingsTabs" role="tablist" aria-label="Settings sections" onKeyDown={event => {
+            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; if (!step) return;
+            const next = settingsTabs[(settingsTabs.findIndex(tab => tab.id === settingsTab) + step + settingsTabs.length) % settingsTabs.length].id;
+            event.preventDefault(); setSettingsTab(next); event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+          }}>{settingsTabs.map(tab => <button key={tab.id} role="tab" data-tab={tab.id} aria-selected={settingsTab === tab.id} tabIndex={settingsTab === tab.id ? 0 : -1} onClick={() => setSettingsTab(tab.id)}>{tab.label}</button>)}</div>
+          <div className="settingsList" role="tabpanel" aria-label={settingsTabs.find(tab => tab.id === settingsTab)?.label}>
+            {settingsTab === "general" && <>
             <AppearanceSettings />
             <EdgeSettings />
-            <button className="settingsGroup" onClick={() => setActiveSection('account')}><UserRound size={18} /> Account, Google Calendar & devices</button>
+            <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Account, calendar and devices</strong><span>Google sign-in, meeting calendar and access from your other devices.</span></div><button onClick={() => setActiveSection('account')}>Open account<ChevronRight size={14} /></button></div>
+            <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Shortcuts</strong><span>Dictation, Niwa, notes and text tools.</span></div><button onClick={() => setActiveSection('shortcuts')}>Open shortcuts<ChevronRight size={14} /></button></div>
+            <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>History</strong><span>Turn saving on or off and choose how long recordings are kept.</span></div><button onClick={() => setActiveSection('history')}>Open history<ChevronRight size={14} /></button></div>
+            </>}
+            {settingsTab === "dictation" && <>
+            <div className="settingsGroup">
+              <div className="settingsGroupHeading">
+                <strong>Transcription language</strong>
+              </div>
+              <div className="modelSwitch">
+                {transcriptionLanguageOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    aria-pressed={config.language === option.id} className={config.language === option.id ? "active" : ""}
+                    disabled={switchingLanguage || state === "recording"}
+                    onClick={() => switchWhisperLanguage(option.id)}
+                  >
+                    <strong>{option.label}</strong>
+                    <span>{option.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="settingsGroup">
+              <div className="settingsGroupHeading">
+                <strong>Shortcut recording mode</strong>
+              </div>
+              <div className="modelSwitch">
+                {hotkeyModeOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    aria-pressed={hotkeyMode === option.id} className={hotkeyMode === option.id ? "active" : ""}
+                    disabled={state === "recording"}
+                    onClick={() => updateHotkeyMode(option.id)}
+                  >
+                    <strong>{option.label}</strong>
+                    <span>{option.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="settingsGroup">
+              <div className="settingsGroupHeading">
+                <strong>Transcription model</strong>
+              </div>
+              <div className="modelSwitch">
+                {whisperModelOptions.map((model) => (
+                  <button
+                    key={model.id}
+                    aria-pressed={model.id === config.whisperModel} className={model.id === config.whisperModel ? "active" : ""}
+                    disabled={switchingModel || state === "recording"}
+                    onClick={() => switchWhisperModel(model.id)}
+                    title={model.description}
+                  >
+                    <strong>{model.label}</strong>
+                    <span>{model.description}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="infoGrid settingsInfoGrid">
+                <div>
+                  <small>Model folder</small>
+                  <strong>{config.whisperDownloadRoot || "LocalFlow application data"}</strong>
+                </div>
+                <div>
+                  <small>Runs on</small>
+                  <strong>{speechRuntime ? `${speechRuntime.device === "cuda" ? "NVIDIA GPU" : speechRuntime.device.toUpperCase()} · ${speechRuntime.model}` : speechNotice || "Shown after the model is loaded"}</strong>
+                </div>
+              </div>
+            </div>
+
+            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU and may be slow. GPU acceleration requires compatible NVIDIA hardware.</p>}
+            <div className="settingsGroup">
+              <div className="settingsGroupHeading">
+                <strong>Cleanup & formatting</strong>
+              </div>
+              <div className="cleanupLevelGrid settingsCleanupGrid">
+                {cleanupLevelOptions.map((level) => (
+                  <button
+                    key={level.id}
+                    aria-pressed={options.cleanupLevel === level.id} className={options.cleanupLevel === level.id ? "active" : ""}
+                    onClick={() => updateCleanupLevel(level.id)}
+                    disabled={isBusy || state === "recording"}
+                  >
+                    <strong>{level.label}</strong>
+                    <span>{level.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            </>}
+            {settingsTab === "niwa" && <>
             <div className="settingsGroup cleanupAuthGroup">
               <div className="settingsGroupHeading">
-                <strong>Cleanup access</strong>
+                <strong>AI account</strong>
+                <span>Used for text cleanup, Niwa and AI in Notes.</span>
               </div>
               <div className="cleanupAuthStatusRow">
                 <span className={`cleanupAuthDot ${cleanupAuthStatus.connected ? "connected" : ""}`} />
@@ -927,7 +968,7 @@ export function App() {
                   <button className="cleanupAuthDisconnect" onClick={disconnectCleanup} disabled={cleanupAuthStatus.busy}>
                     <LogOut size={14} /> Disconnect
                   </button>
-                ) : null}
+                ) : cleanupAuthStatus.stage === "error" ? <button className="cleanupAuthDisconnect" onClick={() => readCleanupAuth()}>Check again</button> : null}
               </div>
               <div className="cleanupAuthMethods">
                 <article className="cleanupAuthMethod">
@@ -986,122 +1027,13 @@ export function App() {
                   >
                     <KeyRound size={15} /> Connect API key
                   </button>
-                  <small className="cleanupAuthPrivacy">LocalFlow ne čuva ključ. Prosleđuje ga direktno Codex credential store-u.</small>
+                  <small className="cleanupAuthPrivacy">LocalFlow does not store the key. It goes straight to the Codex credential store on this computer.</small>
                 </article>
               </div>
               {cleanupAuthError ? <div className="errorBox">{cleanupAuthError}</div> : null}
             </div>
 
-            <BrowserConnection disabled={isBusy || state === 'recording'} />
-            <div className="settingsGroup">
-              <div className="settingsGroupHeading">
-                <strong>Transcription language</strong>
-              </div>
-              <div className="modelSwitch">
-                {transcriptionLanguageOptions.map((option) => (
-                  <button
-                    key={option.id}
-                    className={config.language === option.id ? "active" : ""}
-                    disabled={switchingLanguage || state === "recording"}
-                    onClick={() => switchWhisperLanguage(option.id)}
-                  >
-                    <strong>{option.label}</strong>
-                    <span>{option.description}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="settingsGroup">
-              <div className="settingsGroupHeading">
-                <strong>Shortcut recording mode</strong>
-              </div>
-              <div className="modelSwitch">
-                {hotkeyModeOptions.map((option) => (
-                  <button
-                    key={option.id}
-                    className={hotkeyMode === option.id ? "active" : ""}
-                    disabled={state === "recording"}
-                    onClick={() => updateHotkeyMode(option.id)}
-                  >
-                    <strong>{option.label}</strong>
-                    <span>{option.description}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="settingsGroup">
-              <div className="settingsGroupHeading">
-                <strong>Transcription model</strong>
-              </div>
-              <div className="modelSwitch">
-                {whisperModelOptions.map((model) => (
-                  <button
-                    key={model.id}
-                    className={model.id === config.whisperModel ? "active" : ""}
-                    disabled={switchingModel || state === "recording"}
-                    onClick={() => switchWhisperModel(model.id)}
-                    title={model.description}
-                  >
-                    <strong>{model.label}</strong>
-                    <span>{model.description}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="infoGrid settingsInfoGrid">
-                <div>
-                  <small>STT model cache</small>
-                  <strong>{config.whisperDownloadRoot || "Local model cache"}</strong>
-                </div>
-                <div>
-                  <small>Cleanup model</small>
-                  <strong>{config.cleanupModel}</strong>
-                </div>
-                <div>
-                  <small>Cleanup access</small>
-                  <strong>{cleanupAccessLabel}</strong>
-                </div>
-                <div>
-                  <small>Whisper acceleration</small>
-                  <strong>{speechRuntime ? `${speechRuntime.device === "cuda" ? "NVIDIA GPU" : speechRuntime.device.toUpperCase()} · ${speechRuntime.model}` : "Checking your hardware…"}</strong>
-                </div>
-              </div>
-            </div>
-
-            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU and may be slow. GPU acceleration requires compatible NVIDIA hardware.</p>}
             <ModelSettings visible={activeSection === 'settings'} disabled={isBusy || state === 'recording'} onModel={cleanupModel => setConfig(current => ({ ...current, cleanupModel }))} />
-            <div className="settingsGroup">
-              <div className="settingsGroupHeading">
-                <strong>Cleanup & formatting</strong>
-              </div>
-              <div className="cleanupLevelGrid settingsCleanupGrid">
-                {cleanupLevelOptions.map((level) => (
-                  <button
-                    key={level.id}
-                    className={options.cleanupLevel === level.id ? "active" : ""}
-                    onClick={() => updateCleanupLevel(level.id)}
-                    disabled={isBusy || state === "recording"}
-                  >
-                    <strong>{level.label}</strong>
-                    <span>{level.description}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="settingsProcessingGrid">
-                <label className="rangeRow">
-                  <span>Temperature <Info size={14} /></span>
-                  <input type="range" min="0" max="1" step="0.1" value="0.2" readOnly />
-                  <strong>0.2</strong>
-                </label>
-                <label className="rangeRow">
-                  <span>Beam size <Info size={14} /></span>
-                  <input type="range" min="1" max="8" value="5" readOnly />
-                  <strong>5</strong>
-                </label>
-              </div>
-            </div>
-
             <div className="settingsGroup">
               <div className="settingsGroupHeading">
                 <strong>Niwa voice output</strong>
@@ -1110,20 +1042,26 @@ export function App() {
                 {voiceOutputConfig.options.map((option) => (
                   <button
                     key={option.id}
-                    className={voiceOutputConfig.model === option.id ? "active" : ""}
+                    aria-pressed={voiceOutputConfig.model === option.id} className={voiceOutputConfig.model === option.id ? "active" : ""}
                     onClick={() => switchVoiceOutputModel(option.id)}
                     disabled={(!option.available && option.id === "xvasynth") || switchingVoiceOutput || niwaVoice}
                     title={option.detail}
                   >
                     <strong>{option.label}</strong>
                     <span>{option.description}</span>
-                    <small>{option.available ? option.detail : `Nije spreman · ${option.detail}`}</small>
+                    <small>{option.available ? option.detail : `Not installed · ${option.detail}`}</small>
                   </button>
                 ))}
               </div>
-              <div className="voiceOutputPath">Modeli: {voiceOutputConfig.voiceRoot}</div>
+              {voiceOutputConfig.voiceRoot ? <div className="voiceOutputPath">Models: {voiceOutputConfig.voiceRoot}</div> : <div className="voiceOutputPath">Checking installed voices…</div>}
               {voiceOutputError ? <div className="errorBox">{voiceOutputError}</div> : null}
             </div>
+            </>}
+            {settingsTab === "notes" && <Suspense fallback={<p>Loading…</p>}><NotesSettings /></Suspense>}
+            {settingsTab === "connections" && <>
+            <BrowserConnection disabled={isBusy || state === 'recording'} />
+              <Suspense fallback={<p>Loading…</p>}><LocalAccess /></Suspense>
+            </>}
           </div>
         </section>
       );
@@ -1135,31 +1073,7 @@ export function App() {
       );
     }
 
-    return (
-      <section className="utilityPanel">
-        <header>
-          <Info size={24} />
-          <div>
-            <h2>About</h2>
-            <p>Local transcription, Codex cleanup and the Niwa voice assistant.</p>
-          </div>
-        </header>
-        <div className="infoGrid">
-          <div>
-            <small>Version</small>
-            <strong>{APP_VERSION}</strong>
-          </div>
-          <div>
-            <small>Privacy</small>
-            <strong>Dictation audio stays local · Codex cleanup and duplex voice use the cloud</strong>
-          </div>
-          <div>
-            <small>Storage</small>
-            <strong>{config.runtimeDataRoot || "Local application data"}</strong>
-          </div>
-        </div>
-      </section>
-    );
+    return <AboutPage version={APP_VERSION} onOpen={url => void window.localflow.openUrl(url).catch(openError => setError(String(openError)))} />;
   };
 
   const renderNavItem = (item: typeof navItems[number]) => {
@@ -1177,6 +1091,8 @@ export function App() {
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
       {!isMac && <WindowControls />}
+      {error && activeSection !== "transcribe" && <div className="appNotice" role="alert"><p>{error}</p><button aria-label="Dismiss message" title="Dismiss" onClick={() => setError("")}><X size={14} /></button></div>}
+      {agentNotice && !error && <div className="appNotice" role="status"><p>The agent “{agentNotice}” needs your answer.</p><button className="appNoticeAction" onClick={() => { setAgentNotice(''); window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { view: 'agents' } })); }}>Open</button><button aria-label="Dismiss message" title="Dismiss" onClick={() => setAgentNotice('')}><X size={14} /></button></div>}
       <aside className="sidebar">
         {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation"
           onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button')) void windowControl('maximize'); }}>
@@ -1199,14 +1115,14 @@ export function App() {
         <nav className="navList" aria-label="Workspace">{["niwa", "notes"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
         <div className="sidebarNotes" ref={setNotesSidebar} />
         <div className="sidebarBottom">
-          <TextTools onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
+          <TextTools shortcut={shortcutConfig?.["select-copy"]?.label} boardOpen={activeSection === "scrub"} onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
           <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
         </div>
         </div>
       </aside>
-      <section className="workspace">
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
-        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
+      <section className="workspace" data-page={activeSection} data-ask={askLayout || undefined}>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
+        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {
@@ -1227,16 +1143,17 @@ export function App() {
           recordDisabled={isBusy || (state === "recording" && recordingModeRef.current !== "notes")}
           onToggleRecording={() => state === "recording" && recordingModeRef.current === "notes" ? stopRecording() : void startRecording("notes")}
         /></Suspense>}
+        <AskPanel open={askOpen} visible={activeSection === 'notes'} close={() => setAskOpen(false)} request={askRequest} onLayout={setAskLayout} onSettings={tab => { setSettingsTab(tab); setActiveSection('settings'); }} />
         {activeSection === 'scrub' ? <Suspense fallback={null}><ScrubBoard capture={scrubCapture}/></Suspense> : activeSection === 'meetings' ? <Suspense fallback={<div className="meetingEmpty">Loading meetings…</div>}><MeetingsPage onAccount={() => setActiveSection('account')} /></Suspense> : activeSection === "transcribe" ? <TranscribePage
           result={result} name={audioName} state={state} status={status} error={error}
           seconds={recordingSeconds} startedAt={state === 'recording' ? startedAtRef.current : 0} stream={audioStream} visible={windowVisible} busy={isBusy} hasAudio={Boolean(audioPath)}
           model={config.whisperModel} language={config.language as TranscriptionLanguage} cleanup={options.cleanupLevel}
-          shortcut={shortcutConfig?.dictation?.label || "Ctrl + Shift"} hold={hotkeyMode === "hold"} sessions={recentSessions}
+          shortcut={shortcutConfig?.dictation?.label || "Ctrl + Shift"} hold={hotkeyMode === "hold"} 
           onLanguage={language => void switchWhisperLanguage(language)} onCleanup={updateCleanupLevel}
           onRecord={() => void startRecording()} onStop={stopRecording} onReset={reset} onImport={() => void chooseFile()} onRetry={() => void runTranscription()}
           onCopy={text => void copyText(text)} onExport={(text, name) => void exportText(text, name)}
           onSaveNote={() => { const text = (options.cleanupLevel !== "none" && result?.polishedText) || result?.rawText; if (text) { setNotesCapture({ id: Date.now(), text }); setActiveSection("notes"); } }}
-          onHistory={() => setActiveSection("history")} onOpenSession={openSession} onDrop={onDrop}
+          onHistory={() => setActiveSection("history")} onOpenSession={id => void openSession(id)} onDrop={onDrop}
         /> : activeSection === "notes" ? null : renderUtilityView()}
       </section>
     </main>;

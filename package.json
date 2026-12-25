@@ -23,6 +23,11 @@
     "test:native:edge": "npm run test:native -- --edge-only",
     "test:native:meetings": "npm run test:native -- --meetings",
     "test:meetings": "node tests/meetings.test.mjs && node tests/meeting-restart.test.mjs && node tests/meeting-notes.test.mjs && node tests/meeting-summary.test.mjs && node tests/meeting-summary-isolation.test.mjs && node tests/meeting-calendar.test.mjs && node --test tests/meeting-browser-bridge.test.mjs && node scripts/run-python.cjs tests/meeting-transcription.test.py",
+    "test:history": "node tests/history-store.test.mjs",
+    "test:ai": "node tests/ai-notes.test.mjs && node tests/note-skills.test.cjs",
+    "test:local-api": "node tests/local-api.test.mjs",
+    "test:ui-ai": "node tests/ui-ai.test.mjs",
+    "test:ui-audit": "node tests/ui-audit.test.mjs",
     "test:account": "node tests/account-remote.test.mjs",
     "test:native:inference": "node tests/native-desktop.test.cjs src-tauri/target/release/localflow-desktop.exe --inference",
     "test:native:glass": "npm run test:native -- --glass",
@@ -31,7 +36,9 @@
     "test:notes-editing": "node tests/notes-editing-store.test.mjs && node tests/page-tools.test.mjs && node tests/notes-pdf.test.cjs",
     "test:editor": "node --experimental-strip-types tests/dates.test.ts && node --experimental-strip-types tests/compare.test.ts && node --experimental-strip-types tests/embeds.test.ts && node tests/editor-store.test.mjs",
     "test:editor:ui": "node tests/ui-editor.test.mjs",
-    "test:notes-databases": "node tests/notes-databases.test.mjs && node tests/database-pagination.test.mjs && node tests/database-storage.test.mjs",
+    "test:notes-databases": "node tests/notes-databases.test.mjs && node tests/database-pagination.test.mjs && node tests/database-storage.test.mjs && npm run test:databases",
+    "test:databases": "node tests/database-formulas.test.mjs && node tests/database-views.test.mjs && node tests/database-features.test.mjs && node tests/database-automations.test.mjs && node tests/database-transfer.test.mjs && node tests/database-upgrade.test.mjs",
+    "test:databases:performance": "node tests/database-performance.test.mjs",
     "test:niwa": "node tests/niwa.test.mjs && node tests/conversation-recovery.test.mjs",
     "test:claude": "node tests/claude-tasks.test.mjs",
     "test:niwa-screen": "node tests/niwa-screen.test.mjs",
@@ -82,7 +89,8 @@
     "react-markdown": "10.1.0",
     "rehype-highlight": "7.0.2",
     "remark-gfm": "4.0.1",
-    "typebox": "1.3.7"
+    "typebox": "1.3.7",
+    "unpdf": "3.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

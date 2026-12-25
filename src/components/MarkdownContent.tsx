@@ -1,9 +1,13 @@
-import Markdown from 'react-markdown';
+import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, FilePlus2, Pin } from 'lucide-react';
 import { memo, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 
 let highlighter: Promise<typeof import('rehype-highlight')> | undefined;
+
+// Links to notes stay inside LocalFlow; every other address keeps the default safety rules.
+const urlTransform = (url: string) => /^localflow-note:\/\/[\w-]+/.test(url) ? url : defaultUrlTransform(url);
+const openNote = (event: React.MouseEvent, href: string) => { event.preventDefault(); const [, id, blockId] = href.match(/^localflow-note:\/\/([\w-]+)(?:#(?:block-)?([\w:.-]+))?/)!; window.dispatchEvent(new CustomEvent('localflow-open-page', { cancelable: true, detail: { id, blockId, newTab: event.metaKey || event.ctrlKey } })); };
 
 function CodeBlock({ children }: { children?: ReactNode }) {
   return <div className="messageCode"><button aria-label="Copy code" title="Copy code" onClick={event => { const code = event.currentTarget.parentElement?.querySelector('pre')?.textContent || ''; void window.localflow.copyText(code); }}><Copy size={13} /></button><pre>{children}</pre></div>;
@@ -19,7 +23,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, streamin
     void highlighter.then(module => { if (live) setHighlight(() => module.default); }).catch(() => { highlighter = undefined; });
     return () => { live = false; };
   }, [streaming, deferred, highlight]);
-  return <div className="markdownBody" ref={body}><Markdown remarkPlugins={[remarkGfm]} rehypePlugins={!streaming && highlight ? [highlight] : []} components={{ pre: CodeBlock, a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>, img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || 'Image'}</a> }}>{deferred}</Markdown></div>;
+  return <div className="markdownBody" ref={body}><Markdown urlTransform={urlTransform} remarkPlugins={[remarkGfm]} rehypePlugins={!streaming && highlight ? [highlight] : []} components={{ pre: CodeBlock, a: ({ children, href }) => href?.startsWith('localflow-note:') ? <a className="noteLink" href={href} onClick={event => openNote(event, href)}>{children}</a> : <a href={href} target="_blank" rel="noreferrer">{children}</a>, img: ({ src, alt }) => <a href={typeof src === 'string' ? src : undefined} target="_blank" rel="noreferrer">{alt || 'Image'}</a> }}>{deferred}</Markdown></div>;
 });
 export function MessageActions({ content }: { content: string }) {
   const [status, setStatus] = useState('');
