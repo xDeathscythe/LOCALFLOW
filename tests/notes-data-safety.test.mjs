@@ -82,6 +82,27 @@ try {
     const sources = ['host/notes/export/backup-worker.mjs', 'host/sync/files.mjs'].map(file => readFileSync(join(here, '..', file), 'utf8'));
     for (const source of sources) assert.doesNotMatch(source, /writeFile(Sync)?\((locationsFile|map),/, 'locations.json is replaced in one step');
   }
+  // 4. Importing the same export again brings back a page from the Trash. Sub-pages the user wrote there stay in the
+  //    Trash, and a page that came back is never restored a second time beside itself.
+  {
+    const store = createNotesStore(join(directory, 'reimport')), parent = 'imp-parent', child = 'imp-child';
+    const once = (job, items, pages) => { store.importStage({ job, pages }); return store.importCommit({ job, items, sourceId: `export-${job}` }); };
+    const items = [{ id: parent, kind: 'note', label: 'Imported', children: [{ id: child, kind: 'note', label: 'Imported child' }] }], pages = [{ id: parent, content: 'From Notion' }, { id: child, content: 'Child from Notion' }];
+    once('a', items, pages);
+    const mine = store.create({ label: 'My own notes', parentId: parent, content: 'Written here, not in Notion' });
+    store.remove(parent);
+    once('b', items, pages);
+    const trash = store.trashList({}).map(entry => entry.id);
+    assert.ok(trash.includes(mine.id) || store.list().items.some(function has(item) { return item.id === mine.id || (item.children || []).some(has); }), 'the own sub-page is still there');
+    assert.equal(store.trashPreview({ id: mine.id }).content, 'Written here, not in Notion'); store.restore(mine.id); assert.equal(store.read(mine.id).content, 'Written here, not in Notion');
+    // A page in the Trash whose sub-page came back by itself: restoring it does not put that sub-page there twice.
+    store.remove(parent); once('c', [{ id: child, kind: 'note', label: 'Imported child' }], [{ id: child, content: 'Child again' }]);
+    store.restore(parent);
+    const count = (list, id) => list.reduce((sum, item) => sum + (item.id === id ? 1 : 0) + count(item.children || [], id), 0);
+    assert.equal(count(store.list().items, child), 1, 'each page is in the tree once');
+    store.close();
+    const again = createNotesStore(join(directory, 'reimport')); assert.equal(count(again.list().items, child), 1); again.close();
+  }
   console.log('NOTES_DATA_SAFETY_OK: refused drafts stay in the history, shared files stay, backups are whole');
 } finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 void existsSync; void readdirSync;
