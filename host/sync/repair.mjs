@@ -18,7 +18,7 @@ export function createRepair({ revive, load, value, put, write, wipe, touch, pla
     for (const [path, field] of entity.fields) {
       if (path === 'gone' || path === 'trash') continue; let counts = false;
       if (entity.kind === 'page') counts = path === 'label' || (inner && path === 'parent'); else if (entity.kind === 'doc') counts = true; else if (entity.kind === 'row') { const [first, property] = splitPath(path); counts = first === 'values' && !['relation', 'last_edited_time', 'last_edited_by', 'unique_id'].includes(typeOf(rowParts(entity.key)[0], property)); }
-      else if (entity.kind === 'db') counts = /^(properties|views|templates|automations)\/[^/]+\/~$/.test(path); else if (entity.kind === 'comment') counts = path.startsWith('comments/'); else if (entity.kind === 'reminder') counts = ['at', 'text', 'repeat'].includes(path);
+      else if (entity.kind === 'db') counts = /^(properties|views|templates|automations)\/[^/]+\/~$/.test(path); else if (entity.kind === 'comment') counts = path.startsWith('comments/'); else if (entity.kind === 'reminder') counts = ['at', 'text', 'repeat'].includes(path); else if (entity.kind === 'emoji') counts = path === 'icon'; else if (entity.kind === 'react') counts = path.startsWith('people/'); else if (entity.kind === 'ai') counts = /^(messages\/|prompt$|instructions$)/.test(path);
       if (counts && !covers(k, field.stamp)) return false;
     }
     return true;
@@ -116,12 +116,18 @@ export function createRepair({ revive, load, value, put, write, wipe, touch, pla
     }
   }
 
+  /** The first tab of the sidebar stays the first, and there are at most six: the newest ones over that number go. */
+  function sidebar() {
+    const entity = touched().has('ws:tabs') && load('ws:tabs'); if (!entity) return; const places = [...entity.fields].filter(([path, field]) => /^value\/[^/]+\/~$/.test(path) && field.value !== undefined).sort(([, a], [, b]) => a.value < b.value ? -1 : a.value > b.value ? 1 : 0), main = places.find(([path]) => path === 'value/main/~'); if (!main) return;
+    const first = places.filter(entry => entry !== main).map(([, field]) => field.value).sort()[0]; if (first !== undefined && main[1].value >= first) put(entity, 'value/main/~', between(null, first));
+    for (const [path] of places.filter(entry => entry !== main).sort(([, a], [, b]) => later(a.stamp, b.stamp)).slice(5)) put(entity, path, undefined);
+  }
   return () => {
     for (let round = 0; round < 12; round++) {
       // A record that came back counts as there from now on.
       for (const key of touched()) { const entity = load(key); if (entity && entity.place === GONE && !isGone(entity) && entity.fields.size) place(entity, 0); }
       const list = [...touched()], before = [...paths().values()].reduce((sum, set) => sum + set.size, 0) + list.length;
-      deletions(list); trash([...touched()]); tree([...touched()]); databases([...touched()]); rowsAndPages([...touched()]);
+      deletions(list); trash([...touched()]); tree([...touched()]); sidebar(); databases([...touched()]); rowsAndPages([...touched()]);
       const rows = new Set(), ids = new Set(); for (const key of touched()) { const entity = load(key); if (entity?.kind === 'row') { rows.add(key); if (database(rowParts(key)[0])) ids.add(rowParts(key)[0]); } if (entity?.kind === 'page') for (const row of rowsOfPage(idOf(key))) rows.add(row); if (entity?.kind === 'db' && there(entity)) ids.add(idOf(key)); }
       numbers([...ids].filter(id => there(database(id)))); relations(rows);
       if ([...paths().values()].reduce((sum, set) => sum + set.size, 0) + touched().size === before) return;

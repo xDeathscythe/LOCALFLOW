@@ -11,10 +11,12 @@ import { createRemoteKey, publicEncryptionKey } from '../remote/envelope.mjs';
 import { readJsonFile, writeJsonFile } from '../niwa/host/niwa-store.mjs';
 import { startNativeLogin, completeNativeLogin } from './native-login.mjs';
 import { createSyncManager } from '../sync/manager.mjs';
+import { thisComputer } from '../notes/ai/store.mjs';
 
-export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', tunnelStarter = startTunnel, syncTiming, bundledTunnel = '' }) {
+export function createAccountService({ directory, notes, workspaces = null, openStore = null, notifyAi = () => {}, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', tunnelStarter = startTunnel, syncTiming, bundledTunnel = '' }) {
   const file = join(directory, 'account', 'config.json');
   let settings = readJsonFile(file, { serviceUrl: '', hostId: randomUUID(), workspaceId: randomUUID(), name: hostname(), remoteEnabled: false });
+  thisComputer.id = settings.hostId; // Agents of the AI that belong to this computer run here.
   if (!settings.serviceUrl && !settings.ownerId) settings.serviceUrl = defaultServiceUrl;
   let credentials, configuration, devices = [], hosts = [], phase = settings.serviceUrl ? 'signed-out' : 'unconfigured', error = '', closed = false;
   let login, remoteServer, tunnel, remoteStatus = 'disabled', remoteError = '', remotePending, refreshing, generation = 0;
@@ -25,7 +27,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
   };
   const calendar = createCalendarCache({ directory, request, changed: () => emit() });
   // The sync of the notes (host/sync) uses the same connection as Remote Notes, whether or not other access is allowed.
-  const sync = createSyncManager({ directory, notes, fetchImpl, allowLoopback, timing: syncTiming, changed: () => { if (sync.on() !== syncOn || sync.lan() !== syncLan) void applySync(); showSync(); }, account: {
+  const sync = createSyncManager({ directory, notes, workspaces, openStore, notifyAi, fetchImpl, allowLoopback, timing: syncTiming, changed: () => { if (sync.on() !== syncOn || sync.lan() !== syncLan) void applySync(); showSync(); }, account: {
     signedIn: () => Boolean(credentials) && phase !== 'sign-in-required', self: () => ({ hostId: settings.hostId, name: settings.name, deviceId: credentials?.deviceId }), hosts: () => hosts, token: () => credentials?.token, origin: () => settings.serviceUrl,
     direct: { read: () => credentials?.direct || {}, save: async value => { if (!credentials) return; credentials.direct = value; await vault.write(credentials); } } } });
   let syncOn = false, syncLan = false, syncShown = '', showing = null;

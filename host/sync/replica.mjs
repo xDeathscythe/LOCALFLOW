@@ -30,10 +30,11 @@ export function createReplica(context) {
     CREATE TABLE IF NOT EXISTS remote_sync_inbox(peer TEXT NOT NULL,key TEXT NOT NULL,data TEXT NOT NULL,PRIMARY KEY(peer,key));
     CREATE TABLE IF NOT EXISTS remote_sync_peers(id TEXT PRIMARY KEY,data TEXT NOT NULL) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS remote_sync_ids(kind TEXT NOT NULL,uid TEXT NOT NULL,local INTEGER NOT NULL,PRIMARY KEY(kind,uid)) WITHOUT ROWID; CREATE UNIQUE INDEX IF NOT EXISTS remote_sync_ids_local ON remote_sync_ids(kind,local);
-    CREATE TABLE IF NOT EXISTS remote_sync_assets(url TEXT PRIMARY KEY,tries INTEGER NOT NULL DEFAULT 0,next INTEGER NOT NULL DEFAULT 0,error TEXT) WITHOUT ROWID;`);
+    CREATE TABLE IF NOT EXISTS remote_sync_assets(url TEXT PRIMARY KEY,tries INTEGER NOT NULL DEFAULT 0,next INTEGER NOT NULL DEFAULT 0,error TEXT) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS remote_sync_ai(key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;`);
   const on = "(SELECT value FROM remote_sync_meta WHERE key='on')='1'";
   // Made once, in one transaction; raise the number when one of them changes, so that older files get the new form.
-  const TRIGGERS = '1', current = db.prepare("SELECT value FROM remote_sync_meta WHERE key='triggers'").get()?.value === TRIGGERS, trigger = (name, event, keys, when = '', before = '') => current || db.exec(`CREATE TRIGGER remote_sync_note_${name} AFTER ${event} WHEN ${on}${when ? ` AND ${when}` : ''} BEGIN ${before}${keys.map(key => `INSERT INTO remote_sync_dirty SELECT ${key} WHERE NOT EXISTS(SELECT 1 FROM remote_sync_dirty WHERE key=${key});`).join(' ')} END;`);
+  const TRIGGERS = '2', current = db.prepare("SELECT value FROM remote_sync_meta WHERE key='triggers'").get()?.value === TRIGGERS, trigger = (name, event, keys, when = '', before = '') => current || db.exec(`CREATE TRIGGER remote_sync_note_${name} AFTER ${event} WHEN ${on}${when ? ` AND ${when}` : ''} BEGIN ${before}${keys.map(key => `INSERT INTO remote_sync_dirty SELECT ${key} WHERE NOT EXISTS(SELECT 1 FROM remote_sync_dirty WHERE key=${key});`).join(' ')} END;`);
   const both = (table, column, prefix) => { trigger(`${table}_insert`, `INSERT ON ${table}`, [`'${prefix}:'||new.${column}`]); trigger(`${table}_update`, `UPDATE ON ${table}`, [`'${prefix}:'||new.${column}`]); trigger(`${table}_delete`, `DELETE ON ${table}`, [`'${prefix}:'||old.${column}`]); };
   storage.transaction(() => {
   if (!current) for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'remote_sync_note_%'").all()) db.exec(`DROP TRIGGER "${name}"`);
@@ -45,8 +46,9 @@ export function createReplica(context) {
   both('databases', 'id', 'db'); trigger('rows_insert', 'INSERT ON database_rows', ["'row:'||new.database_id||'/'||new.id", "'rows:'||new.database_id"]); trigger('rows_update', 'UPDATE OF payload ON database_rows', ["'row:'||new.database_id||'/'||new.id"], 'old.payload IS NOT new.payload'); trigger('rows_order', 'UPDATE OF position ON database_rows', ["'row:'||new.database_id||'/'||new.id", "'rows:'||new.database_id"], 'old.position IS NOT new.position'); trigger('rows_delete', 'DELETE ON database_rows', ["'row:'||old.database_id||'/'||old.id"]);
   trigger('deleted_insert', 'INSERT ON database_deleted', ["'row:'||new.database_id||'/'||new.id"], "new.kind='row'"); trigger('deleted_delete', 'DELETE ON database_deleted', ["'row:'||old.database_id||'/'||old.id"], "old.kind='row'");
   for (const event of ['INSERT', 'UPDATE']) trigger(`workspace_meta_${event}`, `${event} ON workspace_meta`, ["new.key||':'"], "new.key IN ('trash','imports')");
-  both('comment_threads', 'id', 'comment'); both('reminders', 'id', '#reminder'); both('inbox', 'id', '#inbox'); both('notes_workspace', 'key', 'ws');
-  if (!current) db.prepare("INSERT OR REPLACE INTO remote_sync_meta VALUES('triggers',?)").run(TRIGGERS);
+  both('comment_threads', 'id', 'comment'); both('reminders', 'id', '#reminder'); both('inbox', 'id', '#inbox'); both('notes_workspace', 'key', 'ws'); both('notes_emoji', 'name', 'emoji'); both('remote_sync_ai', 'key', 'ai');
+  for (const [event, row] of [['INSERT', 'new'], ['UPDATE', 'new'], ['DELETE', 'old']]) trigger(`page_reactions_${event}`, `${event} ON page_reactions`, [`'react:'||${row}.page_id||'/'||${row}.emoji`]);
+  if (!current) { db.prepare("INSERT OR REPLACE INTO remote_sync_meta VALUES('triggers',?)").run(TRIGGERS); /* A sync that was on before these records were part of it takes them in now. */ if (db.prepare(`SELECT ${on} AS yes`).get().yes) db.exec("INSERT OR IGNORE INTO remote_sync_dirty SELECT 'emoji:'||name FROM notes_emoji; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'react:'||page_id||'/'||emoji FROM page_reactions; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'ws:'||key FROM notes_workspace;"); }
   });
 
   // ---------- one operation ----------
@@ -146,6 +148,10 @@ export function createReplica(context) {
   };
   const shared = (key, item) => key === 'settings' && item ? Object.fromEntries(Object.entries(item).filter(([name]) => !localSettings.has(name))) : item;
   const captureWorkspace = key => { const row = db.prepare('SELECT value FROM notes_workspace WHERE key=?').get(key); if (!row || localWorkspace.has(key)) return; const entity = load(`ws:${key}`, true); sync(entity, { value: shared(key, JSON.parse(row.value)) }, own(entity)); entity.fresh = false; };
+  const captureEmoji = name => { const row = db.prepare('SELECT icon,added FROM notes_emoji WHERE name=?').get(name), key = `emoji:${name}`; if (!row) return removed(key); const entity = load(key, true); sync(entity, { ...row }, own(entity, row.added)); entity.place = LIVE; entity.fresh = false; return noteAssets(row.icon, false); };
+  const captureReaction = key => { const [page, emoji] = rowParts(key), row = db.prepare('SELECT people FROM page_reactions WHERE page_id=? AND emoji=?').get(page, emoji); if (!row) return removed(key); const entity = load(key, true); sync(entity, { people: JSON.parse(row.people) }, own(entity)); entity.place = LIVE; entity.fresh = false; return undefined; };
+  /** Skills, agents and chats are files of the host; host/sync/ai.mjs keeps this table and the files the same. */
+  const captureAi = key => { const row = db.prepare('SELECT value FROM remote_sync_ai WHERE key=?').get(idOf(key)); if (!row) return removed(key); const value = JSON.parse(row.value), entity = load(key, true); sync(entity, value, own(entity, value.updatedAt, value.createdAt)); entity.place = LIVE; entity.fresh = false; return undefined; };
   const captureImports = () => { const list = context.state.imports; if (!list) return; const entity = load('imports:', true); sync(entity, list, own(entity)); entity.fresh = false; };
 
   const mark = db.prepare('INSERT OR IGNORE INTO remote_sync_dirty VALUES(?)');
@@ -153,17 +159,17 @@ export function createReplica(context) {
   function markAll() {
     const visit = (items, parent) => { mark.run(`order:${parent}`); for (const item of items) { mark.run(pageKey(item.id)); if (item.kind === 'note') mark.run(`doc:${item.id}`); if (item.kind === 'database') { mark.run(`db:${item.id}`); mark.run(`rows:${item.id}`); } if (item.children?.length) visit(item.children, item.id); } }; visit(context.state.items, '');
     op.trash = null; for (const [id, { item }] of trashed().items) { mark.run(pageKey(id)); mark.run(`${item.kind === 'database' ? 'db' : 'doc'}:${id}`); if (item.kind === 'database') mark.run(`rows:${id}`); } mark.run('trash:'); mark.run('imports:');
-    db.exec(`INSERT OR IGNORE INTO remote_sync_dirty SELECT 'row:'||database_id||'/'||id FROM database_rows; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'row:'||database_id||'/'||id FROM database_deleted WHERE kind='row'; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'comment:'||id FROM comment_threads; INSERT OR IGNORE INTO remote_sync_dirty SELECT '#reminder:'||id FROM reminders; INSERT OR IGNORE INTO remote_sync_dirty SELECT '#inbox:'||id FROM inbox; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'ws:'||key FROM notes_workspace;
-      INSERT OR IGNORE INTO remote_sync_dirty SELECT key FROM remote_sync_state WHERE place<2 AND kind IN ('page','doc','db','row','comment'); INSERT OR IGNORE INTO remote_sync_dirty SELECT '#'||kind||':'||local FROM remote_sync_ids;`);
+    db.exec(`INSERT OR IGNORE INTO remote_sync_dirty SELECT 'row:'||database_id||'/'||id FROM database_rows; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'row:'||database_id||'/'||id FROM database_deleted WHERE kind='row'; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'comment:'||id FROM comment_threads; INSERT OR IGNORE INTO remote_sync_dirty SELECT '#reminder:'||id FROM reminders; INSERT OR IGNORE INTO remote_sync_dirty SELECT '#inbox:'||id FROM inbox; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'ws:'||key FROM notes_workspace; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'emoji:'||name FROM notes_emoji; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'react:'||page_id||'/'||emoji FROM page_reactions; INSERT OR IGNORE INTO remote_sync_dirty SELECT 'ai:'||key FROM remote_sync_ai;
+      INSERT OR IGNORE INTO remote_sync_dirty SELECT key FROM remote_sync_state WHERE place<2 AND kind IN ('page','doc','db','row','comment','emoji','react','ai'); INSERT OR IGNORE INTO remote_sync_dirty SELECT '#'||kind||':'||local FROM remote_sync_ids;`);
   }
-  const phases = ['page', 'trash', 'doc', 'db', 'row', 'order', 'rows', 'comment', '#reminder', '#inbox', 'ws', 'imports'];
+  const phases = ['page', 'trash', 'doc', 'db', 'row', 'order', 'rows', 'comment', '#reminder', '#inbox', 'ws', 'imports', 'emoji', 'react', 'ai'];
   /** Turns noted changes into stamped fields. Everything changed in one go gets one stamp. */
   function work() {
     const keys = db.prepare('SELECT key FROM remote_sync_dirty').all().map(row => row.key); if (!keys.length) return 0; const groups = new Map(phases.map(phase => [phase, []])); for (const key of keys) groups.get(kindOf(key))?.push(key);
     for (const phase of phases) for (const key of groups.get(phase)) {
       const id = idOf(key);
       if (phase === 'page') capturePage(id); else if (phase === 'trash') captureTrash(); else if (phase === 'doc') captureDoc(id); else if (phase === 'db') captureDatabase(id); else if (phase === 'row') captureRow(key); else if (phase === 'order') captureOrder(id);
-      else if (phase === 'rows') captureRowOrder(id, groups.get('row').filter(row => rowParts(row)[0] === id).map(row => rowParts(row)[1])); else if (phase === 'comment') captureComment(id); else if (phase === '#reminder') captureNumbered('reminder', Number(id)); else if (phase === '#inbox') captureNumbered('inbox', Number(id)); else if (phase === 'ws') captureWorkspace(id); else captureImports();
+      else if (phase === 'rows') captureRowOrder(id, groups.get('row').filter(row => rowParts(row)[0] === id).map(row => rowParts(row)[1])); else if (phase === 'comment') captureComment(id); else if (phase === '#reminder') captureNumbered('reminder', Number(id)); else if (phase === '#inbox') captureNumbered('inbox', Number(id)); else if (phase === 'ws') captureWorkspace(id); else if (phase === 'emoji') captureEmoji(id); else if (phase === 'react') captureReaction(key); else if (phase === 'ai') captureAi(key); else captureImports();
     }
     db.exec('DELETE FROM remote_sync_dirty'); return keys.length;
   }
@@ -177,7 +183,7 @@ export function createReplica(context) {
   // ---------- files ----------
   const assetUrl = /localflow-asset:\/\/[a-f0-9]{32}\/[^\s"'<>\\]+/g, wantAsset = db.prepare('INSERT OR IGNORE INTO remote_sync_assets(url) VALUES(?)');
   const trimUrl = url => { while (url.endsWith(')') && url.split('(').length < url.split(')').length) url = url.slice(0, -1); return url; };
-  const missing = url => { try { resolveAsset(context.root, url); return false; } catch { return true; } };
+  const missing = url => { try { resolveAsset(context.files, url); return false; } catch { return true; } };
   /** Files a received page shows and this computer does not have yet. */
   function noteAssets(text, received = true) { if (!received || !text?.includes('localflow-asset:')) return; for (const [url] of text.matchAll(assetUrl)) { const clean = trimUrl(url); if (missing(clean)) wantAsset.run(clean); } }
 
@@ -262,7 +268,7 @@ export function createReplica(context) {
     const settle = (item, where) => { const entity = load(pageKey(item.id)); if (entity) place(entity, where); for (const child of item.children || []) settle(child, where); }; const inTrash = new Set(); const walk = item => { inTrash.add(item.id); (item.children || []).forEach(walk); }; for (const entry of state.trash || []) walk(entry.item); for (const [id, , there] of structural) if (there) settle(all.get(id), inTrash.has(id) ? TRASH : LIVE);
     commit([], true); op.trash = null; return true;
   }
-  function erasePage(id) { for (const [table, column] of [['documents', 'id'], ['versions', 'id'], ['page_checkpoints', 'page_id'], ['database_rows', 'database_id'], ['databases', 'id'], ['database_sizes', 'database_id'], ['import_pages', 'id'], ['visits', 'page']]) db.prepare(`DELETE FROM ${table} WHERE ${column}=?`).run(id); }
+  function erasePage(id) { for (const [table, column] of [['documents', 'id'], ['versions', 'id'], ['page_checkpoints', 'page_id'], ['database_rows', 'database_id'], ['databases', 'id'], ['database_sizes', 'database_id'], ['import_pages', 'id'], ['visits', 'page'], ['visit_days', 'page'], ['page_activity', 'page']]) db.prepare(`DELETE FROM ${table} WHERE ${column}=?`).run(id); }
   function writeDocuments(keys, ids) {
     for (const key of keys) {
       const id = idOf(key), entity = load(key), body = entity && op.contents.get(id); if (!body) continue; const old = document.get(id); if (old && old.content === body.content && old.rich === body.rich) continue;
@@ -305,8 +311,15 @@ export function createReplica(context) {
       } else if (entity?.kind === 'ws') {
         if (localWorkspace.has(id)) continue; const old = db.prepare('SELECT value FROM notes_workspace WHERE key=?').get(id), before = old ? JSON.parse(old.value) : undefined; let next = record(entity).value; if (next === undefined) continue; if (id === 'recents' && Array.isArray(next)) next = next.sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : a.id < b.id ? -1 : 1); if (id === 'settings') { next = { ...next }; for (const name of localSettings) if (before?.[name] !== undefined) next[name] = before[name]; }
         db.prepare('INSERT INTO notes_workspace VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(id, JSON.stringify(next)); if (id === 'settings') noteAssets(JSON.stringify(next)); ids.add('workspace');
+      } else if (entity?.kind === 'emoji') { ids.add('emoji'); if (!there) { db.prepare('DELETE FROM notes_emoji WHERE name=?').run(id); if (entity.place !== GONE) place(entity, WAITING); continue; } place(entity, LIVE); const { icon, added } = record(entity); db.prepare('INSERT INTO notes_emoji VALUES(?,?,?) ON CONFLICT(name) DO UPDATE SET icon=excluded.icon,added=excluded.added').run(id, icon, added || ''); noteAssets(icon); }
+      else if (entity?.kind === 'react') { const [page, emoji] = rowParts(key), { people } = record(entity); ids.add(page); if (!there || !Array.isArray(people) || !people.length) { db.prepare('DELETE FROM page_reactions WHERE page_id=? AND emoji=?').run(page, emoji); if (entity.place !== GONE) place(entity, WAITING); continue; } place(entity, LIVE); db.prepare('INSERT INTO page_reactions VALUES(?,?,?) ON CONFLICT(page_id,emoji) DO UPDATE SET people=excluded.people').run(page, emoji, JSON.stringify(people)); }
+      else if (entity?.kind === 'ai') { ids.add('ai'); op.ai = [...(op.ai || []), id]; if (!there) { db.prepare('DELETE FROM remote_sync_ai WHERE key=?').run(id); if (entity.place !== GONE) place(entity, WAITING); continue; } place(entity, LIVE); const text = JSON.stringify(record(entity)); db.prepare('INSERT INTO remote_sync_ai VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(id, text); noteAssets(text);
       } else if (key === 'imports:') { context.state.imports = record(entity); db.prepare('INSERT INTO workspace_meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('imports', JSON.stringify(context.state.imports)); }
     }
+  }
+  /** One line in the activity of a page that came from another computer, like the ones written here. A first join is not activity. */
+  function noteActivity(pages, from) {
+    if (pages.length > 40) return; const now = Date.now(); for (const id of pages) { if (!find(id)) continue; const last = db.prepare('SELECT id,kind,actor,at FROM page_activity WHERE page=? ORDER BY id DESC LIMIT 1').get(id); if (last?.kind === 'edited' && last.actor === from && now - last.at < 1_800_000) db.prepare('UPDATE page_activity SET at=?,count=count+1 WHERE id=?').run(now, last.id); else db.prepare('INSERT INTO page_activity(page,at,since,kind,detail,actor) VALUES(?,?,?,?,?,?)').run(id, now, now, last ? 'edited' : 'created', '{}', from); }
   }
   function materialize(from) {
     const groups = {}, ids = new Set(); for (const key of op.touched) (groups[kindOf(key)] ||= new Set()).add(key); const pages = groups.page || new Set(), databases = new Set([...(groups.db || [])].map(idOf)), rows = new Map(), addRow = key => { const [database] = rowParts(key); if (!rows.has(database)) rows.set(database, new Set()); rows.get(database).add(key); databases.add(database); };
@@ -314,7 +327,8 @@ export function createReplica(context) {
     for (const key of [...pages]) if (load(key).place === GONE || (value(load(key), 'kind') === 'database' && op.paths.get(key)?.has('kind'))) databases.add(idOf(key)); for (const key of [...pages]) if (['parent', 'trash', 'gone', 'kind'].some(path => op.paths.get(key)?.has(path))) for (const row of rowsOfPage(idOf(key))) addRow(row);
     // A page moves to the Trash with its row, so the row is still in the table when the page is written.
     writeDocuments(groups.doc || [], ids); const tree = writePages(pages, ids); writeDatabases(databases, rows, ids, from); writeOthers(op.touched, ids); flush();
-    if (ids.size) emit({ ids: [...ids], tree }); return ids.size;
+    if (op.ai) setMeta('ai-changed', [...new Set([...meta('ai-changed', []), ...op.ai])]);
+    if (from) noteActivity([...(groups.doc || [])].map(idOf), from); if (ids.size) emit({ ids: [...ids], tree }); return ids.size;
   }
 
   const repair = createRepair({ revive, load, value, put, write, wipe, touch, place, children, rowsOfPage, record, rowPlace, conflict, digest, contents: () => op.contents, touched: () => op.touched, paths: () => op.paths, stamp, flush, storage, db, find: id => load(pageKey(id)), changedPath });
@@ -337,14 +351,14 @@ export function createReplica(context) {
   }
   const wanting = id => db.prepare("SELECT key,json_extract(data,'$.f.doc.h') AS hash FROM remote_sync_inbox WHERE peer=? AND key>='doc:' AND key<'doc;' AND json_extract(data,'$.body') IS NULL").all(id).map(row => ({ id: idOf(row.key), hash: row.hash }));
   const complete = id => { const peer = need(id), missingDocs = wanting(id); if (missingDocs.length || !peer.pending) return { cursor: peer.inbox ?? peer.cursor ?? 0, need: missingDocs.slice(0, 200), committed: false }; return { cursor: peer.inbox ?? peer.cursor, need: [], committed: true, ...commitInbox(id) }; };
-  const started = Date.now(); let lease = null;
 
   const api = {
     syncState() {
       const peers = peerList().map(({ known: theirs, pending, ...peer }) => ({ ...peer, waiting: theirs ? db.prepare('SELECT count(*) AS count FROM remote_sync_state WHERE seq>?').get(peer.sent || 0).count : null }));
-      return { on: isOn(), id: meta('id'), here: meta('here', true), paused: meta('paused', ''), lan: meta('lan', false), epoch: meta('epoch'), seq: meta('seq', 0), known: meta('known', {}), fault: meta('fault', ''), peers, conflicts: db.prepare("SELECT count(*) AS count FROM remote_sync_state WHERE kind='conflict' AND place!=2").get().count, files: db.prepare('SELECT count(*) AS count FROM remote_sync_assets').get().count };
+      return { on: isOn(), id: meta('id'), here: meta('here', true), paused: meta('paused', ''), lan: meta('lan', false), ai: meta('ai', false), epoch: meta('epoch'), seq: meta('seq', 0), known: meta('known', {}), fault: meta('fault', ''), peers, conflicts: db.prepare("SELECT count(*) AS count FROM remote_sync_state WHERE kind='conflict' AND place!=2").get().count, files: db.prepare('SELECT count(*) AS count FROM remote_sync_assets').get().count };
     },
-    syncConfigure({ on: next, here, paused, lan } = {}) {
+    syncConfigure({ on: next, here, paused, lan, ai } = {}) {
+      if (ai !== undefined) setMeta('ai', Boolean(ai));
       if (here !== undefined) setMeta('here', Boolean(here)); if (paused !== undefined) setMeta('paused', paused ? String(paused === true ? 'user' : paused) : ''); if (lan !== undefined) setMeta('lan', Boolean(lan));
       if (next === true && !isOn()) { const first = !meta('id'); if (first) { setMeta('id', randomUUID()); setMeta('epoch', randomUUID()); setMeta('clock', 0); } begin(); op.seeding = first; db.exec('DELETE FROM remote_sync_dirty'); markAll(); work(); finish(); op = null; mute('1'); }
       if (next === false && isOn()) { mute('0'); db.exec('DELETE FROM remote_sync_dirty; DELETE FROM remote_sync_inbox;'); for (const peer of peerList()) { const { id, pending, inbox, ...rest } = peer; peerSave(id, rest); } }
@@ -401,7 +415,7 @@ export function createReplica(context) {
       begin(); try { return db.prepare("SELECT key FROM remote_sync_state WHERE kind='conflict' AND place!=2 ORDER BY seq DESC LIMIT 500").all().flatMap(({ key }) => {
         const note = load(key), target = load(value(note, 'key')), path = value(note, 'path'); if (!target || target.place === GONE) return []; const kind = target.kind, parts = splitPath(path), page = kind === 'page' ? idOf(target.key) : kind === 'row' ? value(target, 'pageId') || rowParts(target.key)[0] : kind === 'db' ? idOf(target.key) : value(target, 'pageId'), copy = value(note, 'copy'); if (copy && !find(copy)) return []; const names = kind === 'row' ? value(load(`db:${rowParts(target.key)[0]}`), pathOf('properties', parts[1], 'name')) : kind === 'db' ? value(target, [...parts.slice(0, 2), 'name'].join('/')) : '';
         const shape = shapeOf(target.key), read = node => { let at = treeOf(target.fields), part = shape; for (const name of path.split('/')) { at = at?.children.get(name); part = part.fields?.[splitPath(name)[0]] || part.rest || part.item || part; } return at ? build(part, at) : undefined; };
-        return [{ id: idOf(key), kind: copy ? 'copy' : kind, pageId: page && viewPage(page) ? page : undefined, title: page && viewPage(page)?.item.label || 'Untitled', field: copy ? 'text' : path === 'label' ? 'title' : names || parts.at(-1), at: value(note, 'at'), by: value(note, 'by') === op.me ? 'this computer' : peerRead(value(note, 'by'))?.name || 'another computer', ...(copy ? { copyId: copy } : { value: value(note, 'value'), current: read() }) }];
+        return [{ id: idOf(key), kind: copy ? 'copy' : kind, pageId: page && viewPage(page) ? page : undefined, title: kind === 'ai' ? value(target, 'name') || value(target, 'title') || 'Untitled' : page && viewPage(page)?.item.label || 'Untitled', field: copy ? 'text' : path === 'label' ? 'title' : names || parts.at(-1), at: value(note, 'at'), by: value(note, 'by') === op.me ? 'this computer' : peerRead(value(note, 'by'))?.name || 'another computer', ...(copy ? { copyId: copy } : { value: value(note, 'value'), current: read() }) }];
       }); } finally { op = null; }
     },
     /** use 'other' puts the version that lost in place; 'keep' only takes the entry off the list. */
@@ -409,7 +423,11 @@ export function createReplica(context) {
       must(); capture(); begin(); change(() => { for (const item of ids || [id]) { const note = load(`conflict:${item}`); if (!note || note.place === GONE) continue; const target = load(value(note, 'key')); if (use === 'other' && target && target.place !== GONE && note.fields.has('value')) put(target, value(note, 'path'), value(note, 'value')); wipe(note, undefined); } }); emit({ ids: ['sync'], tree: false }); return api.syncConflicts();
     },
     /** Only one of the connected computers runs repeating templates and scheduled automations. */
-    syncLease({ run }) { lease = run; return true; },
+    syncLease({ run }) { setMeta('lease', { run: Boolean(run), pid: process.pid }); return true; },
+    syncAiPut({ entries }) { const put = db.prepare('INSERT INTO remote_sync_ai VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value!=excluded.value'), drop = db.prepare('DELETE FROM remote_sync_ai WHERE key=?'); for (const { key, value } of entries) { if (!/^(prompt|agent|chat)\/[\w-]{1,100}$/.test(key)) throw new Error('Invalid AI entry.'); if (value) put.run(key, JSON.stringify(value)); else drop.run(key); } return true; },
+    syncAiList() { return db.prepare('SELECT key,value FROM remote_sync_ai ORDER BY key').all().map(row => ({ key: row.key, value: JSON.parse(row.value) })); },
+    /** Entries another computer changed since the last time; null means deleted. */
+    syncAiTake({ all = false } = {}) { const keys = all ? db.prepare('SELECT key FROM remote_sync_ai').all().map(row => row.key) : meta('ai-changed', []); setMeta('ai-changed', []); return keys.map(key => { const row = db.prepare('SELECT value FROM remote_sync_ai WHERE key=?').get(key); return { key, value: row ? JSON.parse(row.value) : null }; }); },
     syncMark() { must(); begin(); markAll(); op = null; capture(); return true; },
     /** For the tests: everything in which the notes and their replicated form differ. */
     syncVerify() { capture(); const found = []; db.exec('SAVEPOINT verify'); try { begin(); const real = op; markAll(); const before = new Map(); work(); for (const entity of op.changed) before.set(entity.key, 1); const seq = meta('seq', 0); flush(); for (const { key, data } of db.prepare('SELECT key,data FROM remote_sync_state WHERE seq>?').all(seq)) found.push({ key, own: [...unpack(JSON.parse(data), originName)].filter(([, field]) => field.stamp.t === real.issued && field.stamp.o === real.me).map(([path, field]) => [path, field.value]) }); } finally { db.exec('ROLLBACK TO verify'); db.exec('RELEASE verify'); op = null; } return found; },
@@ -417,7 +435,8 @@ export function createReplica(context) {
   };
 
   // ---------- small changes of what the store already does ----------
-  const waits = () => isOn() && (lease === null ? Date.now() - started < 90_000 : !lease);
+  // The decision counts for this run of LocalFlow, also in a workspace that was closed in between.
+  const waits = () => { if (!isOn()) return false; const lease = meta('lease'); return lease?.pid === process.pid ? !lease.run : process.uptime() < 90; };
   if (context.engine) for (const part of [[context.engine.automations, 'tick'], [context.engine.structure, 'sprintTick']]) { const [owner, name] = part, original = owner[name]; owner[name] = time => waits() ? time + 15_000 : original(time); }
   // An edit made while a change from another computer arrived is merged with it instead of being refused.
   const save = methods.save; methods.save = function (note) {
@@ -429,7 +448,8 @@ export function createReplica(context) {
     // The editor still shows its own text: it gets that text with a revision of its own and loads the merged page with the change event.
     if (saved.content === note.content && rich(saved) === rich(note)) return saved; const shown = { ...saved, label: note.label, content: note.content, document: note.document || null, html: note.html || null, presentation: note.presentation, revision: `draft-${sha(note.id, note.revision, saved.revision, note.content)}` }; storage.remember(shown); return shown;
   };
-  if (methods.backupRestore) { const restore = methods.backupRestore; methods.backupRestore = function (value) { const result = restore.call(methods, value); if (isOn()) { begin(); op.trash = null; markAll(); op = null; setMeta('paused', 'restored'); } return result; }; }
+  // Everything replaced or deleted at once goes to the other computers only when the owner says so.
+  for (const [name, reason] of [['backupRestore', 'restored'], ['notesReset', 'reset']]) if (methods[name]) { const replace = methods[name]; methods[name] = function (value) { const result = replace.call(methods, value); if (isOn()) { begin(); op.trash = null; markAll(); op = null; setMeta('paused', reason); } return result; }; }
   context.capture = capture;
-  return { methods: api, reads: ['syncState', 'syncDocs'] };
+  return { methods: api, reads: ['syncState', 'syncDocs', 'syncAiList'] };
 }
