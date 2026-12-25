@@ -8,6 +8,9 @@ pub const TRAY: &str = "main";
 static TRAY_ON: AtomicBool = AtomicBool::new(true);
 /// Up to six events: label, link and end in milliseconds.
 static EVENTS: Mutex<Vec<(String, String, i64)>> = Mutex::new(Vec::new());
+/// The next event for the title beside the icon (macOS) or its tooltip (Windows): name, time as the host wrote it, start, end.
+static NEXT: Mutex<Option<(String, String, i64, i64)>> = Mutex::new(None);
+static TITLE_ON: AtomicBool = AtomicBool::new(true);
 
 fn file() -> Result<std::path::PathBuf, String> { Ok(crate::paths::profile()?.join("shell.json")) }
 fn stored() -> Value { file().ok().and_then(|file| std::fs::read(file).ok()).and_then(|bytes| serde_json::from_slice(&bytes).ok()).filter(Value::is_object).unwrap_or(json!({})) }
@@ -19,10 +22,11 @@ fn store(value: &Value) -> Result<(), String> {
     std::fs::rename(temporary, file).map_err(|e| e.to_string())
 }
 pub fn tray_on() -> bool { TRAY_ON.load(Ordering::Relaxed) }
-pub fn settings() -> Value { json!({"tray": tray_on(), "login": login::enabled(), "loginAvailable": login::available()}) }
+pub fn settings() -> Value { json!({"tray": tray_on(), "trayTitle": TITLE_ON.load(Ordering::Relaxed), "login": login::enabled(), "loginAvailable": login::available()}) }
 
 pub fn setup(app: &tauri::AppHandle) -> Result<(), String> {
     TRAY_ON.store(stored()["tray"].as_bool().unwrap_or(true), Ordering::Relaxed);
+    TITLE_ON.store(stored()["trayTitle"].as_bool().unwrap_or(true), Ordering::Relaxed);
     if tray_on() { tray(app)?; }
     // An app that was moved or updated keeps opening at login from its new place.
     if login::enabled() { if let Err(error) = login::set(true) { eprintln!("Open at login: {error}"); } }
@@ -35,6 +39,8 @@ pub fn setup(app: &tauri::AppHandle) -> Result<(), String> {
             let now = now();
             let ended = EVENTS.lock().unwrap().iter().any(|event| event.2 <= now);
             if ended { EVENTS.lock().unwrap().retain(|event| event.2 > now); refresh(&handle); }
+            // "in 12 min" counts down.
+            show_next(&handle);
         }
     });
     Ok(())
@@ -86,6 +92,35 @@ fn tray(app: &tauri::AppHandle) -> Result<(), String> {
 fn refresh(app: &tauri::AppHandle) {
     let Some(tray) = app.tray_by_id(TRAY) else { return };
     if let Ok(menu) = menu(app) { let _ = tray.set_menu(Some(menu)); }
+    show_next(app);
+}
+/// "Review in 12 min", "Now · Review" or "Review · Thu 14:00" for an event in the next twelve hours.
+fn headline(next: &(String, String, i64, i64), now: i64) -> Option<String> {
+    let (title, at, start, end) = next;
+    if *end <= now || *start - now > 12 * 3_600_000 { return None; }
+    if *start <= now { return Some(format!("Now · {title}")); }
+    let minutes = (*start - now + 59_999) / 60_000;
+    Some(if minutes <= 60 { format!("{title} in {minutes} min") } else { format!("{title} · {at}") })
+}
+fn show_next(app: &tauri::AppHandle) {
+    let Some(tray) = app.tray_by_id(TRAY) else { return };
+    let text = if TITLE_ON.load(Ordering::Relaxed) { NEXT.lock().unwrap().as_ref().and_then(|next| headline(next, now())) } else { None };
+    #[cfg(target_os = "macos")]
+    { let _ = tray.set_title(text.as_deref()); }
+    #[cfg(not(target_os = "macos"))]
+    { let _ = tray.set_tooltip(Some(text.map_or_else(|| "LocalFlow".to_owned(), |text| format!("LocalFlow\n{text}")))); }
+}
+/// The first event that has not ended, with {title, at, startMs, endMs} from host/tray-events.cjs.
+fn next(value: &Value) -> Option<(String, String, i64, i64)> {
+    let now = now();
+    value.as_array()?.iter().find_map(|event| {
+        let clean = |name: &str| event[name].as_str().unwrap_or("").chars().filter(|c| !c.is_control()).collect::<String>();
+        let mut title: String = clean("title").trim().chars().take(28).collect();
+        if clean("title").trim().chars().count() > 28 { title.push('…'); }
+        let at: String = clean("at").chars().take(24).collect();
+        let (start, end) = (event["startMs"].as_i64()?, event["endMs"].as_i64()?);
+        (!title.is_empty() && end > now).then_some((title, at, start, end))
+    })
 }
 
 /// Reads at most six events of the form {label, url, endMs}; the host formats them (host/tray-events.cjs).
@@ -110,8 +145,16 @@ pub fn dispatch(app: &tauri::AppHandle, method: &str, value: &Value) -> Result<V
             TRAY_ON.store(on, Ordering::Relaxed);
             if on { tray(app)?; } else { app.remove_tray_by_id(TRAY); }
         }
+        "shell-tray-title" => {
+            let on = value.as_bool().ok_or("Choose on or off.")?;
+            let mut saved = stored();
+            saved["trayTitle"] = json!(on);
+            store(&saved)?;
+            TITLE_ON.store(on, Ordering::Relaxed);
+            show_next(app);
+        }
         "shell-login" => login::set(value.as_bool().ok_or("Choose on or off.")?)?,
-        "tray-events" => { *EVENTS.lock().unwrap() = events(value); refresh(app); }
+        "tray-events" => { *EVENTS.lock().unwrap() = events(value); *NEXT.lock().unwrap() = next(value); refresh(app); }
         _ => return Err("Unknown shell operation.".into()),
     }
     Ok(settings())
@@ -262,6 +305,17 @@ mod tests {
         assert_eq!(list[1], ("Linebreak".into(), String::new(), later));
         assert!(events(&json!({"label": "x"})).is_empty());
         assert_eq!(events(&json!(vec![json!({"label":"a","endMs":later}); 10])).len(), 6);
+    }
+    #[test]
+    fn next_event_counts_down() {
+        let now = now();
+        let first = next(&json!([{"label": "x", "title": "Old", "startMs": 1, "endMs": 2}, {"title": "Weekly\nreview of all the long things here", "at": "Thu 14:00", "startMs": now + 600_000, "endMs": now + 3_600_000}])).unwrap();
+        assert_eq!(first.0, "Weeklyreview of all the long…");
+        assert_eq!(headline(&first, now).unwrap(), "Weeklyreview of all the long… in 10 min");
+        assert_eq!(headline(&first, now + 700_000).unwrap(), "Now · Weeklyreview of all the long…");
+        assert_eq!(headline(&("Plan".into(), "Thu 14:00".into(), now + 7_200_000, now + 9_000_000), now).unwrap(), "Plan · Thu 14:00");
+        assert!(headline(&("Far".into(), String::new(), now + 13 * 3_600_000, now + 14 * 3_600_000), now).is_none());
+        assert!(next(&json!({"title": "x"})).is_none());
     }
     #[cfg(target_os = "macos")]
     #[test]

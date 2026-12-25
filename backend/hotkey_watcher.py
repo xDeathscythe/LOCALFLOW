@@ -27,7 +27,7 @@ VK_XBUTTON2 = 0x06
 KEYEVENTF_KEYUP = 0x0002
 LOCALFLOW_INJECTED_MARKER = 0x4C464C57
 # These windows must not receive the letter that opened them, and neither must the app below.
-SWALLOWING_ACTIONS = {"quick-note", "command-search"}
+SWALLOWING_ACTIONS = {"quick-note", "command-search", "join-call"}
 # Windows sends a left Ctrl with this scan code before every AltGr.
 ALTGR_CONTROL_SCAN = 0x21D
 # A shortcut that begins a longer one waits this long for the rest of it.
@@ -44,6 +44,7 @@ DEFAULT_SHORTCUTS = {
     "reset-session": {"keys": [0x11, 0x52], "label": "Ctrl + R"},
     "quick-note": {"keys": [0x11, 0x12, 0x4E], "label": "Ctrl + Alt + N"},
     "command-search": {"keys": [0x11, 0x10, 0x4B], "label": "Ctrl + Shift + K"},
+    "join-call": {"keys": [0x11, 0x12, 0x4A], "label": "Ctrl + Alt + J"},
     "niwa-agent": {"keys": [0x11, 0x14], "label": "Ctrl + Caps Lock"},
 }
 output = queue.SimpleQueue()
@@ -351,6 +352,8 @@ if __name__ == "__main__":
         assert "quick-note" not in [action for action, _, _ in normalize_shortcuts({"dictation": {"keys": [0x4E, 0x12, 0x11], "label": "Mine"}})]
         assert "command-search" not in [action for action, _, _ in normalize_shortcuts({"command-search": False})]
         assert ("command-search", "Ctrl + Shift + K", (0x11, 0x10, 0x4B)) in normalize_shortcuts({})
+        assert ("join-call", "Ctrl + Alt + J", (0x11, 0x12, 0x4A)) in normalize_shortcuts({})
+        assert "join-call" not in [action for action, _, _ in normalize_shortcuts({"join-call": False})]
         assert configured[-1] == ("niwa-agent", "Ctrl + Caps Lock", (0x11, VK_CAPITAL))
         assert effective_down_keys({0xA2, 0xA0}) >= {VK_CONTROL, VK_SHIFT}
         assert current_action(configured, {VK_XBUTTON1}) == configured[1]

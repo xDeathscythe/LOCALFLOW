@@ -115,6 +115,8 @@ export function createAiService({ directory, binary, getNotes, getAgentSettings 
   return {
     methods: own(methods),
     people: () => agents.people(),
+    /** Runs the scheduled agent autofill now (tests; the timer does it every 15 minutes). */
+    autofillDue: () => autofill.due(),
     async start() { await agents.start(); await autofill.start(); },
     notesChanged(change) { agents.notesChanged(change); autofill.notesChanged(change); },
     close() { chats.close(); agents.close(); autofill.close(); void external?.close(); for (const controller of running.values()) controller.abort(); client.close(); },

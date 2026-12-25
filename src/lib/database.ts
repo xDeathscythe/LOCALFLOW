@@ -33,7 +33,9 @@ export type Property = {
   relation?: string; targetProperty?: string; aggregation?: Aggregation | string; groupValues?: string[];
   actions?: DatabaseAction[]; buttonLabel?: string; buttonColor?: string;
   /** AI fills the value from the page. */
-  autofill?: { kind: 'summary' | 'key_info' | 'tags' | 'translation' | 'custom'; prompt?: string; language?: string; onCreate?: boolean; onUpdate?: boolean };
+  autofill?: { kind: 'summary' | 'key_info' | 'tags' | 'translation' | 'custom'; prompt?: string; language?: string; onCreate?: boolean; onUpdate?: boolean;
+    /** Filled by an agent: several steps with search in the notes and, when allowed, the web; also again every day or week. */
+    agent?: { web?: boolean; every?: 'day' | 'week' } };
   /** On the row page. */
   pageVisibility?: 'always' | 'hide_empty' | 'hidden';
   readonly?: boolean; warning?: string; source?: unknown;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowUpRight, BadgeCheck, Command, CornerDownLeft, FilePlus2, Link, PanelRight, Search, SlidersHorizontal } from 'lucide-react';
 import type { NoteNode } from '../../../lib/workspace';
@@ -10,9 +10,10 @@ import { keyLabel, modKey } from '../blocks/platform';
 import { ago, count, errorText, findNode, lookOf, pageLink, trailOf, useWorkspace } from './data';
 import { Marked, PagePicker } from './parts';
 import { PeopleFilter } from './PeopleFilter';
+import { contextCommands } from './context-commands';
 
 export type PaletteCommand = { id: string; label: string; words?: string; icon: ReactNode; keys?: string; run: () => void };
-type Entry = { kind: 'page'; result: SearchResult } | { kind: 'command'; command: PaletteCommand } | { kind: 'create'; label: string };
+type Entry = { kind: 'page'; result: SearchResult } | { kind: 'command'; command: PaletteCommand; context?: boolean } | { kind: 'create'; label: string };
 const day = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
 const dates: Record<string, [string, number]> = { today: ['Today', 1], week: ['Last 7 days', 7], month: ['Last 30 days', 30], year: ['Last year', 365] };
 
@@ -20,7 +21,7 @@ const dates: Record<string, [string, number]> = { today: ['Today', 1], week: ['L
 export function Palette({ items, commands, within, close, open, create }: { items: NoteNode[]; commands: PaletteCommand[]; /** the open page, for "only in this page" */ within?: string; close: () => void; open: (ref: string, options?: { newTab?: boolean; peek?: 'side' }) => void; create: (label: string) => void }) {
   const workspace = useWorkspace(), [query, setQuery] = useState(''), [filters, setFilters] = useState<SearchFilters>({}), [sort, setSort] = useState<SearchSort>('best'), [when, setWhen] = useState({ field: 'edited' as 'edited' | 'created', range: '', from: '', to: '' }), [tools, setTools] = useState(false), [picking, setPicking] = useState(false);
   const [found, setFound] = useState<{ query: string; results: SearchResult[]; total: number; left: number } | null>(null), [active, setActive] = useState(0), [error, setError] = useState(''), [preview, setPreview] = useState<{ id: string; text: string } | null>(null), list = useRef<HTMLDivElement>(null), sequence = useRef(0), input = useRef<HTMLInputElement>(null);
-  const only = query.startsWith('>'), words = foldText(query.replace(/^>/, '').trim());
+  const only = query.startsWith('>'), words = foldText(query.replace(/^>/, '').trim()), context = useMemo(contextCommands, []);
   const range = useMemo<SearchFilters>(() => { const from = when.range === 'custom' ? when.from && new Date(`${when.from}T00:00`).toISOString() : when.range && day(dates[when.range][1]), to = when.range === 'custom' && when.to ? new Date(`${when.to}T23:59:59`).toISOString() : ''; return { ...(from ? { [`${when.field}From`]: from } : {}), ...(to ? { [`${when.field}To`]: to } : {}) }; }, [when]);
   const narrowed = Boolean(Object.values(filters).some(value => Array.isArray(value) ? value.length : value) || when.range || sort !== 'best');
   useEffect(() => {
@@ -30,10 +31,12 @@ export function Palette({ items, commands, within, close, open, create }: { item
   const recent = useMemo<SearchResult[]>(() => workspace.recents.slice(0, 12).flatMap(entry => { const node = findNode(items, entry.id); return node ? [{ id: node.id, kind: node.kind, title: node.label, titleMarks: [], path: trailOf(items, node.id).slice(0, -1).map(({ id, label }) => ({ id, label })), snippet: '', marks: [], updatedAt: node.updatedAt, ...lookOf(node) }] : []; }), [workspace.recents, items]);
   const entries = useMemo<Entry[]>(() => {
     const matching = words ? commands.filter(command => words.split(/\s+/).every(word => foldText(`${command.label} ${command.words || ''}`).includes(word))) : only ? commands : [];
-    if (only) return matching.map(command => ({ kind: 'command', command }));
+    // The view in front (the calendar) goes first with its own commands.
+    const own: Entry[] = context && !narrowed ? context.commands(query.replace(/^>/, '').trim()).map(command => ({ kind: 'command', command, context: true })) : [];
+    if (only) return [...own, ...matching.map(command => ({ kind: 'command' as const, command }))];
     const pages: Entry[] = (query.trim() || narrowed ? found?.results || [] : recent.length ? recent : found?.results || []).map(result => ({ kind: 'page', result })), title = query.trim();
-    return [...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : [])];
-  }, [found, recent, commands, words, only, narrowed, query]);
+    return [...own, ...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : [])];
+  }, [found, recent, commands, words, only, narrowed, query, context]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
   useEffect(() => { if (!shown || shown.kind !== 'note' || innerWidth < 900) { setPreview(null); return; } let live = true; const timer = setTimeout(() => { void window.localflow.notesRead(shown.id).then(note => { if (live) setPreview({ id: note.id, text: note.content.slice(0, 6000) }); }).catch(() => {}); }, 140); return () => { live = false; clearTimeout(timer); }; }, [shown?.id]);
@@ -60,11 +63,10 @@ export function Palette({ items, commands, within, close, open, create }: { item
       <label><input type="checkbox" checked={Boolean(filters.archived)} onChange={event => setFilters({ ...filters, archived: event.target.checked || undefined })}/>Archived too</label><PeopleFilter value={filters.people} change={people => setFilters({ ...filters, people })}/>{narrowed && <button type="button" onClick={() => { setFilters({}); setSort('best'); setWhen({ field: 'edited', range: '', from: '', to: '' }); }}>Reset</button>}
     </div>}
     <div className="wsPaletteBody"><div ref={list} id="ws-palette-list" className="wsResults" role="listbox" aria-label="Results">
-      {!query && !narrowed && !only && <p className="wsResultsLabel">Recent</p>}
-      {entries.map((entry, at) => <button key={entry.kind === 'page' ? entry.result.id : entry.kind === 'command' ? entry.command.id : 'create'} id={`ws-entry-${at}`} type="button" role="option" aria-selected={at === active} onMouseMove={() => { if (at !== active) setActive(at); }} onClick={event => run(entry, event)}>
+      {entries.map((entry, at) => <Fragment key={entry.kind === 'page' ? entry.result.id : entry.kind === 'command' ? entry.command.id : 'create'}>{entry.kind === 'command' && entry.context && at === 0 && <p className="wsResultsLabel">{context?.label}</p>}{entry.kind === 'page' && !query && !narrowed && !only && entries.findIndex(item => item.kind === 'page') === at && <p className="wsResultsLabel">Recent</p>}<button key={entry.kind === 'page' ? entry.result.id : entry.kind === 'command' ? entry.command.id : 'create'} id={`ws-entry-${at}`} type="button" role="option" aria-selected={at === active} onMouseMove={() => { if (at !== active) setActive(at); }} onClick={event => run(entry, event)}>
         {entry.kind === 'page' ? <><PageIcon value={entry.result} kind={entry.result.kind} size={17}/><span><strong dir="auto"><Marked text={entry.result.title} marks={entry.result.titleMarks}/>{entry.result.verified && <BadgeCheck size={13} aria-label="Verified"/>}{entry.result.archived && <em>Archived</em>}</strong>{(entry.result.path.length > 0 || entry.result.snippet) && <small dir="auto">{entry.result.path.length > 0 && <i>{entry.result.path.map(item => item.label).join(' / ')}</i>}{entry.result.snippet && query && <Marked text={entry.result.snippet} marks={entry.result.marks}/>}</small>}</span><time>{ago(entry.result.updatedAt)}</time></>
           : entry.kind === 'command' ? <>{entry.command.icon}<span><strong>{entry.command.label}</strong></span>{entry.command.keys ? <kbd>{keyLabel(entry.command.keys)}</kbd> : <Command size={13} aria-hidden/>}</> : <><FilePlus2 size={17}/><span><strong dir="auto">New page “{entry.label}”</strong></span></>}
-      </button>)}
+      </button></Fragment>)}
       {!entries.length && !error && found?.query === query && <p className="wsEmpty">Nothing found. Try fewer words or other filters.</p>}{error && <p role="alert" className="wsEmpty">{error}</p>}
     </div>{preview && shown?.id === preview.id && <div className="wsPreview" aria-label="Preview"><strong dir="auto">{shown.title}</strong><MarkdownContent content={preview.text}/></div>}</div>
     <footer><span><CornerDownLeft size={11}/>Open</span><span>{keyLabel('Mod+Enter')} New tab</span><span><PanelRight size={11}/>{keyLabel('Alt+Enter')} Side peek</span><span><Link size={11}/>{keyLabel('Mod+L')} Copy link</span>{found && query && !only ? <span className="wsFooterCount">{found.left ? 'Still reading your pages…' : count(found.total, 'page')}</span> : <span className="wsFooterCount"><ArrowUpRight size={11}/>{'>'} for commands</span>}</footer>

@@ -29,7 +29,7 @@ const native = (method, ...args) => new Promise((resolve, reject) => {
   const timer = setTimeout(() => { nativePending.delete(nativeId); reject(new Error('Desktop operation timed out.')); }, 180_000);
   nativePending.set(nativeId, { resolve, reject, timer }); send({ native: method, nativeId, args });
 });
-let notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex, meetings, meetingsReady, account, accountReady;
+let upcomingEvents = [], notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex, meetings, meetingsReady, account, accountReady;
 const notesListeners = { changed: [], ready: [], close: [] };
 async function getNotes() {
   if (!notesReady) notesReady = (async () => {
@@ -93,6 +93,7 @@ async function getAccount() {
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);
+        upcomingEvents = value.upcoming || [];
         void native('tray-events', require('../host/tray-events.cjs').trayEvents(value.upcoming)).catch(() => {});
       } });
     return account;
@@ -165,6 +166,7 @@ function startHotkey() {
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
     else if (value.type === 'hotkey' && value.action === 'quick-note' && !capture) { if (value.event === 'pressed') void native('quick-note-toggle').catch(report); }
     else if (value.type === 'hotkey' && value.action === 'command-search' && !capture) { if (value.event === 'pressed') void native('command-search-toggle').catch(report); }
+    else if (value.type === 'hotkey' && value.action === 'join-call' && !capture) { if (value.event === 'pressed') { const call = require('../host/tray-events.cjs').callToJoin(upcomingEvents); void (call ? native('open-url', call.video) : native('notes-notify', { title: 'No call to join', body: 'No call with a video link is running or coming up today.' })).catch(report); } }
     else if (value.type === 'shortcut-captured' && capture) notify('shortcut-captured', value.binding);
     else if (value.type === 'hotkey' && !capture) notify('dictation-hotkey', value);
   });

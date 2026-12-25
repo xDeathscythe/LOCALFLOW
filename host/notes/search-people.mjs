@@ -17,10 +17,9 @@ export const createSearchPeople = context => {
   const me = () => String(context.workspace?.read('settings')?.user?.name || '').trim();
   methods.search = function (value = {}) {
     const wanted = (value.filters?.people || []).map(lower).filter(Boolean); if (!wanted.length) return search.call(this, value);
-    const { people: _people, ...filters } = value.filters, limit = Math.min(200, Math.max(1, Number(value.limit) || 30)), all = search.call(this, { ...value, filters, limit: 200 });
-    // "Me" also matches pages made here without a name.
-    const results = all.results.filter(result => { const found = peopleOf(result.id); return wanted.some(name => found.has(name) || (name === lower(me()) && rowOf(result.id) && !names(rowOf(result.id).createdBy).length)); });
-    return { ...all, results: results.slice(0, limit), total: results.length };
+    // Every match is looked at, before the limit; "me" also matches pages made here without a name.
+    const { people: _people, ...filters } = value.filters, self = lower(me());
+    return search.call(this, { ...value, filters, accept: id => { const found = peopleOf(id); return wanted.some(name => found.has(name) || (name === self && rowOf(id) && !names(rowOf(id).createdBy).length)); } });
   };
   return { methods: {
     /** Names to choose from in the search filter. */

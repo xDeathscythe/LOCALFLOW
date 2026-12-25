@@ -3,6 +3,7 @@ import { Check, RefreshCw } from 'lucide-react';
 import type { AiSettings } from '../../lib/features-ai';
 import { PagePicker } from './PagePicker';
 import { Toggle } from './Toggle';
+import { FaceSetting } from './AssistantFace';
 import { errorText, useAi, useNotesTree } from './ai';
 import '../../styles/ai.css';
 
@@ -56,6 +57,7 @@ export function NotesSettings() {
         <Toggle label="Search the web by default" checked={settings.web} change={web => save({ web })} />
         <Toggle label="Use what Niwa remembers about me" hint="See and delete memories in the chat settings of Niwa" checked={settings.memory} change={memory => save({ memory })} />
         <TextSetting label="Name of the assistant" hint="Signs its comments" value={settings.name} save={name => void save({ name })} />
+        <FaceSetting value={settings.icon} save={icon => void save({ icon })} />
         <TextSetting label="Standing instructions" hint="Used in every chat, draft and rewrite" rows={4} value={settings.instructions} save={instructions => void save({ instructions })} />{pages('instructionPages', 'Pages with instructions')}
         <TextSetting label="My writing style" hint="Paste a text you wrote. Drafts follow its style, not its content" rows={4} value={settings.style} save={style => void save({ style })} />{pages('stylePages', 'Pages in my style')}
       </>}

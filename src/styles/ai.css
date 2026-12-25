@@ -253,3 +253,8 @@
 .connectionTexts button[aria-selected="true"], .connectionTexts button[aria-selected="true"]:hover { background: var(--color-primary); color: var(--color-primary-text); }
 .connectionTexts [role="tabpanel"] p { margin: 8px 0 0; color: var(--color-text-soft); font-size: 12px; }
 .connectionTexts pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The picture and name of the assistant (src/components/ai/AssistantFace.tsx). */
+.aiFace { display: inline-grid; place-items: center; color: var(--color-text-soft); flex: none; }
+.aiAnswerBy { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+.aiFaceTools { display: flex; align-items: center; gap: 6px; }
+.aiFaceTools button:first-child { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }

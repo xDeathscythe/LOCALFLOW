@@ -52,7 +52,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search';
+export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
 
 export type ShortcutBinding = {
   keys: number[];
