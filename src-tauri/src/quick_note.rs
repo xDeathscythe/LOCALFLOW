@@ -40,7 +40,7 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
         .visible(false).transparent(true).decorations(false).shadow(false).resizable(true)
         .always_on_top(true).skip_taskbar(true).focused(false).accept_first_mouse(true)
         .initialization_script(format!("window.__LOCALFLOW_THEME={script};"))
-        .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
+        .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || crate::embeds::allowed(url) || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .build().map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
