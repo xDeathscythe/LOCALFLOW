@@ -16,6 +16,10 @@ async function answer(turn) {
   if (schema?.value) return JSON.stringify({ value: schema.value.type === 'array' ? ['fixture'] : 'Filled by AI' });
   if (thread.dynamicTools?.length) {
     if (/wait forever/i.test(request)) return new Promise(() => {});
+    const database = input.match(/<(?:open|chosen)_page id="([\w-]+)" title="[^"]*" kind="database"/)?.[1];
+    if (/chart/i.test(request) && database) { const result = await tool('notes_chart', { id: database, type: 'bar', x: 'State', value: { aggregation: 'sum', property: 'Hours' }, title: 'Hours by state' }); return result.success ? 'Most hours are still **open**.' : result.contentItems[0].text; }
+    if (/only the urgent/i.test(request) && database) { const result = await tool('notes_change_database', { id: database, changeViews: [{ view: 'Table', name: 'Open tasks', filter: { operator: 'and', filters: [{ property: 'State', operator: 'is', value: 'Open' }] }, sorts: [{ property: 'Hours', direction: 'desc' }] }] }); return result.success ? 'The view shows open tasks now.' : result.contentItems[0].text; }
+    if (/person/i.test(request)) return `Bo has ${(input.match(/"assigned":\[(.*?)\]/)?.[1].match(/pageId/g) || []).length} task.`;
     const found = parse(await tool('notes_search', { query: 'launch' })), source = found?.results?.[0];
     if (source) await tool('notes_read', { id: source.id });
     let changed = '';

@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import codex from '../../codex-client.cjs';
 
 export const NOT_CONNECTED = 'No AI account is connected. Open Settings → Niwa & AI and connect Codex.';
+/** Text, data, or the content of an MCP tool with pictures. */
+const contentItems = value => Array.isArray(value?.content) && value.content.every(item => ['text', 'image'].includes(item.type)) ? value.content.map(item => item.type === 'image' ? { type: 'inputImage', imageUrl: `data:${item.mimeType};base64,${item.data}` } : { type: 'inputText', text: item.text || '' }) : [{ type: 'inputText', text: typeof value === 'string' ? value : JSON.stringify(value) ?? 'null' }];
 const offFeatures = Object.fromEntries(['shell_tool', 'unified_exec', 'multi_agent', 'multi_agent_v2', 'apps', 'plugins', 'browser_use', 'computer_use', 'memories', 'code_mode', 'image_generation'].map(name => [`features.${name}`, false]));
 
 // Runs one turn with the user's own Codex sign-in. Every turn gets a fresh, unsaved thread: the text of notes
@@ -16,8 +18,10 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
   async function inspect(client) {
     const { account } = await client.request('account/read', { refreshToken: false });
     if (!account) return { connected: false, models: [] };
-    const models = (await client.request('model/list')).data.map(item => ({ model: item.model, label: item.displayName || item.model, isDefault: Boolean(item.isDefault), efforts: (item.supportedReasoningEfforts || []).map(value => value.reasoningEffort), defaultEffort: item.defaultReasoningEffort, images: !item.inputModalities || item.inputModalities.includes('image') }));
-    return { connected: true, models };
+    const models = (await client.request('model/list')).data.map(item => ({ model: item.model, label: item.displayName || item.model, ...(item.description ? { description: item.description } : {}), isDefault: Boolean(item.isDefault), efforts: (item.supportedReasoningEfforts || []).map(value => value.reasoningEffort), defaultEffort: item.defaultReasoningEffort, images: !item.inputModalities || item.inputModalities.includes('image') }));
+    // Only what the account itself says: pictures are offered when its provider makes them.
+    const { imageGeneration } = await client.request('modelProvider/capabilities/read').catch(() => ({}));
+    return { connected: true, models, images: imageGeneration === true };
   }
   async function status({ refresh = false } = {}) {
     if (known && !refresh && Date.now() - known.at < 60_000) return known.value;
@@ -30,7 +34,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
     return checking;
   }
 
-  async function run({ instructions, input, images = [], schema, tools = [], web = false, model: wanted, effort: wantedEffort, onDelta, onTool, signal, timeoutMs = 180_000 }) {
+  async function run({ instructions, input, images = [], schema, tools = [], web = false, model: wanted, effort: wantedEffort, onDelta, onTool, onImage, signal, timeoutMs = 180_000 }) {
     signal?.throwIfAborted();
     const controller = new AbortController(); running.add(controller);
     let client; try { client = await codex.connectClient(open); } catch (error) { running.delete(controller); throw error; }
@@ -55,7 +59,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
             onTool?.({ id, name: tool.name, title: tool.title?.(p.arguments) || tool.name, status: 'running' });
             const value = await tool.execute(p.arguments || {}, controller.signal);
             onTool?.({ id, name: tool.name, title: tool.title?.(p.arguments, value) || tool.name, status: 'completed' });
-            if (!settled) client.respond(packet.id, { success: true, contentItems: [{ type: 'inputText', text: typeof value === 'string' ? value : JSON.stringify(value) }] });
+            if (!settled) client.respond(packet.id, { success: true, contentItems: contentItems(value) });
           } catch (error) {
             onTool?.({ id, name: p.tool, title: tool?.title?.(p.arguments) || p.tool, status: 'failed', error: error.message });
             if (!settled) client.respond(packet.id, { success: false, contentItems: [{ type: 'inputText', text: error.message }] });
@@ -66,6 +70,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
           if (method === 'item/agentMessage/delta') onDelta?.(p.delta, p.itemId);
           if (method === 'item/started' && p.item?.type === 'webSearch') onTool?.({ id: p.item.id, name: 'web', title: `Searching the web${p.item.query ? `: ${p.item.query}` : ''}`, status: 'running' });
           if (method === 'item/completed' && p.item?.type === 'webSearch') onTool?.({ id: p.item.id, name: 'web', title: `Searched the web${p.item.query ? `: ${p.item.query}` : ''}`, status: 'completed' });
+          if (p.item?.type === 'imageGeneration') { onTool?.({ id: p.item.id, name: 'image', title: method === 'item/completed' ? 'Made a picture' : 'Making a picture', status: method === 'item/completed' ? p.item.failure ? 'failed' : 'completed' : 'running', ...(p.item.failure ? { error: 'The limit of your plan for pictures is reached.' } : {}) }); if (method === 'item/completed' && !p.item.failure) onImage?.(p.item); }
           if (method === 'item/completed' && p.item?.type === 'agentMessage' && p.item.text.trim()) answer = p.item.text;
           if (method === 'turn/completed') finish(p.turn?.status === 'completed' && answer.trim() ? null : new Error(p.turn?.error?.message || 'No answer was returned. Try again.'), answer);
           if (method === 'error' && !p.willRetry) finish(new Error(p.error?.message || 'The AI request failed.'));
@@ -81,7 +86,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
           const { thread } = await client.request('thread/start', {
             cwd, model: model.model, approvalPolicy: 'never', sandbox: 'read-only', ephemeral: true, environments: [],
             dynamicTools: tools.map(tool => ({ type: 'function', name: tool.name, description: tool.description, inputSchema: tool.parameters })),
-            config: { web_search: web ? 'live' : 'disabled', ...offFeatures }, developerInstructions: instructions,
+            config: { web_search: web ? 'live' : 'disabled', ...offFeatures, ...(onImage && state.images ? { 'features.image_generation': true } : {}) }, developerInstructions: instructions,
           });
           threadId = thread.id;
           if (settled) return;

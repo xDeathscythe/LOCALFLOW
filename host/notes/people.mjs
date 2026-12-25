@@ -57,8 +57,10 @@ export const createPeople = context => {
       for (const thread of threads()) { if (only && !only.has(thread.pageId)) continue; for (const comment of thread.comments) for (const name of new Set(named(comment.text).map(lower))) if (wanted.has(name)) comments.push({ id: comment.id, pageId: thread.pageId, threadId: thread.id, name: wanted.get(name), by: comment.by, text: readable(comment.text), quote: thread.quote }); }
       return { pages, comments };
     },
+    /** Meeting notes whose summary is written: it links to the parts of its transcript. */
+    meetingNotes() { return db.prepare("SELECT id FROM documents WHERE content LIKE '%#block-meeting-segment-%'").all().map(row => row.id).filter(visible); },
     /** Takes entries out of their snooze, for undo. */
     inboxWake({ ids }) { db.prepare('UPDATE inbox SET snooze=NULL WHERE id IN (SELECT value FROM json_each(?))').run(JSON.stringify(ids.map(Number))); context.emit({ ids: ['inbox', 'workspace'], tree: false }); return true; },
   };
-  return { methods, reads: ['peopleList', 'personWork', 'dayWork', 'mentionsOf'] };
+  return { methods, reads: ['peopleList', 'personWork', 'dayWork', 'mentionsOf', 'meetingNotes'] };
 };

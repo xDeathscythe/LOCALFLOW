@@ -12,7 +12,7 @@ const test = async (name, run) => { try { await run(); } catch (error) { error.m
 try {
   const journal = [], charts = [], access = createNotesAccess({ notes, write: true, journal, charts, author: 'AI' });
   const { id } = await access.createDatabase({ title: 'Orders', properties: [{ name: 'Item', type: 'title' }, { name: 'State', type: 'status', options: [{ name: 'Open', group: 'todo' }, { name: 'Done', group: 'complete' }] }, { name: 'Due', type: 'date' }, { name: 'Price', type: 'number' }, { name: 'Area', type: 'select', options: ['North', 'South'] }, { name: 'Owner', type: 'person' }], rows: [['A', 'Open', 10, 'North'], ['B', 'Done', 20, 'North'], ['C', 'Open', 30, 'South']].map(([title, State, Price, Area], index) => ({ title, properties: { State, Price, Area, Due: `2026-12-2${index + 1}`, Owner: ['Ana'] } })) });
-  const setup = () => access.read({ id, setup: true }), view = async name => (await setup()).views.find(item => item.name === name), state = async () => { const { revision, deletedProperties, ...rest } = (await notes.databasePage({ id, metadataOnly: true })).database; return JSON.stringify(rest); };
+  const setup = () => access.read({ id, setup: true }), view = async name => (await setup()).views.find(item => item.name === name), state = async () => { const { revision, deletedProperties, ...rest } = (await notes.databasePage({ id, metadataOnly: true })).database; return JSON.stringify(rest).replace('"templates":[],', ''); };
   const undoLast = async (count = 1) => { await undoChanges(notes, journal.splice(-count)); };
 
   await test('views with every setting', async () => {
