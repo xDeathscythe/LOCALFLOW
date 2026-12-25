@@ -12,9 +12,23 @@
 - Windows: AltGr no longer counts as Ctrl + Alt. A shortcut recorded with AltGr in an earlier
   version has to be recorded again.
 - Notes: text typed right after adding an image goes below it instead of replacing it.
+- The note has the glass of the sidebar in the dark and light themes and is solid in the static ones.
 - Shared files changed (retest on Windows): `backend/hotkey_watcher.py`, `host/shortcuts.cjs`,
   `desktop/service.cjs`, `public/edge*`, `src-tauri/src/{edge,edge_region,native,main,quick_note}.rs`,
   `src/components/NoteEditor.tsx`, `src/components/ShortcutEditor.tsx`, `vite.config.ts`.
+
+## 0.3.23 (2026-12-12, Windows)
+
+- The widget and recording panel block the browser menu and print shortcut from the moment they load.
+
+## 0.3.22 (2026-12-12, Windows)
+
+- The edge widget stays under the pointer as it expands. Only its visible shape accepts clicks.
+
+## 0.3.21 (2026-12-12, Windows)
+
+- The edge widget and recording controls request that WebView2 disable browser menus and shortcuts.
+- Whisper now uses the same language prompt for automatic and manual selection after detecting Serbian or English. It still decodes the recording once.
 
 ## 0.3.20 (2026-12-07)
 

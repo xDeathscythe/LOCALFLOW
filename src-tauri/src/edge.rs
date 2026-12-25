@@ -3,8 +3,10 @@ use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::paths::ProfileWebview;
 
 // The sizes of public/edge-shape.js plus room for the overshoot of its springs.
-const REST_WIDTH: f64 = 5.;
 const CONTROLS_WIDTH: f64 = 33.;
+// On Windows only the painted region receives input, so the window stays anchored under the pointer during hover.
+// Elsewhere the whole window does, so a resting notch covers no more than its handle.
+const REST_WIDTH: f64 = if cfg!(windows) { CONTROLS_WIDTH } else { 5. };
 const MEETING_WIDTH: f64 = 332.;
 const MARGIN: f64 = 3.;
 const HEIGHT: f64 = 146. + 2. * MARGIN;
@@ -21,6 +23,15 @@ fn place(window: &tauri::WebviewWindow, position: tauri::PhysicalPosition<i32>, 
         if let Err(error) = crate::edge_region::refresh(&target) { eprintln!("Notch shape: {error}"); }
     }).map_err(|e| e.to_string())
 }
+
+// Non-focusable overlays have no browser commands or room for modal dialogs.
+const OVERLAY_INPUT: &str = r#"
+    window.addEventListener('contextmenu', event => event.preventDefault());
+    window.addEventListener('keydown', event => {
+        if (event.ctrlKey || event.metaKey) event.preventDefault();
+    });
+"#;
+
 fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
@@ -58,14 +69,14 @@ fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(
 // WebKit follows the pointer only in the key window, which the notch never is, so its page gets the position from here.
 #[cfg(target_os = "macos")]
 mod pointer {
-    use objc2::{define_class, msg_send, rc::Retained, AllocAnyThread, DefinedClass};
-    use objc2_app_kit::{NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSView};
-    use objc2_foundation::NSObject;
+    use objc2::{define_class, msg_send, rc::Retained, AllocAnyThread, DefinedClass, Message};
+    use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSView};
+    use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
     use tauri::Emitter;
     define_class!(
         #[unsafe(super(NSObject))]
         #[name = "LocalFlowNotchPointer"]
-        #[ivars = (tauri::AppHandle, f64)]
+        #[ivars = (tauri::AppHandle, Retained<NSView>)]
         struct Pointer;
         impl Pointer {
             #[unsafe(method(mouseEntered:))]
@@ -78,15 +89,25 @@ mod pointer {
     );
     impl Pointer {
         fn send(&self, event: Option<&NSEvent>) {
-            let (app, height) = self.ivars();
-            let point = event.map(|event| { let point = event.locationInWindow(); [point.x, height - point.y] });
+            let (app, view) = self.ivars();
+            let point = event.map(|event| {
+                let point = view.convertPoint_fromView(event.locationInWindow(), None);
+                [point.x, if view.isFlipped() { point.y } else { view.bounds().size.height - point.y }]
+            });
             let _ = app.emit_to("edge", "edge-pointer", point);
         }
     }
     pub fn follow(app: tauri::AppHandle, webview: *mut std::ffi::c_void) {
         // Tauri passes its live web view and runs this on the main thread.
         let view = unsafe { &*(webview as *const NSView) };
-        let owner = Pointer::alloc().set_ivars((app, super::HEIGHT));
+        // The page keeps its full width at the right edge and the window only uncovers it. A page that is resized with
+        // its window shows one frame at the old place.
+        if let Some(parent) = unsafe { view.superview() } {
+            let area = parent.bounds().size;
+            view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin | NSAutoresizingMaskOptions::ViewHeightSizable);
+            view.setFrame(NSRect::new(NSPoint::new(area.width - super::MEETING_WIDTH, 0.), NSSize::new(super::MEETING_WIDTH, area.height)));
+        }
+        let owner = Pointer::alloc().set_ivars((app, view.retain()));
         let owner: Retained<Pointer> = unsafe { msg_send![super(owner), init] };
         let options = NSTrackingAreaOptions::MouseEnteredAndExited | NSTrackingAreaOptions::MouseMoved
             | NSTrackingAreaOptions::ActiveAlways | NSTrackingAreaOptions::InVisibleRect;
@@ -110,6 +131,7 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
     }
     let builder = WebviewWindowBuilder::new(app, "edge", WebviewUrl::App("edge.html".into()))
         .profile_webview()?
+        .initialization_script(OVERLAY_INPUT)
         .title("LocalFlow Edge")
         .inner_size(REST_WIDTH, HEIGHT)
         .visible(false)
@@ -170,7 +192,7 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
     changed |= state["expanded"] != expanded;
     state["expanded"] = expanded;
     if let Some(window) = app.get_webview_window("edge") {
-        let target = if meeting_expanded { MEETING_WIDTH }
+        let target = if meeting_expanded || (cfg!(windows) && (meeting_active || meeting_offer)) { MEETING_WIDTH }
             else if state["expanded"] == true { CONTROLS_WIDTH } else { REST_WIDTH };
         let current = state["width"].as_f64().unwrap_or(target);
         if state["targetWidth"] != json!(target) {
@@ -228,6 +250,7 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
     if created {
         let builder = WebviewWindowBuilder::new(app, "recording", WebviewUrl::App("recording.html".into()))
             .profile_webview()?
+            .initialization_script(OVERLAY_INPUT)
             .title("LocalFlow dictation")
             .inner_size(144., 42.)
             .transparent(true)

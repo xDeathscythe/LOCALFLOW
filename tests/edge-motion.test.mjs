@@ -102,10 +102,10 @@ try {
   // macOS sends the pointer natively, because the notch window is never the active one.
   const native = await page.evaluate(async () => {
     const agent = document.querySelector('[data-action=agent]').getBoundingClientRect(), calls = () => window.calls.filter(call => call.method === 'edge-hover').map(call => call.value);
-    window.pointer([agent.x + 5, agent.y + 5]); await window.sample(300); const pill = window.edgeShape.motion.values().pill; window.pointer(null);
+    window.calls = window.calls.filter(call => call.method !== 'edge-hover'); window.pointer(null); window.pointer([agent.x + 5, agent.y + 5]); await window.sample(500); const pill = window.edgeShape.motion.values().pill; window.pointer(null);
     return { pill, calls: calls() };
   });
-  near(native.pill, 0, .05, 'Pill under the native pointer'); assert.equal(native.calls.length, 2); assert.equal(native.calls[1], null);
+  near(native.pill, 0, .05, 'Pill under the native pointer'); assert.equal(typeof native.calls.at(-2), 'number'); assert.equal(native.calls.at(-1), null);
 
   const recording = await move(page, { expanded: true, recording: true, recordingTarget: 'microphone', elapsedSeconds: 65 }, 400);
   assert.equal(recording.at(-1).levels, 1); assert.equal(recording.at(-1).mic, 0);

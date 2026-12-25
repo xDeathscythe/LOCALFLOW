@@ -1,6 +1,6 @@
 # LocalFlow
 
-**0.3.20 · Windows x64 · macOS · MIT**
+**0.3.23 · Windows x64 · macOS · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
@@ -14,7 +14,7 @@ computer tools, MCP connectors and voice-output engines remain available.
 
 ## Windows package
 
-Open `release/LocalFlow-0.3.20-Windows-x64/LocalFlow.exe`. Keep the whole directory
+Open `release/LocalFlow-0.3.23-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
@@ -30,7 +30,7 @@ Command Line Tools, run:
 ```
 
 The installer builds the Tauri shell, packages
-`release/LocalFlow-0.3.20-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
+`release/LocalFlow-0.3.23-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
 keyboard/paste and text-recognition helpers, headless Chromium), prepares Python and
 single-pass Whisper in the profile, and installs and opens **~/Applications/LocalFlow.app**.
 `LOCALFLOW_APPLICATIONS_DIR` selects another folder. Quit LocalFlow first, including the

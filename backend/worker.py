@@ -335,6 +335,9 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
         temperature=0,
         condition_on_previous_text=False,
     )
+    # faster-whisper resolves the language before its lazy decoder reads these options.
+    if language == "auto":
+        info.transcription_options.initial_prompt = WHISPER_INITIAL_PROMPTS.get(info.language)
     return segments, info, started
 
 
