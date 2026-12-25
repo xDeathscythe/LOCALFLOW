@@ -18,6 +18,9 @@ file changed**; do not run them by hand after every change.
   `node scripts/graphical-tests.mjs --check` only prints the decision.
 - Every other test runs on every push as before. `npm run test:native:inference` tests the speech model and is started
   by hand before a release that touches it.
+- `tests/native-notes.cjs` runs Notes in the built package on both systems through the shell's test hook
+  (`src-tauri/src/test_driver.rs`, only with `LOCALFLOW_TEST_DRIVER=1` and a separate profile); `scripts/check-package.cjs`
+  finds files and modules missing in a package. The workflow runs both.
 - Use `tests/ui-harness.mjs` to try or test the interface: it runs the built interface with the real host in a hidden
   browser. New interface tests belong there, not in the window tests.
 

@@ -2,6 +2,7 @@
 // the writer streams entries to a file and removes it again when writing fails.
 import { closeSync, createReadStream, createWriteStream, fstatSync, mkdirSync, openSync, readSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { crc32, createInflateRaw, deflateRawSync, inflateRawSync } from 'node:zlib';
 
@@ -70,7 +71,9 @@ export function openZip(source) {
         check(entry); mkdirSync(dirname(target), { recursive: true });
         if (buffer || entry.size < 32_000_000) { const { writeFile } = await import('node:fs/promises'); await writeFile(target, this.read(entry)); return; }
         const from = begin(entry), input = createReadStream(source, { start: from, end: from + entry.compressed - 1 });
-        await pipeline(entry.method ? [input, createInflateRaw(), createWriteStream(target)] : [input, createWriteStream(target)]);
+        // The stated size is a promise of the archive: more bytes, or other ones, stop the copy and remove the file.
+        let written = 0, sum = 0; const guard = new Transform({ transform(chunk, _, done) { written += chunk.length; sum = crc32(chunk, sum); done(written > entry.size ? new Error(`A file in the ZIP is damaged: ${entry.name}`) : null, chunk); }, flush(done) { done(written !== entry.size || sum !== entry.crc ? new Error(`A file in the ZIP is damaged: ${entry.name}`) : null); } });
+        try { await pipeline(...(entry.method ? [input, createInflateRaw(), guard] : [input, guard]), createWriteStream(target)); } catch (error) { rmSync(target, { force: true }); throw error; }
       },
     };
   } catch (error) { close(); throw error; }

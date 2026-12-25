@@ -25,15 +25,22 @@ export function SelectionToolbar({ editor, act, api }: { editor: Editor; act: (a
   // It appears when the mouse or the Shift key is released, never while selecting.
   useEffect(() => {
     let down = false; const start = (event: PointerEvent) => { if ((event.target as HTMLElement).closest('.noteToolbar,.notePopover')) return; down = true; setSettled(false); }, end = () => { if (!down) return; down = false; setTimeout(() => setSettled(true), 20); }, key = (event: KeyboardEvent) => { if (!down && (event.key === 'Shift' || event.shiftKey || event.metaKey || event.ctrlKey || event.key === 'Meta' || event.key === 'Control')) setSettled(true); };
-    document.addEventListener('pointerdown', start, true); document.addEventListener('pointerup', end, true); document.addEventListener('keyup', key, true); const scroll = () => setPlace(null); document.addEventListener('scroll', scroll, true);
-    return () => { document.removeEventListener('pointerdown', start, true); document.removeEventListener('pointerup', end, true); document.removeEventListener('keyup', key, true); document.removeEventListener('scroll', scroll, true); };
+    document.addEventListener('pointerdown', start, true); document.addEventListener('pointerup', end, true); document.addEventListener('keyup', key, true); 
+    return () => { document.removeEventListener('pointerdown', start, true); document.removeEventListener('pointerup', end, true); document.removeEventListener('keyup', key, true); };
   }, []);
   useEffect(() => { if (!state) { setSettled(false); setMenu(null); } }, [Boolean(state)]);
   focused.current = editor.isFocused || Boolean(menu);
+  // Content above can grow while the toolbar is open (a first comment, a loaded picture): it follows the text.
+  const [moved, setMoved] = useState(0);
+  useEffect(() => {
+    if (!state || !settled) return; let frame = 0, before: number | null = null;
+    const look = () => { try { const { top } = editor.view.coordsAtPos(state.from); if (before !== null && Math.abs(top - before) > 1) setMoved(value => value + 1); before = top; } catch { /* The text is being replaced. */ } frame = requestAnimationFrame(look); };
+    frame = requestAnimationFrame(look); return () => cancelAnimationFrame(frame);
+  }, [state?.from, settled]);
   useLayoutEffect(() => {
     if (!state || !settled || !bar.current) { setPlace(null); return; } const { offsetWidth: width, offsetHeight: height } = bar.current; let start, end; try { start = editor.view.coordsAtPos(state.from); end = editor.view.coordsAtPos(state.to, -1); } catch { return; }
     const top = Math.min(start.top, end.top) - height - 8, box = editor.view.dom.getBoundingClientRect(), left = start.top === end.top ? (start.left + end.right) / 2 - width / 2 : Math.max(start.left, box.left) - 10; setPlace({ left: Math.max(8, Math.min(box.left, innerWidth - width - 8), Math.min(left, innerWidth - width - 8)), top: top < 8 ? Math.min(innerHeight - height - 8, Math.max(start.bottom, end.bottom) + 8) : top });
-  }, [state?.from, state?.to, settled, state?.kind]);
+  }, [state?.from, state?.to, settled, state?.kind, moved]);
   if (!state || !settled) return null;
   const button = (label: string, Icon: typeof Bold, run: (event: React.MouseEvent<HTMLElement>) => void, active = false, keys = '') => <button key={label} type="button" aria-label={label} title={keys ? `${label} · ${keyLabel(keys)}` : label} aria-pressed={active} onMouseDown={event => event.preventDefault()} onClick={run}><Icon size={15}/></button>;
   const open = (kind: 'turn' | 'color' | 'more') => (event: React.MouseEvent<HTMLElement>) => { const anchor = below(event.currentTarget, 6); setMenu(current => current?.kind === kind ? null : { kind, anchor }); }, name = turnItems.find(item => item.kind === state.kind)?.label || 'Text', ask = (action: ToolbarAction) => (event: React.MouseEvent<HTMLElement>) => { const anchor = below(bar.current!, 6); void event; act(action, anchor); };

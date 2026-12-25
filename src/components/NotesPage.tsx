@@ -61,7 +61,8 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
   const choose = (value: MarkdownNote | null) => { clearTimeout(saveTimer.current); editorDraft.current = null; draft.current = value; dirty.current = false; setNote(value); setSaved(true); setLoadVersion(current => current + 1); };
   const materialize = () => { if (editorDraft.current && draft.current) { draft.current = { ...draft.current, ...editorDraft.current(), html: undefined }; editorDraft.current = null; } };
   const change = (patch: Partial<MarkdownNote>) => { if (!draft.current) return; if ('content' in patch) { materialize(); setLoadVersion(current => current + 1); } draft.current = { ...draft.current, ...patch }; dirty.current = true; setNote(draft.current); setSaved(false); };
-  const list = async () => { const value = await window.localflow.notesList(); itemsRef.current = value.items; setItems(value.items); return value.items; };
+  const listed = useRef(false);
+  const list = async () => { const value = await window.localflow.notesList(); listed.current = true; itemsRef.current = value.items; setItems(value.items); return value.items; };
   const flush = async (): Promise<void> => {
     if (saving.current) return saving.current;
     const task = (async () => {
@@ -142,7 +143,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
   useEffect(() => {
     let mounted = true;
     void run(async () => {
-      const value = await window.localflow.notesImport(loadNotes(window.localStorage)), prefs = await loadWorkspace(); if (!mounted) return; itemsRef.current = value.items; setItems(value.items); const session = loadPageSession(window.localStorage); setAppearances(session.appearances);
+      const value = await window.localflow.notesImport(loadNotes(window.localStorage)), prefs = await loadWorkspace(); if (!mounted) return; if (listed.current) value.items = itemsRef.current; else { itemsRef.current = value.items; setItems(value.items); } /* A page made during the start is in the newer list. */ const session = loadPageSession(window.localStorage); setAppearances(session.appearances);
       const exists = (entry: string) => Boolean(parseRef(entry).view ? views[parseRef(entry).view!] : findNode(value.items, parseRef(entry).id));
       let first: Tab[] = [], key = '';
       if (standalone) first = [newTab(standalone)]; else { const kept = loadTabs(window.localStorage); first = (kept?.tabs || session.tabs.map(id => ({ ...newTab(id), key: id }))).flatMap(item => { const stack = item.stack.filter(exists); return stack.length ? [{ ...item, stack, at: Math.min(item.at, stack.length - 1) }] : []; }); key = kept?.active || session.active;

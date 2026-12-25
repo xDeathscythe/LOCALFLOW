@@ -50,12 +50,13 @@ jobs:
   tests:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
+    # macOS runs at most five jobs at once: five groups and the shell job.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest]
-        group: [host, notes, input, claude]
+        group: [host, store, pages, databases, input]
         include:
           - { os: windows-latest, name: Windows }
           - { os: macos-latest, name: macOS }
@@ -68,16 +69,16 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
       - name: Keep the test browsers
-        if: matrix.group == 'notes'
         uses: actions/cache@v4
         with:
           path: runtime/browsers
           key: browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
-      - name: Build the interface
-        if: matrix.group == 'notes'
-        run: npm run build:release
-      - name: Claude background tasks, shared host checks, history, AI for notes and local connections
+      - name: Browser and interface for the tests
+        run: |
+          npx playwright install chromium-headless-shell
+          if [ "${{ matrix.group }}" = pages ] || [ "${{ matrix.group }}" = databases ] || [ "${{ matrix.group }}" = host ]; then npm run build:release; fi
+      - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security
         if: matrix.group == 'host'
         run: |
           npm run test:claude
@@ -85,18 +86,28 @@ jobs:
           npm run test:history
           npm run test:ai
           npm run test:local-api
-      - name: Notes, databases, workspace, import, export and the interface
-        if: matrix.group == 'notes'
+          npm run test:security
+          npm run test:ui-ai
+          npm run test:ui-audit
+      - name: Notes store, editor store, import, export and backup
+        if: matrix.group == 'store'
         run: |
-          npx playwright install chromium-headless-shell
           npm run test:notes-editing
-          npm run test:notes-databases
+          npm run test:editor
           npm run test:import
           npm run test:export
           npm run test:workspace-notes
+      - name: Page editor and workspace in the interface
+        if: matrix.group == 'pages'
+        run: |
+          node tests/ui-editor.test.mjs
+          node tests/ui-editor.test.mjs --windows --light
           npm run test:ui:workspace
-          npm run test:ui-ai
-          npm run test:ui-audit
+      - name: Databases in the store and in the interface
+        if: matrix.group == 'databases'
+        run: |
+          npm run test:notes-databases
+          npm run test:database-ui
       - name: Notch springs, note anywhere and shortcuts
         if: matrix.group == 'input'
         run: |
@@ -107,20 +118,20 @@ jobs:
           python tests/hotkey-watcher.test.py --overlap
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
       - name: Install the Claude add-on on Windows
-        if: matrix.group == 'claude' && runner.os == 'Windows'
+        if: matrix.group == 'input' && runner.os == 'Windows'
         shell: powershell
         run: |
           $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
           & scripts\install-claude-agent-windows.ps1
           "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
       - name: Install the Claude add-on on macOS
-        if: matrix.group == 'claude' && runner.os == 'macOS'
+        if: matrix.group == 'input' && runner.os == 'macOS'
         run: |
           export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
           scripts/install-claude-agent-macos.sh
           echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
       - name: Find the installed Claude Code and run a task without a sign-in
-        if: matrix.group == 'claude'
+        if: matrix.group == 'input'
         run: |
           npm install -g @anthropic-ai/claude-code
           node tests/claude-installed.mjs
@@ -180,10 +191,11 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         shell: powershell
         run: |
-          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well. Port 0 picks a
+          # free one, named in DevToolsActivePort: see tests/native-desktop.test.cjs.
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
       - name: Native notch on Windows
         if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         env: { LOCALFLOW_GRAPHICAL: '1' }

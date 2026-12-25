@@ -26,6 +26,7 @@
     "test:history": "node tests/history-store.test.mjs",
     "test:ai": "node tests/ai-notes.test.mjs && node tests/note-skills.test.cjs",
     "test:local-api": "node tests/local-api.test.mjs",
+    "test:security": "node tests/security-review.test.mjs",
     "test:ui-ai": "node tests/ui-ai.test.mjs",
     "test:ui-audit": "node tests/ui-audit.test.mjs",
     "test:account": "node tests/account-remote.test.mjs",
@@ -74,7 +75,7 @@
     "verify:tts": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\install-tts.ps1 -VerifyOnly"
   },
   "dependencies": {
-    "@modelcontextprotocol/client": "2.2.0",
+    "@modelcontextprotocol/client": "2.6.0",
     "@mozilla/readability": "0.6.0",
     "@openai/codex": "0.166.0",
     "@tauri-apps/api": "2.12.1",

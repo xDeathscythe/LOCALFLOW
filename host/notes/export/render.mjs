@@ -5,6 +5,8 @@ import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToH
 
 const tags = { doc: '', paragraph: 'p', bulletList: 'ul', orderedList: 'ol', listItem: 'li', blockquote: 'blockquote', table: 'table', tableRow: 'tr', tableHeader: 'th', tableCell: 'td', detailsContent: 'div' };
 const marks = { bold: 'strong', italic: 'em', strike: 's', code: 'code', underline: 'u', subscript: 'sub', superscript: 'sup', highlight: 'mark', insertion: 'ins', deletion: 'del' };
+// An exported page is opened in a browser: a link may lead somewhere, never run code there.
+export const safeLink = (value, picture = false) => { const plain = String(value || '').replace(/[\x00-\x20]/g, ''); return /^(javascript|vbscript|data|blob):/i.test(plain) && !(picture && /^data:image\/(png|jpe?g|gif|webp|avif);/i.test(plain)) ? '' : value; };
 const safeStyle = value => /^[#\w\s%.,()'"-]+$/.test(String(value)) ? String(value) : '';
 const attribute = (name, value) => value === null || value === undefined || value === '' || value === false ? '' : ` ${name}="${escapeHtml(value)}"`;
 export function math(latex, block) { try { return `<span class="math${block ? ' mathBlock' : ''}">${katex.renderToString(String(latex || ''), { displayMode: block, output: 'mathml', throwOnError: false, trust: false })}</span>`; } catch { return `<code>${escapeHtml(latex)}</code>`; } }
@@ -47,7 +49,7 @@ export function pageHtml(note, { address = value => value, embed = (id, label) =
   for (const element of document.querySelectorAll('aside[data-icon]')) { const icon = element.getAttribute('data-icon'); if (!/[:/]/.test(icon)) { const line = document.createElement('p'); line.textContent = icon; element.prepend(line); } }
   if (drawMath) for (const element of [...document.querySelectorAll('[data-type="inline-math"],[data-type="block-math"]')]) place(element, math(element.getAttribute('data-latex'), element.getAttribute('data-type') === 'block-math'));
   for (const element of [...document.querySelectorAll('*')]) {
-    for (const { name, value } of [...element.attributes]) { if (/^on|^srcdoc$|^srcset$/i.test(name)) element.removeAttribute(name); if (['href', 'src'].includes(name)) { const next = address(value); if (next) element.setAttribute(name, next); else element.removeAttribute(name); } }
+    for (const { name, value } of [...element.attributes]) { if (/^on|^srcdoc$|^srcset$/i.test(name)) element.removeAttribute(name); if (['href', 'src'].includes(name)) { const next = safeLink(address(value), name === 'src' && element.localName === 'img'); if (next) element.setAttribute(name, next); else element.removeAttribute(name); } }
     if (element.getAttribute('data-type') === 'column' && element.getAttribute('data-column-width') && !element.getAttribute('style')) element.setAttribute('style', `flex:${Number(element.getAttribute('data-column-width')) || 1} 1 0%`);
     if (element.localName === 'li' && element.getAttribute('data-type') === 'taskItem') { const box = document.createElement('input'); box.setAttribute('type', 'checkbox'); box.setAttribute('disabled', ''); if (element.getAttribute('data-checked') === 'true') box.setAttribute('checked', ''); element.prepend(box); }
   }
@@ -73,7 +75,7 @@ export function cellHtml(value, property, { address, title = id => id }) {
     case 'select': case 'status': return chip(String(value)); case 'multi_select': return (Array.isArray(value) ? value : [value]).map(chip).join(' '); case 'checkbox': return `<input type="checkbox" disabled${value === true ? ' checked' : ''}>`;
     case 'relation': return (Array.isArray(value) ? value : [value]).filter(id => title(id)).map(id => { const href = address(`localflow-note://${id}`); return href ? `<a href="${escapeHtml(href)}">${escapeHtml(title(id))}</a>` : escapeHtml(title(id)); }).join(', ');
     case 'url': return /^https?:/i.test(value) ? `<a href="${escapeHtml(value)}">${escapeHtml(value)}</a>` : escapeHtml(text); case 'email': return `<a href="mailto:${escapeHtml(value)}">${escapeHtml(value)}</a>`; case 'phone': return `<a href="tel:${escapeHtml(value)}">${escapeHtml(value)}</a>`;
-    case 'files': return (Array.isArray(value) ? value : []).map(file => { const href = address(file.url || ''); return href && /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(decodeURIComponentSafe(href)) ? `<a href="${escapeHtml(href)}"><img class="thumb" src="${escapeHtml(href)}" alt="${escapeHtml(file.name)}"></a>` : `<a href="${escapeHtml(href || '')}">${escapeHtml(file.name)}</a>`; }).join(' ');
+    case 'files': return (Array.isArray(value) ? value : []).map(file => { const href = safeLink(address(file.url || '')); return href && /\.(png|jpe?g|gif|webp|avif|svg)$/i.test(decodeURIComponentSafe(href)) ? `<a href="${escapeHtml(href)}"><img class="thumb" src="${escapeHtml(href)}" alt="${escapeHtml(file.name)}"></a>` : `<a href="${escapeHtml(href || '')}">${escapeHtml(file.name)}</a>`; }).join(' ');
   }
   return escapeHtml(text).replace(/\n/g, '<br>');
 }
