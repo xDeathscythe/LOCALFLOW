@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { align, compareContent, countChanges } from '../src/components/notes/blocks/compare.ts';
+const p = (text: string) => ({ type: 'paragraph', content: text ? [{ type: 'text', text }] : [] });
+const show = (nodes: any[]): string => nodes.map(node => node.type === 'text' ? node.marks?.some((mark: any) => mark.type === 'insertion') ? `+${node.text}+` : node.marks?.some((mark: any) => mark.type === 'deletion') ? `-${node.text}-` : node.text : `${node.type === 'paragraph' ? '' : node.type}(${show(node.content || [])})`).join('');
+assert.equal(show(compareContent([p('The quick fox'), p('Stays')], [p('The slow fox runs'), p('Stays'), p('New')])), '(The -quick-+slow+ fox+ runs+)(Stays)(+New+)');
+assert.equal(show(compareContent([p('Gone'), p('Stays')], [p('Stays')])), '(-Gone-)(Stays)');
+const list = (...items: string[]) => ({ type: 'bulletList', content: items.map(text => ({ type: 'listItem', content: [p(text)] })) });
+assert.equal(show(compareContent([list('one', 'two', 'three')], [list('one', 'three', 'four')])), 'bulletList(listItem((one))listItem((-two-))listItem((three))listItem((+four+)))');
+assert.equal(show(compareContent([{ type: 'image', attrs: { src: 'a', alt: 'Cat' } }], [])), '(-Picture: Cat-)');
+assert.equal(show(compareContent([{ ...p('Same'), attrs: { blockId: null } }], [{ ...p('Same'), attrs: { blockId: 'x' } }])), '(Same)', 'Ids are no change.');
+assert.equal(show(compareContent([p('日本語のテキスト')], [p('日本語の本')])), show(compareContent([p('日本語のテキスト')], [p('日本語の本')])));
+assert.deepEqual(countChanges(compareContent([p('a b e f')], [p('a c d e f')])), { added: 2, removed: 1 });
+assert.deepEqual(align([1, 2, 3], [2, 3, 4], (a, b) => a === b), [[1, 0], [2, 1]]);
+const long = Array.from({ length: 2000 }, (_, index) => p(`Line ${index}`)), started = performance.now(); compareContent(long, long.map((node, index) => index === 1000 ? p('Line changed') : node)); assert(performance.now() - started < 1500, 'Long pages compare quickly.');
+console.log('COMPARE_OK: words, blocks, lists, pictures, ids and long pages');

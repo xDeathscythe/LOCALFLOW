@@ -140,6 +140,7 @@ declare global {
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
       setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding }) => Promise<ShortcutConfig>;
       openPath: (filePath: string) => Promise<string>;
+      openUrl: (url: string) => Promise<void>;
       pasteText: (text: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
@@ -206,10 +207,14 @@ declare global {
       claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
       claudeRemove: (id: string) => Promise<void>;
       claudeRefresh: () => Promise<ClaudeStatus>;
-      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
+      /** Size of everything in this window, 0.5 to 2. */
+      setZoom: (factor: number) => Promise<void>;
+      /** Markdown files opened with LocalFlow from the system, given out once. */
+      openedFiles: () => Promise<{ name: string; path: string; text: string }[]>;
       /** Progress of imports, exports and backups, clipped pages, links opened from outside. */
       onNotesEvent: (callback: (event: import('./lib/features-workspace').NotesEvent) => void) => () => void;
       onNotesInbox: (callback: (event: import('./lib/features-workspace').InboxEvent) => void) => () => void;
+      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

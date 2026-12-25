@@ -9,5 +9,6 @@ const modules = [
   require('./workspace/workspace-host.cjs').createWorkspaceHost,
   require('./clipper/clipper-host.cjs').createClipperHost,
   require('./link-preview.cjs').createLinkPreview,
+  require('./file-save.cjs').createFileSave,
 ];
 exports.createNotesHost = context => { const parts = modules.map(create => create(context)); return Object.assign({}, ...parts, { notesChanged(change) { for (const part of parts) part.notesChanged?.(change); } }); };

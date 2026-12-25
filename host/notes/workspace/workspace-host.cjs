@@ -53,6 +53,6 @@ exports.createWorkspaceHost = context => {
       }
       return { connected: true, calendars, entries };
     },
-    async pageWindow({ id }) { if (typeof id !== 'string' || !/^[\w-]{1,100}$/.test(id)) throw new Error('Invalid page.'); await native('notes-window', id); return true; },
+    async pageWindow({ id }) { if (typeof id !== 'string' || !/^[\w-]{1,100}([?#][\w=#-]{1,200})?$/.test(id)) throw new Error('Invalid page.'); const [reference] = [id.split(/[?#]/)[0]], title = (await (await getNotes()).call('exportTitles', { ids: [reference] }))[reference]; if (title === undefined) throw new Error('This page is no longer here.'); await native('notes-window', { id, title }); return true; },
   };
 };

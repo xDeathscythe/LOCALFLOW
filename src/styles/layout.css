@@ -19,7 +19,7 @@
 .navItem.active { font-weight: 500; }
 .sidebarBottom { margin-top: auto; padding-top: 20px; }
 .onlineDot { width: 5px; height: 5px; border-radius: 50%; background: var(--niwa-color-success); display: inline-block; flex-shrink: 0; }
-.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
+.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .workspaceHeader { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; }
 .workspaceHeader strong { font-weight: 500; color: var(--color-text); }
 .sidebarNotes { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 22px; }
@@ -84,3 +84,16 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
   padding-bottom: 0;
 }
 .appShell[data-sidebar-collapsed] .workspaceHeader { margin-left: var(--collapsed-controls-width); }
+
+/* Hidden sidebar: the left edge shows it above the page for as long as the pointer stays. */
+.sidebarEdge { position: absolute; z-index: 6; inset: 60px auto 0 0; width: 8px; }
+.appShell[data-sidebar-peek] .sidebar { inset: 0 auto 0 0; z-index: 7; width: min(300px, 85vw); height: auto; padding-bottom: 12px; background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; }
+.appShell:not([data-mac])[data-sidebar-collapsed]:not([data-sidebar-peek]) .sidebar { display: none; }
+.appShell:not([data-mac])[data-sidebar-collapsed] .workspaceHeader { margin-left: 44px; }
+.sidebarShow { position: absolute; z-index: 5; left: 12px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; color: var(--color-text-soft); }
+.sidebarShow:hover { background: var(--niwa-control-hover); }
+@media (max-width: 640px) { .appShell[data-mac] { --collapsed-controls-width: 176px; }.appShell:not([data-sidebar-collapsed]) { grid-template-columns: minmax(0, 1fr); }.appShell:not([data-sidebar-collapsed]) .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 7; width: min(310px, 88vw); background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; } }
+
+/* A window with a single page: no sidebar; on macOS the traffic lights stand in its header. */
+:root .notesWindow { grid-template-columns: minmax(0, 1fr); }
+.notesWindow[data-mac] .workspaceHeader { padding-left: 88px; }

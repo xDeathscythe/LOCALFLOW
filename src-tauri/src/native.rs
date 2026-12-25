@@ -172,6 +172,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             )?;
             crate::edge::update(app, json!({"theme":theme}))?;
             crate::quick_note::appearance(app, theme);
+            crate::notes_shell::theme(app, theme);
             Ok(json!(theme))
         }
         "window-minimize" => {
@@ -273,7 +274,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
         }
         "open-url" => {
             let url = text(first)?;
-            if !["https:", "http:", "mailto:"]
+            if !["https:", "http:", "mailto:", "tel:"]
                 .iter()
                 .any(|prefix| url.starts_with(prefix))
             {
@@ -355,6 +356,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             crate::edge::ready(app, "recording")?;
             Ok(Value::Null)
         }
+        "notes-window" | "notes-badge" | "notes-notify" | "notes-files" => crate::notes_shell::dispatch(app, method, first),
         "meeting-call" => crate::meeting::dispatch(app, first.clone()).await,
         "edge-meeting-action" => {
             let action = first["action"].as_str().ok_or("Choose a meeting action.")?;
