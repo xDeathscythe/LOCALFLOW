@@ -79,6 +79,7 @@ Notes setting). Windows was not run.
 | 33 | Notes chat, Download | No PowerPoint | fixed: own slide writer, also as a format of the page export |
 | 34 | Tests | `test:tts` expected the Windows layout and a Windows voice installation | fixed: macOS checks its own paths and runs real synthesis when Piper is installed, else says so; Windows unchanged |
 | 35 | Tests | `test:shortcuts` ran the Windows hook watcher on every system | fixed: Windows runs it as before; macOS replays keys and mouse side buttons through its event-tap helper (`tests/macos-mouse.test.cjs`, new mouse replay in `scripts/macos-input.swift`) |
+| 37 | Windows, Notes header | The window buttons stood over "Ask AI", and the drag strip of the title bar covered every button and link of the header, so a click moved the window instead | fixed: the header keeps room for the window buttons and its controls lie above the drag strip; `tests/ui-audit.test.mjs` clicks Ask AI in the Windows rounds (the real Windows shell not run) |
 | 36 | Code | Unused: Notion metadata enrichment (`host/notes/notion-metadata.mjs`), a view request nobody sent, and twelve exports nobody imported | removed |
 
 ### Every value of Settings

@@ -124,6 +124,7 @@ jobs:
           npm run test:notes-databases
           npm run test:database-ui
           npm run test:database-parity
+          npm run test:database-quality
       - name: Notch springs, note anywhere and shortcuts
         if: matrix.group == 'input'
         run: |
