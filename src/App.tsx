@@ -260,7 +260,14 @@ export function App() {
     position: 0,
   });
   const activeSection = navigation.sections[navigation.position];
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth > 640);
+  // A hidden sidebar comes back while the pointer is at the left edge.
+  const [sidebarPeek, setSidebarPeek] = useState(false);
+  useEffect(() => {
+    const toggle = () => { setSidebarPeek(false); setSidebarOpen(open => !open); };
+    window.addEventListener('localflow-toggle-sidebar', toggle);
+    return () => window.removeEventListener('localflow-toggle-sidebar', toggle);
+  }, []);
   const setActiveSection = useCallback((section: NavSection) => {
     setNavigation(current => current.sections[current.position] === section ? current : {
       sections: [...current.sections.slice(0, current.position + 1), section],
@@ -1171,13 +1178,15 @@ export function App() {
     </button>;
   };
 
-  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined}>
+  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined} data-sidebar-peek={!sidebarOpen && sidebarPeek || undefined}>
+      {!sidebarOpen && <div className="sidebarEdge" aria-hidden="true" onPointerEnter={() => setSidebarPeek(true)} />}
+      {!sidebarOpen && !isMac && <button type="button" className="sidebarShow" aria-label="Show sidebar" title="Show sidebar" onClick={() => setSidebarOpen(true)}><PanelLeft size={16} /></button>}
       <RecordingOverlay startedAt={state === 'recording' ? startedAtRef.current : 0} seconds={recordingSeconds} section={activeSection}
         recording={state === 'recording'} starting={state === 'starting'}
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
       {!isMac && <WindowControls />}
-      <aside className="sidebar">
+      <aside className="sidebar" onPointerLeave={event => { if (sidebarPeek && !document.querySelector('[data-note-popover],.notesPageMenu') && event.clientX > 40) setSidebarPeek(false); }}>
         {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation"
           onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button')) void windowControl('maximize'); }}>
           <button type="button" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
@@ -1191,7 +1200,7 @@ export function App() {
           </div>
         </div>}
         {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
-        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen}>
+        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen && !sidebarPeek}>
         <div className="brand">
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>

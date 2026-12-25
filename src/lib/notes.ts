@@ -12,6 +12,20 @@ export function savePageSession(storage: Pick<Storage, 'setItem'>, value: PageSe
   try { storage.setItem(PAGE_SESSION_KEY, JSON.stringify(value)); } catch { /* Page content is saved separately on disk; a full local UI cache must not block editing. */ }
 }
 
+const TABS_KEY = 'localflow.notes.tabs.v2';
+type SavedTab = { key: string; stack: string[]; at: number; pinned?: boolean };
+/** Open tabs with their own way back. The older list of page IDs is still written, so an earlier version finds its pages. */
+export function loadTabs(storage: Pick<Storage, 'getItem'>): { tabs: SavedTab[]; active: string } | null {
+  try {
+    const value = JSON.parse(storage.getItem(TABS_KEY) || 'null'); if (!Array.isArray(value?.tabs)) return null; const seen = new Set<string>();
+    const tabs = value.tabs.flatMap((tab: SavedTab) => { const stack = Array.isArray(tab?.stack) ? tab.stack.filter(ref => typeof ref === 'string' && ref.length < 300).slice(-60) : []; if (!stack.length || typeof tab.key !== 'string' || seen.has(tab.key)) return []; seen.add(tab.key); return [{ key: tab.key, stack, at: Math.max(0, Math.min(stack.length - 1, Number(tab.at) || 0)), ...(tab.pinned === true ? { pinned: true } : {}) }]; });
+    return tabs.length ? { tabs, active: typeof value.active === 'string' ? value.active : tabs[0].key } : null;
+  } catch { return null; }
+}
+export function saveTabs(storage: Pick<Storage, 'setItem'>, value: { tabs: SavedTab[]; active: string }) {
+  try { storage.setItem(TABS_KEY, JSON.stringify({ ...value, tabs: value.tabs.slice(-60) })); } catch { /* The pages themselves are saved on disk. */ }
+}
+
 export type NoteItem = {
   id: string;
   kind: "note";
