@@ -1,6 +1,7 @@
 // One HTML form for everything that is imported: the elements the page editor understands, and readable Markdown beside it.
 import { parseHTML } from 'linkedom';
 import { marked } from 'marked';
+import { parseDate } from './guess.mjs';
 
 const colors = { gray: '#9b9a97', brown: '#a27763', orange: '#d9730d', yellow: '#cb912f', green: '#448361', blue: '#337ea9', purple: '#9065b0', pink: '#c14c8a', red: '#d44c47' };
 const backgrounds = { gray: '#80808030', brown: '#a2776333', orange: '#d9730d33', yellow: '#cb912f33', green: '#44836133', blue: '#337ea933', purple: '#9065b033', pink: '#c14c8a33', red: '#d44c4733', teal: '#33888833' };
@@ -15,8 +16,9 @@ export function htmlToMarkdown(node) {
   if (node.nodeType !== 1) return '';
   const tag = node.localName, type = node.getAttribute('data-type'), children = () => [...node.childNodes].map(htmlToMarkdown).join('');
   const wrap = mark => { const text = children(), inner = text.trim(); return inner ? text.replace(inner, () => `${mark}${inner}${mark}`) : text; };
-  const container = name => `\n\n<${tag} data-type="${name}"${node.getAttribute('data-column-width') ? ` data-column-width="${node.getAttribute('data-column-width')}"` : ''}>\n\n${children().trim()}\n\n</${tag}>\n\n`;
+  const container = name => `\n\n<${tag} data-type="${name}"${node.getAttribute('data-icon') ? ` data-icon="${node.getAttribute('data-icon')}"` : ''}${node.getAttribute('data-column-width') ? ` data-column-width="${node.getAttribute('data-column-width')}"` : ''}>\n\n${children().trim()}\n\n</${tag}>\n\n`;
   if (type === 'inline-math') return `$${node.getAttribute('data-latex')}$`;
+  if (['bookmark', 'embed', 'page-link'].includes(type)) return `\n\n${children()}\n\n`;
   if (type === 'block-math') return `\n\n$$\n${node.getAttribute('data-latex')}\n$$\n\n`;
   if (type === 'database-embed') return `\n\n[${escapeText(node.getAttribute('data-label') || 'Database')}](localflow-note://${node.getAttribute('data-id')})\n\n`;
   if (/^h[1-6]$/.test(tag)) return `\n\n${'#'.repeat(Number(tag[1]))} ${children().trim().replace(/\n+/g, ' ')}\n\n`;
@@ -64,6 +66,7 @@ const toneOf = element => [...element.classList].map(name => name.match(/^(?:blo
 /** Cleans an imported page in place. `link` turns an address of the export into one of LocalFlow, or returns ''. */
 export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
   const document = root.ownerDocument || root, all = selector => [...root.querySelectorAll(selector)];
+  const box = (type, values, href, text) => { const node = document.createElement('div'), anchor = document.createElement('a'); node.setAttribute('data-type', type); for (const [name, value] of Object.entries(values)) if (value) node.setAttribute(`data-${name}`, value); anchor.setAttribute('href', href); anchor.textContent = text || href; node.append(anchor); return node; };
   const attachment = (href, title, extra = {}) => { const anchor = document.createElement('a'); anchor.setAttribute('data-type', 'attachment'); anchor.setAttribute('href', href); for (const [name, value] of Object.entries(extra)) if (value) anchor.setAttribute(name, value); anchor.textContent = title || href || 'File'; return anchor; };
   // Equations: the source is kept, the drawing is made again by the editor.
   for (const element of all('figure.equation, .notion-text-equation-token')) {
@@ -76,32 +79,35 @@ export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
   for (const element of all('nav.table_of_contents')) { const node = document.createElement('div'); node.setAttribute('data-type', 'table-of-contents'); element.replaceWith(node); }
   // Bookmarks, files, video, sound and embeds.
   for (const element of all('a.bookmark')) {
-    const title = element.querySelector('.bookmark-title')?.textContent.trim(), href = element.getAttribute('href') || '', card = attachment(href, title || href, { 'data-kind': 'bookmark', 'data-description': element.querySelector('.bookmark-description')?.textContent.trim(), 'data-image': element.querySelector('img.bookmark-image')?.getAttribute('src') });
+    const title = element.querySelector('.bookmark-title')?.textContent.trim(), href = element.getAttribute('href') || '', card = box('bookmark', { url: href, title: title || href, description: element.querySelector('.bookmark-description')?.textContent.trim(), image: element.querySelector('img.bookmark-image')?.getAttribute('src') }, href, title);
     const figure = element.closest('figure'), caption = figure?.querySelector('figcaption'); (figure || element).replaceWith(card); if (caption?.textContent.trim()) card.after(rename(caption, 'p'));
   }
   for (const element of all('iframe,video,audio,embed')) {
     const href = element.getAttribute('src') || element.querySelector('source')?.getAttribute('src') || ''; if (!href) { element.remove(); continue; }
-    element.replaceWith(attachment(href, element.getAttribute('title') || element.textContent.trim() || decodeURIComponentSafe(href.split('/').at(-1)), { 'data-kind': element.localName === 'iframe' || element.localName === 'embed' ? 'embed' : element.localName })); report.mediaLinks++;
+const frame = element.localName === 'iframe' || element.localName === 'embed', name = element.getAttribute('title') || element.textContent.trim() || decodeURIComponentSafe(href.split('/').at(-1)); element.replaceWith(frame && /^https?:/i.test(href) ? box('embed', { url: href }, href, element.getAttribute('title') || href) : attachment(href, name, { 'data-kind': frame ? 'file' : element.localName })); report.mediaLinks++;
   }
   for (const element of all('figure > .source')) {
     const anchor = element.querySelector('a'), figure = element.parentElement; if (!anchor) { figure.replaceWith(...element.childNodes); continue; }
-    const href = anchor.getAttribute('href') || '', caption = figure.querySelector('figcaption'), card = attachment(href, anchor.textContent.trim() || href, { 'data-kind': media.test(href) ? (/\.(mp3|m4a|wav|ogg|flac|aac)/i.test(href) ? 'audio' : 'video') : /\.pdf($|[?#])/i.test(href) ? 'pdf' : /^https?:/i.test(href) ? 'embed' : 'file' });
-    if (caption) card.setAttribute('data-caption', caption.textContent.trim()); figure.replaceWith(card); if (caption?.textContent.trim()) card.after(rename(caption, 'p')); report.mediaLinks++;
+    const href = anchor.getAttribute('href') || '', caption = figure.querySelector('figcaption'), card = /^https?:/i.test(href) && !media.test(href) && !/\.pdf($|[?#])/i.test(href) ? box('embed', { url: href }, href, anchor.textContent.trim()) : attachment(href, anchor.textContent.trim() || href, { 'data-kind': media.test(href) ? (/\.(mp3|m4a|wav|ogg|flac|aac)/i.test(href) ? 'audio' : 'video') : /\.pdf($|[?#])/i.test(href) ? 'pdf' : 'file' });
+    if (caption?.textContent.trim()) card.setAttribute('data-caption', caption.textContent.trim()); figure.replaceWith(card); report.mediaLinks++;
   }
   // Pictures: the link around a picture only repeats its own address.
   for (const element of all('figure.image')) {
     const image = element.querySelector('img'), anchor = element.querySelector('a'), caption = element.querySelector('figcaption'); if (!image) continue;
     const text = caption?.textContent.trim(); if (text) { image.setAttribute('alt', text); image.setAttribute('title', text); image.setAttribute('data-caption', text); }
     const width = parseFloat(image.getAttribute('style')?.match(/width:\s*([\d.]+)px/)?.[1]); if (width) image.setAttribute('width', String(Math.round(width)));
-    const href = anchor?.getAttribute('href'); if (href && href !== image.getAttribute('src')) image.setAttribute('data-href', href);
+    const href = anchor?.getAttribute('href'); if (href && href !== image.getAttribute('src')) image.setAttribute('data-link', href);
     element.replaceWith(image);
   }
-  for (const element of all('figure.link_to_page')) rename(element, 'p');
+  for (const element of all('figure.link_to_page')) { const anchor = element.querySelector('a'), target = anchor && link(anchor.getAttribute('href') || ''); if (!target?.startsWith('localflow-note://')) { rename(element, 'p'); continue; } anchor.querySelector('.icon')?.remove(); const label = anchor.textContent.trim(); element.replaceWith(box('page-link', { id: target.slice(17).split('#')[0], label }, target, label)); }
   for (const element of all('figure.callout, aside, .callout')) {
     const block = element.localName === 'aside' ? element : rename(element, 'aside', { 'data-type': 'callout', ...(toneOf(element) ? { 'data-block-tone': toneOf(element)[1] } : {}) });
     block.setAttribute('data-type', 'callout');
     const icon = [...block.children].find(child => child.localName === 'div' && child.querySelector(':scope > .icon, :scope > img.icon'));
-    if (icon) { const image = icon.querySelector('img.icon'), text = icon.textContent.trim(); if (text) block.setAttribute('data-icon', text); const first = document.createElement('p'); if (image) first.append(image); else first.textContent = text; icon.replaceWith(first); }
+    if (icon) { const image = icon.querySelector('img.icon'), text = icon.textContent.trim(); if (text) block.setAttribute('data-icon', text); if (image) { const first = document.createElement('p'); first.append(image); icon.replaceWith(first); } else icon.remove(); }
+    // Markdown writes the icon as the first characters of the text.
+    const start = block.getAttribute('data-icon') ? null : [...block.childNodes].find(child => child.textContent.trim()), found = start && /^\s*(\p{Extended_Pictographic}[\p{Emoji_Modifier}\ufe0f\u200d\p{Extended_Pictographic}]*)\s*/u.exec(start.textContent), text = found && (function first(node) { return node.nodeType === 3 ? node : [...node.childNodes].map(first).find(Boolean); })(start);
+    if (text?.textContent.startsWith(found[0])) { block.setAttribute('data-icon', found[1]); text.textContent = text.textContent.slice(found[0].length); }
     for (const child of [...block.children]) if (child.localName === 'div' && !child.getAttribute('data-type') && !child.classList.contains('column-list')) child.replaceWith(...wrapInline(child));
   }
   // Toggles: Notion wraps each one in a list of its own.
@@ -119,7 +125,7 @@ export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
     const target = link(href) || element.getAttribute('data-local-database') || ''; if (!target.startsWith('localflow-note://')) continue;
     const node = document.createElement('div'); node.setAttribute('data-type', 'database-embed'); node.setAttribute('data-id', target.slice(17)); node.setAttribute('data-label', title?.textContent.trim() || 'Database'); element.replaceWith(node);
   }
-  for (const element of all('time')) { const text = document.createElement('span'); text.textContent = element.textContent.trim(); element.replaceWith(text); }
+  for (const element of all('time')) { const text = document.createElement('span'), label = element.textContent.trim(), date = parseDate(label); text.textContent = label; if (date) { text.setAttribute('data-type', 'mention'); text.setAttribute('data-kind', 'date'); text.setAttribute('data-value', JSON.stringify(date)); } element.replaceWith(text); }
   for (const element of all('.user')) { element.querySelector('img,.icon')?.remove(); element.replaceWith(document.createTextNode(element.textContent.trim())); }
   for (const element of all('*')) {
     const tone = toneOf(element), styles = [];
@@ -132,7 +138,7 @@ export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
     for (const { name, value } of [...element.attributes]) {
       if (/^on/i.test(name) || ['srcdoc', 'srcset', 'contenteditable'].includes(name)) element.removeAttribute(name);
       if (name === 'style') styles.push(...value.split(';').filter(style => /^\s*(color|background-color|text-align)\s*:\s*[#\w(),.%\s-]+$/i.test(style)));
-      if (['href', 'src', 'data-href', 'data-image'].includes(name)) { const next = link(value); if (next) element.setAttribute(name, next); else element.removeAttribute(name); }
+      if (['href', 'src', 'data-link', 'data-image'].includes(name) && !value.startsWith('localflow-note://')) { const next = link(value); if (next) element.setAttribute(name, next); else element.removeAttribute(name); }
       if (name === 'id' || (name === 'class' && !/language-|\bicon\b/.test(value))) element.removeAttribute(name);
     }
     if (styles.length) element.setAttribute('style', styles.map(style => style.trim()).join('; ')); else element.removeAttribute('style');
