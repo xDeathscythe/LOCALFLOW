@@ -27,10 +27,12 @@ exports.createExportHost = context => {
   const methods = {
     /** options: see export-job.mjs; format html, markdown, pdf or site. Returns null when the dialog is closed. */
     async exportStart(options) {
-      if (!['html', 'markdown', 'pdf', 'site'].includes(options.format)) throw new Error('Choose a format.'); const name = safeName(options.title), site = options.format === 'site';
+      if (!['html', 'markdown', 'pdf', 'site'].includes(options.format)) throw new Error('Choose a format.'); if (options.format === 'site' && options.image && !picked.has(options.image)) throw new Error('Choose the picture for link previews again.'); const name = safeName(options.title), site = options.format === 'site';
       const target = site ? (await native('open-dialog', { title: 'Choose a folder for the website', directory: true }))[0] : await native('save-dialog', { title: 'Export', defaultName: `${name}.${options.format === 'pdf' ? 'pdf' : 'zip'}`, extensions: [options.format === 'pdf' ? 'pdf' : 'zip'] }); if (!target) return null;
       const notes = await getNotes(); return view(start(options.format, async tools => options.format === 'pdf' ? print({ ...options, path: target }) : site ? (await import('./site.mjs')).exportSite({ notes, root, target, options, ...tools }) : (await import('./export-job.mjs')).exportArchive({ notes, root, target, options, ...tools })));
     },
+    /** A picture for link previews of an exported website. */
+    async exportPickPicture() { const [file] = await native('open-dialog', { title: 'Choose a picture for link previews', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif'] }); if (!file) return null; picked.add(file); return { path: file, name: path.basename(file), size: fs.statSync(file).size }; },
     async exportCancel({ job: id }) { if (job?.id === id) job.cancelled = true; return view(job); },
     async exportState() { return view(job); },
     async exportReveal({ path: file }) { if (job?.result?.path !== file && !picked.has(file)) throw new Error('This file is not from an export.'); await native('reveal-path', file); return true; },

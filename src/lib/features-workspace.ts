@@ -29,7 +29,7 @@ export type CalendarEntry = Look & { kind: 'page' | 'reminder' | 'event'; id: st
 export type ImportReport = { pages: number; databases: number; rows: number; assets: number; links: number; comments: number; warnings: string[]; missingLinks: { page: string; target: string }[]; added: number; updated: number; unchanged: number; kept: string[]; rowsKept: number; roots: { id: string; label: string; known: boolean }[] };
 export type JobProgress = { phase: string; done: number; total: number; label?: string };
 export type ImportJob = { id: string; status: 'running' | 'question' | 'saving' | 'done' | 'failed' | 'cancelled'; label: string; progress?: JobProgress; question?: { pages: number; databases: number; rows: number; assets: number; existing: number; edited: string[] }; report?: ImportReport; error?: string };
-export type ExportOptions = { format: 'html' | 'markdown' | 'pdf' | 'site'; title?: string; /** everything when missing */ ids?: string[]; subpages?: boolean; folders?: boolean; files?: boolean; content?: boolean; databases?: 'all' | 'view'; comments?: boolean; paper?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Tabloid'; landscape?: boolean; scale?: number; margin?: number; theme?: 'system' | 'light' | 'dark'; description?: string; index?: boolean };
+export type ExportOptions = { format: 'html' | 'markdown' | 'pdf' | 'site'; title?: string; /** everything when missing */ ids?: string[]; subpages?: boolean; folders?: boolean; files?: boolean; content?: boolean; databases?: 'all' | 'view'; comments?: boolean; paper?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Tabloid'; landscape?: boolean; scale?: number; margin?: number; theme?: 'system' | 'light' | 'dark'; description?: string; index?: boolean; /** website: own links at the top of every page */ links?: { label: string; url: string }[]; /** website: picture for link previews, from exportPickPicture */ image?: string; /** website: where it will be put, for share links and the sitemap */ siteUrl?: string; /** website: 'web' makes lowercase addresses (default), 'title' keeps the titles */ slugs?: 'web' | 'title'; /** website: own address per page id */ addresses?: Record<string, string> };
 export type ExportJob = { id: string; kind: ExportOptions['format'] | 'backup' | 'restore'; status: 'running' | 'done' | 'failed' | 'cancelled'; progress?: JobProgress; result?: { path: string; pages?: number; files?: number; bytes?: number; warnings?: string[] }; error?: string };
 export type BackupInfo = { path: string; bytes: number; app: string; createdAt: string; counts: { pages: number; databases: number; rows: number; files: number } };
 export type NotesEvent = { type: 'import'; job: ImportJob } | { type: 'export'; job: ExportJob } | { type: 'clip'; id: string; title: string } | { type: 'open'; id: string } | { type: 'clipper' };
@@ -48,6 +48,7 @@ export interface WorkspaceFeatures {
   exportCancel(value: { job: string }): ExportJob | null;
   exportState(): ExportJob | null;
   exportReveal(value: { path: string }): boolean;
+  exportPickPicture(): { path: string; name: string; size: number } | null;
   backupCreate(): ExportJob | null;
   backupFolder(): string | null;
   backupPick(): BackupInfo | null;
