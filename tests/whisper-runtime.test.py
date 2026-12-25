@@ -48,3 +48,16 @@ for detected in ('sr', 'en', 'ja'):
     model.transcribe.assert_called_once()
     assert model.transcribe.call_args.kwargs['language'] is None
     assert next(segments) == worker.WHISPER_INITIAL_PROMPTS.get(detected), detected
+
+# A transcript that is only the prompt is recognized once more without it; other dictation runs once.
+with TemporaryDirectory() as folder:
+    audio = Path(folder) / 'speech.wav'; audio.write_bytes(b'fixture')
+    for heard, expected in ((['Transcribe it in English without translating it.', 'Hello from the garden.'], [True, False]), (['English speech.'], [True])):
+        runs, texts = [], iter(heard)
+        def run(request, model, path, language, prompted):
+            runs.append(prompted)
+            return [SimpleNamespace(start=0, end=1, text=next(texts))], SimpleNamespace(language='en', duration=1), 0
+        with patch.object(worker, 'emit'), patch.object(worker, 'load_whisper_model'), patch.object(worker, 'check_cancelled'), patch.object(worker, 'run_whisper_transcription', side_effect=run), patch.dict(os.environ, {'LOCALFLOW_WHISPER_MODEL': 'large-v3'}):
+            assert worker.transcribe_audio('test', str(audio), 'auto')['text'] == heard[-1]
+        assert runs == expected
+print('WHISPER_PROMPT_NEVER_BECOMES_DICTATION_OK')

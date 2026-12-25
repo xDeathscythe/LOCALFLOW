@@ -286,19 +286,21 @@ def transcribe_audio(request_id: str, audio_path: str, language: str | None = No
         return result
 
     model = load_whisper_model(request_id)
-    segments, info, started = run_whisper_transcription(request_id, model, path, language)
-
-    detected_language = getattr(info, "language", language)
-    raw_segments = []
-    for segment in segments:
-        check_cancelled(request_id)
-        raw_segments.append(
-            {
-                "start": segment.start,
-                "end": segment.end,
-                "text": normalize_transcript_text(segment.text.strip(), language, detected_language),
-            }
-        )
+    for prompted in (True, False):
+        segments, info, started = run_whisper_transcription(request_id, model, path, language, prompted)
+        detected_language = getattr(info, "language", language)
+        raw_segments = []
+        for segment in segments:
+            check_cancelled(request_id)
+            raw_segments.append(
+                {
+                    "start": segment.start,
+                    "end": segment.end,
+                    "text": normalize_transcript_text(segment.text.strip(), language, detected_language),
+                }
+            )
+        if not any(repeats_prompt(item["text"], detected_language) for item in raw_segments):
+            break
 
     transcript = " ".join(item["text"] for item in raw_segments).strip()
     transcript = normalize_transcript_text(transcript, language, detected_language)
@@ -346,7 +348,13 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
     return result
 
 
-def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, language: str):
+def repeats_prompt(text: str, language: str) -> bool:
+    """Unsure of the audio, Whisper writes down its own prompt instead of what was said."""
+    said = " ".join(re.findall(r"\w+", text.lower()))
+    return said.count(" ") >= 2 and said in " ".join(re.findall(r"\w+", WHISPER_INITIAL_PROMPTS.get(language, "").lower()))
+
+
+def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, language: str, prompted: bool = True):
     beam_size = env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1)
     vad_filter = env_bool("LOCALFLOW_WHISPER_VAD_FILTER", True)
     vad_speech_pad_ms = env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", 400)
@@ -364,7 +372,7 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
         str(path),
         language=None if language == "auto" else language,
         task="transcribe",
-        initial_prompt=WHISPER_INITIAL_PROMPTS.get(language),
+        initial_prompt=WHISPER_INITIAL_PROMPTS.get(language) if prompted else None,
         vad_filter=vad_filter,
         vad_parameters=vad_parameters,
         beam_size=beam_size,
@@ -373,7 +381,7 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
         condition_on_previous_text=False,
     )
     # faster-whisper resolves the language before its lazy decoder reads these options.
-    if language == "auto":
+    if language == "auto" and prompted:
         info.transcription_options.initial_prompt = WHISPER_INITIAL_PROMPTS.get(info.language)
     return segments, info, started
 

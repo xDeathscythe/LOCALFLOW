@@ -17,6 +17,13 @@ DECODE_SECONDS = 28
 # Mutually intelligible languages that Whisper cannot tell apart reliably by sound. They count as one
 # language while deciding what was spoken, and the meeting as a whole decides which of them it is.
 RELATIVES = [{"sr", "hr", "bs"}, {"no", "nn", "da"}, {"cs", "sk"}, {"id", "ms"}, {"hi", "ur"}, {"bg", "mk"}, {"es", "gl"}, {"ca", "oc"}, {"tr", "az"}]
+# A single word is often taken for a bigger language of the same family: a lone Serbian "da" is Russian to Whisper.
+FAMILIES = [set(names.split()) for names in (
+    "sr hr bs sl mk bg ru uk be pl cs sk", "es pt it fr ro ca gl oc la ht", "en de nl sv no nn da is fo af lb yi", "hi ur bn pa gu mr ne si sd as sa",
+    "tr az kk uz tt tk ba", "id ms jw su tl mg mi haw", "ar he mt am", "fa ps tg", "lt lv", "fi et hu", "ta te kn ml", "zh yue")]
+FAMILY_SHARE = 0.3
+# A stretch in one language is recognized with more certainty than this; below it probably holds two.
+CERTAIN = 0.95
 # Whisper heard far less Serbian and Bosnian than Croatian in training and leans that way. Measured on FLEURS.
 LEAN = {"sr": 10.0, "bs": 3.0}
 UNSURE = 0.003
@@ -59,6 +66,37 @@ def probabilities(model: Any, audio, stretches: list[tuple[int, int]]) -> list[d
     return result
 
 
+def certainty(item: dict[str, float]) -> float:
+    return max(sum(item.get(language, 0) for language in relatives(name)) for name in list(item)[:3]) if item else 0.0
+
+
+def halves(audio, start: int, end: int) -> list[tuple[int, int]]:
+    """Cuts a stretch at its quietest moments into parts of about 1.7 s."""
+    import numpy as np
+    count, frame = max(2, round((end - start) / RATE / 1.7)), RATE // 50
+    cuts = [start]
+    for index in range(1, count):
+        middle = start + (end - start) * index // count
+        frames = audio[middle - RATE * 2 // 5:middle + RATE * 2 // 5]
+        frames = frames[:len(frames) // frame * frame].reshape(-1, frame)
+        cuts.append(middle - RATE * 2 // 5 + (int(np.argmin((frames ** 2).sum(axis=1))) * frame + frame // 2 if len(frames) else 0))
+    return list(zip(cuts, [*cuts[1:], end]))
+
+
+def detect(model: Any, audio, stretches: list[tuple[int, int]]) -> tuple[list[tuple[int, int]], list[dict[str, float]]]:
+    """Language probabilities per stretch. People change the language in the middle of a sentence too, without a pause."""
+    found = probabilities(model, audio, stretches)
+    mixed = [index for index, (start, end) in enumerate(stretches) if end - start >= 2.8 * RATE and certainty(found[index]) < CERTAIN]
+    if not mixed:
+        return stretches, found
+    parts = {index: halves(audio, *stretches[index]) for index in mixed}
+    again = iter(probabilities(model, audio, [part for index in mixed for part in parts[index]]))
+    result = []
+    for index, stretch in enumerate(stretches):
+        result += [(part, next(again)) for part in parts[index]] if index in parts else [(stretch, found[index])]
+    return [stretch for stretch, _ in result], [item for _, item in result]
+
+
 def spoken_member(group: set[str], heard: dict[str, float], familiar: set[str]) -> str:
     """Which of several related languages this meeting is in."""
     known = group & familiar
@@ -76,7 +114,7 @@ def decide(found: list[dict[str, float]], seconds: list[float], languages: list[
             total[language] = total.get(language, 0) + probability * length
     chosen, known = set(languages), set(familiar)
     member = {}
-    for language in {language for item in found for language in item}:
+    for language in {*(language for item in found for language in item), *known, *heard}:
         group = relatives(language)
         if not chosen:
             member[language] = spoken_member(group, total, known) if len(group) > 1 else language
@@ -105,7 +143,13 @@ def decide(found: list[dict[str, float]], seconds: list[float], languages: list[
         for language, probability in item.items():
             if language in member:
                 belief[member[language]] = belief.get(member[language], 0) + probability
-        weight = min(1.0, length / 2)
+        # The longer the speech, the less a related language is a mistake for it. What was not chosen always is one.
+        share = FAMILY_SHARE * (1 if chosen else max(0.0, 1 - length / 3))
+        for state in states:
+            family = next((names for names in FAMILIES if state in names), {state})
+            others = sum(probability for language, probability in item.items() if language in family and member.get(language) not in (states if chosen else {state}))
+            belief[state] = belief.get(state, 0) + share * others
+        weight = min(1.0, length / 1.2)
         best = max(states, key=lambda state: score[state])
         following, paths = {}, {}
         for state in states:
@@ -163,7 +207,8 @@ def transcribe(model: Any, audio, languages: list[str], familiar: list[str], hea
     if len(languages) == 1:
         found, spoken = [], [languages[0]] * len(stretches)
     else:
-        found = probabilities(model, audio, stretches)
+        stretches, found = detect(model, audio, stretches)
+        seconds = [(end - start) / RATE for start, end in stretches]
         spoken = decide(found, seconds, languages, familiar, heard)
     check()
     runs: list[tuple[str, int, int]] = []

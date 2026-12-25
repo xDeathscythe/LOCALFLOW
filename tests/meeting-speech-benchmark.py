@@ -53,6 +53,21 @@ SHORT = [("sr", SOPHIE, "Da."), ("sr", NICHOLAS, "Dobro, važi."), ("en", GUY, "
          ("sr", NICHOLAS, "Tako je."), ("sr", SOPHIE, "Hvala."), ("en", GUY, "Thank you."), ("sr", NICHOLAS, "Vidimo se sutra.")]
 
 
+# The Serbian voices only pronounce Cyrillic properly, and English terms the way Serbian speakers say them.
+SPOKEN = {"deployment": "деплојмент", "staging": "стејџинг", "pipeline": "пајплајн", "feature flag": "фичр флег", "pull request": "пул риквест", "Slack": "слек", "code review": "код ривју"}
+LETTERS = {"lj": "љ", "nj": "њ", "dž": "џ", **dict(zip("abvgdđežzijklmnoprstćufhcčš", "абвгдђежзијклмнопрстћуфхцчш"))}
+
+
+def pronounced(language: str, text: str) -> str:
+    if language != "sr":
+        return text
+    for term, sound in SPOKEN.items():
+        text = text.replace(term, sound)
+    for latin, cyrillic in LETTERS.items():
+        text = text.replace(latin, cyrillic).replace(latin.capitalize(), cyrillic.upper())
+    return text
+
+
 def read_audio(path: Path) -> np.ndarray:
     from faster_whisper import decode_audio
     return decode_audio(str(path), sampling_rate=RATE)
@@ -84,7 +99,8 @@ def prepare(args) -> None:
     voices = data / "voices"
     voices.mkdir(exist_ok=True)
     jobs = []
-    for _, voice, text in [part for sentence in TERMS for part in sentence] + SHORT:
+    for language, voice, text in [part for sentence in TERMS for part in sentence] + SHORT:
+        text = pronounced(language, text)
         target = voice_file(data, voice, text)
         if not target.exists():
             jobs.append((target, subprocess.Popen([args.edge_tts, "--voice", voice, "--text", text, "--write-media", str(target)], stderr=subprocess.DEVNULL)))
@@ -134,7 +150,7 @@ class Track:
 def meeting(data: Path, name: str) -> dict[str, Track]:
     track, gaps = Track(), np.random.default_rng(3)
     gap = lambda: float(gaps.uniform(0.35, 1.1))
-    voice = lambda speaker, text: level(trim(read_audio(voice_file(data, speaker, text))))
+    voice = lambda language, speaker, text: level(trim(read_audio(voice_file(data, speaker, pronounced(language, text)))))
     if name == "long":
         for item in fleurs(data, "sr", 10) + fleurs(data, "en", 7) + fleurs(data, "sr", 5, 10):
             track.say(*item).pause(gap())
@@ -146,14 +162,14 @@ def meeting(data: Path, name: str) -> dict[str, Track]:
     elif name == "terms":
         for sentence in TERMS:
             for language, speaker, text in sentence:
-                track.say(language, text, voice(speaker, text)).pause(0.05)
+                track.say(language, text, voice(language, speaker, text)).pause(0.05)
             track.pause(gap())
     elif name == "short":
         # A meeting that began in Serbian, then only answers between long pauses.
         for item in fleurs(data, "sr", 2, 27):
             track.say(*item).pause(gap())
         for index, (language, speaker, text) in enumerate(SHORT):
-            track.pause(2 + index % 4 * 2).say(language, text, voice(speaker, text))
+            track.pause(2 + index % 4 * 2).say(language, text, voice(language, speaker, text))
         track.pause(3)
     elif name == "quiet":
         # Silence, room noise, a fan and typing: nothing was said.

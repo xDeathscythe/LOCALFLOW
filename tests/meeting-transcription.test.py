@@ -48,7 +48,22 @@ assert spoken([{"hr": 0.85, "en": 0.07, "sr": 0.03}], languages=["sr", "en"]) ==
 assert spoken([GERMAN, ENGLISH], familiar=["en", "sr"], heard={"sr": 300.0}) == ["de", "en"], "A clear new language is accepted late in a meeting"
 assert spoken([MUMBLE], 0.6, heard={"sr": 100.0, "hr": 150.0}) == ["sr"], "A short sound follows the meeting"
 assert spoken([SERBIAN, MUMBLE, SERBIAN], [8.0, 0.7, 8.0]) == ["sr", "sr", "sr"]
+assert spoken([{"ru": 0.98, "uk": 0.01}, {"en": 0.99}], 0.6, familiar=["en", "sr"], heard={"sr": 20.0}) == ["sr", "en"], "A lone word belongs to the language of its family that is spoken here"
+assert spoken([{"ru": 0.98, "uk": 0.01}], 0.6, languages=["sr", "en"]) == ["sr"]
+assert spoken([{"ru": 0.99}] * 2, heard={"sr": 100.0}) == ["ru", "ru"], "A real change to a related language is still followed"
 assert spoken([GERMAN], languages=["sr"]) == ["sr"] and spoken([]) == []
+
+# A stretch that is not clearly one language is looked at in parts.
+looked = []
+def look(model, audio, parts):
+    looked.append(parts)
+    return [{"en": 0.5, "hr": 0.45}, CROATIAN] if len(looked) == 1 else [SERBIAN, ENGLISH, ENGLISH]
+original_look, meeting_speech.probabilities = meeting_speech.probabilities, look
+noise = np.random.default_rng(1).normal(0, 0.1, 160000).astype(np.float32)
+parts, found = meeting_speech.detect(None, noise, [(0, 80000), (90000, 150000)])
+assert len(parts) == 4 and parts[0][0] == 0 and parts[2][1] == 80000 and all(a[1] == b[0] for a, b in zip(parts[:2], parts[1:3])) and parts[3] == (90000, 150000)
+assert decide(found, [1.7, 1.7, 1.7, 4.0], [], ["en", "sr"], {}) == ["sr", "en", "en", "sr"]
+meeting_speech.probabilities = original_look
 
 # Every run of one language is decoded once, in that language, at its own time.
 class FakeWhisper:
