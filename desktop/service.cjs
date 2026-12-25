@@ -174,6 +174,8 @@ function startHotkey() {
 const paste = createPasteHandler({ clipboard: { writeText: text => native('copy-text', text) }, getWorker: startHotkey });
 const configure = async (key, value, params) => { await transcription.send('configure', params); process.env[key] = value; runtime.persistDotEnvValue(key, value); };
 const textRequests = new Map();
+// Node reports the kernel version on macOS; sw_vers has the one the user knows.
+const systemName = () => { const os = require('node:os'); if (process.platform === 'darwin') try { return `macOS ${require('node:child_process').execFileSync('/usr/bin/sw_vers', ['-productVersion'], { encoding: 'utf8', timeout: 3000 }).trim()}`; } catch { return 'macOS'; } return `${os.version()} (${os.release()})`; };
 const handlers = {
   'text-tools-run': async value => {
     const owner = value?.owner || 'main';
@@ -212,7 +214,7 @@ const handlers = {
       return { ...result, path: entry.path, historyId: entry.id };
     } catch (error) { report(new Error(`The transcript could not be saved to History: ${error.message}`)); return result; }
   },
-  'app-info': () => ({ data: directory, models: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || '', system: `${process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${require('node:os').release()} · ${process.arch}` }),
+  'app-info': () => ({ data: directory, models: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || '', system: `${systemName()} · ${process.arch}` }),
   'history-call': async (method, value) => {
     const store = await getHistory();
     if (method === 'reveal') return native('reveal-path', store.call('path', value));

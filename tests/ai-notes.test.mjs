@@ -61,6 +61,11 @@ try {
     FakeClient.connected = false; await assert.rejects(ai.aiRun({ task: 'improve', text: 'x' }), /No AI account is connected/); assert.equal((await ai.aiStatus({ refresh: true })).connected, false); FakeClient.connected = true; assert.equal((await ai.aiStatus({ refresh: true })).models[0].label, 'Fixture model');
   });
 
+  await test('a start that stops at once is repeated', async () => {
+    let starts = 0; class Flaky extends FakeClient { async initialize() { if (++starts < 3) throw new Error('Codex service stopped. Reconnect Niwa.'); } }
+    const { createAiClient } = await import('../host/notes/ai/client.mjs'), flaky = createAiClient({ directory, binary: () => '', Client: Flaky }); FakeClient.play = async () => 'Third start'; assert.equal(await flaky.run({ instructions: '', input: 'x' }), 'Third start'); assert.equal(starts, 3);
+  });
+
   await test('chat: sources, approval, undo, retry, restart', async () => {
     await ai.aiSettingsSave({ instructions: 'Answer in one line.' });
     FakeClient.play = async ({ tool, thread, input }) => {
@@ -112,6 +117,8 @@ try {
     await ai.agentPause({ id: agent.id, paused: true }); await notes.create({ label: 'Ignored', parentId: project.id }); await new Promise(resolve => setTimeout(resolve, 120)); assert.equal((await ai.agentRuns({ id: agent.id })).length, 1);
     const asking = await ai.agentSave({ name: 'Asker', instructions: 'Ask', pages: [project.id], write: true, trigger: { type: 'schedule', repeat: { every: 1, unit: 'day', start: '2026-01-01', time: '09:00' } } }); assert(asking.nextAt > Date.now()); await ai.agentRun({ id: asking.id });
     const waiting = await until(async () => { const [value] = await ai.agentRuns({ id: asking.id }); return value?.approvals.length && value; }); assert.equal(waiting.status, 'waiting'); await ai.agentApprove({ runId: waiting.id, id: waiting.approvals[0].id, allow: false }); await until(async () => (await ai.agentRuns({ id: asking.id }))[0].status === 'done'); assert.equal((await ai.agentRuns({ id: asking.id }))[0].text, 'false false false');
+    const watcher = await ai.agentSave({ name: 'Watcher', instructions: 'Report', pages: 'all', trigger: { type: 'page_removed', targetId: project.id } }); FakeClient.play = async ({ input, tool }) => { assert.match((await tool('localflow_help', {})).value, /Ask AI/); return /Removed: Ignored/.test(input) ? 'Seen' : 'Missed'; };
+    await notes.remove((await notes.list()).items.find(item => item.id === project.id).children.find(item => item.label === 'Ignored').id); await until(async () => (await ai.agentRuns({ id: watcher.id }))[0]?.text === 'Seen', 'removed page'); await ai.agentRemove({ id: watcher.id });
     assert.equal((await ai.agentDuplicate({ id: agent.id })).paused, true); await ai.agentRemove({ id: agent.id }); assert(!(await ai.agentList()).some(item => item.id === agent.id));
   });
 
@@ -134,4 +141,4 @@ try {
   });
   assert.equal(FakeClient.open, 0, 'every client was closed');
   console.log('AI_NOTES_OK: scoped access, undo, writing, chat, skills, builders, autofill, agents, schedule, files');
-} finally { service.close(); await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { service.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

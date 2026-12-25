@@ -45,4 +45,4 @@ try {
   const hidden = await api.methods.webhookSave({ name: 'Rebound', url: 'https://hook.example/' }); await assert.rejects(api.methods.webhookTest({ id: hidden.webhooks.at(-1).id }), /private address/);
   api.methods.connectionsTokenRemove({ id: state.tokens[0].id }); assert.equal((await call(reader, 'GET', '/v1')).status, 401); await api.methods.connectionsConfigure({ enabled: false }); await assert.rejects(fetch(`${url}/v1`));
   console.log('LOCAL_API_OK: loopback only, tokens, scope, REST, MCP over HTTP and stdio, webhooks');
-} finally { await api?.close(); receiver.closeAllConnections(); receiver.close(); await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await api?.close(); receiver.closeAllConnections(); receiver.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

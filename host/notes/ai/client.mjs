@@ -23,7 +23,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
     if (known && !refresh && Date.now() - known.at < 60_000) return known.value;
     checking ||= (async () => {
       let client;
-      try { client = open(); await client.initialize(); known = { at: Date.now(), value: await inspect(client) }; return known.value; }
+      try { client = await codex.connectClient(open); known = { at: Date.now(), value: await inspect(client) }; return known.value; }
       catch (error) { return { connected: false, models: [], error: error.message }; }
       finally { client?.removeAllListeners(); client?.close(); checking = null; }
     })();
@@ -32,7 +32,8 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
 
   async function run({ instructions, input, images = [], schema, tools = [], web = false, model: wanted, effort: wantedEffort, onDelta, onTool, signal, timeoutMs = 180_000 }) {
     signal?.throwIfAborted();
-    const client = open(), controller = new AbortController(); running.add(controller);
+    const controller = new AbortController(); running.add(controller);
+    let client; try { client = await codex.connectClient(open); } catch (error) { running.delete(controller); throw error; }
     let timer, threadId, answer = '', settled = false, cancel;
     const timeout = milliseconds => { clearTimeout(timer); timer = setTimeout(() => cancel(new Error('The AI request took too long. Try again.')), milliseconds); };
     try {
@@ -70,7 +71,7 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
           if (method === 'error' && !p.willRetry) finish(new Error(p.error?.message || 'The AI request failed.'));
         });
         void (async () => {
-          await client.initialize();
+          if (controller.signal.aborted || signal?.aborted) throw new Error('Stopped.');
           const state = await inspect(client); known = { at: Date.now(), value: state };
           if (!state.connected) throw new Error(NOT_CONNECTED);
           const settings = await getSettings(), model = state.models.find(item => item.model === (wanted || settings.model)) || state.models.find(item => item.isDefault) || state.models[0];

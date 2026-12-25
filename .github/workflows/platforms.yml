@@ -82,6 +82,13 @@ jobs:
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
+      - name: History, AI for notes, local connections and the interface outside Notes
+        run: |
+          npm run test:history
+          npm run test:ai
+          npm run test:local-api
+          npm run test:ui-ai
+          npm run test:ui-audit
       - name: Install the Claude add-on on Windows
         if: runner.os == 'Windows'
         shell: powershell

@@ -50,4 +50,4 @@ try {
   await app.section('notes'); await panel.getByText('AI is turned off').first().waitFor(); assert.equal(await panel.getByRole('button', { name: 'Send' }).isDisabled(), true); await shot('off');
   assert(folder.id); const errors = app.errors.filter(error => !/meeting recorder state/.test(error)); assert.deepEqual(errors, []);
   console.log('UI_AI_OK: chat, sources, approval, undo, stop, skills, agents, builders, layouts, settings, connections');
-} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); rmSync(profile, { recursive: true, force: true }); }
+} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

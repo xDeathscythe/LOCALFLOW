@@ -31,8 +31,11 @@ State: **works**, **fixed** (was broken, found here, repaired in this branch), *
 | 21 | About | "Local application data" instead of the folder; no way to report a problem | fixed |
 | 22 | Speech worker | A failure showed the whole Python trace | fixed: the reason is shown, the trace goes to the log |
 | 23 | Scrub board | Not marked as the open page in the sidebar | fixed |
-| 24 | Brainstorm, chat | The name "Brainstorm space" stands twice above each other, also above a chat | left: the owner may redo this page |
-| 25 | Niwa | Its note tools could not search, rename, delete, restore or edit rows | fixed, see `docs/parity/ai.md` |
+| 24 | Settings, access | Several Codex processes that start together on a new profile can stop one another; the check then failed and still showed "Checking…" | fixed: the start is repeated, and a failed check shows the reason with "Check again" |
+| 25 | Brainstorm, chat | The name "Brainstorm space" stands twice above each other, also above a chat | left: the owner may redo this page |
+| 26 | Niwa | Its note tools could not search, rename, delete, restore or edit rows | fixed, see `docs/parity/ai.md` |
+| 27 | Tests | `tests/project-notes.test.mjs` failed on macOS because the temporary folder is a link | fixed |
+| 28 | Tests | `test:tts` and the Windows part of `test:shortcuts` fail on this Mac, before and after this work: they expect Windows paths and a Python environment | left |
 
 ## Screens and controls
 
@@ -47,7 +50,7 @@ State: **works**, **fixed** (was broken, found here, repaired in this branch), *
 | Background tasks | start, open, follow-up, stop, approve, remove | works with the test client (`npm run test:claude`); appears only with the Claude add-on |
 | Transcribe | new session, language, cleanup level, copy, download, record, stop, retry, import, save to notes, recent | works; microphone and models not run |
 | Meetings | read only | see the last section |
-| Files, History | see findings 1–4 | works (`npm run test:history`, `test:ui-audit`) |
+| Files, History | see findings 1–4 | works (`npm run test:history`, `npm run test:ui-audit`) |
 | Account | Google sign-in, setup, check, calendar, remote notes, devices | works up to the sign-in page (`npm run test:account`); a real account not run |
 | Settings | theme, edge panel, language, shortcut mode, model, cleanup level, access, cleanup model, live voice, voice output, browser | works; model and voice downloads stop at the confirmation, not run further |
 | Shortcuts | edit, save, cancel for six functions | works; global capture not run |

@@ -48,4 +48,4 @@ try {
   record(); assert(store.call('storage').leftovers >= 1); assert.equal(store.call('removeLeftovers').leftovers, 0);
   store.call('clear'); assert.equal(store.call('list').total, 0); assert.equal(store.call('storage').recordings, 0);
   console.log('HISTORY_OK: stored transcripts, search, retry, retention, off switch, imported files untouched, clear');
-} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { store.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

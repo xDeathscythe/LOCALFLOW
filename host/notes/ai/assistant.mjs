@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { NOTES_TOOLS, previewChange } from './tools.mjs';
 import { createNotesAccess, pageUrl } from './access.mjs';
 
@@ -6,6 +7,7 @@ const MODES = {
   plan: 'Work in plan mode. First read what you need. Then answer with open questions, if any matter, and a short numbered plan of the changes you propose. Change nothing in this turn; the user will tell you to go ahead.',
   research: 'Work in research mode. Look at the subject from several sides, search notes several times with different words and read the sources, and the web if it is available. Compare sources and name contradictions and gaps. Answer with a well structured report: summary first, then sections, then the list of sources.',
 };
+const HELP = { name: 'localflow_help', description: 'How LocalFlow works: read this before answering a question about the app itself.', parameters: { type: 'object', properties: {} }, title: () => 'Read the guide to LocalFlow', execute: () => readFile(new URL('./help.md', import.meta.url), 'utf8') };
 const RULES = `You are the assistant inside the user's own notes workspace in LocalFlow. Answer in the user's language, directly and concisely, as Markdown.
 Work from the notes: search first, then read the pages you use. Never claim to have read something you did not read. If the notes do not answer the question, say so and mark general knowledge as such.
 Name your sources inside the text as Markdown links: [page title](${pageUrl('PAGE_ID')}), or with #block-ID when a search result gives it. Link only to ids that tools or the context returned.
@@ -24,7 +26,7 @@ export async function runAssistant({ client, notes, pages = null, write, author,
     const value = await tool.execute(access, args);
     if (['notes_read', 'notes_query'].includes(tool.name)) { const page = value.database && tool.name === 'notes_query' ? value.database : value; read.set(page.id, page.title); }
     return value;
-  } }));
+  } })).concat(HELP);
   const now = new Date();
   try {
     const text = await client.run({

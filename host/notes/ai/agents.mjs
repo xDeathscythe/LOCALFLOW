@@ -5,7 +5,7 @@ import { runAssistant } from './assistant.mjs';
 import { undoChanges } from './access.mjs';
 import { checkRepeat, nextRun } from './schedule.mjs';
 
-export const TRIGGERS = ['manual', 'schedule', 'page_added', 'page_changed', 'property_changed', 'comment_added'];
+export const TRIGGERS = ['manual', 'schedule', 'page_added', 'page_removed', 'page_changed', 'property_changed', 'comment_added'];
 const MAX_RUNS = 50, MAX_ACTIVE = 2, MAX_PER_HOUR = 30, SETTLE = 3000;
 
 // The user's own agents: instructions, granted pages, a trigger and a log. They run only while LocalFlow runs.
@@ -21,7 +21,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
 
   async function snapshot(agent) {
     const { type, targetId, property } = agent.trigger, notes = await getNotes();
-    if (type === 'page_added') { const { items } = await notes.list(), find = nodes => { for (const node of nodes) { if (node.id === targetId) return node; const inside = find(node.children || []); if (inside) return inside; } }; const target = find(items); if (!target) throw new Error('The watched page was deleted.'); return new Map((target.children || []).map(child => [child.id, child.label])); }
+    if (type === 'page_added' || type === 'page_removed') { const { items } = await notes.list(), find = nodes => { for (const node of nodes) { if (node.id === targetId) return node; const inside = find(node.children || []); if (inside) return inside; } }; const target = find(items); if (!target) throw new Error('The watched page was deleted.'); return new Map((target.children || []).map(child => [child.id, child.label])); }
     if (type === 'page_changed') { const page = await notes.read(targetId); return new Map([[targetId, page.revision]]); }
     if (type === 'property_changed') {
       const { database } = await notes.databasePage({ id: targetId, metadataOnly: true }); if (!database.properties.some(item => item.id === property)) throw new Error('The watched property was deleted.');
@@ -42,7 +42,9 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
       try {
         const before = baselines.get(agent.id), after = await snapshot(agent); baselines.set(agent.id, after);
         if (!before) continue;
-        const { type, value } = agent.trigger, touched = [...after].filter(([id, state]) => type === 'property_changed' ? before.has(id) && before.get(id) !== state && (value === undefined || value === '' || state === JSON.stringify(value) || (Array.isArray(JSON.parse(state)) && JSON.parse(state).includes(value))) : type === 'page_changed' ? before.get(id) !== state : !before.has(id)).map(([id]) => id);
+        const { type, value } = agent.trigger;
+        if (type === 'page_removed') { const gone = [...before].filter(([id]) => !after.has(id)).map(([, title]) => title); if (gone.length) enqueue(agent, 'Page removed', { text: `Removed: ${gone.slice(0, 20).join(', ')}` }); continue; }
+        const touched = [...after].filter(([id, state]) => type === 'property_changed' ? before.has(id) && before.get(id) !== state && (value === undefined || value === '' || state === JSON.stringify(value) || (Array.isArray(JSON.parse(state)) && JSON.parse(state).includes(value))) : type === 'page_changed' ? before.get(id) !== state : !before.has(id)).map(([id]) => id);
         if (touched.length) enqueue(agent, { page_added: 'New page', page_changed: 'Page changed', property_changed: 'Property changed', comment_added: 'New comment' }[type], type === 'comment_added' ? { comments: touched.map(id => after.get(id)), pageIds: [agent.trigger.targetId] } : { pageIds: touched.slice(0, 20) });
       } catch (error) { pause(agent, error.message); }
     }
@@ -50,7 +52,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   function enqueue(agent, reason, value = {}) {
     if (settings().enabled === false) return;
     if (runsOf(agent.id).filter(run => run.startedAt > now() - 3_600_000 && run.reason !== 'Started by you').length >= MAX_PER_HOUR) return pause(agent, `Paused: it started ${MAX_PER_HOUR} times within one hour. Check its trigger.`);
-    if (queue.some(item => item.agent.id === agent.id && item.reason === reason && !value.pageIds)) return;
+    if (queue.some(item => item.agent.id === agent.id && item.reason === reason && !value.pageIds && !value.text)) return;
     queue.push({ agent, reason, value }); publish(agent); next();
   }
   function next() { while (!closed && live.size < MAX_ACTIVE) { const index = queue.findIndex(item => ![...live.values()].some(run => run.agentId === item.agent.id)); if (index < 0) return; const [{ agent, reason, value }] = queue.splice(index, 1); void execute(agent, reason, value); } }
@@ -69,7 +71,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
       const result = await runAssistant({
         client, notes, pages, write: agent.write, author: agent.name, web: agent.web, model: agent.model, effort: agent.effort, approve, signal: controller.signal, memory: options.memory ? await memory() : '',
         instructions: `You run as the agent “${agent.name}”, without the user in front of you. Do the task completely, then report in a few sentences what you did.\n\n${agent.instructions}`,
-        input: `Started: ${reason}.${value.pageIds?.length ? `\nPages concerned: ${value.pageIds.map(id => `localflow-note://${id}`).join(', ')}` : ''}${value.comments ? `\n<new_comments>\n${value.comments.join('\n')}\n</new_comments>` : ''}${value.text ? `\nThe user adds: ${value.text}` : ''}\nDo your task now.`,
+        input: `Started: ${reason}.${value.pageIds?.length ? `\nPages concerned: ${value.pageIds.map(id => `localflow-note://${id}`).join(', ')}` : ''}${value.comments ? `\n<new_comments>\n${value.comments.join('\n')}\n</new_comments>` : ''}${value.text ? reason === 'Started by you' ? `\nThe user adds: ${value.text}` : `\n${value.text}` : ''}\nDo your task now.`,
         onStep: step => { const index = run.steps.findIndex(item => item.id === step.id); if (index < 0) run.steps.push(step); else run.steps[index] = step; if (run.steps.length > 100) run.steps.shift(); publishRun(run); },
       });
       Object.assign(run, { status: 'done', text: result.text, sources: result.sources, changes: result.journal }); agent.error = undefined;

@@ -95,6 +95,6 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     async close() {
       await browser.close(); server.closeAllConnections(); server.close();
       await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); child.kill();
-      if (temporary) fs.rmSync(profile, { recursive: true, force: true });
+      if (temporary) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
     } };
 }

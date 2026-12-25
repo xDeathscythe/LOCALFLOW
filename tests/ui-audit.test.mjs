@@ -49,7 +49,7 @@ async function round({ theme, platform, viewport }) {
     await app.section('niwa'); await page.locator('.brainHeader').getByRole('button', { name: 'Chat', exact: true }).click(); await page.getByLabel('Agent settings', { exact: true }).click(); await page.getByText(/^MCP connectors/).click(); const form = page.locator('.connectorSettings'); await form.getByLabel('Name').fill('tools'); await form.getByLabel('Address or command').fill('npx -y "my server"'); await form.getByRole('button', { name: 'Add connector' }).click(); await form.getByText('tools added').waitFor(); await look('chat'); await form.getByRole('checkbox', { name: /tools/ }).click(); await form.getByRole('button', { name: 'Remove tools' }).click(); await form.getByRole('button', { name: 'Remove tools' }).waitFor({ state: 'detached' });
     assert.deepEqual(app.errors.filter(error => !/meeting recorder state/.test(error)), []);
   } catch (error) { if (shots) await page.screenshot({ path: join(shots, `failed-${tag}.png`) }); error.message = `${tag}: ${error.message}`; throw error; }
-  finally { await app.close(); rmSync(profile, { recursive: true, force: true }); }
+  finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
 }
 // Two at a time: enough to be quick without loading the computer.
 await Promise.all([round({ theme: 'dark', platform: 'mac', viewport: { width: 1280, height: 820 } }), round({ theme: 'light', platform: 'win', viewport: { width: 900, height: 600 } })]);

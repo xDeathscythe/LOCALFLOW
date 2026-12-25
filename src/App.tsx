@@ -351,15 +351,16 @@ export function App() {
     return () => { active = false; };
   }, []);
 
+  // A failed check says so and can be repeated; it never stays at "Checking".
+  const readCleanupAuth = (wanted: () => boolean = () => true) => {
+    setCleanupAuthStatus(defaultCleanupAuthStatus); setCleanupAuthError("");
+    void window.localflow.getCleanupAuthStatus().then(next => { if (wanted()) setCleanupAuthStatus(next); }).catch(authError => {
+      if (wanted()) setCleanupAuthStatus({ ...defaultCleanupAuthStatus, stage: "error", message: `The account could not be read. ${authError instanceof Error ? authError.message : String(authError)}` });
+    });
+  };
   useEffect(() => {
     let active = true;
-    window.localflow.getCleanupAuthStatus()
-      .then((nextStatus) => {
-        if (active) setCleanupAuthStatus(nextStatus);
-      })
-      .catch((authError) => {
-        if (active) setCleanupAuthError(authError instanceof Error ? authError.message : String(authError));
-      });
+    readCleanupAuth(() => active);
     const unsubscribe = window.localflow.onCleanupAuthEvent((nextStatus) => {
       if (!active) return;
       setCleanupAuthStatus(nextStatus);
@@ -954,7 +955,8 @@ export function App() {
             {settingsTab === "niwa" && <>
             <div className="settingsGroup cleanupAuthGroup">
               <div className="settingsGroupHeading">
-                <strong>Cleanup access</strong>
+                <strong>AI account</strong>
+                <span>Used for text cleanup, Niwa and AI in Notes.</span>
               </div>
               <div className="cleanupAuthStatusRow">
                 <span className={`cleanupAuthDot ${cleanupAuthStatus.connected ? "connected" : ""}`} />
@@ -966,7 +968,7 @@ export function App() {
                   <button className="cleanupAuthDisconnect" onClick={disconnectCleanup} disabled={cleanupAuthStatus.busy}>
                     <LogOut size={14} /> Disconnect
                   </button>
-                ) : null}
+                ) : cleanupAuthStatus.stage === "error" ? <button className="cleanupAuthDisconnect" onClick={() => readCleanupAuth()}>Check again</button> : null}
               </div>
               <div className="cleanupAuthMethods">
                 <article className="cleanupAuthMethod">
