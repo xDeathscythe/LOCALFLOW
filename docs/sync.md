@@ -10,6 +10,13 @@ wrong clocks do no harm. Triggers note what changed; at the end of each write `c
 replicated form and stamps the differences. Lists of properties, views, options, comments, favorites and list values are
 taken apart, with order keys instead of numbers. While sync is off, nothing is written and nothing is prepared.
 
+**Workspaces.** Every workspace has its own database file and syncs on its own, with its own numbers and knowledge, over one
+connection. The first ones of all computers are the same workspace; others have the same id everywhere and are made, empty, where
+they are missing. Closed workspaces are opened for a moment. Moving one to the Trash counts for that computer; one deleted
+for good does not come back there. The AI entries (skills, agents, chats) are one more such store with its own switch, off by
+default: `ai.mjs` keeps their files and its table the same, so a computer without the switch never receives them. An agent
+belongs to one computer and runs only there until it is moved; its permissions, its log and undo data stay where they are.
+
 **Merging.** A change that knew the other one replaces it. Of two changes that did not know each other, different fields both
 stay; of the same field the later one is used and the other goes to the list in the settings, from where it can be put back.
 Page texts merge block by block against the last version both had (`merge.mjs`), down to single list items. Where both changed
@@ -38,15 +45,17 @@ on one of the connected computers. Computers that cannot reach each other at tha
 
 **Special cases.** First join: same ids (the same import) become one page; only text changed on both sides is kept twice. A
 copied or restored profile is noticed at the next meeting and gets a new identity. Restoring a backup pauses the sync until the
-owner resumes it. A computer with "Keep all notes on this computer" off sends its own notes and reads the others remotely.
+owner resumes it; so does deleting all notes of a workspace. A computer with "Keep all notes on this computer" off sends its own notes and reads the others remotely.
 
 **Stays on each computer:** window zoom, backup folder and notices settings, page versions, search index, visit counts, notices
-about imports and backups, meeting recordings, chats, and AI settings, agents and connections (they are files outside this store).
+about imports and backups, page activity (a received change is one line with the name of the other computer), meeting recordings,
+window tabs, AI settings, and access tokens and pairings of the web clipper, the local API and connections.
 
 **New stored data.** A new table needs a shape in `shapes.mjs`, a trigger, a capture and a write step in `replica.mjs`, and a step in
 `tests/sync-stores.test.mjs`. Unknown fields of existing records are carried along by themselves. Raise `PROTOCOL` when older
 versions could not cope; they then ask for an update instead of syncing.
 
 **Tests** (`npm run test:sync`): merge rules; three stores with random work, broken connections and restarts (a failing seed can
-be repeated with `LOCALFLOW_TEST_SEED`); joining, old files, restored profiles, budgets; three hosts over HTTP. `tests/ui-sync.test.mjs`
+be repeated with `LOCALFLOW_TEST_SEED`); joining, old files, restored profiles, budgets; three hosts over HTTP; several workspaces and the AI
+entries between two hosts. `tests/ui-sync.test.mjs`
 uses the settings page. Not covered there: a real sign-in, a real tunnel, and two different computers.
