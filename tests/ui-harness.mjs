@@ -1,0 +1,100 @@
+// Runs the built interface (npm run build:release) with the real feature host in headless Chromium.
+// Nothing opens on screen: native calls (dialogs, clipboard, windows) are answered here and recorded.
+//   const app = await openApp(); await app.page.click(...); await app.close();
+// Dialogs: app.answers['open-dialog'].push([path]) and app.answers['save-dialog'].push(path) are used in order.
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, 'runtime/browsers'))) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(root, 'runtime/browsers');
+const { chromium } = await import('playwright');
+const { storeUploads } = await import('../host/notes/uploads.mjs');
+const { resolveAsset } = (await import('../host/notes/asset-path.cjs')).default;
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
+
+export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {} } = {}) {
+  const temporary = !profile;
+  profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
+  const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
+  const child = spawn(process.execPath, [path.join(root, 'desktop/service.cjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: '1', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
+  let sequence = 0, logs = '', page; const pending = new Map();
+  child.stderr.on('data', data => { logs += data; });
+  child.on('exit', () => { for (const request of pending.values()) request.reject(new Error(`Host stopped. ${logs.slice(-2000)}`)); pending.clear(); });
+  const native = (method, args) => {
+    natives.push([method, ...args]);
+    if (answers[method]) return answers[method].shift() ?? (method === 'open-dialog' ? [] : null);
+    if (method === 'get-appearance') return theme;
+    if (method === 'set-appearance') return args[0];
+    if (method === 'get-edge-settings' || method === 'set-edge-settings') return args[0] || {};
+    return null;
+  };
+  const send = packet => child.stdin.write(JSON.stringify(packet) + '\n');
+  const emit = (event, payload) => page?.evaluate(([event, payload]) => window.__harnessSend?.(event, payload), [event, payload]).catch(() => {});
+  createInterface({ input: child.stdout }).on('line', line => {
+    let packet; try { packet = JSON.parse(line); } catch { return; }
+    if (packet.native) send({ nativeId: packet.nativeId, value: native(packet.native, packet.args) });
+    else if (packet.event) { events.push(packet); void emit(packet.event, packet.value); }
+    else { const request = pending.get(packet.id); pending.delete(packet.id); if (packet.error) request?.reject(new Error(packet.error)); else request?.resolve(packet.value); }
+  });
+  const call = (method, ...args) => new Promise((resolve, reject) => { const id = ++sequence; pending.set(id, { resolve, reject }); send({ id, method, args }); });
+  const server = http.createServer((request, response) => {
+    const target = path.join(ui, decodeURIComponent(new URL(request.url, 'http://x').pathname));
+    if (!target.startsWith(ui) || !fs.existsSync(target) || !fs.statSync(target).isFile()) { response.writeHead(404).end(); return; }
+    response.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream' }).end(fs.readFileSync(target));
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const browser = await chromium.launch(), context = await browser.newContext({ viewport, colorScheme: theme === 'light' ? 'light' : 'dark' });
+  page = await context.newPage(); page.setDefaultTimeout(8000);
+  page.on('pageerror', error => errors.push(error.stack || error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.route('http://localflow-asset.localhost/**', route => {
+    try { const target = resolveAsset(path.join(profile, 'notes'), 'localflow-asset://' + new URL(route.request().url()).pathname.slice(1)); return route.fulfill({ status: 200, contentType: types[path.extname(target).toLowerCase()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*' }, body: fs.readFileSync(target) }); }
+    catch { return route.fulfill({ status: 404, body: '' }); }
+  });
+  await page.exposeFunction('__harnessInvoke', async (command, value) => {
+    try {
+      if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
+      if (command === 'native_call') return { value: native(value.method, value.args || []) };
+      if (command === 'upload_note_assets') {
+        const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
+        return { value: await storeUploads(path.join(profile, 'notes'), files.map(file => ({ name: file.name, data: new Uint8Array(bytes.subarray(offset, offset += file.size)) }))) };
+      }
+      if (command === 'desktop_ready') await call('desktop-ready');
+      return { value: null };
+    } catch (error) { return { error: error.message }; }
+  });
+  await page.addInitScript(({ theme, platform }) => {
+    Object.defineProperty(navigator, 'platform', { get: () => platform === 'mac' ? 'MacIntel' : 'Win32' });
+    window.__LOCALFLOW_THEME = theme; window.__LOCALFLOW_ASSET_ORIGIN = 'http://localflow-asset.localhost/';
+    const callbacks = {}, listeners = {}; let handlers = 0;
+    window.__harnessSend = (event, payload) => { for (const handler of listeners[event] || []) callbacks[handler]?.({ event, payload }); };
+    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event, id) => { listeners[event] = (listeners[event] || []).filter(value => value !== id); } };
+    window.__TAURI_INTERNALS__ = {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
+      transformCallback: callback => { callbacks[++handlers] = callback; return handlers; },
+      async invoke(command, value, options) {
+        if (command === 'plugin:event|listen') { (listeners[value.event] ||= []).push(value.handler); return value.handler; }
+        if (command.startsWith('plugin:')) return null;
+        if (command === 'upload_note_assets') { const bytes = new Uint8Array(value); let text = ''; for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768)); value = { data: btoa(text), files: options.headers['x-asset-files'] }; }
+        const result = await window.__harnessInvoke(command, value);
+        if (result.error !== undefined) throw result.error;
+        return result.value;
+      },
+    };
+  }, { theme, platform });
+  await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
+  return { page, profile, call, emit, natives, events, errors, answers, logs: () => logs,
+    // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
+    async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); },
+    async close() {
+      await browser.close(); server.closeAllConnections(); server.close();
+      await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); child.kill();
+      if (temporary) fs.rmSync(profile, { recursive: true, force: true });
+    } };
+}

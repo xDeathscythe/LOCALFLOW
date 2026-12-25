@@ -145,6 +145,8 @@ declare global {
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
       onOpenNote: (callback: (id: string) => void) => () => void;
       onEdgeAction: (callback: (action: 'agent' | 'microphone' | 'transcribe') => void) => () => void;
+      /** Feature methods; their types are in src/lib/notes-features.ts. */
+      notesCall: <K extends keyof import('./lib/notes-features').NotesFeatures>(method: K, ...value: Parameters<import('./lib/notes-features').NotesFeatures[K]>) => Promise<Awaited<ReturnType<import('./lib/notes-features').NotesFeatures[K]>>>;
       notesList: () => Promise<NotesIndex>;
       notesTrash: () => Promise<{id:string;label:string;kind:string;deletedAt:string}[]>;
       notesRestore: (id:string) => Promise<NotesIndex>;
@@ -169,7 +171,7 @@ declare global {
       notesDatabasePage: (value: import('./lib/database').DatabasePageRequest) => Promise<import('./lib/database').DatabasePageResult>;
       notesDatabaseRow: (value: {id:string;rowId?:string;pageId?:string}) => Promise<import('./lib/database').DatabasePageResult>;
       notesDatabasePatch: (value: import('./lib/database').DatabasePatch) => Promise<{revision:string}>;
-      notesDatabasePageAction: (value: import('./lib/database').DatabasePageAction) => Promise<{revision:string}>;
+      notesDatabasePageAction: (value: import('./lib/database').DatabasePageAction) => Promise<import('./lib/database').DatabasePageActionResult>;
       notesDatabaseOptions: (id: string) => Promise<{value:string;label:string}[]>;
       notesDatabaseExport: (value: import('./lib/database').DatabasePageRequest) => Promise<string>;
       notesDatabaseSave: (value: import('./lib/database').NotesDatabase) => Promise<import('./lib/database').NotesDatabase>;

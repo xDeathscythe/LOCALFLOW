@@ -153,14 +153,18 @@ links; changing a build source cannot change an already packaged runtime.
 
 ## Verify
 
+The `test:native` commands open real windows, so they run only when a graphical file changed
+since the last push and otherwise report `GRAPHICAL_TEST_SKIPPED`. Add `-- --force` to run them
+anyway. The rule is in [AGENTS.md](AGENTS.md).
+
 ```powershell
 npm run test:native
 npm run test:native:meetings
-npm run test:meetings
-npm run test:account
-npm run test:native:inference
 npm run test:native:glass
 npm run test:native -- --notion-media
+npm run test:native:inference
+npm run test:meetings
+npm run test:account
 npm run test:notes-editing
 npm run test:notes-databases
 npm run test:workspace

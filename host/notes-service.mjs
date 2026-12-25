@@ -9,7 +9,7 @@ if (!isMainThread) {
   parentPort.on('message', ({ id, method, args }) => {
     try {
       if (method === 'close') { store.close(); parentPort.postMessage({ id, value: true }); parentPort.close(); return; }
-      if (!methods.includes(method)) throw new Error('Unknown notes operation.');
+      if (!Object.hasOwn(store, method) || method === 'close') throw new Error('Unknown notes operation.');
       // One worker processes complete operations in order, including revision checks.
       const value = store[method](...args);
       parentPort.postMessage({ id, value });
@@ -43,6 +43,8 @@ export function createNotesService(directory, changed) {
   };
   return {
     ...Object.fromEntries(methods.map(method => [method, (...args) => send(method, args)])),
+    // Feature methods (host/notes/features.mjs) by name.
+    call: (method, value) => send(method, [value]),
     close: () => {
       if (!closing) { closing = send('close', []).finally(() => worker.terminate()); closed = true; }
       return closing;

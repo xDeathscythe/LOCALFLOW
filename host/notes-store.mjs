@@ -11,6 +11,7 @@ import { openNotesDatabase } from './notes/sqlite-store.mjs';
 import { storedPage, storedRow } from './notes/stored-page.mjs';
 import { validatePresentation } from './notes/presentation.mjs';
 import { createNotesSync } from './remote/notes-sync-store.mjs';
+import { features } from './notes/features.mjs';
 
 export function createNotesStore(directory, changed = () => {}) {
   const root = join(directory, 'notes');
@@ -208,7 +209,12 @@ export function createNotesStore(directory, changed = () => {}) {
     },
   };
   Object.assign(methods, createNotesSync(storage, methods));
-  const reads = new Set(['list','read','trash','history','databaseRead','databasePage','databaseRow','databaseOptions','databaseExport','databaseQuery','syncSnapshot','syncChanges','syncRead']);
+  // Features live in host/notes/<feature>.mjs and are listed in host/notes/features.mjs. Each gets this context
+  // and returns { methods, reads }; its methods run inside the same transaction and event delivery as the ones above.
+  const context = { root, storage, methods, find, parentOf, get state() { return state; }, commit, emit: event => events.push(event), assertUnlocked, databases };
+  const featureReads = [];
+  for (const create of features) { const feature = create(context); for (const name of Object.keys(feature.methods)) if (Object.hasOwn(methods, name)) throw new Error(`Duplicate notes method: ${name}`); Object.assign(methods, feature.methods); featureReads.push(...(feature.reads || [])); }
+  const reads = new Set(['list','read','trash','history','databaseRead','databasePage','databaseRow','databaseOptions','databaseExport','databaseQuery','syncSnapshot','syncChanges','syncRead',...featureReads]);
   return { ...Object.fromEntries(Object.entries(methods).map(([name,method]) => [name, (...args) => {
     if (reads.has(name)) return storage.transaction(() => method.apply(methods,args),false);
     try { const value=storage.transaction(() => method.apply(methods,args)); for(const event of events)changed(event);events=[];return value; }

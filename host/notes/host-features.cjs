@@ -1,0 +1,4 @@
+// Notes features that need files, dialogs, the network or a language model run here, outside the notes worker.
+// Each module exports (context) => ({ methodName: async value => … }). context = { directory, native, notify, runtime, report, getNotes, getAgent }.
+const modules = [];
+exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));

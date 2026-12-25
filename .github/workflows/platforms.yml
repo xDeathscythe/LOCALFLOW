@@ -5,13 +5,44 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      graphical:
+        description: Run the tests that open real windows even if nothing graphical changed
+        type: boolean
+        default: true
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The window tests run only after a graphical change since the last green run of this branch. Rule: AGENTS.md.
+  changes:
+    name: Graphical changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      graphical: ${{ steps.decide.outputs.graphical }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Compare the changed files
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          FIRST: ${{ github.event.pull_request.base.sha || github.event.before }}
+          LOCALFLOW_GRAPHICAL: ${{ inputs.graphical && '1' || '' }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/platforms.yml/runs?branch=$BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+          # After a force push the green commit may be gone; the start of the branch is compared then.
+          git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null || green=$(git merge-base "$FIRST" HEAD 2>/dev/null || true)
+          node scripts/graphical-tests.mjs --check ${green:+--base "$green"}
   check:
+    needs: changes
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
@@ -41,7 +72,7 @@ jobs:
       - name: Claude background tasks
         run: npm run test:claude
       - name: Shared host checks
-        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes
+        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
       - name: Notch springs, note anywhere and shortcuts
         run: |
           npx playwright install chromium-headless-shell
@@ -71,15 +102,18 @@ jobs:
       - name: Compile the desktop shell
         if: ${{ !cancelled() }}
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
-      - name: Native notch, note and keyboard hook on Windows
+      - name: Keyboard and mouse hook on Windows
         if: runner.os == 'Windows'
+        run: python tests/mouse-shortcut.test.py
+      - name: Native notch and note windows on Windows
+        if: runner.os == 'Windows' && needs.changes.outputs.graphical == 'true'
+        env: { LOCALFLOW_GRAPHICAL: '1' }
         run: |
           npm run runtime:native
-          python tests/mouse-shortcut.test.py
           npm run test:native:edge
           npm run test:native:quick-note
       - name: Keep the pictures of the native Windows note
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: windows-native
