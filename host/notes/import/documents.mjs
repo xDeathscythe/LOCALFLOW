@@ -162,14 +162,20 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
   const count = list => list.forEach(item => { if (item.kind === 'note') report.pages++; if (item.kind === 'database') { report.databases++; report.rows += item.database.rows.length; } count(item.children || []); }); count(root.children);
   const assets = files.names.filter(name => !converted.has(name) || extensionOf(name) === 'pdf'); report.assets = assets.length + extra.size;
   // A file that no page shows is added to the page beside it, or to a page of its own; files of a site's look are left out.
-  const unused = assets.filter(name => !usedAssets.has(name) && !converted.has(name) && !/\.(css|js|mjs|map|woff2?|ttf|otf|eot)$/i.test(name) && !/(^|\/)(styles|images\/icons|_resources\/icons)\//i.test(name)); let spare = null;
+  // A file named in a table cell or in front matter is in use too, only not as a link.
+  let named = null; const mentioned = name => { if (named === null) { named = ''; for (const page of pages) if (/\.(md|markdown|csv|tsv|txt)$/i.test(page) && named.length < 50_000_000 && files.size(page) < 20_000_000) named += decode(files.read(page)); } return named.includes(basename(name)) || named.includes(encodeURIComponent(basename(name))); };
+  const unused = assets.filter(name => !usedAssets.has(name) && !converted.has(name) && !/\.(css|js|mjs|map|woff2?|ttf|otf|eot)$/i.test(name) && !/(^|\/)(styles|images\/icons|_resources\/icons)\//i.test(name) && !mentioned(name)); let spare = null;
   for (const name of unused) {
     const beside = pages.filter(other => !failed.has(other) && dirname(other) === dirname(name) && items.get(other).kind === 'note'); let owner = beside.length === 1 ? items.get(beside[0]) : null;
+    // Otherwise the page that owns the folder, as "Page.md" beside "Page/", also further up.
+    for (let folder = dirname(name); !owner && folder; folder = dirname(folder)) { const page = [...markdown, 'html', 'htm', 'txt', 'docx'].map(extension => byName.get(`${folder}.${extension}`.toLowerCase())).find(entry => entry && !failed.has(entry) && items.get(entry).kind === 'note'); if (page) owner = items.get(page); }
+    // An import with a single top page keeps such files on that page.
+    const tops = root.children.filter(child => child.kind === 'note' && child !== spare); if (!owner && tops.length === 1 && root.children.filter(child => child !== spare).length === 1) owner = tops[0];
     if (!owner) { if (!spare) { spare = make('\0files', 'Files without a page'); spare.html = '<p>These files were in the import but no page showed them.</p>'; spare.content = 'These files were in the import but no page showed them.'; root.children.push(spare); report.pages++; } owner = spare; }
     const href = address(name), label = escapeHtml(basename(name)), kind = picture.test(name) ? 'image' : /\.(mp4|mov|webm|m4v)$/i.test(name) ? 'video' : /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(name) ? 'audio' : /\.pdf$/i.test(name) ? 'pdf' : 'file';
     owner.html += kind === 'image' ? `<img src="${href}" alt="${label}">` : `<a data-type="attachment" data-kind="${kind}" href="${href}">${label}</a>`; owner.content += `\n\n${kind === 'image' ? '!' : ''}[${basename(name).replace(/([\\[\]])/g, '\\$1')}](${href})`;
   }
-  if (unused.length) report.warnings.push(`${unused.length} ${unused.length === 1 ? 'file was' : 'files were'} not shown on any page; ${unused.length === 1 ? 'it was' : 'they were'} added at the end of the page beside ${unused.length === 1 ? 'it' : 'them'}${spare ? ' or to “Files without a page”' : ''}: ${unused.slice(0, 5).map(basename).join(', ')}`);
+  if (unused.length) report.warnings.push(`${unused.length} ${unused.length === 1 ? 'file was' : 'files were'} not shown on any page; ${unused.length === 1 ? 'it was' : 'they were'} added at the end of the page beside ${unused.length === 1 ? 'it' : 'them'} or of the page that holds their folder${spare ? ' or to “Files without a page”' : ''}: ${unused.slice(0, 5).map(basename).join(', ')}`);
   if (report.missingLinks.length) lose(`${report.missingLinks.length} ${report.missingLinks.length === 1 ? 'link points' : 'links point'} to pages or files that are not part of this import; ${report.missingLinks.length === 1 ? 'its' : 'their'} text was kept without the link.`);
   let list = [root]; if (root.children.length === 1 && pages.length === 1) list = root.children; else if (root.children.length === 1 && root.children[0].kind === 'folder') list = root.children;
   return { sourceId, items: list, report, assets, extra };
