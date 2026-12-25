@@ -34,7 +34,8 @@ export function createNotesAccess({ notes, pages = null, write = false, journal 
   const database = async (id, tree) => { const entry = await get(id, tree); if (entry.node.kind !== 'database') throw new Error(`“${entry.node.label}” is not a database.`); return entry.node; };
   const canChange = () => { if (!write) throw new Error('Only reading is allowed here.'); };
   const metadata = async id => (await notes.databasePage({ id, metadataOnly: true })).database;
-  const relationTitles = target => target ? notes.databaseOptions(target) : Promise.resolve([]);
+  // A relation may only point to rows that are shared here too; others are neither named nor linked.
+  const relationTitles = async target => { if (!target) return []; const options = await notes.databaseOptions(target); if (pages === null) return options; const tree = await load(); return options.filter(option => tree.get(option.value)?.allowed); };
   const record = (label, id, undo) => journal.push({ id: randomUUID(), label, pageId: id, at: Date.now(), undo });
   const describe = ({ node, path }) => ({ id: node.id, title: node.label, kind: node.kind === 'note' ? 'page' : node.kind, path: path.map(item => item.label).join(' / ') || undefined, updatedAt: node.updatedAt, url: pageUrl(node.id) });
 
