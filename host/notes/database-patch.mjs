@@ -58,12 +58,14 @@ export function patchDatabase(storage, patch, page, rename, env = {}) {
   const taken = number => Boolean(db.prepare('SELECT 1 FROM database_rows WHERE database_id=? AND json_extract(payload,?)=? LIMIT 1').get(patch.id, `$.values.${JSON.stringify(uid.id)}`, number));
   const newUid = uid && !current.properties.some(property => property.id === uid.id && property.type === 'unique_id');
   if (uid) next.nextUniqueId = Math.max(Number(next.nextUniqueId) || 1, newUid || !next.nextUniqueId ? highest(uid.id) + 1 : 1);
+  // A restored row goes before the one that took its place.
+  const free = position => { if (!db.prepare('SELECT 1 FROM database_rows WHERE database_id=? AND position=? LIMIT 1').get(patch.id, position)) return position; const before = db.prepare('SELECT max(position) AS position FROM database_rows WHERE database_id=? AND position<?').get(patch.id, position).position; return before === null ? position - 1 : (before + position) / 2; };
   for (const row of inserted) {
     const fresh = !row.createdAt, values = { ...row.values };
     if (fresh) for (const id of computed) if (id !== uid?.id) delete values[id];
     if (uid) { const number = values[uid.id]; if (!Number.isInteger(number) || number < 1 || number >= next.nextUniqueId || taken(number)) values[uid.id] = next.nextUniqueId++; }
     const { position, ...entry } = row, stored = { ...entry, values, createdAt: row.createdAt || stamp, createdBy: row.createdBy || by, editedAt: row.editedAt || stamp, editedBy: row.editedBy || by };
-    const place = Number.isFinite(position) ? position : ++last; if (place > last) last = place;
+    const place = Number.isFinite(position) ? free(position) : ++last; if (place > last) last = place;
     sizes.units += storage.database.put(patch.id, stored, place); sizes.count++; before.push({ id: row.id, before: null }); changes.push({ rowId: row.id, inserted: true, before: null, after: stored, changed: Object.keys(values) });
   }
   const title = next.properties.find(property => property.type === 'title'), columns = deleted.map(property => ({ property, values: {} })), swap = value => Array.isArray(value) ? [...new Set(value.map(item => item === option.from ? option.to : item))] : value === option.from ? option.to : value;
