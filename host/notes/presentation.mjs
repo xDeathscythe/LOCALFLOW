@@ -23,7 +23,7 @@ export function validatePresentation(value) {
   // Display settings of the page and its wiki details.
   for (const [key, allowed] of Object.entries({ backlinks: ['expanded', 'popover', 'off'], comments: ['default', 'minimal', 'off'] })) if (key in value) { if (!allowed.includes(value[key])) throw new Error('Invalid page setting.'); result[key] = value[key]; }
   if ('outline' in value) { if (typeof value.outline !== 'boolean') throw new Error('Invalid page setting.'); result.outline = value.outline; }
-  for (const key of ['owner', 'template']) if (value[key] !== undefined) { if (typeof value[key] !== 'string' || value[key].length > 200) throw new Error('Invalid page setting.'); result[key] = value[key]; }
+  if (value.owner !== undefined) { if (typeof value.owner !== 'string' || value.owner.length > 200) throw new Error('Invalid page setting.'); result.owner = value.owner; }
   if (value.verification) {
     const { state, by, at, until } = value.verification;
     if (!['verified', 'unverified'].includes(state) || [by, at, until].some(entry => entry !== undefined && entry !== null && (typeof entry !== 'string' || entry.length > 200))) throw new Error('Invalid verification.');

@@ -55,7 +55,7 @@ export function fromStored(database, row, related = []) {
     if (value === undefined || value === null || value === '' || property.type === 'button') continue;
     values[property.name] = property.type === 'relation' ? list(value).map(id => titles.get(id) || id)
       : property.type === 'date' && value?.start ? value.end ? `${value.start} → ${value.end}` : value.start
-      : ['number', 'checkbox'].includes(property.type) || Array.isArray(value) && value.every(item => typeof item !== 'object') ? value : displayValue(value);
+      : typeof value === 'number' || typeof value === 'boolean' || Array.isArray(value) && value.every(item => typeof item !== 'object') ? value : displayValue(value);
   }
   return { pageId: row.pageId || row.id, rowId: row.id, title: displayValue(row.values[database.properties.find(property => property.type === 'title').id]) || 'Untitled', properties: values };
 }

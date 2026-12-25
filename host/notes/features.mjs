@@ -13,5 +13,7 @@ import { createDatabaseFeatures } from './database-features.mjs';
 import { createDatabaseLook } from './database-look.mjs';
 import { createPeople } from './people.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures, createDatabaseLook, createPeople,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook,
+  // Last: page versions wrap the final save.
+  createComments, createPageVersions, createPageBlocks, createPeople,
 ];

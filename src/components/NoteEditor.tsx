@@ -43,12 +43,16 @@ let aiSwitch: Promise<boolean> | undefined;
 /** AI can be turned off; without the AI area it follows the connected account as before. */
 const aiEnabled = () => aiSwitch ||= callNotes<{ enabled?: boolean }>('aiSettings').then(settings => settings.enabled !== false).catch(() => true);
 
+/** The line after a table or picture is there from the start; adding it on the first click would count as an edit. */
+const addTail = (editor: Editor) => { const { doc, tr, schema } = editor.state; if (doc.lastChild?.type.name !== 'paragraph') editor.view.dispatch(tr.insert(doc.content.size, schema.nodes.paragraph.create()).setMeta('preventUpdate', true).setMeta('addToHistory', false)); };
+
 export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; /** a small field inside a form */ embedded?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
   const [source, setSource] = useState<string | null>(null), [error, setError] = useState(''), [uploading, setUploading] = useState(false), [panel, setPanel] = useState<Panel | null>(null), [offer, setOffer] = useState<{ url: string; from: number; to: number; page: boolean } | null>(null);
   const [handle, setHandle] = useState<{ from: number; x: number; y: number } | null>(null), [drop, setDrop] = useState<{ left: number; top: number; width: number; height: number } | null>(null), [finding, setFinding] = useState(false), [comments, setComments] = useState(false), [presenting, setPresenting] = useState(false), [ai, setAi] = useState(true);
   const container = useRef<HTMLDivElement>(null), loadedVersion = useRef(loadVersion), editableRef = useRef(editable), latest = useRef({ onChange, onOpenNote }); editableRef.current = editable; latest.current = { onChange, onOpenNote };
   const page = usePage(noteId), look = page?.presentation, pageTitle = page?.label, openThreads = useComments(noteId).filter(thread => !thread.resolved && thread.kind !== 'page').length, simple = embedded || !noteId;
   const bridge = useRef<Bridge>(null!); bridge.current ||= { noteId, simple }; bridge.current.noteId = noteId; bridge.current.simple = simple; bridge.current.openNote = id => { if (latest.current.onOpenNote) latest.current.onOpenNote(id); else window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })); };
+  useEffect(() => setHandle(null), [comments, finding]);
   useEffect(() => { let live = true; void loadPeople(); void aiEnabled().then(value => { if (live) setAi(value); }); return () => { live = false; }; }, []);
   const editorRef = useRef<Editor | null>(null), pressed = useRef({ x: 0, y: 0 });
   const editor = useEditor({
@@ -85,13 +89,15 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         },
       },
     },
-    onUpdate: ({ editor }) => latest.current.onChange(() => ({ content: editor.getMarkdown(), document: editor.getJSON() })),
+    onCreate: ({ editor }) => addTail(editor),
+    // Repairs that plugins add to a mere click or focus are no edit: a page that is only opened is never saved.
+    onUpdate: ({ editor, transaction }) => { if (transaction.docChanged) latest.current.onChange(() => ({ content: editor.getMarkdown(), document: editor.getJSON() })); },
   });
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable && !uploading, false); if (!editable) { setHandle(null); setPanel(null); setOffer(null); setSource(null); } }, [editor, editable, uploading]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedVersion.current === loadVersion) return; loadedVersion.current = loadVersion;
-    editor.commands.setContent(noteDocument || html || content, { contentType: noteDocument ? 'json' : html ? 'html' : 'markdown', emitUpdate: false }); if (source !== null) setSource(content);
+    editor.commands.setContent(noteDocument || html || content, { contentType: noteDocument ? 'json' : html ? 'html' : 'markdown', emitUpdate: false }); addTail(editor); if (source !== null) setSource(content);
   }, [editor, loadVersion, content, noteDocument, html, source]);
   // Links to a block or a discussion open everything around them.
   useEffect(() => {
@@ -188,7 +194,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
     {comments && noteId && createPortal(<CommentsPanel editor={editor} pageId={noteId} close={() => setComments(false)} onOpenNote={bridge.current.openNote}/>, workspace || container.current!)}
     {presenting && <BlockPresentation editor={editor} title={pageTitle} close={() => setPresenting(false)}/>}
     {panel?.kind === 'insert' && <Popover anchor={panel.anchor} label="Insert a block" className="noteBlockMenu" close={close}><InsertMenu editor={editor} api={api} prepare={() => { if (panel.block !== undefined) insertLine(editor, panel.block); }} close={close}/></Popover>}
-    {panel?.kind === 'menu' && <BlockActionsMenu editor={editor} position={panel.anchor} api={api} close={close} actions={{ copyLink: copyLinks, present: () => setPresenting(true), source: () => setSource(editor.getMarkdown()), suggest: () => setSuggesting(editor, true), ai: () => queueMicrotask(() => api.ai()), comment: () => queueMicrotask(() => api.comment()), toDatabase: () => run(async () => { const table = tableText(editor); if (!table) return; const database = await window.localflow.notesCall('tableToDatabase', { parentId: noteId, label: 'Table', header: table.header, rows: table.rows }), node = editor.state.doc.nodeAt(table.pos); if (node?.eq(table.node)) editor.view.dispatch(editor.state.tr.replaceWith(table.pos, table.pos + node.nodeSize, editor.schema.nodes.databaseEmbed.create({ id: database.id, label: database.label }))); }) }}/>}
+    {panel?.kind === 'menu' && <BlockActionsMenu editor={editor} position={panel.anchor} api={api} close={close} info={page?.updatedAt ? `Page last edited ${new Date(page.updatedAt).toLocaleString()}` : undefined} actions={{ copyLink: copyLinks, present: () => setPresenting(true), source: () => setSource(editor.getMarkdown()), suggest: () => setSuggesting(editor, true), ai: () => queueMicrotask(() => api.ai()), comment: () => queueMicrotask(() => api.comment()), toDatabase: () => run(async () => { const table = tableText(editor); if (!table) return; const database = await window.localflow.notesCall('tableToDatabase', { parentId: noteId, label: 'Table', header: table.header, rows: table.rows }), node = editor.state.doc.nodeAt(table.pos); if (node?.eq(table.node)) editor.view.dispatch(editor.state.tr.replaceWith(table.pos, table.pos + node.nodeSize, editor.schema.nodes.databaseEmbed.create({ id: database.id, label: database.label }))); }) }}/>}
     {panel?.kind === 'media' && <MediaDialog editor={editor} kind={panel.media} pos={panel.pos} anchor={panel.anchor} close={close}/>}
     {panel?.kind === 'table' && <Popover anchor={panel.anchor} label="Insert table" close={close}><TablePicker close={close} insert={(rows, columns, header) => { const cell = (type: string) => ({ type, content: [{ type: 'paragraph' }] }); insertBlocks(editor, [editor.schema.nodeFromJSON({ type: 'table', content: Array.from({ length: rows }, (_row, index) => ({ type: 'tableRow', content: Array.from({ length: columns }, () => cell(header && !index ? 'tableHeader' : 'tableCell')) })) })]); }}/></Popover>}
     {panel?.kind === 'math' && <MathEditor latex={panel.latex} inline={panel.inline} anchor={panel.anchor} close={() => { close(); editor.commands.focus(); }} save={latex => {

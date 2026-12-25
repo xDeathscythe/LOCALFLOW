@@ -3,7 +3,7 @@ import type { PDFDocumentProxy, RenderTask } from 'pdfjs-dist';
 
 // The same reader on both systems: the web views of Windows and macOS show PDF files differently, or not at all.
 let library: Promise<typeof import('pdfjs-dist')> | undefined;
-const load = () => library ||= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')]).then(([pdf, worker]) => { const module = pdf as unknown as typeof import('pdfjs-dist'); module.GlobalWorkerOptions.workerSrc = worker.default; return module; });
+const load = () => library ||= Promise.all([import('pdfjs-dist/legacy/build/pdf.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker&url')]).then(([pdf, worker]) => { const module = pdf as unknown as typeof import('pdfjs-dist'); module.GlobalWorkerOptions.workerSrc = worker.default; return module; });
 
 function PdfPage({ file, number, width }: { file: PDFDocumentProxy; number: number; width: number }) {
   const canvas = useRef<HTMLCanvasElement>(null), box = useRef<HTMLDivElement>(null), [visible, setVisible] = useState(false), [ratio, setRatio] = useState(1.414);
