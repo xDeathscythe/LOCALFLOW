@@ -1,14 +1,17 @@
+use super::calls;
 use serde_json::{json, Value};
 use std::{collections::HashMap, path::Path};
 use windows::{
-    core::{Interface, PWSTR},
+    core::{w, Interface, HSTRING, PCWSTR, PWSTR},
     Win32::{
         Devices::FunctionDiscovery::PKEY_Device_FriendlyName,
-        Foundation::{CloseHandle, HANDLE},
+        Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0},
         Media::Audio::*,
+        Storage::FileSystem::*,
         System::{
             Com::{StructuredStorage::*, *},
             Diagnostics::ToolHelp::*,
+            Registry::*,
             Threading::*,
         },
     },
@@ -27,12 +30,28 @@ impl Drop for Com {
     }
 }
 
+pub fn init() -> Result<Com, String> {
+    Com::new()
+}
+
 pub struct Handle(pub HANDLE);
 impl Drop for Handle {
     fn drop(&mut self) {
         unsafe {
             let _ = CloseHandle(self.0);
         }
+    }
+}
+
+/// The selected application, to notice when it quits.
+pub struct Process(Handle);
+impl Process {
+    pub fn open(pid: u32) -> Option<Self> {
+        let access = PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE;
+        unsafe { OpenProcess(access, false, pid) }.ok().map(|handle| Self(Handle(handle)))
+    }
+    pub fn ended(&self) -> bool {
+        unsafe { WaitForSingleObject(self.0 .0, 0) == WAIT_OBJECT_0 }
     }
 }
 
@@ -68,6 +87,36 @@ pub fn process_path(pid: u32) -> Option<String> {
         .ok()?;
         Some(String::from_utf16_lossy(&path[..size as usize]))
     }
+}
+
+/// The product name of an executable, as Windows shows it in the volume mixer.
+fn description(path: &str) -> Option<String> {
+    unsafe {
+        let file = HSTRING::from(path);
+        let mut data = vec![0u8; GetFileVersionInfoSizeW(&file, None) as usize];
+        GetFileVersionInfoW(&file, None, data.len() as u32, data.as_mut_ptr().cast()).ok()?;
+        let (mut value, mut size) = (std::ptr::null_mut(), 0);
+        let found = |name: PCWSTR, value: &mut _, size: &mut _| {
+            VerQueryValueW(data.as_ptr().cast(), name, value, size).as_bool() && *size > 0
+        };
+        if !found(w!("\\VarFileInfo\\Translation"), &mut value, &mut size) || size < 4 {
+            return None;
+        }
+        let language = std::slice::from_raw_parts(value.cast::<u16>(), 2);
+        let name = HSTRING::from(format!("\\StringFileInfo\\{:04x}{:04x}\\FileDescription", language[0], language[1]));
+        if !found(PCWSTR(name.as_ptr()), &mut value, &mut size) {
+            return None;
+        }
+        let text = String::from_utf16_lossy(std::slice::from_raw_parts(value.cast::<u16>(), size as usize));
+        Some(text.trim_end_matches('\0').trim().to_owned()).filter(|text| !text.is_empty())
+    }
+}
+
+fn application_name(tree: &HashMap<u32, (u32, String)>, pid: u32, executable: &str) -> String {
+    description(executable)
+        .or_else(|| Path::new(executable).file_name().and_then(|name| name.to_str()).map(str::to_owned))
+        .or_else(|| tree.get(&pid).map(|process| process.1.clone()))
+        .unwrap_or_else(|| pid.to_string())
 }
 
 fn process_tree() -> HashMap<u32, (u32, String)> {
@@ -129,7 +178,9 @@ fn application_pid(tree: &HashMap<u32, (u32, String)>, mut pid: u32) -> u32 {
         let Some((_, parent_name)) = tree.get(parent) else {
             break;
         };
-        if *parent == pid || !name.eq_ignore_ascii_case(parent_name) {
+        // Teams and others play audio from an embedded WebView2 that belongs to them.
+        let helper = name.eq_ignore_ascii_case("msedgewebview2.exe") || name.eq_ignore_ascii_case(parent_name);
+        if *parent == pid || !helper || parent_name.eq_ignore_ascii_case("svchost.exe") {
             break;
         }
         pid = *parent;
@@ -137,12 +188,118 @@ fn application_pid(tree: &HashMap<u32, (u32, String)>, mut pid: u32) -> u32 {
     pid
 }
 
+struct Session {
+    id: String,
+    pid: u32,
+    active: bool,
+}
+unsafe fn sessions(device: &IMMDevice) -> windows::core::Result<Vec<Session>> {
+    let audio: IAudioSessionManager2 = device.Activate(CLSCTX_ALL, None)?;
+    let list = audio.GetSessionEnumerator()?;
+    let mut result = Vec::new();
+    for index in 0..list.GetCount()? {
+        let control: IAudioSessionControl2 = list.GetSession(index)?.cast()?;
+        let pid = control.GetProcessId()?;
+        if pid != 0 {
+            result.push(Session {
+                id: owned_string(control.GetSessionInstanceIdentifier()?),
+                pid,
+                active: control.GetState()? == AudioSessionStateActive,
+            });
+        }
+    }
+    Ok(result)
+}
+
+/// Process and device of every active session in one direction.
+unsafe fn active(manager: &IMMDeviceEnumerator, flow: EDataFlow) -> windows::core::Result<Vec<(u32, String)>> {
+    let endpoints = manager.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE)?;
+    let mut result = Vec::new();
+    for index in 0..endpoints.GetCount()? {
+        let device = endpoints.Item(index)?;
+        let id = device_id(&device)?;
+        // One broken device must not hide a call on another one.
+        let found = sessions(&device).unwrap_or_default();
+        result.extend(found.into_iter().filter(|session| session.active).map(|session| (session.pid, id.clone())));
+    }
+    Ok(result)
+}
+
+fn candidates(tree: &HashMap<u32, (u32, String)>, capture: &[(u32, String)], render: &[(u32, String)]) -> Vec<Value> {
+    let mut capturing: Vec<(u32, &String)> = Vec::new();
+    for (pid, device) in capture.iter().filter(|(pid, _)| !own_process(tree, *pid)) {
+        let root = application_pid(tree, *pid);
+        if capturing.iter().all(|(known, _)| *known != root) {
+            capturing.push((root, device));
+        }
+    }
+    let ids = calls(&capturing.iter().map(|(pid, _)| *pid).collect::<Vec<_>>());
+    capturing
+        .into_iter()
+        .zip(ids)
+        .map(|((pid, device), id)| {
+            let executable = process_path(pid).unwrap_or_default();
+            json!({"callId":id,"processId":pid,"application":application_name(tree, pid, &executable),"executable":executable,
+                "microphoneDeviceId":device,"capture":true,"render":render.iter().any(|(other, _)| application_pid(tree, *other) == pid)})
+        })
+        .collect()
+}
+
+pub fn detect() -> Result<Value, String> {
+    let _com = Com::new()?;
+    let result = || -> windows::core::Result<Vec<Value>> {
+        unsafe {
+            let manager = enumerator()?;
+            let capture = active(&manager, eCapture)?;
+            if capture.is_empty() {
+                return Ok(candidates(&HashMap::new(), &[], &[]));
+            }
+            Ok(candidates(&process_tree(), &capture, &active(&manager, eRender)?))
+        }
+    };
+    Ok(json!({"candidates":result().map_err(|e| e.to_string())?}))
+}
+
+fn consent(root: HKEY, folder: &str) -> Option<String> {
+    let path = HSTRING::from(format!("Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\{folder}"));
+    let mut text = [0u16; 32];
+    let mut size = size_of_val(&text) as u32;
+    unsafe { RegGetValueW(root, &path, w!("Value"), RRF_RT_REG_SZ, None, Some(text.as_mut_ptr().cast()), Some(&mut size)) }
+        .is_ok()
+        .then(|| String::from_utf16_lossy(&text[..(size as usize / 2).saturating_sub(1)]))
+}
+
+/// Windows has one switch for all desktop applications and never asks for them.
+fn permissions() -> Value {
+    let values = [
+        consent(HKEY_LOCAL_MACHINE, "microphone"),
+        consent(HKEY_CURRENT_USER, "microphone"),
+        consent(HKEY_CURRENT_USER, "microphone\\NonPackaged"),
+    ];
+    let microphone = if values.iter().flatten().any(|value| value == "Deny") {
+        "denied"
+    } else if values.iter().flatten().any(|value| value == "Allow") {
+        "granted"
+    } else {
+        "unknown"
+    };
+    json!({"microphone":microphone,"systemAudio":"granted"})
+}
+
+pub fn request_permission(_: &str) -> Result<Value, String> {
+    Ok(permissions())
+}
+
+pub fn settings_url(kind: &str) -> &'static str {
+    if kind == "microphone" { "ms-settings:privacy-microphone" } else { "ms-settings:sound" }
+}
+
 pub fn probe() -> Result<Value, String> {
     let _com = Com::new()?;
     let process_loopback = super::audio::process_loopback_support();
     let tree = process_tree();
     let mut devices = Vec::new();
-    let mut sessions = Vec::new();
+    let (mut listed, mut capture, mut render) = (Vec::new(), Vec::new(), Vec::new());
     let mut warnings = Vec::new();
     unsafe {
         let manager = enumerator().map_err(|e| e.to_string())?;
@@ -161,62 +318,57 @@ pub fn probe() -> Result<Value, String> {
                 })()
                 .unwrap_or_else(|_| id.clone());
                 devices.push(json!({"id":id,"label":label,"source":kind,"default":id == default}));
-                let result = (|| -> windows::core::Result<()> {
-                    let audio: IAudioSessionManager2 = device.Activate(CLSCTX_ALL, None)?;
-                    let list = audio.GetSessionEnumerator()?;
-                    for index in 0..list.GetCount()? {
-                        let control: IAudioSessionControl2 = list.GetSession(index)?.cast()?;
-                        let process_id = control.GetProcessId()?;
-                        if process_id == 0 || own_process(&tree, process_id) {
-                            continue;
-                        }
-                        let root = application_pid(&tree, process_id);
+                let result = sessions(&device).map(|found| {
+                    for session in found.into_iter().filter(|session| !own_process(&tree, session.pid)) {
+                        let root = application_pid(&tree, session.pid);
                         let executable = process_path(root).unwrap_or_default();
-                        let application = Path::new(&executable)
-                            .file_name()
-                            .and_then(|p| p.to_str())
-                            .map(str::to_owned)
-                            .or_else(|| tree.get(&root).map(|p| p.1.clone()))
-                            .unwrap_or_else(|| root.to_string());
-                        sessions.push(json!({
-                            "id":owned_string(control.GetSessionInstanceIdentifier()?),
-                            "deviceId":id,"source":kind,"processId":root,"audioProcessId":process_id,
-                            "application":application,"executable":executable,
-                            "active":control.GetState()? == AudioSessionStateActive
+                        if session.active {
+                            if kind == "microphone" { &mut capture } else { &mut render }.push((session.pid, id.clone()));
+                        }
+                        listed.push(json!({
+                            "id":session.id,"deviceId":id,"source":kind,"processId":root,"audioProcessId":session.pid,
+                            "application":application_name(&tree, root, &executable),"executable":executable,"active":session.active
                         }));
                     }
-                    Ok(())
-                })();
+                });
                 if let Err(error) = result {
                     warnings.push(format!("Audio sessions on {label}: {error}"));
                 }
             }
         }
     }
-    let mut candidates = Vec::new();
-    for capture in sessions
-        .iter()
-        .filter(|s| s["source"] == "microphone" && s["active"] == true)
-    {
-        let render = sessions.iter().find(|s| {
-            s["processId"] == capture["processId"] && s["source"] == "remote" && s["active"] == true
-        });
-        if let Some(render) = render {
-            candidates.push(json!({
-                "callId":format!("{}:{}:{}", capture["processId"], capture["id"].as_str().unwrap_or_default(), render["id"].as_str().unwrap_or_default()),
-                "processId":capture["processId"],"application":capture["application"],
-                "microphoneDeviceId":capture["deviceId"],"capture":true,"render":true,
-                "confirmedCall":false,"confidence":"audio-activity"
-            }));
-        }
-    }
     Ok(
-        json!({"supported":true,"processLoopback":process_loopback.is_ok(),"processLoopbackError":process_loopback.err(),"processLoopbackMinimumWindowsBuild":20348,"devices":devices,"sessions":sessions,"candidates":candidates,"warnings":warnings}),
+        json!({"supported":true,"platform":"windows","permissions":permissions(),"processLoopback":process_loopback.is_ok(),"processLoopbackError":process_loopback.err(),"processLoopbackMinimumWindowsBuild":20348,"devices":devices,"sessions":listed,
+            "candidates":super::audible(candidates(&tree, &capture, &render)),"warnings":warnings}),
     )
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn applications_are_named_by_their_description() {
+        let explorer = format!("{}\\explorer.exe", std::env::var("WINDIR").unwrap());
+        assert_eq!(super::description(&explorer).as_deref(), Some("Windows Explorer"));
+        assert_eq!(super::description("C:\\missing.exe"), None);
+    }
+
+    #[test]
+    fn embedded_browsers_belong_to_their_application() {
+        let tree = [(1, (0, "explorer.exe")), (2, (1, "ms-teams.exe")), (3, (2, "msedgewebview2.exe")), (4, (3, "msedgewebview2.exe")), (5, (1, "chrome.exe")), (6, (5, "chrome.exe"))]
+            .map(|(pid, (parent, name))| (pid, (parent, name.to_owned())))
+            .into();
+        assert_eq!([4, 6, 2].map(|pid| super::application_pid(&tree, pid)), [2, 5, 2]);
+    }
+
+    #[test]
+    fn detection_reports_only_other_applications() {
+        let result = super::detect().expect("Windows audio sessions");
+        for candidate in result["candidates"].as_array().unwrap() {
+            assert_eq!(candidate["capture"], true);
+            assert_ne!(candidate["processId"], std::process::id());
+        }
+    }
+
     #[test]
     fn probe_does_not_open_capture_streams() {
         let result = super::probe().expect("Windows audio enumeration");

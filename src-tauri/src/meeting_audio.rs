@@ -1,5 +1,5 @@
 use super::{probe, wav::ChunkWriter};
-use serde_json::{json, Value};
+use serde_json::Value;
 use std::{mem::ManuallyDrop, path::Path, sync::mpsc, time::Duration};
 use windows::{
     core::{implement, Interface, Ref, PCWSTR},
@@ -91,7 +91,7 @@ pub(super) fn process_loopback_support() -> Result<(), String> {
     })
 }
 
-pub fn qpc_100ns() -> Result<u64, String> {
+pub fn now() -> Result<u64, String> {
     unsafe {
         let (mut ticks, mut frequency) = (0, 0);
         QueryPerformanceCounter(&mut ticks).map_err(|e| e.to_string())?;
@@ -103,23 +103,49 @@ pub fn qpc_100ns() -> Result<u64, String> {
 pub struct Stream {
     client: IAudioClient,
     capture: IAudioCaptureClient,
-    pub event: probe::Handle,
-    pub source: &'static str,
+    event: probe::Handle,
+    source: &'static str,
     pub device_id: Option<String>,
-    pub rate: u32,
-    pub channels: u16,
+    rate: u32,
+    channels: u16,
     pub echo_cancellation: &'static str,
-    pub peak: f32,
-    pub storage_failed: bool,
-    writer: ChunkWriter,
+    pub writer: ChunkWriter,
     zeroes: Vec<u8>,
+}
+
+/// The chosen microphone, or the default one while it is not connected.
+unsafe fn microphone(value: &Value) -> windows::core::Result<IMMDevice> {
+    let manager = probe::enumerator()?;
+    if let Some(id) = value["microphoneDeviceId"].as_str() {
+        let id: Vec<u16> = id.encode_utf16().chain(Some(0)).collect();
+        if let Ok(device) = manager.GetDevice(PCWSTR(id.as_ptr())) {
+            if device.GetState().is_ok_and(|state| state == DEVICE_STATE_ACTIVE) {
+                return Ok(device);
+            }
+        }
+    }
+    manager.GetDefaultAudioEndpoint(eCapture, eCommunications)
+}
+
+/// Device changes are noticed by the regular check.
+pub fn changed() -> bool {
+    false
+}
+
+pub fn wait(streams: &[Option<Stream>; 2]) {
+    let handles: Vec<_> = streams.iter().flatten().map(|stream| stream.event.0).collect();
+    if handles.is_empty() {
+        std::thread::sleep(Duration::from_millis(40));
+    } else {
+        unsafe { WaitForMultipleObjects(&handles, false, 40) };
+    }
 }
 
 impl Stream {
     pub fn open(value: &Value, directory: &Path, source: &'static str) -> Result<Self, String> {
-        let microphone = source == "microphone";
-        let process = !microphone && value["loopbackMode"] != "system";
-        let (rate, channels) = if microphone { (16000, 1) } else { (48000, 2) };
+        let is_microphone = source == "microphone";
+        let process = !is_microphone && value["loopbackMode"] != "system";
+        let (rate, channels) = if is_microphone { (16000, 1) } else { (48000, 2) };
         let format = WAVEFORMATEX {
             wFormatTag: 1,
             nChannels: channels,
@@ -141,18 +167,13 @@ impl Stream {
                     None,
                 )
             } else {
-                let manager = probe::enumerator().map_err(|e| e.to_string())?;
-                let device =
-                    if let Some(id) = value["microphoneDeviceId"].as_str().filter(|_| microphone) {
-                        let id: Vec<u16> = id.encode_utf16().chain(Some(0)).collect();
-                        manager.GetDevice(PCWSTR(id.as_ptr()))
-                    } else {
-                        manager.GetDefaultAudioEndpoint(
-                            if microphone { eCapture } else { eRender },
-                            eCommunications,
-                        )
-                    }
-                    .map_err(|e| format!("{source} device is unavailable: {e}"))?;
+                let device = if is_microphone {
+                    microphone(value)
+                } else {
+                    probe::enumerator()
+                        .and_then(|manager| manager.GetDefaultAudioEndpoint(eRender, eCommunications))
+                }
+                .map_err(|e| format!("{source} device is unavailable: {e}"))?;
                 (
                     device
                         .Activate(CLSCTX_ALL, None)
@@ -162,7 +183,7 @@ impl Stream {
             }
         };
         unsafe {
-            if microphone {
+            if is_microphone {
                 let client2: IAudioClient2 = client.cast().map_err(|e| e.to_string())?;
                 client2
                     .SetClientProperties(&AudioClientProperties {
@@ -180,7 +201,7 @@ impl Stream {
                     AUDCLNT_STREAMFLAGS_EVENTCALLBACK
                         | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
                         | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY
-                        | if microphone {
+                        | if is_microphone {
                             0
                         } else {
                             AUDCLNT_STREAMFLAGS_LOOPBACK
@@ -195,7 +216,7 @@ impl Stream {
                 probe::Handle(CreateEventW(None, false, false, None).map_err(|e| e.to_string())?);
             client.SetEventHandle(event.0).map_err(|e| e.to_string())?;
             let capture = client.GetService().map_err(|e| e.to_string())?;
-            let echo_cancellation = if microphone {
+            let echo_cancellation = if is_microphone {
                 match client.GetService::<IAcousticEchoCancellationControl>() {
                     Ok(aec) => {
                         let output: Vec<u16> = probe::default_id(eRender)
@@ -226,22 +247,19 @@ impl Stream {
                 rate,
                 channels,
                 echo_cancellation,
-                peak: 0.0,
-                storage_failed: false,
                 writer: ChunkWriter::new(
                     directory,
                     value["sessionId"].as_str().unwrap(),
                     source,
                     rate,
                     channels,
-                    value["chunkSeconds"].as_u64().unwrap_or(15),
                 ),
                 zeroes: Vec::new(),
             })
         }
     }
 
-    pub fn start(&self) -> Result<(), String> {
+    pub fn start(&mut self) -> Result<(), String> {
         unsafe { self.client.Start() }.map_err(|e| format!("Cannot start {}: {e}", self.source))
     }
     pub fn stop(&self) -> Result<(), String> {
@@ -250,16 +268,19 @@ impl Stream {
     pub fn reset(&self) -> Result<(), String> {
         unsafe { self.client.Reset() }.map_err(|e| format!("Cannot reset {}: {e}", self.source))
     }
-    pub fn finish(&mut self) -> Result<Option<Value>, String> {
-        let result = self.writer.finish();
-        self.storage_failed |= result.is_err();
-        result
-    }
-    pub fn index(&self) -> u64 {
-        self.writer.index()
-    }
-    pub fn set_index(&mut self, index: u64) {
-        self.writer.set_index(index);
+    /// Why this stream has to be opened again, if it has to.
+    pub fn outdated(&mut self, config: &Value) -> Option<&'static str> {
+        // Process loopback follows output changes itself; endpoint streams must be reopened.
+        let current = unsafe {
+            if self.source == "microphone" {
+                microphone(config).and_then(|device| probe::device_id(&device))
+            } else if config["loopbackMode"] == "system" {
+                probe::default_id(eRender)
+            } else {
+                return None;
+            }
+        };
+        (current.is_ok_and(|id| self.device_id != Some(id))).then_some("default-device-changed")
     }
 
     pub fn drain(&mut self, origin: u64, muted: bool) -> Result<Vec<Value>, String> {
@@ -287,21 +308,12 @@ impl Stream {
                     let start_ms = if timestamp_error || position == 0 {
                         self.writer
                             .expected_ms()
-                            .unwrap_or(qpc_100ns()?.saturating_sub(origin) as f64 / 10_000.0)
+                            .unwrap_or(now()?.saturating_sub(origin) as f64 / 10_000.0)
                     } else {
                         position.saturating_sub(origin) as f64 / 10_000.0
                     };
                     let discontinuity =
                         flags & AUDCLNT_BUFFERFLAGS_DATA_DISCONTINUITY.0 as u32 != 0;
-                    let gap_ms = self
-                        .writer
-                        .expected_ms()
-                        .map(|expected| start_ms - expected)
-                        .unwrap_or(0.0);
-                    if discontinuity || gap_ms.abs() > 80.0 {
-                        events.extend(self.finish()?);
-                        events.push(json!({"type":"gap","source":self.source,"startMs":start_ms,"durationMs":gap_ms.max(0.0),"reason":"audio-discontinuity","timestampEstimated":timestamp_error}));
-                    }
                     let length = frames as usize * usize::from(self.channels) * 2;
                     // A broken audio driver must not cause an unbounded allocation or invalid read.
                     if length > self.rate as usize * usize::from(self.channels) * 2 * 5 {
@@ -321,15 +333,7 @@ impl Stream {
                             std::slice::from_raw_parts(data, length)
                         }
                     };
-                    self.peak = bytes
-                        .chunks_exact(2)
-                        .map(|v| i16::from_le_bytes([v[0], v[1]]).unsigned_abs())
-                        .max()
-                        .unwrap_or(0) as f32
-                        / 32768.0;
-                    let chunks = self.writer.write(bytes, start_ms);
-                    self.storage_failed |= chunks.is_err();
-                    events.extend(chunks?);
+                    events.extend(self.writer.packet(bytes, start_ms, discontinuity, timestamp_error)?);
                     Ok(())
                 })();
                 let release = self
@@ -364,7 +368,7 @@ mod tests {
     #[ignore = "Requires an installed microphone; initializes the format without starting capture"]
     fn microphone_format_initializes_without_recording() {
         let _com = super::probe::Com::new().unwrap();
-        let config = serde_json::json!({"sessionId":"format-test","chunkSeconds":15});
+        let config = serde_json::json!({"sessionId":"format-test"});
         let stream = super::Stream::open(&config, &std::env::temp_dir(), "microphone")
             .expect("Initialize microphone PCM16 and communications processing");
         assert_eq!(stream.rate, 16000);
@@ -388,10 +392,10 @@ mod tests {
                 .as_nanos()
         ));
         std::fs::create_dir(&root).unwrap();
-        let config = serde_json::json!({"sessionId":"native-test","processId":std::process::id(),"loopbackMode":"process","chunkSeconds":15});
+        let config = serde_json::json!({"sessionId":"native-test","processId":std::process::id(),"loopbackMode":"process"});
         let mut stream = super::Stream::open(&config, &root, "remote")
             .expect("Initialize process loopback format");
-        let origin = super::qpc_100ns().unwrap();
+        let origin = super::now().unwrap();
         stream.start().expect("Start test-process loopback only");
         let mut events = Vec::new();
         for _ in 0..10 {
@@ -400,7 +404,7 @@ mod tests {
         }
         stream.stop().unwrap();
         events.extend(stream.drain(origin, false).unwrap());
-        events.extend(stream.finish().unwrap());
+        events.extend(stream.writer.finish().unwrap());
         for event in events.iter().filter(|e| e["type"] == "chunk") {
             assert_eq!(event["source"], "remote");
             let bytes = std::fs::read(event["path"].as_str().unwrap()).unwrap();
