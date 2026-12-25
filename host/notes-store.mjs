@@ -74,7 +74,7 @@ export function createNotesStore(directory, changed = () => {}) {
       const parent = parentId ? find(parentId) : null;
       if (parentId && !parent) throw new Error('Choose a notes folder or page.');
       if (parent?.kind === 'database' && kind !== 'note') throw new Error('Database children must be pages.');
-      const item = { id: randomUUID(), kind, label: label(title), children: [], updatedAt: new Date().toISOString() };
+      const item = { id: randomUUID(), kind, label: label(title), children: [], updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
       if (kind === 'note') { write(item.id, content); writeRich(item.id, content, { document, html }); }
       if (kind === 'database') databases.create(item.id);
       (parent ? (parent.children ||= []) : state.items).push(item);
@@ -154,7 +154,7 @@ export function createNotesStore(directory, changed = () => {}) {
       if(parent?.kind==='database'&&source.kind!=='note')throw new Error('Database children must be pages.');
       const ids=new Map(),allocate=item=>{ids.set(item.id,randomUUID());(item.children||[]).forEach(allocate);};allocate(source);
       const remap=value=>typeof value==='string'?(ids.get(value)||value.replace(/localflow-note:\/\/([\w-]+)/g,(full,id)=>ids.has(id)?`localflow-note://${ids.get(id)}`:full)):Array.isArray(value)?value.map(remap):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,remap(item)])):value;
-      const copy=item=>{const next={...structuredClone(item),id:ids.get(item.id),children:(item.children||[]).map(copy),updatedAt:new Date().toISOString()};if(item.id===id)next.label=`${item.label.slice(0,293)} (copy)`;
+      const copy=item=>{const next={...structuredClone(item),id:ids.get(item.id),children:(item.children||[]).map(copy),updatedAt:new Date().toISOString(),createdAt:new Date().toISOString()};if(item.id===id)next.label=`${item.label.slice(0,293)} (copy)`;
         if(item.kind==='note'){const old=read(item.id),content=remap(old.content);write(next.id,content);writeRich(next.id,content,{document:remap(old.document),html:remap(old.html)});}
         if(item.kind==='database'){const {revision,...db}=databases.read(item.id);databases.create(next.id,detachCopy(remap(db),ids));}return next;};
       const next=copy(source);(parent?(parent.children||=[]):state.items).push(next);

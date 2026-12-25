@@ -4,5 +4,10 @@
 const { createDatabaseHost } = require('./database-host.cjs');
 const modules = [
   context => { const host = createDatabaseHost(context); return { databaseTickNow: () => host.tick(), notesChanged: () => host.changed() }; },
+  require('./import/import-host.cjs').createImportHost,
+  require('./export/export-host.cjs').createExportHost,
+  require('./workspace/workspace-host.cjs').createWorkspaceHost,
+  require('./clipper/clipper-host.cjs').createClipperHost,
+  require('./link-preview.cjs').createLinkPreview,
 ];
 exports.createNotesHost = context => { const parts = modules.map(create => create(context)); return Object.assign({}, ...parts, { notesChanged(change) { for (const part of parts) part.notesChanged?.(change); } }); };

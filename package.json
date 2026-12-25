@@ -32,6 +32,7 @@
     "test:notes-databases": "node tests/notes-databases.test.mjs && node tests/database-pagination.test.mjs && node tests/database-storage.test.mjs && npm run test:databases",
     "test:databases": "node tests/database-formulas.test.mjs && node tests/database-views.test.mjs && node tests/database-features.test.mjs && node tests/database-automations.test.mjs && node tests/database-transfer.test.mjs && node tests/database-upgrade.test.mjs",
     "test:databases:performance": "node tests/database-performance.test.mjs",
+    "test:editor": "node --experimental-strip-types tests/dates.test.ts && node tests/editor-store.test.mjs",
     "test:niwa": "node tests/niwa.test.mjs && node tests/conversation-recovery.test.mjs",
     "test:claude": "node tests/claude-tasks.test.mjs",
     "test:niwa-screen": "node tests/niwa-screen.test.mjs",
@@ -82,7 +83,8 @@
     "react-markdown": "10.1.0",
     "rehype-highlight": "7.0.2",
     "remark-gfm": "4.0.1",
-    "typebox": "1.3.7"
+    "typebox": "1.3.7",
+    "unpdf": "3.1.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -90,7 +92,10 @@
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.2.0",
+    "lowlight": "3.3.0",
     "lucide-react": "^0.555.0",
+    "mermaid": "13.0.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "tailwindcss": "^4.3.3",
