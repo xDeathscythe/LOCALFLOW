@@ -11,6 +11,7 @@ import { editable } from './model';
 import { useDatabases, useSource } from './PropertyPane';
 import { anchorOf, Field, Menu, Pick, SortableList, TextInput, type Anchor, type MenuItem } from './ui';
 import { PropertyIcon } from './values';
+import '../../../styles/database.css';
 const BlocksEditor = lazy(() => import('../blocks/BlocksEditor').then(module => ({ default: module.BlocksEditor })));
 
 type Kind = DatabaseAction['type'];
@@ -26,7 +27,7 @@ const variablesBefore = (actions: DatabaseAction[], index: number) => actions.sl
 
 export function ActionsEditor({ actions, database, change, kind = database ? 'button' : 'page' }: { actions: DatabaseAction[]; database?: Source; change: (actions: DatabaseAction[]) => void; kind?: 'page' | 'button' | 'automation' }) {
   const [anchor, setAnchor] = useState<Anchor | null>(null), put = (index: number, next: DatabaseAction) => change(actions.map((action, n) => n === index ? next : action));
-  return <div className="dbActions"><SortableList items={actions.map((action, index) => ({ action, index }))} id={item => String(item.index)} label={item => info[item.action.type].label} change={items => change(items.map(item => item.action))}>{({ action, index }) => <fieldset className="dbAction" aria-label={`Step ${index + 1}: ${info[action.type].label}`}><header>{info[action.type].icon}<strong>{info[action.type].label}</strong><button type="button" aria-label="Remove action" onClick={() => change(actions.filter((_, n) => n !== index))}><Trash2 size={14}/></button></header><ActionFields action={action} database={database} variables={variablesBefore(actions, index)} change={next => put(index, next)}/></fieldset>}</SortableList>
+  return <div className="dbActions noteActions dbTheme"><SortableList items={actions.map((action, index) => ({ action, index }))} id={item => String(item.index)} label={item => info[item.action.type].label} change={items => change(items.map(item => item.action))}>{({ action, index }) => <fieldset className="dbAction" aria-label={`Step ${index + 1}: ${info[action.type].label}`}><header>{info[action.type].icon}<strong>{info[action.type].label}</strong><button type="button" aria-label="Remove action" onClick={() => change(actions.filter((_, n) => n !== index))}><Trash2 size={14}/></button></header><ActionFields action={action} database={database} variables={variablesBefore(actions, index)} change={next => put(index, next)}/></fieldset>}</SortableList>
     <button type="button" className="dbAdd" disabled={actions.length >= 50} onClick={event => setAnchor(anchorOf(event))}><Plus size={14}/>Add action</button>
     {anchor && <Menu label="Add action" anchor={anchor} close={() => setAnchor(null)} width={290} items={offered[kind].map(type => ({ label: info[type].label, icon: info[type].icon, hint: info[type].text, run: () => change([...actions, blank(type, database)]) }))}/>}</div>;
 }
