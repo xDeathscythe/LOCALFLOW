@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- **Notes can replace Notion for one person.** `docs/notion-features.md` compares 976 abilities one by one and says
+  where each is, or what it would take. In short:
+  - Import: Notion exports (HTML and Markdown & CSV, zips in zips, a newer export updates the first), Word, Evernote,
+    Trello, Jira, Asana, monday.com, Google Keep and Docs, Confluence, OPML, EPUB, Excel, CSV, HTML, Markdown, PDF.
+    A report says what an export does not contain.
+  - Pages: new editor with all blocks, columns by dragging, synced blocks edited in place, embeds, code with Mermaid,
+    mentions, reminders, comments, suggestions, versions with comparison, covers, icons, own emoji, slides.
+  - Databases: 11 views (table, board, list, gallery, calendar, timeline, chart, feed, map, form, dashboard, own
+    views), formula language with 94 functions, relations, rollups, sub-items, dependencies, sprints, templates,
+    buttons, automations, archive, history. Databases of 0.3.23 open unchanged.
+  - Workspace: search over everything (Cmd/Ctrl + K, and Cmd/Ctrl + Shift + K above any app), Home, Inbox,
+    Calendar, sidebar tabs, tab groups, split view, page windows, several workspaces, Trash, daily backups, export as
+    Markdown, HTML, PDF, PowerPoint or a website folder, web clipper for Chrome, Edge and Firefox.
+  - AI with the connected Codex account: Ask with sources and approval, skills, own agents, autofill, building of
+    databases and forms. A local API, an MCP server and webhooks, all off until switched on.
+  - Sync between the owner's computers, end-to-end encrypted, both versions kept when the same text was changed twice.
+- History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
+- Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
+- Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.
+- A page made while Notes starts no longer stays hidden until the next change.
+- The tests that open windows run only after a graphical change (`AGENTS.md`, `scripts/graphical-tests.mjs`).
+  Interface tests use a hidden browser (`tests/ui-harness.mjs`).
+- New packages: mermaid, pdfjs-dist, prettier, lowlight, unpdf; cloudflared is part of the packages.
 - Note anywhere: Control + Option + N (macOS) or Ctrl + Alt + N (Windows) opens a small note above
   any app, including full-screen apps. It is saved in the normal Notes store. See `docs/note-anywhere.md`.
 - The notch moves with springs instead of fixed easing. An interrupted movement keeps its speed.

@@ -17,7 +17,7 @@ const child={id:'child',properties:[{id:'title',name:'名称',type:'title'},{id:
 const parent={id:'parent',properties:[{id:'title',name:'名称',type:'title'},{id:'r',name:'Связь',type:'relation',target:'child'},{id:'s',name:'Sum',type:'rollup',relation:'r',targetProperty:'b',aggregation:'sum'}],rows:[{id:'one',values:{r:['page']}}],views:[{id:'all',name:'All',type:'table'}]};
 assert.equal(computedRows(parent,[child])[0].values.s,10);
 child.properties[2].expression='prop("Double")';assert.match(computedRows(parent,[child])[0].errors.s,/Circular/);
-child.properties[2].expression='';child.rows[0].values.b=42;assert.equal(computedRows(child)[0].values.b,42);assert.match(computedRows(child)[0].errors.b,/source is missing/);
+child.properties[2].expression='';child.rows[0].values.b=42;assert.equal(computedRows(child)[0].values.b,42);assert.match(computedRows(child)[0].errors.b,/still empty/);
 assert.equal(matches({x:{start:null}},{property:'x',operator:'empty'}),true);
 assert.equal(matches({x:[{name:'Име',id:'user://1'}]},{property:'x',operator:'contains',value:'user://1'}),true);
 assert.equal(queryRows(child,{filter:{operator:'and',filters:[{property:'a',operator:'gt',value:4}]}}).length,1);

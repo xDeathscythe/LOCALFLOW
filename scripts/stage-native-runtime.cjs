@@ -29,6 +29,8 @@ function stage(name,from) {
   }
 }
 for(const dependency of ['@modelcontextprotocol/client','@mozilla/readability','linkedom','jsep','jose','playwright','typebox','unpdf','katex',mac?`@openai/codex-darwin-${process.arch}`:'@openai/codex-win32-x64','@tiptap/markdown','@tiptap/starter-kit','@tiptap/extension-task-list','@tiptap/extension-task-item','@tiptap/extension-table','marked'])stage(dependency,root);
+// Every package the host imports by name, so that a new import cannot be missing in the package.
+for(const dependency of require('./check-package.cjs').hostPackages(root))stage(dependency,root);
 fs.writeFileSync(path.join(target,'manifest.json'),JSON.stringify({version:require('../package.json').version,node:process.version,packages:[...visited].map(directory=>({path:path.relative(root,directory),...JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))})).map(({path,name,version,license})=>({path,name,version,license}))},null,2));
 const previous=path.join(root,'runtime',`native-host-previous-${process.pid}`);
 if(fs.existsSync(destination))fs.renameSync(destination,previous);
