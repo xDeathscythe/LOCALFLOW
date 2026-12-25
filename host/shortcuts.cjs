@@ -13,6 +13,7 @@ const DEFAULT_SHORTCUTS = Object.freeze({
   "import-audio": { keys: [0x11, 0x4f], label: "Ctrl + O" },
   "reset-session": { keys: [0x11, 0x52], label: "Ctrl + R" },
 });
+const ACTION_NAMES = { dictation: "Quick dictation", "import-audio": "Import audio", "reset-session": "Reset session", "niwa-agent": "Talk to Niwa", "select-copy": "Select Copy", "quick-note": "Note anywhere" };
 function normalizeShortcutBinding(binding) {
   const keys = Array.isArray(binding?.keys)
     ? [...new Set(binding.keys.filter((key) => Number.isInteger(key) && key > 0 && key <= 0xff))]
@@ -71,7 +72,7 @@ function saveShortcut(userDataPath, action, binding) {
   const conflict = Object.entries(config).find(([otherAction, otherBinding]) => (
     otherAction !== action && signature(otherBinding) === signature(normalized)
   ));
-  if (conflict) throw new Error(`That shortcut is already assigned to ${conflict[1].label}.`);
+  if (conflict) throw new Error(`That shortcut is already assigned to ${ACTION_NAMES[conflict[0]]}.`);
   config[action] = normalized;
   fs.mkdirSync(userDataPath, { recursive: true });
   fs.writeFileSync(configPath(userDataPath), `${JSON.stringify(config, null, 2)}\n`, "utf8");

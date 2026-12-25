@@ -71,7 +71,11 @@ function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeo
     };
     child.on("error", failed);
     child.stdin.on("error", failed);
-    child.on("close", (code) => failed(new Error(`Local worker exited (${code}): ${stderr.trim()}`)));
+    child.on("close", (code) => {
+      // The interface shows the reason; the full Python trace goes to the log.
+      if (stderr.trim()) notify({ type: "stderr", message: stderr.trim() });
+      failed(new Error(`The local speech worker exited (${code}). ${stderr.trim().split("\n").at(-1) || ""}`.trim()));
+    });
     return child;
   }
 

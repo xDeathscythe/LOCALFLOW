@@ -66,6 +66,8 @@ async function getBrainstorm() {
   })().catch(error => { brainstormReady = null; throw error; });
   return brainstormReady;
 }
+let history;
+async function getHistory() { return history ||= (await import('../host/history-store.mjs')).createHistoryStore(directory, { temporary: path.join(directory, 'runtime/temp') }); }
 async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
@@ -200,7 +202,21 @@ const handlers = {
   'brainstorm-call': async (method, value) => (await getBrainstorm()).call(method, value),
   'transcribe-file': async value => {
     if (!value || typeof value.path !== 'string' || !path.isAbsolute(value.path) || !fs.statSync(value.path).isFile()) throw new Error('Choose an existing audio file.');
-    return transcription.send('transcribe', value, value.requestId);
+    const result = await transcription.send('transcribe', value, value.requestId);
+    try {
+      const entry = (await getHistory()).add({ id: value.requestId, name: value.name || path.basename(value.path), kind: value.kind, path: value.path, result, model: transcriptionConfig?.whisperModel });
+      if (entry.id) notify('history-changed', { id: entry.id });
+      return { ...result, path: entry.path, historyId: entry.id };
+    } catch (error) { report(new Error(`The transcript could not be saved to History: ${error.message}`)); return result; }
+  },
+  'app-info': () => ({ data: directory, models: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || '', system: `${process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${require('node:os').release()} · ${process.arch}` }),
+  'history-call': async (method, value) => {
+    const store = await getHistory();
+    if (method === 'reveal') return native('reveal-path', store.call('path', value));
+    if (method === 'openFolder') return native('reveal-path', store.call('storage').folder);
+    const result = store.call(method, value);
+    if (['configure','rename','remove','removeAudio','clear','removeLeftovers'].includes(method)) notify('history-changed', { id: value?.id });
+    return result;
   },
   'cancel-transcription': requestId => transcription.cancel(requestId),
   'set-whisper-model': async model => {
@@ -258,13 +274,13 @@ const handlers = {
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
-  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
+  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
 // Notes features: a method of host/notes/features.mjs, or a host-side one that needs files, dialogs or the network.
 const { createNotesHost } = require('../host/notes/host-features.cjs');
 const notesHost = createNotesHost({ directory, native, notify, runtime, report, getNotes, getAgent });
 handlers['notes-call'] = async (method, value) => Object.hasOwn(notesHost, method) ? notesHost[method](value ?? {}) : (await getNotes()).call(method, value ?? {});
-const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
+const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','toggle-connector':'toggleConnector','remove-connector':'removeConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
 for (const [channel, method] of Object.entries(agentMethods)) handlers['niwa-'+channel] = async (...args) => (await getAgent())[method](...args);
 for (const method of ['list','read','create','save','remove','duplicate','importLegacy','rename','move','trash','restore','history','restoreVersion','databaseRead','databaseSave','databaseAddRow','databaseMoveRow','databaseRunButton','databaseQuery','databasePage','databasePatch','databasePageAction','databaseOptions','databaseExport']) handlers['notes-'+method] = async (...args) => (await getNotes())[method](...args);
 

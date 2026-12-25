@@ -360,6 +360,14 @@ export function createNiwaAgent({ directory, appRoot, binary, notify, speak, cap
       all[config.id] = { url: config.url, command: config.command, args: config.args, env: config.env, headers: config.headers, enabled: config.enabled === true };
       writeJsonFile(file, all); return connectors.list();
     },
+    toggleConnector: async (id, enabled) => { if (busy || voice) throw new Error('Stop current work before editing connectors.'); await connectors.toggle(id, enabled); return connectors.list(); },
+    removeConnector: async id => {
+      if (busy || voice) throw new Error('Stop current work before editing connectors.');
+      if (Object.hasOwn(bundledConnectors, id)) throw new Error('This connector is part of LocalFlow. Turn it off instead.');
+      const file = join(dataDir, 'connectors.json'), all = readJsonFile(file, {});
+      if (!Object.hasOwn(all, id)) throw new Error('Connector not found.');
+      await connectors.close(); delete all[id]; writeJsonFile(file, all); return connectors.list();
+    },
     forget: id => { memory.forget(id); return memory.review(); },
     close: async () => { closing = true; for (const controller of executions) controller.abort(); client?.close(); await claudeTasks?.close(); await transcripts.flush(); if (!sharedNotes) await notes.close(); await web.close(); await connectors.close(); history.close(); },
   };

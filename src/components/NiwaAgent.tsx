@@ -11,6 +11,7 @@ import type { AgentActivity } from '../lib/workspace';
 import { BrowserConnection } from './BrowserConnection';
 import { BrainstormSpace } from './brainstorm/BrainstormSpace';
 import { Approval } from './Approval';
+import { Connectors } from './Connectors';
 import { ClaudeNotice, ClaudeSetup, ClaudeTasks } from './ClaudeTasks';
 import { useClaudeTasks } from '../lib/claude';
 
@@ -35,14 +36,14 @@ export function NiwaAgent({ sidebar, visible, shortcutLabel, recording, micropho
   const followTail = useRef(true);
   const [activities, setActivities] = useState<AgentActivity[]>([]);
   const [diff, setDiff] = useState('');
-  const [showDiff, setShowDiff] = useState(true);
+  // Opens with "View changes" or the toolbar button; an empty panel only took space from the chat.
+  const [showDiff, setShowDiff] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [voiceActive, setVoiceActive] = useState(false);
   const [microphoneActive, setMicrophoneActive] = useState(false);
   const [starting, setStarting] = useState(false);
   const [approvals, setApprovals] = useState<NiwaApproval[]>([]);
-  const [connector, setConnector] = useState('');
   const voice = useRef<NiwaVoice | null>(null);
   const tail = useRef<HTMLDivElement>(null);
   const session = useRef<'idle' | 'starting' | 'active' | 'stopping'>('idle');
@@ -187,7 +188,7 @@ export function NiwaAgent({ sidebar, visible, shortcutLabel, recording, micropho
 
       </div>}
       <BrowserConnection disabled={active || busy} />
-      <details><summary>MCP connectors</summary><textarea aria-label="MCP connector configuration" value={connector} onChange={event => setConnector(event.target.value)} /><button disabled={active || busy} onClick={() => void act(async () => { const connectors = await window.localflow.niwaSaveConnector(JSON.parse(connector)); setSnapshot(current => current && { ...current, connectors }); })}>Save connector</button>{snapshot?.connectors.map(item => <p key={item.id}>{item.id} · {item.transport} · {item.enabled ? 'enabled' : 'disabled'}</p>)}</details>
+      <Connectors items={snapshot?.connectors || []} disabled={active || busy} change={connectors => setSnapshot(current => current && { ...current, connectors })} />
       <details onToggle={event => { if (event.currentTarget.open) void act(async () => { const next = await window.localflow.niwaSnapshot(); setSnapshot(next); }); }}><summary>Private memory ({snapshot?.memory.active_facts || 0})</summary>{Object.values(snapshot?.memory.documents || {}).flat().map(fact => <div className="niwaFact" key={fact.id}><span>{fact.fact}</span><button onClick={() => void act(async () => { const memory = await window.localflow.niwaForget(fact.id); setSnapshot(current => current && { ...current, memory }); })}>Forget</button></div>)}</details>
     </div></details>
     <div className="niwaTranscript" ref={transcript} aria-live="polite" onScroll={() => { const element = transcript.current; if (element) followTail.current = element.scrollHeight - element.scrollTop - element.clientHeight < 90; }}>
