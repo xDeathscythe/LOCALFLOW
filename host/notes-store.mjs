@@ -27,7 +27,7 @@ export function createNotesStore(directory, changed = () => {}) {
   const text = value => { if (typeof value !== 'string' || value.length > 2_000_000) throw new Error('Markdown must be at most 2 million characters.'); return value; };
   const write = (id, content) => { file(id); storage.write(id,text(content)); };
   const commit = (ids = [], tree = true, treeEvent = tree) => { if(tree){indexTree();storage.writeState(state,ids,true);}else storage.updatePages(ids.map(id=>find(id)).filter(Boolean));events.push({ids,tree:treeEvent}); };
-  const databases = createDatabaseStore(root, change=>events.push(change), storage);
+  const databases = createDatabaseStore(root, storage);
   const writeRich = (id, content, value, serialized) => storage.writeRich(id, { document: value.document || null, html: value.html || null },serialized);
   const snapshot = (item, content, rich, serialized = JSON.stringify(rich)) => ({ ...item, content, ...rich, revision: createHash('sha256').update(content).update('\0').update(item.label).update('\0').update(serialized).update('\0').update(String(JSON.stringify(item.presentation))).digest('hex'), path: join(root,'workspace.sqlite') });
   const read = id => {

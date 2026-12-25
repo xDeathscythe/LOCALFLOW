@@ -29,7 +29,9 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
   const change = (id, metadata) => writer.write({ id, revision: writer.revision(id), metadata }, { internal: true, automations: false, plain: true }).revision;
   const template = (id, templateId) => { const database = writer.metadata(id), found = database.templates?.find(item => item.id === templateId); if (!found) throw new Error('Template not found.'); return { database, found }; };
   const attach = (id, item) => { item.presentation = { ...item.presentation, template: id }; (find(id).children ||= []).push(item); commit([item.id]); return item; };
-  const takeEffects = () => { const list = db.prepare('SELECT seq,effect FROM database_effects ORDER BY seq LIMIT 500').all(); if (list.length) db.prepare('DELETE FROM database_effects WHERE seq<=?').run(list.at(-1).seq); return list.map(entry => JSON.parse(entry.effect)); };
+  const takeEffects = () => { const list = db.prepare('SELECT seq,created,effect FROM database_effects ORDER BY seq LIMIT 500').all(), late = Date.now() - 300000; if (list.length) db.prepare('DELETE FROM database_effects WHERE seq<=?').run(list.at(-1).seq); 
+    // After a restart nobody wants the confetti of yesterday: only notices, mails and webhooks are still worth something.
+    return list.map(entry => ({ ...JSON.parse(entry.effect), old: entry.created < late })).map(({ old, ...entry }) => old && entry.effects ? { ...entry, effects: entry.effects.filter(effect => ['notify', 'mail'].includes(effect.type)) } : entry); };
   const methods = {
     databasePage(value) { writer.metadata(value.id); return storedPage(storage, value, writer.env()); },
     databaseRow(value) { writer.metadata(value.id); return storedRow(storage, value, writer.env()); },
