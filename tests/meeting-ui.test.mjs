@@ -91,7 +91,8 @@ async function open(theme, width = 1100) {
 const meetings = async page => { await page.evaluate(() => window.send('edge-action', 'transcribe')); await page.getByRole('heading', { name: 'Meetings', exact: true }).waitFor(); };
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const shot = async (page, name) => { if (shots) { await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, `${name}.png`) }); } };
-const contrast = page => page.evaluate(() => {
+const contrast = page => page.evaluate(async () => {
+  await Promise.all(document.getAnimations().filter(animation => animation instanceof CSSTransition).map(animation => animation.finished.catch(() => {})));
   const luminance = color => { const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => { value /= 255; return value <= .04045 ? value / 12.92 : ((value + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
   const solid = element => { for (let node = element; node; node = node.parentElement) { const color = getComputedStyle(node).backgroundColor; if (!/, 0\)$|, 0?\.\d+\)$|\/ 0?\.\d+\)$|transparent/.test(color) && color.startsWith('rgb')) return color; } return 'rgb(0, 0, 0)'; };
   return [...document.querySelectorAll('.meetingsPage :is(h1,h2,p,small,time,button,strong), .meetingNote :is(h2,p,span,time,button)')].filter(element => element.innerText?.trim() && element.offsetWidth && !element.disabled && getComputedStyle(element).color.startsWith('rgb')).map(element => {
