@@ -1,6 +1,7 @@
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { readableTranscript } from './transcript.mjs';
 
 export function writeRecord(path, value) {
   mkdirSync(dirname(path), { recursive: true });
@@ -16,7 +17,7 @@ const sessionId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(v
 export function createMeetingStore(directory) {
   const root = resolve(directory, 'meetings');
   mkdirSync(root, { recursive: true });
-  const sessions = new Map(), errors = [];
+  const sessions = new Map(), errors = [], removed = new Set();
   const folder = id => { if (!sessionId(id)) throw new Error('Invalid meeting ID.'); return join(root, id); };
   for (const entry of readdirSync(root, { withFileTypes: true })) if (entry.isDirectory() && sessionId(entry.name)) {
     try {
@@ -25,7 +26,8 @@ export function createMeetingStore(directory) {
     } catch (error) { errors.push({ sessionId: entry.name, message: `Meeting metadata needs recovery: ${error.message}` }); }
   }
   const get = id => { const value = sessions.get(id); if (!value) throw new Error('Meeting not found.'); return value; };
-  const save = session => { writeRecord(join(folder(session.id), 'session.json'), session); sessions.set(session.id, session); return session; };
+  // Work that was still running when its meeting was deleted must not bring it back.
+  const save = session => { if (session.deleted) return session; writeRecord(join(folder(session.id), 'session.json'), session); sessions.set(session.id, session); return session; };
   const audioDirectory = id => join(folder(id), 'audio');
   const chunkPath = (id, chunk) => join(folder(id), 'transcript', `${chunk.id}.json`);
   function addChunk(session, event) {
@@ -90,32 +92,53 @@ export function createMeetingStore(directory) {
       catch (error) { if (error.code !== 'ENOENT') { session.errors ||= []; session.errors.push(error.message); } }
     }
     for (const chunk of session.chunks) {
-      if (existsSync(chunkPath(session.id, chunk))) chunk.status = 'done';
+      if (existsSync(chunkPath(session.id, chunk)) && !chunk.again) chunk.status = 'done';
       else if (chunk.status === 'processing') chunk.status = 'pending';
     }
     save(session);
   }
   function completeChunk(session, chunk, result) {
+    if (session.deleted) return;
     const duration = chunk.endMs - chunk.startMs;
     const source = Array.isArray(result.segments) ? result.segments : [];
     const segments = source.filter(segment => typeof segment.text === 'string' && segment.text.trim() && Number.isFinite(segment.start) && Number.isFinite(segment.end) && segment.end > segment.start).map((segment, index) => ({
       id: `${chunk.id}-${index}`, source: chunk.source,
       startMs: chunk.startMs + Math.max(0, Math.min(duration, segment.start * 1000)),
       endMs: chunk.startMs + Math.max(0, Math.min(duration, segment.end * 1000)),
-      text: segment.text.trim(), language: typeof result.language === 'string' ? result.language : 'auto',
+      text: segment.text.trim(), language: segment.language || result.language || 'auto',
     })).filter(segment => segment.endMs > segment.startMs);
     if (!segments.length && typeof result.rawText === 'string' && result.rawText.trim()) segments.push({ id: `${chunk.id}-0`, source: chunk.source, startMs: chunk.startMs, endMs: chunk.endMs, text: result.rawText.trim(), language: result.language || 'auto' });
     writeRecord(chunkPath(session.id, chunk), { ...chunk, status: 'done', segments });
-    chunk.status = 'done'; delete chunk.error; save(session);
+    chunk.status = 'done'; delete chunk.error; delete chunk.again;
+    // Kept with the chunk so the totals stay right when a part is recognized again.
+    chunk.heard = result.heard || {}; chunk.spoken = {};
+    for (const segment of segments) if (segment.language !== 'auto') chunk.spoken[segment.language] = Math.round((chunk.spoken[segment.language] || 0) + segment.endMs - segment.startMs);
+    const spoken = Object.entries(total(session, 'spoken')).sort((a, b) => b[1] - a[1]), all = spoken.reduce((sum, [, ms]) => sum + ms, 0);
+    session.spoken = spoken.map(([language, ms]) => ({ language, share: Math.round(ms / all * 1000) / 1000 }));
+    save(session);
+  }
+  function total(session, field) {
+    const sum = {};
+    for (const chunk of session.chunks) if (!chunk.again) for (const [language, amount] of Object.entries(chunk[field] || {})) sum[language] = (sum[language] || 0) + amount;
+    return sum;
   }
   function transcript(session) {
-    return session.chunks.filter(chunk => chunk.status === 'done').flatMap(chunk => read(chunkPath(session.id, chunk), { segments: [] }).segments).sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
+    const segments = session.chunks.filter(chunk => chunk.status === 'done' || chunk.again).flatMap(chunk => read(chunkPath(session.id, chunk), { segments: [] }).segments).sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
+    // Older meetings lack this field; their summaries cite every single fragment.
+    return session.readable ? readableTranscript(segments) : segments;
   }
-  return { root, errors, folder, audioDirectory, sessions, get, save, addChunk, recover, completeChunk, transcript,
+  const translationPath = (id, language) => join(folder(id), 'translations', `${language}.json`);
+  return { root, errors, folder, audioDirectory, sessions, get, save, addChunk, recover, completeChunk, transcript, heard: session => total(session, 'heard'),
     readSettings: () => read(join(root, 'settings.json'), {}),
     saveSettings: value => writeRecord(join(root, 'settings.json'), value),
     readGenerated: id => read(join(folder(id), 'generated-note.json'), null),
-    saveGenerated: (id, value) => writeRecord(join(folder(id), 'generated-note.json'), value),
+    saveGenerated: (id, value) => removed.has(id) || writeRecord(join(folder(id), 'generated-note.json'), value),
+    /** { language, segments: { id: { source, text } } }: a part whose source text changed is translated again. */
+    readTranslation: (id, language) => read(translationPath(id, language), { language, segments: {} }),
+    saveTranslation: (session, language, value) => { if (!session.deleted) writeRecord(translationPath(session.id, language), value); },
+    removeTranslations: id => rmSync(join(folder(id), 'translations'), { recursive: true, force: true }),
+    removeAudio: id => rmSync(audioDirectory(id), { recursive: true, force: true }),
+    remove: session => { session.deleted = true; removed.add(session.id); sessions.delete(session.id); rmSync(folder(session.id), { recursive: true, force: true }); },
     saveSummary: (id, value) => writeRecord(join(folder(id), 'summary.json'), value),
     readSummary: id => read(join(folder(id), 'summary.json'), null),
   };
