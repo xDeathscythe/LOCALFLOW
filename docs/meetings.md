@@ -29,7 +29,20 @@ Use headphones: otherwise the microphone hears the call too on most computers. T
 
 ## Language
 
-@@LANGUAGE@@
+Whisper decodes a stretch of audio in one language and translates or invents the rest, and it takes most Serbian for Croatian. So LocalFlow decides the language first, for every stretch between pauses, from Whisper's own probabilities, the languages chosen on the Meetings page, the languages of the system and what the meeting has shown so far (`backend/meeting_speech.py`). A sentence that changes its language is split. Serbian is written in Latin script.
+
+Measured with `tests/meeting-speech-benchmark.py` on public FLEURS voices and synthetic voices, model large-v3, before (0.3.23, a fixed cut every 15 s) and after:
+
+| Meeting | Right language | Word errors |
+| --- | --- | --- |
+| Long stretches of Serbian and English | 61% → 100% | 37.1% → 8.1% |
+| Switching every sentence or two | 30% → 100% | 69.4% → 10.9% |
+| Serbian with English terms | 22% → 98% | 32.6% → 2.1% |
+| Short answers | 67% → 100% | 13.2% → 7.5% |
+| Microphone hears the call | 37% → 100% | 19.4% → 8.5% |
+| German and English | 56% → 100% | 48.9% → 5.1% |
+
+Silence and noise gave no invented text. On the processor of a busy M1 Pro the new code reaches 0.24 to 0.29 times real time (before 0.44 to 0.70), so a transcript is finished after the meeting; Metal (`LOCALFLOW_WHISPER_DEVICE=mps`) is several times faster with matching results, but its support in the library is experimental. If neither the user nor the system names Serbian, Serbian can be labelled Croatian, with the same words. A Croatian meeting needs Croatian chosen when the system language is Serbian. Canary and Parakeet make more errors in mixed speech, and Parakeet reports no language.
 
 ## Summary and translation
 
