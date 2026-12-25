@@ -56,8 +56,10 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
       enqueue(agent, 'Mentioned', { pageIds: [pageId], ...(text ? { comments: [quote ? `On “${quote}”: ${text}` : text] } : {}), reply: { pageId, threadId } });
     }
   }
+  // An agent belongs to the workspace it was made in and waits while another one is open.
+  let place = 'main'; const away = agent => (agent.workspace || 'main') !== place;
   const watches = agent => !agent.paused && !['manual', 'schedule'].includes(agent.trigger.type);
-  const rebase = async agent => { if (!watches(agent)) { baselines.delete(agent.id); return; } baselines.set(agent.id, await snapshot(agent)); };
+  const rebase = async agent => { if (!watches(agent) || away(agent)) { baselines.delete(agent.id); return; } baselines.set(agent.id, await snapshot(agent)); };
   const pause = (agent, error) => { Object.assign(agent, { paused: true, error }); store.save(agent); publish(agent); };
 
   async function detect() {
@@ -65,6 +67,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     if (ids.size) await mentioned([...ids]).catch(() => {});
     for (const agent of store.all().filter(watches)) {
       const { type } = agent.trigger;
+      if (away(agent)) continue;
       if (type !== 'task' && summary(agent).running) continue; // its own changes become the new state after the run
       if (type === 'meeting_finished' ? !ids.size : !tree && !ids.has(agent.trigger.targetId)) continue;
       try {
@@ -152,7 +155,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   const hand = from => async ({ agent, text, pageIds, chain, root, signal }) => { if (summary(agent).running) throw new Error(`“${agent.name}” is busy. Do this part yourself or try later.`); settings().assertEnabled(); return execute(agent, `Handed over by ${from}`, { text, pageIds, chain, root, signal, from }); };
   function tick() {
     for (const agent of store.all()) {
-      if (agent.paused || agent.trigger.type !== 'schedule' || !agent.nextAt || agent.nextAt > now()) continue;
+      if (agent.paused || agent.trigger.type !== 'schedule' || !agent.nextAt || agent.nextAt > now() || away(agent)) continue;
       agent.nextAt = nextRun(agent.trigger.repeat, now()); if (!agent.nextAt) agent.paused = true; store.save(agent); enqueue(agent, 'Schedule');
     }
   }
@@ -176,7 +179,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     list: () => store.all().sort((a, b) => a.name.localeCompare(b.name)).map(summary),
     async save(value) {
       const next = await validate(value), previous = value.id ? store.find(value.id, 'Agent') : null;
-      const agent = { ...(previous || { id: randomUUID(), createdAt: now() }), ...next, error: undefined }; agent.nextAt = !agent.paused && agent.trigger.type === 'schedule' ? nextRun(agent.trigger.repeat, now()) : undefined;
+      const agent = { ...(previous || { id: randomUUID(), createdAt: now(), ...(place === 'main' ? {} : { workspace: place }) }), ...next, error: undefined }; agent.nextAt = !agent.paused && agent.trigger.type === 'schedule' ? nextRun(agent.trigger.repeat, now()) : undefined;
       if (agent.trigger.type === 'schedule' && !agent.paused && !agent.nextAt) throw new Error('This schedule has no further date.');
       await rebase(agent); store.save(agent); await readMentions(); publish(agent); return summary(agent);
     },
@@ -191,13 +194,13 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   };
   return {
     methods,
-    async start() { for (const agent of store.all().filter(watches)) await rebase(agent).catch(error => pause(agent, error.message)); await readMentions().catch(() => {}); tick(); timer = setInterval(tick, 30_000); timer.unref?.(); },
+    async start() { place = (await getNotes()).workspaces?.active() || 'main'; for (const agent of store.all().filter(watches)) await rebase(agent).catch(error => pause(agent, error.message)); await readMentions().catch(() => {}); tick(); timer = setInterval(tick, 30_000); timer.unref?.(); },
     tick,
     /** Names for the @ menu and for person properties. */
     people: () => store.all().filter(agent => !agent.paused && (agent.mention || agent.trigger.type === 'task')).map(({ id, name }) => ({ id: `agent:${id}`, name, agent: true })),
     /** For the chat, which may hand work to agents too. */
     handOver: root => { const agents = store.all().filter(agent => !agent.paused); return agents.length ? handOverTool({ agents, chain: [], root, start: hand('the chat') }) : null; },
-    notesChanged({ ids = [], tree }) { if (closed || !store.all().some(agent => watches(agent) || agent.mention && !agent.paused)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
+    notesChanged({ ids = [], tree, workspace }) { if (workspace) { place = workspace; mentions.pages.clear(); mentions.comments.clear(); void readMentions().catch(() => {}); } if (closed || !store.all().some(agent => watches(agent) || agent.mention && !agent.paused)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
     close() { closed = true; clearInterval(timer); clearTimeout(changed); for (const run of live.values()) run.controller.abort(); },
   };
 }

@@ -7,7 +7,7 @@ import { ago, errorText } from './data';
 import './library-more.css';
 
 const ask = (detail: { view?: 'agents' | 'skills' | 'chat'; skillId?: string }) => window.dispatchEvent(new CustomEvent('localflow-ask', { detail }));
-const triggers: Record<Agent['trigger']['type'], string> = { manual: 'When started', schedule: 'On a schedule', page_added: 'A page is added', page_removed: 'A page is removed', page_changed: 'A page changes', property_changed: 'A property changes', comment_added: 'A comment is added' };
+const triggers: Record<Agent['trigger']['type'], string> = { manual: 'When started', schedule: 'On a schedule', page_added: 'A page is added', page_removed: 'A page is removed', page_changed: 'A page changes', property_changed: 'A property changes', comment_added: 'A comment is added', task: 'A task of a board', meeting_finished: 'Meeting notes are finished' };
 
 function useList<T>(read: () => Promise<T[]>): [T[] | null, string, () => void] {
   const [list, setList] = useState<T[] | null>(null), [error, setError] = useState(''), load = () => void read().then(value => { setList(value); setError(''); }, failure => { setList([]); setError(errorText(failure)); });

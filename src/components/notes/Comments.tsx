@@ -12,11 +12,13 @@ import { TriggerMenu, type MenuApi } from './blocks/TriggerMenu';
 import { below, moveFocus, Popover, type Anchor } from './blocks/Popover';
 import { IconPicker } from './IconPicker';
 import './blocks/comments.css';
+import { showMoment } from '../../lib/dates';
+import { pictureOf } from './workspace/data';
 
 export type CommentDraft = Pick<PageComment, 'text' | 'document' | 'files'>;
 const ago = (value: string) => { const minutes = Math.round((Date.now() - Date.parse(value)) / 60_000); return minutes < 1 ? 'now' : minutes < 60 ? `${minutes} min` : minutes < 1440 ? `${Math.round(minutes / 60)} h` : new Date(value).toLocaleDateString('en', { month: 'short', day: 'numeric', ...(new Date(value).getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) }); };
 const initials = (name: string) => name.split(/\s+/).map(part => [...part][0]).join('').slice(0, 2).toUpperCase();
-export const Avatar = ({ name }: { name: string }) => <span className="noteAvatar" aria-hidden style={{ '--avatar': `var(--note-${['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'][[...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % 9]})` } as React.CSSProperties}>{initials(name)}</span>;
+export const Avatar = ({ name }: { name: string }) => pictureOf(name) ? <img className="noteAvatar" src={pictureOf(name)} alt="" style={{ objectFit: 'cover', padding: 0 }}/> : <span className="noteAvatar" aria-hidden style={{ '--avatar': `var(--note-${['gray', 'brown', 'orange', 'yellow', 'green', 'blue', 'purple', 'pink', 'red'][[...name].reduce((sum, char) => sum + char.codePointAt(0)!, 0) % 9]})` } as React.CSSProperties}>{initials(name)}</span>;
 
 /** Write with styles, lists, @ mentions, dates and emoji. Enter sends, Shift+Enter makes a new line. */
 export function CommentInput({ initial, placeholder = 'Add a comment…', label = 'Write a comment', autoFocus, submit, cancel, editLast }: { initial?: CommentDraft; placeholder?: string; label?: string; autoFocus?: boolean; submit: (value: CommentDraft) => Promise<unknown>; cancel?: () => void; /** up-arrow in an empty field */ editLast?: () => void }) {
@@ -77,7 +79,7 @@ export function ThreadView({ pageId, thread, onShow, autoReply, showQuote = true
   return <article className="noteThread" data-thread={thread.id} data-resolved={thread.resolved} aria-label={`Discussion${thread.quote ? ` about ${thread.quote}` : ''}`}>
     {showQuote && thread.quote && <button type="button" className="noteThreadQuote" onClick={onShow} disabled={!onShow}>{thread.quote}</button>}
     {thread.comments.map((comment, index) => <div className="noteComment" key={comment.id}>
-      <header><Avatar name={comment.by}/><strong>{comment.by}</strong><time dateTime={comment.createdAt} title={new Date(comment.createdAt).toLocaleString()}>{ago(comment.createdAt)}{comment.editedAt && ' · edited'}</time>
+      <header><Avatar name={comment.by}/><strong>{comment.by}</strong><time dateTime={comment.createdAt} title={showMoment(comment.createdAt)}>{ago(comment.createdAt)}{comment.editedAt && ' · edited'}</time>
         <span className="noteCommentActions"><button type="button" aria-label="Add reaction" title="Add reaction" onClick={event => setReact({ comment, anchor: below(event.currentTarget) })}><SmilePlus size={14}/></button>
           {index === 0 && <button type="button" aria-label={thread.resolved ? 'Reopen discussion' : 'Resolve discussion'} title={thread.resolved ? 'Reopen' : 'Resolve'} onClick={() => run(() => save({ resolved: !thread.resolved }))}>{thread.resolved ? <RotateCcw size={14}/> : <Check size={14}/>}</button>}
           <button type="button" aria-label="Comment options" title="More" onClick={event => setMenu({ comment, anchor: below(event.currentTarget) })}><MoreHorizontal size={14}/></button></span></header>

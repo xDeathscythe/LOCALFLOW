@@ -24,11 +24,23 @@ exports.createWorkspaceHost = context => {
     worker.on('message', ({ url, text }) => { left.delete(url); void notes.call('attachmentStore', { url, text }).catch(() => {}); }); worker.on('error', () => {});
     worker.on('exit', async () => { clearTimeout(stop); for (const url of left) await notes.call('attachmentStore', { url, text: '' }).catch(() => {}); reading = false; });
   }
+  /** What is due in workspaces that are closed. Their notices arrive in their own inbox and as a system notice with their name. */
+  async function closed(notes) {
+    for (const { id, name, touched } of notes.workspaces?.due() || []) try {
+      let fresh = touched; const next = await notes.workspaces.within(id, async own => {
+        const { items, nextAt } = await own.call('reminderTick', {}), { effects, nextAt: planned } = await own.call('databaseTick', {}), { settings } = await own.call('workspaceRead', {}), notices = items.map(item => ({ title: item.title, text: item.text }));
+        for (const { automation, effect } of effects) { if (effect.type === 'webhook') { await require('../database-host.cjs').sendWebhook(effect).catch(error => own.call('inboxAdd', { kind: 'automation', title: effect.name || 'Webhook', text: error.message })); continue; } if (effect.type !== 'notify') continue; notices.push({ title: automation || 'Automation', text: effect.message }); await own.call('inboxAdd', { kind: 'automation', title: automation || 'Automation', text: effect.message }); }
+        await own.call('trashExpire', {}); if (fresh && settings.backup.enabled) { const backup = await context.dailyBackup?.(own, id); if (backup?.path) fresh = false; }
+        if (settings.notifications !== false) for (const notice of notices.slice(0, 5)) await native('notes-notify', { title: `${notice.title} · ${name}`, body: notice.text || '', pageId: 'view:inbox' }).catch(() => {});
+        const times = [nextAt, planned && (typeof planned === 'number' ? planned : Date.parse(planned)), settings.trashDays || (fresh && settings.backup.enabled) ? Date.now() + 6 * 3_600_000 : null].filter(Boolean); return times.length ? Math.min(...times) : null;
+      }); notes.workspaces.sleep(id, next && Math.max(next, Date.now() + 5000), fresh);
+    } catch (error) { notes.workspaces.sleep(id, Date.now() + 3_600_000, touched); throw error; }
+  }
   async function tick() {
     if (running) return; running = true;
     try {
       const notes = await getNotes(); for (let turn = 0; turn < 40; turn++) { const { left } = await notes.call('searchIndex', { budget: 60 }); if (!left) break; await new Promise(resolve => setTimeout(resolve, 30)); }
-      const { items, unread, nextAt } = await notes.call('reminderTick', {}); await deliver(items, unread); await readFiles(notes);
+      const { items, unread, nextAt } = await notes.call('reminderTick', {}); await deliver(items, unread); await readFiles(notes); await closed(notes);
       if (Date.now() - checked > 600_000) { checked = Date.now(); await notes.call('trashExpire', {}); try { const backup = await context.dailyBackup?.(); if (backup?.error) await add({ kind: 'backup', title: 'Automatic backup', text: backup.error }); } catch (error) { if (last !== error.message) { last = error.message; await add({ kind: 'backup', title: 'Automatic backup failed', text: error.message }); } } }
       schedule(nextAt);
     } catch (error) { if (!/closed|closing|stopped/i.test(error.message)) { report(error); schedule(); } } finally { running = false; }

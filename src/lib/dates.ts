@@ -88,8 +88,27 @@ export function parseDateWords(text: string, now = new Date()): DateValue | null
   return end && end >= start ? { start, end } : null;
 }
 
+/** How the user wants dates to look (Notes settings). A format chosen on a date or a property goes first. */
+export type Moments = { time?: '12' | '24'; date?: 'dmy' | 'mdy' | 'ymd' | 'long'; zone?: string };
+let wanted: Moments = {}; export const setMoments = (value: Moments) => { wanted = value; }, moments = () => wanted;
+type Moment = Date | number | string;
+const moment = (value: Moment) => typeof value === 'string' ? toDate(value) : new Date(value);
+// A stored local time stays what it says; a moment such as "edited at" is shown in the chosen time zone.
+const options = (value: Moment) => ({ ...(wanted.zone && !(typeof value === 'string' && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(value.slice(10))) ? { timeZone: wanted.zone } : {}) });
+const hours = () => wanted.time ? { hourCycle: wanted.time === '12' ? 'h12' as const : 'h23' as const } : {};
+export const showTime = (value: Moment) => moment(value).toLocaleTimeString(wanted.time === '12' ? 'en-US' : undefined, { hour: wanted.time === '24' ? '2-digit' : 'numeric', minute: '2-digit', ...hours(), ...options(value) });
+/** "short" leaves out this year; "long" names the month, with the weekday when asked for. */
+export function showDay(value: Moment, { length = 'normal', weekday }: { length?: 'short' | 'normal' | 'long'; weekday?: 'short' | 'long' } = {}) {
+  const date = moment(value); if (Number.isNaN(date.getTime())) return ''; const zone = options(value), part = (name: 'day' | 'month' | 'year', style: string) => date.toLocaleDateString('en', { [name]: style, ...zone });
+  const before = weekday ? `${date.toLocaleDateString(wanted.date ? 'en' : undefined, { weekday, ...zone })}, ` : '', [day, month, year] = [part('day', 'numeric').padStart(2, '0'), part('month', 'numeric').padStart(2, '0'), part('year', 'numeric')], here = length === 'short' && year === String(new Date().getFullYear());
+  if (wanted.date === 'dmy') return `${before}${day}/${month}${here ? '' : `/${year}`}`; if (wanted.date === 'mdy') return `${before}${month}/${day}${here ? '' : `/${year}`}`; if (wanted.date === 'ymd') return `${before}${here ? '' : `${year}-`}${month}-${day}`;
+  if (length === 'normal' && !weekday && !wanted.date) return date.toLocaleDateString(undefined, zone);
+  return date.toLocaleDateString(wanted.date ? 'en-GB' : undefined, { day: 'numeric', month: length === 'long' || wanted.date ? 'long' : 'short', ...(here ? {} : { year: 'numeric' }), ...(weekday ? { weekday } : {}), ...zone });
+}
+export const showMoment = (value?: Moment | null) => value === undefined || value === null || value === '' ? '—' : `${showDay(value)}, ${showTime(value)}`;
+
 export type DateStyle = { format?: 'full' | 'short' | 'mdy' | 'dmy' | 'ymd' | 'relative'; time?: '12' | '24' | 'hidden' };
-export function formatMoment(value: string, { format = 'full', time }: DateStyle = {}, now = new Date(), timeZone?: string) {
+export function formatMoment(value: string, { format = wanted.date === 'long' ? 'full' : wanted.date || 'full', time = wanted.time }: DateStyle = {}, now = new Date(), timeZone?: string) {
   const date = toDate(value), days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
   if (Number.isNaN(date.getTime())) return value;
   const [day, month, year] = [pad(date.getDate()), pad(date.getMonth() + 1), String(date.getFullYear())];

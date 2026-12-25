@@ -17,8 +17,10 @@ import { createEmojiLibrary } from './emoji-library.mjs';
 import { createPageAnalytics } from './page-analytics.mjs';
 import { createSearchPeople } from './search-people.mjs';
 import { createPeople } from './people.mjs';
+import { createTransfer } from './workspace/transfer.mjs';
+import { createActivity } from './workspace/activity.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer, createActivity,
   // Last: page versions wrap the final save.
   createComments, createDatabaseComments, createPageVersions, createPageBlocks, createPeople,
 ];

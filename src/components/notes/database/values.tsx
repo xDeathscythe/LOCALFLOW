@@ -7,6 +7,7 @@ import { assetUrl } from '../../../lib/asset-url';
 import { PageIcon } from '../PageIcon';
 import { formatDate, formatNumber, isPage, isRich, list, optionOf, people, placeOf, plainText, relatedTitle, statusGroups, titleOf, uniqueIdText, valueText, verificationOf, type RichPart } from './model';
 import { MentionChip } from './Mentions';
+import { pictureOf } from '../workspace/data';
 
 const typeIcons: Record<PropertyType, typeof Type> = { title: Type, text: AlignLeft, number: Hash, select: CircleChevronDown, multi_select: ListChecks, status: CircleDashed, date: Calendar, checkbox: SquareCheck, url: Link, email: AtSign, phone: Phone, person: User, files: Paperclip, relation: ArrowUpRight, formula: Sigma, rollup: SquareSigma, button: MousePointerClick, created_time: Clock, created_by: UserRound, last_edited_time: Clock, last_edited_by: UserRound, unique_id: ScanBarcode, place: MapPin, verification: BadgeCheck };
 const viewIcons: Record<ViewType, typeof Type> = { table: Table2, board: Kanban, list: List, gallery: Images, calendar: CalendarDays, timeline: ChartGantt, form: FormInput, chart: ChartColumn, feed: Newspaper, map: MapPin, dashboard: LayoutDashboard, custom: CodeXml };
@@ -18,7 +19,7 @@ export const PropertyIcon = ({ property, size = 14 }: { property: Pick<Property,
 export const RowIcon = ({ row, size = 14, fallback }: { row: DatabaseRow; size?: number; fallback?: boolean }) => { return row.page?.iconText || row.page?.icon ? <PageIcon value={row.page} size={size}/> : fallback ? <FileText size={size} aria-hidden/> : null; };
 
 export const Tag = ({ name, color = 'default', dot, children }: { name: string; color?: string; dot?: boolean; children?: ReactNode }) => <span className="dbTag" data-color={color.startsWith('#') ? undefined : color} style={color.startsWith('#') ? { '--tag': color } as React.CSSProperties : undefined}>{dot && <i aria-hidden/>}<span>{name}</span>{children}</span>;
-export const Avatar = ({ name, size = 18 }: { name: string; size?: number }) => { const hue = [...name].reduce((sum, char) => (sum * 31 + char.codePointAt(0)!) % 360, 7); return <i className="dbAvatar" aria-hidden style={{ width: size, height: size, fontSize: size * .52, background: `hsl(${hue} 32% 42%)` }}>{[...name.trim()][0]?.toUpperCase() || '?'}</i>; };
+export const Avatar = ({ name, size = 18 }: { name: string; size?: number }) => { const picture = pictureOf(name); if (picture) return <img className="dbAvatar" src={picture} alt="" style={{ width: size, height: size, objectFit: 'cover' }}/>; const hue = [...name].reduce((sum, char) => (sum * 31 + char.codePointAt(0)!) % 360, 7); return <i className="dbAvatar" aria-hidden style={{ width: size, height: size, fontSize: size * .52, background: `hsl(${hue} 32% 42%)` }}>{[...name.trim()][0]?.toUpperCase() || '?'}</i>; };
 export const Person = ({ name }: { name: string }) => <span className="dbPerson"><Avatar name={name}/><span>{name}</span></span>;
 
 const styleClass = (styles: string[] = []) => styles.map(style => `dbText-${style}`).join(' ');

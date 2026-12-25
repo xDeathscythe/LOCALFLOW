@@ -3,7 +3,7 @@
 Written 25 December 2026 on branch t3/notion-abilities-parity. IDs are those of docs/notion-features-raw.md. "Other area"
 means that the ability belongs to the editor, the database interface, AI or meetings and is listed there.
 
-Totals: 119 done, 69 other area, 54 not applicable, 43 partial, 11 missing.
+Totals: 137 done, 69 other area, 51 not applicable, 32 partial, 6 missing, 1 needs.
 
 How it was checked: all tests ran on macOS. The interface tests also ran with the Windows keys and title bar
 (`tests/ui-workspace.test.mjs --windows`), still in a browser on macOS. The native shell was type-checked for macOS and
@@ -26,14 +26,14 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | nav.sidebar-section-reorder | done | drag a heading, or Move up / Move down in its menu |
 | nav.sidebar-section-sort | done | section menu: by hand, last edited, newest, title |
 | nav.sidebar-section-limit | done | section menu: 5 to 50 or all, rest behind "n more" |
-| nav.sidebar-pane | partial | All pages (LibraryView.tsx) lists, searches and sorts everything; there is no pane that opens beside the sidebar for one section |
-| nav.sidebar-tabs | missing | The sidebar has sections with their own name, icon and order instead of several tabs. Needs a second level in the stored sections and a tab bar |
-| nav.sidebar-tab-items | partial | sections can be hidden, shown and ordered; the fixed entries (Home, Inbox …) cannot |
-| nav.sidebar-pin-view | done | star beside a view in the tree puts it into Favorites. ui-workspace.test step starter. Filter and sort come from the view |
-| nav.sidebar-page-shortcut | missing | belongs to sidebar tabs; Favorites cover the use |
+| nav.sidebar-pane | done | Section menu, "Open beside the page" (SectionPane.tsx): search with sub-pages, sort, keep open, new page. ui-workspaces.test step pane |
+| nav.sidebar-tabs | done | up to six tabs with name, icon and own sections; add, order, reset, delete with undo (Sidebar.tsx, workspace key tabs). ui-workspaces.test step side-tab, notes-activity.test |
+| nav.sidebar-tab-items | done | "Choose sidebar entries": show, hide and order the entries of each tab, also by dragging; sections as before. ui-workspaces.test step entries |
+| nav.sidebar-pin-view | done | pin on a view in the page tree, at most three per tab. ui-workspaces.test step pin-view |
+| nav.sidebar-page-shortcut | done | page menu "Add to the sidebar", by dragging, or a section of shortcuts. ui-workspaces.test step side-tab |
 | nav.favorites | done | star in the page bar, menu, All pages; order by drag. ui-workspace.test step favorites |
 | nav.recents | done | section Recent, Home, All pages > Recent, empty search |
-| nav.recents-sync | missing | needs the account sync to carry workspace settings; the store is one JSON per key (notes_workspace), so it can be added there |
+| nav.recents-sync | needs | a server: the account sync would have to carry workspace settings to other devices |
 | nav.private-section | done | section Private; without other people every page is private |
 | nav.shared-section | not applicable | needs other people |
 | nav.library | done | LibraryView.tsx: All, Recent, Favorites, Top level, Meetings (recorded meeting notes), Agents, Skills (LibraryLists.tsx, open in Ask AI), Archived. Teamspaces, Shared and Private are one person here. ui-calendar-site.test |
@@ -43,16 +43,16 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | nav.my-tasks | done | homeTasks over every database with a status or done checkbox. notes-workspace.test, ui-workspace.test step home |
 | nav.home-calendar | done | widget Today: databases, reminders and the connected Google calendar with a Join link. Google part not verified with a real account |
 | nav.home-db-widget | done | widget Database view |
-| nav.new-page-button | partial | opens an untitled page at once; the place is chosen afterwards with Move to, not asked in the draft |
-| nav.new-item-menu | partial | page, database, folder, template. Meeting note and AI chat start from their own sections |
+| nav.new-page-button | done | opens an untitled page at once and asks above it where it belongs (DraftPlace.tsx). ui-workspaces.test step new-page-place |
+| nav.new-item-menu | done | page, database, folder, template, meeting note, AI chat, AI agent; the last three open their own part of LocalFlow. ui-workspaces.test step new-menu |
 | nav.breadcrumb | done | Breadcrumb.tsx in the header. ui-workspace.test step page |
 | nav.breadcrumb-siblings | done | the "/" before a page lists the pages beside it (click, not hover) |
 | nav.back-forward | done | per tab, buttons and Cmd/Ctrl+[ ]. ui-workspace.test step history |
-| nav.open-on-start | partial | last pages, Home or Inbox; not "top of the sidebar" or AI |
+| nav.open-on-start | done | last pages, Home, inbox, calendar, all pages, first page of the sidebar, AI chat, or any page. ui-workspaces.test step start-page (a page); the others share the same code |
 | nav.hover-preview | done | HoverPreview.tsx: tabs, tree rows, the path, page blocks, mentions and page links in the text; title, icon, cover, path, first six blocks; delay and off switch in Notes settings > Tabs and previews; Escape, scroll, click or leaving close it. ui-tabs.test step preview |
 | nav.side-peek-links | done | Alt/Option+click on any page link, also in the text; menu "Open at the side" |
 | ws.name-icon | done | Notes settings > You; the icon is stored, the sidebar shows the name |
-| ws.multiple | missing | one profile has one workspace. Several would need one database file per workspace and a switch in the notes service |
+| ws.multiple | done | host/notes/workspaces.mjs: one database file each, switch, create, rename, icon, order, delete with Trash. The first stays notes/workspace.sqlite, unchanged for earlier versions. Reminders and schedules of closed ones still run. notes-workspaces.test, notes-activity.test, ui-workspaces.test. Leaving a workspace needs other people |
 | ws.multi-account | not applicable | account area |
 | ws.auto-account-switch | not applicable | account area |
 | ws.settings-search | done | search field in Notes settings |
@@ -60,8 +60,8 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | ws.trash | done | TrashView.tsx: search, kind, preview, restore, delete for good, emptying after 7 to 365 days (off until chosen, so that nothing old is lost by an update). ui-workspace.test step trash, notes-workspace.test |
 | ws.trash-undo-toast | done | ui-workspace.test steps delete and drag |
 | ws.emoji-library | done | Notes settings > Emoji and typing: name, picture (choose or drop), delete (host/notes/emoji-library.mjs). Shown in every icon picker under "Your emoji", after ":" and as :name: in the text. tabs-previews.test, ui-tabs.test steps emoji-and-quotes, settings. Not carried by device sync yet |
-| ws.usage-storage | partial | Notes settings > Storage shows the size of the database, not of the attached files |
-| ws.reset-app | missing | not built: deleting everything is only possible by restoring an empty backup or removing the profile |
+| ws.usage-storage | done | Notes settings, Storage: database, files and both together for the open workspace. notes-activity.test, ui-workspaces.test step storage |
+| ws.reset-app | done | Notes settings, Delete all notes: typed confirmation, full backup first, settings and other workspaces stay. notes-activity.test, ui-workspaces.test step delete-all |
 | ws.custom-domain-handle | not applicable | hosted |
 
 ## Settings and preferences
@@ -72,7 +72,7 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | set.high-contrast | done | Notes settings > Appearance: system, standard, high (themes.css data-contrast) |
 | set.language | not applicable | the interface of LocalFlow is English by rule of the project |
 | set.week-start | done | Notes settings > Start; used by the calendar page |
-| set.timezone | partial | the calendar can show times in another zone; everything else follows the system |
+| set.timezone | done | automatic or a chosen zone, used where a moment is shown (edited, inbox, versions, calendar once it uses src/lib/dates.ts). A local time without zone stays what it says. ui-workspaces.test step dates checks the formats |
 | set.open-links-app | partial | localflow-note links open the app; there is no browser version to choose |
 | set.startup | done | tabs come back. ui-workspace.test step restart |
 | set.new-tab-search | done | search, Home or a new page |
@@ -83,12 +83,12 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | set.spellcheck | partial | on/off for the text; the corrections come from the menu of the system web view |
 | set.smart-quotes | done | switch in Notes settings > Emoji and typing (off until chosen); Backspace right after undoes it; code untouched (blocks/smart-quotes.ts). ui-tabs.test step emoji-and-quotes |
 | set.default-skin-tone | done | Notes settings > Emoji and typing: skin tone and default icon colour, used by the pickers. ui-tabs.test step settings |
-| set.profile | partial | name; no photo or portrait |
+| set.profile | done | name, color with letters, or a picture cut from an uploaded image; shown on Home, in comments and at people. ui-workspaces.test step picture. No drawn portraits |
 | set.profile-discoverable | not applicable | people |
-| set.view-history-privacy | not applicable | views are counted only on this computer (page information) |
+| set.view-history-privacy | done | switch "Count how often I open a page"; the counts never leave this computer |
 | set.beta-channel | missing | LocalFlow has no beta channel |
 | set.auto-update | not applicable | hosted; updates are not part of Notes |
-| set.developer-mode | partial | switch adds "Copy ID" to the page menu; no bar with IDs |
+| set.developer-mode | done | bar with the IDs of page or database, view, block, parent and revision, and Copy ID in the menu. ui-workspaces.test step storage |
 
 ## Pages
 
@@ -108,8 +108,8 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | page.full-width | done | page menu |
 | page.toc-floating | other area | page body, see docs/parity/editor.md |
 | page.lock | done | page menu and command |
-| page.move-to | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md |
-| page.duplicate | partial | whole page with sub-pages, databases and inner links; the copy is named "(copy)", not numbered |
+| page.move-to | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md; into another workspace with "To another workspace…" (notes-activity.test) |
+| page.duplicate | done | copies are numbered (1), (2), also a copy of a copy. notes-activity.test, ui-workspaces.test step copies |
 | page.copy-link | done | Cmd/Ctrl+L |
 | page.undo-redo | done | text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
 | page.version-history | other area | page body, see docs/parity/editor.md |
@@ -120,7 +120,7 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | page.word-count | done | page menu and page information (words, characters) |
 | page.word-count-selection | other area | page body, see docs/parity/editor.md |
 | page.last-edited | partial | dates in the menu, page information and All pages; "by whom" needs people |
-| page.updates-log | partial | version history and page information; no list of single activities |
+| page.updates-log | done | page menu, Updates: written, renamed, moved, commented, values, restored and more, also for the pages inside; starts with this version. notes-activity.test, ui-workspaces.test step updates |
 | page.analytics | partial | Page information > Views: views per day over 7, 30, 90 or 365 days, days with views, viewers by name with count and last view (host/notes/page-analytics.mjs). tabs-previews.test, ui-tabs.test. Views of other people need shared pages and a server |
 | page.find | other area | page body, see docs/parity/editor.md |
 | page.find-replace | other area | page body, see docs/parity/editor.md |
@@ -224,8 +224,8 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | key.close-tab | done | ui-workspace.test |
 | key.reopen-tab | done | ui-workspace.test |
 | key.switch-tab | done | Ctrl+Tab, Ctrl+Shift+Tab, Cmd/Ctrl+1–9 |
-| key.workspace-number | not applicable | one workspace |
-| key.workspace-prev-next | not applicable | one workspace |
+| key.workspace-number | done | Ctrl+Shift+number on a Mac, Alt+Shift+number on Windows. ui-workspaces.test step own-tabs, also with --windows |
+| key.workspace-prev-next | done | Ctrl+Shift+[ and ] on a Mac, Alt+Shift+[ and ] on Windows; same handler as the numbers, not pressed in a test |
 | key.os-emoji | done | the system does it |
 | key.enter | other area | page body, see docs/parity/editor.md |
 | key.shift-enter | other area | page body, see docs/parity/editor.md |

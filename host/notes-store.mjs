@@ -10,9 +10,10 @@ import { openNotesDatabase } from './notes/sqlite-store.mjs';
 import { validatePresentation } from './notes/presentation.mjs';
 import { createNotesSync } from './remote/notes-sync-store.mjs';
 import { features } from './notes/features.mjs';
+import { copyName } from './notes/copy-name.mjs';
 
-export function createNotesStore(directory, changed = () => {}) {
-  const root = join(directory, 'notes');
+/** `root` is the folder of the database; workspaces beyond the first have their own (host/notes/workspaces.mjs). */
+export function createNotesStore(directory, changed = () => {}, root = join(directory, 'notes')) {
   const pages = join(root, 'pages');
   mkdirSync(pages, { recursive: true });
   const storage = openNotesDatabase(root);
@@ -156,7 +157,7 @@ export function createNotesStore(directory, changed = () => {}) {
       if(parent?.kind==='database'&&source.kind!=='note')throw new Error('Database children must be pages.');
       const ids=new Map(),allocate=item=>{ids.set(item.id,randomUUID());(item.children||[]).forEach(allocate);};allocate(source);
       const remap=value=>typeof value==='string'?(ids.get(value)||value.replace(/localflow-note:\/\/([\w-]+)/g,(full,id)=>ids.has(id)?`localflow-note://${ids.get(id)}`:full)):Array.isArray(value)?value.map(remap):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,remap(item)])):value;
-      const copy=item=>{const next={...structuredClone(item),id:ids.get(item.id),children:(item.children||[]).map(copy),updatedAt:new Date().toISOString(),createdAt:new Date().toISOString()};if(item.id===id)next.label=`${item.label.slice(0,293)} (copy)`;
+      const copy=item=>{const next={...structuredClone(item),id:ids.get(item.id),children:(item.children||[]).map(copy),updatedAt:new Date().toISOString(),createdAt:new Date().toISOString()};if(item.id===id)next.label=copyName(item.label,(parent?.children||(parent?[]:state.items)).map(item=>item.label));
         if(item.kind==='note'){const old=read(item.id),content=remap(old.content);write(next.id,content);writeRich(next.id,content,{document:remap(old.document),html:remap(old.html)});}
         if(item.kind==='database'){const {revision,...db}=databases.read(item.id);databases.create(next.id,detachCopy(remap(db),ids));}return next;};
       const next=copy(source);(parent?(parent.children||=[]):state.items).push(next);

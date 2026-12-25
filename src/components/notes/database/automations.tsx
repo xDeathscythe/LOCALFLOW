@@ -10,6 +10,7 @@ import { filterContext } from './settings';
 import { anchorOf, Dialog, Field, Menu, NumberInput, Pick, Switch, TextInput, type Anchor } from './ui';
 import { PropertyIcon } from './values';
 import { useDb } from './useDatabase';
+import { showDay, showTime } from '../../../lib/dates';
 
 type Trigger = Automation['triggers'][number];
 export const newRepeat = (): Repeat => ({ every: 1, unit: 'day', start: dateKey(new Date()), time: '09:00' });
@@ -22,7 +23,7 @@ export function RepeatEditor({ repeat, change }: { repeat: Repeat; change: (repe
     {repeat.unit === 'week' && <div className="dbWeekdays" role="group" aria-label="Repeat on">{days.map((day, index) => { const on = Boolean(repeat.weekdays?.includes(index + 1)); return <button key={day} type="button" aria-pressed={on} aria-label={names[index]} onClick={() => { const weekdays = on ? repeat.weekdays!.filter(value => value !== index + 1) : [...(repeat.weekdays || []), index + 1].sort(); if (weekdays.length) set({ weekdays }); }}>{day}</button>; })}</div>}
     {repeat.unit === 'month' && <Field label="Day of the month"><NumberInput label="Day of the month" min={1} max={31} step={1} value={repeat.monthDay || Number(repeat.start.slice(8))} save={monthDay => set({ monthDay })}/></Field>}
     <Field label="At"><input type="time" aria-label="Repeat time" value={repeat.time} onChange={event => { if (event.target.value) set({ time: event.target.value }); }}/></Field><Field label="From"><input type="date" aria-label="Repeat from" value={repeat.start} onChange={event => { if (event.target.value) set({ start: event.target.value }); }}/></Field><Field label="Until"><input type="date" aria-label="Repeat until" min={repeat.start} value={repeat.end || ''} onChange={event => set({ end: event.target.value || undefined })}/></Field>
-    <p className="dbHint">{next.length ? `Next: ${next.map(value => new Date(value).toLocaleString('en', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })).join(' · ')}` : 'This never runs again.'}<br/>LocalFlow has to be running; what was missed runs at the next start.</p></div>;
+    <p className="dbHint">{next.length ? `Next: ${next.map(value => `${showDay(value, { length: 'short' })} ${showTime(value)}`).join(' · ')}` : 'This never runs again.'}<br/>LocalFlow has to be running; what was missed runs at the next start.</p></div>;
 }
 const triggerNames: Record<Trigger['type'], string> = { page_added: 'A row is added', property_edited: 'A property is edited', property_value: 'A property gets a value', schedule: 'On a schedule' };
 export function AutomationsPane() {
