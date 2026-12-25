@@ -8,14 +8,14 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | --- | --- | --- |
 | db.create | done | Start.tsx, setups.ts: empty, eight ready setups, CSV, view of another database. A proposal by AI is made in the AI area; `tests/ui-database-setup.test.mjs` |
 | db.inline-full | done | Embedded and full page are the same component; "Open as page"; turning blocks into pages and back is a block action of the editor area; `tests/ui-database-setup.test.mjs` |
-| db.title-desc-icon | done | DatabasePage.tsx, host/notes/database-look.mjs (icon, cover), hide title per view |
+| db.title-desc-icon | done | DatabasePage.tsx, host/notes/database-look.mjs (icon, cover), hide title per view; `tests/ui-database-details.test.mjs` |
 | db.row-page | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs` |
 | db.new-row | done | New button, + in table, group, column, day, timeline; values from saved and unsaved filters; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` |
 | db.new-row-esc | done | TableView.tsx, ListViews.tsx; `tests/ui-database-table.test.mjs` |
 | db.row-menu | done | menus.tsx RowMenu; `tests/ui-database-table.test.mjs` |
 | db.bulk-edit | done | Surface.tsx BulkBar; `tests/ui-database-table.test.mjs` |
 | db.lock | done | settings.tsx, lock mark in the header; `tests/ui-database-setup.test.mjs` |
-| db.duplicate | done | settings.tsx: with or without rows; screenshot only for the menu; store test of the engine |
+| db.duplicate | done | settings.tsx: with or without rows; screenshot only for the menu; store test of the engine; `tests/ui-database-details.test.mjs` |
 | db.data-sources | done | settings.tsx SourcePane, ViewTabs.tsx OtherSource; `tests/ui-database-setup.test.mjs` |
 | db.linked | done | Start.tsx, ViewTabs.tsx; views copied from the source; `tests/ui-database-setup.test.mjs` |
 | db.convert-from-table | not applicable | Action of the simple table in the editor area |
@@ -25,8 +25,8 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | db.drop-files | partial | DatabasePage.tsx drop: one row per file, in the first files property. Needs `disable_drag_drop_handler()` on the main window (see below); dropping text blocks is not built |
 | db.paste-rows | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` |
 | db.csv-merge | done | CsvImport.tsx: mapping, new properties, update by key; `tests/ui-database-setup.test.mjs` |
-| db.archived-view | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash |
-| db.deleted-props | done | settings.tsx DeletedPane |
+| db.archived-view | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash; `tests/ui-database-details.test.mjs` |
+| db.deleted-props | done | settings.tsx DeletedPane; `tests/ui-database-details.test.mjs` |
 | db.settings-menu | done | settings.tsx SettingsPanel; `tests/ui-database-setup.test.mjs` |
 | db.suggested-props | done | menus.tsx AddProperty |
 | db.page-history | done | settings.tsx HistoryPane with preview and restore; `tests/ui-database-setup.test.mjs` |
@@ -40,17 +40,17 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | id | status | where, and proof or reason |
 | --- | --- | --- |
 | row.peek | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs` |
-| row.peek-nav | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs` |
+| row.peek-nav | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs`; `tests/ui-database-details.test.mjs` |
 | row.props-visibility | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` |
 | row.props-reorder | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` |
-| row.layout-builder | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-pinned | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-group | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-panel | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-modules | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-tabs | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.layout-options | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
-| row.relation-section | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); panel, sections and tabs only looked at |
+| row.layout-builder | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) |
+| row.layout-pinned | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) |
+| row.layout-group | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) |
+| row.layout-panel | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` |
+| row.layout-modules | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` |
+| row.layout-tabs | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` |
+| row.layout-options | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) |
+| row.relation-section | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` |
 | row.copy-value | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` |
 
 ## Properties
@@ -70,19 +70,19 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.date | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
 | prop.date-format | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
 | prop.date-reminder | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
-| prop.date-natural | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
+| prop.date-natural | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` |
 | prop.date-shift-click | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
 | prop.checkbox | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
 | prop.url | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
 | prop.email | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
 | prop.phone | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
-| prop.files | done | editors.tsx FilesEditor: upload, paste, link, order, rename, full size, save a copy |
+| prop.files | done | editors.tsx FilesEditor: upload, paste, link, order, rename, full size, save a copy; `tests/ui-database-details.test.mjs` |
 | prop.person | done | editors.tsx PersonEditor: local names, limit, default. Groups and notifications to others need other users; `tests/ui-database-table.test.mjs` |
 | prop.relation | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
 | prop.relation-twoway | done | PropertyPane.tsx "Show in both databases"; `tests/ui-database-setup.test.mjs` |
 | prop.relation-self | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
 | prop.relation-limit | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
-| prop.relation-shown-props | partial | PropertyPane.tsx, values.tsx RelationView: values show when the store sends them with the linked page (see below) |
+| prop.relation-shown-props | done | PropertyPane.tsx, values.tsx RelationView; `tests/ui-database-details.test.mjs` |
 | prop.relation-picker | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
 | prop.rollup | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine |
 | prop.rollup-fns | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine |
@@ -94,8 +94,8 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.edited-by | done | values.tsx, editors.tsx; screenshots |
 | prop.unique-id | done | values.tsx, editors.tsx; screenshots |
 | prop.button | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
-| prop.place | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission |
-| prop.verification | done | values.tsx, editors.tsx; screenshots |
+| prop.place | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` |
+| prop.verification | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` |
 | prop.connected | not applicable | Needs accounts at the other services |
 | prop.ai-autofill | partial | PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here |
 | prop.ai-agent-autofill | not applicable | AI area / other people |
@@ -104,7 +104,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.icon | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
 | prop.description | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
 | prop.change-type | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
-| prop.duplicate | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
+| prop.duplicate | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs`; `tests/ui-database-details.test.mjs` |
 | prop.delete | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
 | prop.access | not applicable | AI area / other people |
 
@@ -114,13 +114,13 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | --- | --- | --- |
 | view.multiple | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
 | view.icon | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
-| view.description | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
+| view.description | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` |
 | view.tab-display | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
 | view.copy-link | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
 | view.switch-layout | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
 | view.copy-existing | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
-| view.prop-visibility | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
-| view.wrap | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
+| view.prop-visibility | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` |
+| view.wrap | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` |
 | view.page-icon | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
 | view.open-pages-in | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
 | view.load-limit | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` |
@@ -137,7 +137,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | view.table-columns | done | TableView.tsx; `tests/ui-database-table.test.mjs` |
 | view.table-freeze | done | TableView.tsx; `tests/ui-database-table.test.mjs` |
 | view.table-vertical-lines | done | TableView.tsx; `tests/ui-database-table.test.mjs` |
-| view.table-row-lines | done | TableView.tsx; `tests/ui-database-table.test.mjs` |
+| view.table-row-lines | done | TableView.tsx; `tests/ui-database-table.test.mjs`; `tests/ui-database-details.test.mjs` |
 | view.table-calc | done | TableView.tsx; `tests/ui-database-table.test.mjs` |
 | view.table-fill | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` |
 | view.table-cells | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` |
@@ -179,19 +179,19 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | --- | --- | --- |
 | filter.quick | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
 | filter.advanced | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
-| filter.text | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.number | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
+| filter.text | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
+| filter.number | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
 | filter.select | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
 | filter.multi-select | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.status | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
 | filter.date | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.date-start-end | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.date-values | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.date-within | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
+| filter.date-within | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
 | filter.checkbox | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.person | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.relation | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.relation-self | done | Filters.tsx "This page"; an embedded database passes its page |
+| filter.relation-self | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` |
 | filter.files | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.formula | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
 | filter.rollup | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
@@ -203,15 +203,15 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 
 | id | status | where, and proof or reason |
 | --- | --- | --- |
-| sort.property | done | Filters.tsx SortList |
-| sort.logic | done | Filters.tsx SortList |
+| sort.property | done | Filters.tsx SortList; `tests/ui-database-details.test.mjs` |
+| sort.logic | done | Filters.tsx SortList; `tests/ui-database-details.test.mjs` |
 | sort.manual | done | TableView.tsx, ListViews.tsx, BoardView.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` |
 | sort.save | done | Filters.tsx FilterBar: Reset, Save for this view; kept on this computer until then; `tests/ui-database-views.test.mjs` |
 | group.any-view | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
 | group.by-type | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
 | group.by-date | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
-| group.by-text | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
-| group.by-number | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
+| group.by-text | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` |
+| group.by-number | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` |
 | group.sort | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
 | group.hide | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
 | group.new | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
@@ -229,9 +229,9 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | dep.enable | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | dep.shift | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | dep.weekends | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` |
-| sprint.enable | done | settings.tsx SprintsPane, button in the header; store test of the engine |
-| sprint.settings | done | settings.tsx SprintsPane, button in the header; store test of the engine |
-| sprint.complete | done | settings.tsx SprintsPane, button in the header; store test of the engine |
+| sprint.enable | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` |
+| sprint.settings | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` |
+| sprint.complete | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` |
 
 ## Database templates
 
@@ -243,7 +243,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | tmpl.manage | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` |
 | tmpl.dynamic | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` |
 | tmpl.nested | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` |
-| tmpl.linked-filter | done | Filters.tsx "This page"; an embedded database passes its page |
+| tmpl.linked-filter | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` |
 
 ## Formulas: editor and language
 
@@ -363,7 +363,6 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 ## What is still needed for the partial ones
 
 - `db.drop-files`: Tauri takes file drops from the page unless the main window is built with `.disable_drag_drop_handler()` (`src-tauri/src/main.rs`). All other dragging uses pointer events and does not depend on it.
-- `prop.relation-shown-props`: the setting is stored and drawn; the store sends only the title of linked pages (`related`), so other values stay empty until it also sends `shownProperties`.
 - `prop.text`: mentions in a cell need an inline mention in the `RichText` type.
 - `view.map`: a tile server or an offline map.
 - `view.feed`: reactions on a page need a place in the comment store.
