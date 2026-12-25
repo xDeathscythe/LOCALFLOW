@@ -13,6 +13,19 @@
 - GitHub Actions builds the app shell and runs the shared checks on Windows and macOS for
   every change (`.github/workflows/platforms.yml`).
 
+## 0.3.23 (2026-12-12, Windows)
+
+- The widget and recording panel block the browser menu and print shortcut from the moment they load.
+
+## 0.3.22 (2026-12-12, Windows)
+
+- The edge widget stays under the pointer as it expands. Only its visible shape accepts clicks.
+
+## 0.3.21 (2026-12-12, Windows)
+
+- The edge widget and recording controls request that WebView2 disable browser menus and shortcuts.
+- Whisper now uses the same language prompt for automatic and manual selection after detecting Serbian or English. It still decodes the recording once.
+
 ## 0.3.20 (2026-12-07)
 
 - macOS: `scripts/install-macos.sh` builds `LocalFlow.app` from `main` (Tauri shell, Node
