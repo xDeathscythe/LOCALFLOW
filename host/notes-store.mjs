@@ -104,12 +104,12 @@ export function createNotesStore(directory, changed = () => {}) {
       const entry = state.trash?.find(value => value.item.id === id);
       if (!entry || find(id)) throw new Error('Page not found in trash.');
       const parent = entry.parentId ? find(entry.parentId) : null;
-      if (parent?.kind === 'database') {
+      if (parent?.kind === 'database' && !entry.item.presentation?.template) {
         const db = storage.database.metadata(parent.id);
         methods.databasePatch({id:parent.id,revision:db.revision,insertRows:[entry.row || {id,pageId:id,values:{[db.properties.find(p=>p.type==='title').id]:entry.item.label}}]});
       }
       (parent ? (parent.children ||= []) : state.items).push(entry.item);
-      state.trash = state.trash.filter(value => value !== entry); commit(); return list();
+      state.trash = state.trash.filter(value => value !== entry); commit(); if (entry.template) engine.restoreTemplate(entry); return list();
     },
     history(id) { read(id); return versions.read(id).map(({revision,label,updatedAt,content}) => ({revision,label,updatedAt,preview:content.slice(0,300)})).reverse(); },
     restoreVersion({id, revision}) {

@@ -77,8 +77,8 @@ export function viewRows(storage, request, env, { container, view, source }, res
   }
   if (needle) {
     const hits = needle.includes('\0') ? new Set() : new Set(storage.db.prepare(`SELECT id FROM database_rows WHERE database_id=? AND instr(coalesce((SELECT text FROM database_search s WHERE s.database_id=database_rows.database_id AND s.id=database_rows.id),lf_search_text(json_extract(payload,'$.values'))),?)>0`).all(source.id, needle).map(row => row.id));
-    const shown = properties.filter(property => ['formula', 'rollup', 'relation', 'unique_id', 'number', 'date'].includes(property.type)); load(shown.map(property => property.id));
-    rows = rows.filter(row => hits.has(row.id) || shown.some(property => { const value = get(row, property.id); return !isEmpty(value) && formatValue(property, value, { label: id => resolver.label(property.target, id), now: resolver.now }).toLocaleLowerCase().includes(needle); }));
+    const shown = properties.filter(property => ['formula', 'rollup', 'relation', 'unique_id', 'number', 'date'].includes(property.type)); load(shown.map(property => property.id)); const digits = /\d/.test(needle);
+    rows = rows.filter(row => hits.has(row.id) || shown.some(property => { const value = get(row, property.id); return !isEmpty(value) && (digits || !['number', 'unique_id'].includes(property.type)) && formatValue(property, value, { label: id => resolver.label(property.target, id), now: resolver.now }).toLocaleLowerCase().includes(needle); }));
   }
   if (view.sorts?.length) { load(view.sorts.map(sort => sort.property)); sortRows(rows, view.sorts, { ...context, get }); }
   return { rows, get, load, context, resolver, byId };

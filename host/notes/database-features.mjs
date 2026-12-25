@@ -1,8 +1,8 @@
 // All database abilities in one place: the database* methods of the notes store and the feature methods of src/lib/features-database.ts.
 import { randomUUID } from 'node:crypto';
 import { evaluateFormula, checkFormula } from './formula-language.mjs';
-import { formulaTypes } from './database-engine.mjs';
-import { formatValue, displayValue } from './database-values.mjs';
+import { formulaTypes, matches, valuesFromFilter } from './database-engine.mjs';
+import { computedTypes, formatValue, displayValue, isEmpty } from './database-values.mjs';
 import { activeView, storedExport, storedPage, storedResolver, storedRow, viewRows } from './stored-page.mjs';
 import { createDatabaseWriter } from './database-writer.mjs';
 import { createDatabaseRows } from './database-rows.mjs';
@@ -35,7 +35,7 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
     databaseRow(value) { writer.metadata(value.id); return storedRow(storage, value, writer.env()); },
     databasePatch(value) { writer.metadata(value.id); return { revision: writer.write(prepare(value)).revision }; },
     databaseExport(value) { writer.metadata(value.id); return storedExport(storage, value, writer.env()); },
-    databaseRunButton(value) { actions.button(value); return methods.databaseRow(value).database; },
+    databaseRunButton(value) { const { confirm } = actions.button(value); if (confirm) throw new Error(`This button asks first: ${confirm.message}`); return methods.databaseRow(value).database; },
     databaseAddRow({ id, label: title, values = {}, templateId }) { const { rowIds } = rows.addRows(id, [{ label: title, values, templateId }]); return methods.databaseRow({ id, rowId: rowIds[0] }).database; },
     databasePageAction(value) {
       const { action, rowId } = value; if (action === 'add') { const result = rows.add(value); if (value.revision && value.id !== result.id) writer.metadata(value.id); return { revision: result.revision, rowId: result.rowId, pageId: result.pageId }; }
@@ -53,7 +53,7 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
       const current = writer.metadata(value.id); if (value.revision !== current.revision) throw new Error('This database changed elsewhere. Reload before saving.');
       const { rows: next, revision, id, properties, views, deletedProperties, ...rest } = value, known = new Map(structure.everyRow(id).map(row => [row.id, row])), seen = new Set(), insertRows = [], changed = [];
       if (!Array.isArray(next)) throw new Error('Invalid database.'); next.forEach((row, position) => { if (!row || typeof row.id !== 'string' || seen.has(row.id) || !row.values) throw new Error('Duplicate or missing ID.'); seen.add(row.id); const old = known.get(row.id); if (!old) insertRows.push({ ...row, position }); else if (JSON.stringify(old.values) !== JSON.stringify(row.values)) changed.push({ id: row.id, values: { ...Object.fromEntries(Object.keys(old.values).filter(key => !(key in row.values)).map(key => [key, undefined])), ...row.values } }); });
-      const { nextUniqueId, ...metadata } = rest; for (const key of Object.keys(current)) if (!(key in value) && !['revision', 'nextUniqueId'].includes(key)) metadata[key] = null; delete metadata.id;
+      const { nextUniqueId, ...metadata } = rest; delete metadata.id; // Settings the caller does not mention stay as they are.
       const allowed = Object.fromEntries(Object.entries(metadata).filter(([key]) => ['description', 'locked', 'linked', 'templates', 'defaultTemplate', 'automations', 'layout', 'subitems', 'dependencies', 'sprints', 'source'].includes(key)));
       writer.write({ id, revision, properties, views, metadata: allowed, rows: changed, insertRows, deleteRows: [...known.keys()].filter(row => !seen.has(row)) }, { internal: true });
       const order = db.prepare('UPDATE database_rows SET position=? WHERE database_id=? AND id=? AND position!=?'); next.forEach((row, position) => order.run(position, id, row.id, position)); return storage.database.read(id);
@@ -73,7 +73,7 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
     },
     databaseTemplateDuplicate({ id, templateId }) { const { database, found } = template(id, templateId), source = find(found.pageId); if (!source) throw new Error('Template not found.'); const name = `${found.name} (copy)`.slice(0, 200), item = attach(id, rows.copyPage(source, { label: name })), { repeat, ...rest } = structuredClone(found), value = { ...rest, id: randomUUID(), pageId: item.id, name }; return { template: value, pageId: item.id, revision: change(id, { templates: database.templates.flatMap(entry => entry.id === templateId ? [entry, value] : [entry]) }) }; },
     databaseTemplateRemove({ id, templateId }) {
-      const { database, found } = template(id, templateId), parent = find(id); parent.children = parent.children.filter(item => { if (item.id !== found.pageId) return true; (context.state.trash ||= []).push({ item: structuredClone(item), parentId: id, deletedAt: new Date().toISOString() }); return false; }); commit();
+      const { database, found } = template(id, templateId), parent = find(id); parent.children = parent.children.filter(item => { if (item.id !== found.pageId) return true; (context.state.trash ||= []).push({ item: structuredClone(item), parentId: id, deletedAt: new Date().toISOString(), template: found }); return false; }); commit();
       return { revision: writer.write({ id, revision: database.revision, ...(database.views.some(view => view.defaultTemplate === templateId) ? { views: database.views.map(view => view.defaultTemplate === templateId ? { ...view, defaultTemplate: undefined } : view) } : {}), metadata: { templates: database.templates.filter(entry => entry.id !== templateId), ...(database.defaultTemplate === templateId ? { defaultTemplate: null } : {}) } }, { internal: true, automations: false, plain: true }).revision };
     },
     repeatNext({ repeat, from, count = 5 }) { checkRepeat(repeat); const result = []; for (let time = nextOccurrence({ ...repeat, paused: false }, from ? Date.parse(from) : Date.now()); time !== null && result.length < Math.min(50, count); time = nextOccurrence({ ...repeat, paused: false }, time)) result.push(new Date(time).toISOString()); return result; },
@@ -81,13 +81,26 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
     databaseRowsMove: ({ id, revision, rowIds, targetId }) => rows.move(id, revision, rowIds, targetId), databaseRowsRemove: ({ id, revision, rowIds }) => rows.remove(id, revision, rowIds), databaseRowsDuplicate: ({ id, revision, rowIds }) => rows.duplicate(id, revision, rowIds), databaseRowsRestore: ({ id, rowIds }) => rows.restore(id, rowIds), databaseArchived: ({ id }) => rows.archived(id),
     databaseTwoWay: structure.twoWay, databaseConvertProperty: structure.convert, databaseSubitems: structure.subitems, databaseDependencies: structure.dependencies, databaseSprints: structure.sprints, databaseSprintComplete: structure.sprintComplete, databaseTasks: structure.tasks,
     databaseLinked: structure.linked, databaseAddSource: structure.addSource, databaseRemoveSource: structure.removeSource, databaseDuplicate: structure.duplicate,
+    /** An answer to a form view: checks what the form asks for and adds the row. */
+    databaseFormSubmit({ id, viewId, values = {}, pageId }) {
+      const { view, source, missing } = activeView(storage, { id, viewId }, writer.env()); if (missing || view.type !== 'form') throw new Error('Form not found.'); const form = view.form || {}; if (form.closed) throw new Error('This form is closed.');
+      const property = key => source.properties.find(item => item.id === key), questions = (form.questions || source.properties.filter(item => !computedTypes.includes(item.type) && !item.readonly).map(item => ({ id: item.id, property: item.id }))).filter(question => property(question.property)), answers = {}, scope = { properties: source.properties, me: writer.me() };
+      for (const question of questions) {
+        // A follow-up question counts only while its condition holds for the answers above it.
+        if (question.showIf && !matches(answers, question.showIf, scope)) continue; const target = property(question.property), value = values[question.property], title = question.title || target.name;
+        if (isEmpty(value) || (target.type === 'checkbox' && value !== true)) { if (question.required) throw new Error(`“${title}” needs an answer.`); continue; } if (question.max && Array.isArray(value) && value.length > question.max) throw new Error(`“${title}” takes at most ${question.max} answers.`); answers[question.property] = value;
+      }
+      const result = rows.addRows(source.id, [{ label: answers[rows.titleOf(source)] || '', values: { ...valuesFromFilter(view.filter, source.properties, { ...scope, pageId }), ...answers } }], { view }); return { revision: result.revision, rowId: result.rowIds[0], pageId: result.rowIds[0] };
+    },
     databaseHistory: history.list, databaseVersion: history.read, databaseRestoreVersion: history.restore,
     runActions: actions.pageActions,
     databaseTick({ now } = {}) { const time = now ? Date.parse(now) : Date.now(); if (!Number.isFinite(time)) throw new Error('Invalid time.'); const next = [automations.tick(time), structure.sprintTick(time)].filter(value => value !== null), effects = takeEffects().flatMap(entry => entry.type === 'interface' ? entry.effects.map(effect => ({ databaseId: entry.databaseId, automation: entry.automation, effect })) : [{ databaseId: entry.databaseId, effect: entry }]); return { effects, ...(next.length ? { nextAt: new Date(Math.min(...next)).toISOString() } : {}) }; },
     /** For the host: a webhook of an automation did not arrive. */
     databaseEffectFailed({ databaseId, automationId, error }) { if (writer.exists(databaseId)) automations.update(databaseId, automationId, { enabled: false, error: String(error).slice(0, 500) }); return true; },
   };
-  return { methods, writer, rows, actions, automations, structure, transfer, activeView };
+  /** A template page that comes back from the trash is a template again. */
+  const restoreTemplate = ({ parentId, template: value }) => { if (!writer.exists(parentId)) return; const database = storage.database.metadata(parentId); if (!database.templates?.some(item => item.id === value.id)) change(parentId, { templates: [...(database.templates || []), { ...value, ...(value.repeat ? { repeat: { ...value.repeat, paused: true } } : {}) }] }); };
+  return { methods, writer, restoreTemplate, rows, actions, automations, structure, transfer, activeView };
 }
 const storeMethods = ['databasePage', 'databaseRow', 'databasePatch', 'databaseExport', 'databaseRunButton', 'databaseAddRow', 'databasePageAction', 'databaseSave'];
 /** The feature module: everything that is not already a method of the notes store. */
