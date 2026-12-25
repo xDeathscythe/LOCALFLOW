@@ -4,6 +4,7 @@ import { Check, FilePlus2, FolderPlus, Mic, Square, X, Database, ArrowLeft, More
 import Riffle from './ui/hairline-riffle';
 import { RowProperties } from './notes/RowProperties';
 import { PageDesign } from './notes/PageDesign';
+import { PageMeta } from './notes/PageMeta';
 import { MeetingNoteView } from './notes/MeetingNoteView';
 import { PageTabs } from './notes/PageTabs';
 import { NotesTree } from './notes/NotesTree';
@@ -11,7 +12,6 @@ import { WikiContents } from './notes/WikiContents';
 import { PageTools, type PageTool } from './notes/PageTools';
 import { PageMenu, type PageAction, type PageAppearance } from './notes/PageMenu';
 import { loadNotes, loadPageSession, savePageSession } from '../lib/notes';
-import { assetUrl } from '../lib/asset-url';
 import type { NoteNode, MarkdownNote } from '../lib/workspace';
 import '../styles/note-pages.css';
 import '../styles/note-layout.css';
@@ -241,11 +241,10 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
       </div>
       {error && <div className="errorBox" role="alert">{error}{note && <div><button onClick={() => void run(async () => { choose(await window.localflow.notesRead(note.id)); })}>Reload saved note</button><button onClick={() => void run(async () => { const item = await window.localflow.notesCreate({ label: `${note.label} (copy)`, content: note.content, document: note.document, html: note.html, parentId }); const tree = await list(); choose(null); await open(item.id, true, tree); })}>Save draft as copy</button></div>}</div>}
       {selected?.kind === 'database' ? <Suspense fallback={<div className="noteFolderState">Loading database…</div>}><DatabasePage key={selected.id} id={selected.id} label={selected.label} open={id => select(id)} /></Suspense> : note ? <div className="noteDocumentScroll">
-        {note.presentation?.cover && <img className="notePageCover" src={assetUrl(note.presentation.cover)} style={{objectPosition:`center ${note.presentation.coverPosition ?? 50}%`}} alt=""/>}
-        {(note.presentation?.icon || note.presentation?.iconText) && <div className="notePageIcon" data-cover={Boolean(note.presentation.cover)}>{note.presentation.iconText ? <span>{note.presentation.iconText}</span> : <img src={assetUrl(note.presentation.icon)} alt=""/>}</div>}
-        {!note.presentation?.locked && <PageDesign key={note.id} value={note.presentation} change={presentation => change({ presentation })}/>}
+        <PageDesign key={note.id} value={note.presentation} editable={!note.presentation?.locked && !presenting} change={presentation => change({ presentation })}/>
         <header className="noteEditorHeader"><div><textarea className="noteTitleInput" rows={1} readOnly={note.presentation?.locked || presenting} value={note.label} aria-label="Note title" onChange={event => change({ label: event.target.value.replace(/[\r\n]+/g, ' ') })} /><span title={note.path}>{saved ? 'Saved' : 'Saving…'}</span></div><div className="noteEditorActions"><button className={recording ? 'recording' : ''} title={recording ? 'Stop transcription' : 'Transcribe to this page'} aria-label={recording ? 'Stop transcription' : 'Transcribe to this page'} disabled={recordDisabled || note.presentation?.locked} onClick={onToggleRecording}>{recording ? <Square size={15} /> : <Mic size={16} />}</button></div></header>
         {find(items, parentOf(items, note.id) || '')?.kind === 'database' && <RowProperties databaseId={parentOf(items, note.id)!} pageId={note.id} />}
+        <PageMeta noteId={note.id} value={note.presentation} revision={note.revision} editable={!note.presentation?.locked && !presenting} change={presentation => change({ presentation })} onOpenNote={id => select(id)}/>
         {note.presentation?.wiki && <WikiContents noteId={note.id} children={selected?.children || []} select={select}/> }
         <MeetingNoteView key={`meeting-${note.id}`} noteId={note.id} revision={note.revision} visible={visible} editable={!note.presentation?.locked && !presenting} beforeChange={flush} editorRequest={meetingEditorRequest} blockTarget={blockTarget}>
           <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}>{visited && <NoteEditor key={note.id} noteId={note.id} loadVersion={loadVersion} blockTarget={blockTarget} editable={!note.presentation?.locked && !presenting} historyTarget={historyTarget} content={note.content} document={note.document} html={note.html} onOpenNote={id => select(id)} onChange={editorChanged} />}</Suspense>

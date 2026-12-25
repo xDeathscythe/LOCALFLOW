@@ -78,3 +78,6 @@ The optional en_US-kristin-medium voice was trained by Bryce Beattie using
 LibriVox recordings. The publisher's [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)
 identifies the training dataset as public domain. Personal voice references and
 XTTS/OmniVoice weights are excluded from the standard package.
+
+The emoji names and search words in `src/assets/emoji.json` come from
+[emojibase-data 18.0.0](https://github.com/milesj/emojibase), Copyright (c) 2017-2019 Miles Johnson, under MIT.

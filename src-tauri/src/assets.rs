@@ -18,18 +18,31 @@ pub fn mime(file: &Path) -> &'static str {
         "webp" => "image/webp",
         "avif" => "image/avif",
         "svg" => "image/svg+xml",
-        "mp4" => "video/mp4",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
+        "heic" => "image/heic",
+        "tif" | "tiff" => "image/tiff",
+        "mp4" | "m4v" => "video/mp4",
         "mov" => "video/quicktime",
         "webm" => "video/webm",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
         "ogg" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "flac" => "audio/flac",
         "pdf" => "application/pdf",
         "csv" => "text/csv",
         "txt" => "text/plain",
         _ => "application/octet-stream",
     }
 }
+
+// The interface has another origin on each system; PDF pages are read with fetch.
+#[cfg(windows)]
+const APP_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const APP_ORIGIN: &str = "tauri://localhost";
 
 fn file_path(uri: &str) -> Result<PathBuf, String> {
     let url = tauri::Url::parse(uri).map_err(|e| e.to_string())?;
@@ -108,7 +121,7 @@ fn serve(request: &Request<Vec<u8>>, path: &Path) -> Result<Response<Vec<u8>>, S
     let etag = format!("\"{length:x}-{modified:x}\"");
     let response = Response::builder()
         .header("Content-Type", mime(path))
-        .header("Access-Control-Allow-Origin", "http://tauri.localhost")
+        .header("Access-Control-Allow-Origin", APP_ORIGIN)
         .header(
             "Access-Control-Expose-Headers",
             "ETag, Content-Range, Accept-Ranges",
