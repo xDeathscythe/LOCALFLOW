@@ -29,6 +29,8 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const native = (method, args) => {
     natives.push([method, ...args]);
     if (answers[method]) return answers[method].shift() ?? (method === 'open-dialog' ? [] : null);
+    // A recorder that is idle and has nothing to offer, as on a computer without meeting audio.
+    if (method === 'meeting-call') return args[0]?.action === 'probe' ? { supported: false, devices: [], sessions: [], candidates: [], warnings: [] } : { state: 'idle' };
     if (method === 'get-appearance') return theme;
     if (method === 'set-appearance') return args[0];
     if (method === 'get-edge-settings' || method === 'set-edge-settings') return args[0] || {};

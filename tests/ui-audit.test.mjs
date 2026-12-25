@@ -30,6 +30,7 @@ async function round({ theme, platform, viewport }) {
   };
   try {
     // A host message is shown on every page and can be dismissed.
+    await app.emit('host-error', 'A made-up host error.');
     await page.locator('.appNotice').waitFor(); await page.getByRole('button', { name: 'Dismiss message' }).click(); await page.locator('.appNotice').waitFor({ state: 'detached' });
     await app.section('history'); await main.getByText('Remember to call the printer').waitFor(); await look('history');
     await main.getByRole('searchbox', { name: 'Search transcripts' }).fill('GARDENS'); await main.getByText('Remember to call').waitFor({ state: 'detached' }); await main.getByRole('searchbox').fill('');
@@ -47,7 +48,7 @@ async function round({ theme, platform, viewport }) {
     await app.section('about'); await main.getByText(profile).waitFor(); await look('about'); await main.getByRole('button', { name: 'Releases' }).click(); await page.waitForTimeout(150); assert(app.natives.some(([name, url]) => name === 'open-url' && /releases$/.test(url)));
     await app.section('account'); await look('account'); await page.getByRole('button', { name: 'Scrub board' }).click(); await look('scrub'); assert.equal(await page.getByRole('button', { name: 'Scrub board' }).getAttribute('aria-current'), 'page');
     await app.section('niwa'); await page.locator('.brainHeader').getByRole('button', { name: 'Chat', exact: true }).click(); await page.getByLabel('Agent settings', { exact: true }).click(); await page.getByText(/^MCP connectors/).click(); const form = page.locator('.connectorSettings'); await form.getByLabel('Name').fill('tools'); await form.getByLabel('Address or command').fill('npx -y "my server"'); await form.getByRole('button', { name: 'Add connector' }).click(); await form.getByText('tools added').waitFor(); await look('chat'); await form.getByRole('checkbox', { name: /tools/ }).click(); await form.getByRole('button', { name: 'Remove tools' }).click(); await form.getByRole('button', { name: 'Remove tools' }).waitFor({ state: 'detached' });
-    assert.deepEqual(app.errors.filter(error => !/meeting recorder state/.test(error)), []);
+    assert.deepEqual(app.errors.filter(error => !/A made-up host error/.test(error)), []);
   } catch (error) { if (shots) await page.screenshot({ path: join(shots, `failed-${tag}.png`) }); error.message = `${tag}: ${error.message}`; throw error; }
   finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
 }

@@ -16,8 +16,6 @@ page.on('dialog', dialog => void dialog.accept());
 try {
   const plan = await app.call('notes-create', { label: 'Launch plan', content: 'The launch is on 12 March.' }), folder = await app.call('notes-create', { kind: 'folder', label: 'Archive' });
   await app.section('notes'); await page.getByRole('treeitem', { name: /Launch plan/ }).first().click(); await page.locator('.noteProse').waitFor();
-  // The meeting recorder has no native part here and says so once.
-  await page.getByRole('button', { name: 'Dismiss message' }).click({ timeout: 6000 }).catch(() => {});
   await page.getByRole('button', { name: 'Ask AI', exact: true }).click(); await panel.getByRole('button', { name: 'Summarise this page' }).waitFor(); await page.waitForFunction(() => !document.querySelector('.aiSuggestions button').disabled); await shot('ask');
   // A question with sources; the source opens the page.
   await panel.getByRole('textbox', { name: 'Ask AI' }).fill('When is the launch?'); await page.keyboard.press('Enter');
@@ -50,6 +48,6 @@ try {
   await page.getByRole('tab', { name: 'Connections' }).click(); await notes('connectionsConfigure', { port: 20000 + process.pid % 20000 }); await page.getByText('Allow connections').click(); await page.getByText(/Running at http/).waitFor(); await page.getByRole('button', { name: 'New token' }).click(); await page.getByLabel('Name of the program').fill('Script'); await page.getByRole('radio', { name: 'All pages' }).check(); await page.getByRole('button', { name: 'Create token' }).click(); const secret = await page.locator('.localSecret code').innerText(); await page.getByText('How to connect').click(); await shot('connections');
   const { url } = await notes('connectionsState'); assert.equal((await fetch(`${url}/v1/pages/${plan.id}`, { headers: { Authorization: `Bearer ${secret}` } })).status, 200); await page.getByRole('button', { name: 'Done' }).click(); assert.equal(await page.getByText(secret).count(), 0);
   await app.section('notes'); await panel.getByText('AI is turned off').first().waitFor(); assert.equal(await panel.getByRole('button', { name: 'Send' }).isDisabled(), true); await shot('off');
-  assert(folder.id); const errors = app.errors.filter(error => !/meeting recorder state/.test(error)); assert.deepEqual(errors, []);
+  assert(folder.id); const errors = app.errors; assert.deepEqual(errors, []);
   console.log('UI_AI_OK: chat, sources, approval, undo, stop, skills, agents, builders, layouts, settings, connections');
 } catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
