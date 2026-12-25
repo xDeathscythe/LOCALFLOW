@@ -90,9 +90,9 @@ export function ColumnResizer({ editor, container }: { editor: Editor; container
   }, [editor]);
   if (!edge) return null;
   const spread = (event: React.PointerEvent, side: 'left' | 'right') => {
-    event.preventDefault(); dragging.current = true; const group = edge.group, x = event.clientX, base = container.current!.getBoundingClientRect(), scroller = group.closest<HTMLElement>('.noteEditorScroll') || editor.view.dom, box = editor.view.dom.getBoundingClientRect(), style = getComputedStyle(editor.view.dom);
+    event.preventDefault(); dragging.current = true; const group = edge.group, x = event.clientX, base = container.current!.getBoundingClientRect(), style = getComputedStyle(group);
     let at: number; try { at = editor.view.posAtDOM(group, 0) - 1; } catch { dragging.current = false; return; }
-    const content = box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight), free = Math.max(0, (scroller.clientWidth - content) / 2 - 28), name = `--spread-${side}`, from = (Number(group.style.getPropertyValue(name)) || 0) * free, start = group.getBoundingClientRect(); let value = from / (free || 1);
+    const free = parseFloat(style.getPropertyValue('--note-margin')) || 0, name = `--spread-${side}`, from = (Number(group.style.getPropertyValue(name)) || 0) * free, start = group.getBoundingClientRect(); let value = from / (free || 1);
     const move = (moved: PointerEvent) => { const px = Math.max(0, Math.min(free, from + (moved.clientX - x) * (side === 'left' ? -1 : 1))); value = free ? px / free : 0; group.style.setProperty(name, String(value)); setEdge(current => current && { ...current, left: (side === 'left' ? start.left - (px - from) - 4 : start.right + (px - from) + 4) - base.left }); };
     const end = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); dragging.current = false; const node = editor.state.doc.nodeAt(at); if (node?.type.name === 'columns') editor.view.dispatch(editor.state.tr.setNodeAttribute(at, side === 'left' ? 'spreadLeft' : 'spreadRight', value > 0.01 ? Math.round(Math.min(1, value) * 1000) / 1000 : null)); setEdge(null); };
     document.addEventListener('pointermove', move); document.addEventListener('pointerup', end);

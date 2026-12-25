@@ -8,7 +8,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | page.icon-emoji | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.icon-set | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.icon-upload | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
-| page.cover | partial | Own colors, gradients and patterns, upload, link, drag to reposition. No museum pictures: their use needs a server or licence check |
+| page.cover | done | Own colors, gradients, patterns and a drawn art set (covers.ts, `art:`), upload, link, drag to reposition; `ui-editor-finish covers`. Photos of museums or NASA are not bundled: they need licensed files |
 | page.cover-unsplash | not applicable | Needs an Unsplash key and account |
 | page.font-style | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.small-text | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
@@ -17,14 +17,14 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | page.undo-redo | done | usePageDraft / editor history |
 | page.version-history | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
 | page.version-diff | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
-| page.version-restore | partial | Preview, name, restore, copy the text. Inline databases are not restored with the page |
+| page.version-restore | done | Preview, name, restore, copy the text; "Also restore the inline database" takes child databases back to the newest database version of that time (page-versions.mjs versionDatabases/versionRestore); editor-finish, `ui-editor-finish versions` |
 | page.word-count-selection | done | block menu footer |
 | page.find | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
 | page.find-replace | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
 | page.customize-backlinks | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.customize-comments | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.present | done | BlockPresentation.tsx; `ui-editor` look |
-| page.verify | done | PageMeta.tsx: owner, until a date or for ever; no test; the reminder on expiry belongs to the inbox |
+| page.verify | done | PageMeta.tsx: owner, for a period, until a date or for ever, remove; `ui-editor-finish` verify; the reminder on expiry belongs to the inbox |
 | block.text | done | blocks/*; `ui-editor` typing, roundtrip |
 | block.page | done | pageLink block with live title and icon; `ui-editor` slash, blocks |
 | block.todo | done | blocks/*; `ui-editor` typing, roundtrip |
@@ -48,7 +48,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | block.simple-table-merge | done | blocks/tables.tsx; `ui-editor` tables |
 | block.simple-table-to-db | done | blocks/tables.tsx; `ui-editor` tables |
 | block.columns | done | columns by /col2–5, Turn into, dragging to the side (any count); `ui-editor` slash, dragging |
-| block.columns-resize | partial | ColumnResizer drags the space between columns; columns do not grow past the page margin, use Full width |
+| block.columns-resize | done | ColumnResizer drags the space between columns; the outer edges of top-level columns reach into the page margin (spreadLeft/Right); `ui-editor-finish columns` |
 | block.tabs | done | blocks/structure.tsx; `ui-editor` slash, roundtrip |
 | block.synced | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
 | block.synced-manage | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
@@ -64,7 +64,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | block.code-format | partial | Tidy code for JavaScript, JSX, TypeScript, TSX, Flow, JSON, CSS, Less, SCSS, HTML, Markdown, YAML and GraphQL (prettier). Other languages need their own formatter |
 | block.code-indent | done | blocks/code.tsx; `ui-editor` media, typing |
 | block.code-mermaid | done | blocks/code.tsx; `ui-editor` media, typing |
-| block.image | partial | File, paste, drop, link; PNG, JPG, GIF, SVG, WEBP, AVIF, ICO, BMP on both systems. HEIC and TIFF show only where the web view can (macOS); Windows needs a converter |
+| block.image | done | File, paste, drop, link; PNG, JPG, GIF, SVG, WEBP, AVIF, ICO, BMP shown as they are; HEIC/HEIF become JPEG and TIFF becomes PNG at upload (picture-convert.mjs: sips on macOS, WIC through Windows PowerShell on Windows, own TIFF decoder as fallback on both); editor-finish. Windows: not verified (needs the HEIF and HEVC extensions of Windows for HEIC) |
 | block.image-unsplash | not applicable | Needs an Unsplash key and account |
 | block.image-ai | not applicable | Needs an image model; the connected Codex account gives text only |
 | block.image-crop | done | blocks/image.tsx; `ui-editor` media |
@@ -80,7 +80,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | block.embed-named | partial | 30 providers in a sandboxed frame (blocks/embeds.ts, tests/embeds.test.ts). Other sites forbid frames or are not on the list and become a bookmark |
 | block.media-align | done | blocks/image.tsx; `ui-editor` media |
 | block.media-resize | done | blocks/image.tsx; `ui-editor` media |
-| block.media-caption | partial | Captions are plain text |
+| block.media-caption | done | caption.tsx: bold, italic, underline, strike, code, links, stored as Markdown; `ui-editor-finish captions` |
 | block.media-alt | done | blocks/image.tsx; `ui-editor` media |
 | block.media-replace | done | replace, original, full screen (Space), download, comment; `ui-editor` media |
 | block.link-preview | missing | Needs a sign-in at each service (GitHub, Jira, Slack …); a bookmark works without |
@@ -103,7 +103,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | edit.underline | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.strike | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.inline-code | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
-| edit.inline-equation | partial | Editor opens on click, not when the caret passes; `ui-editor` typing |
+| edit.inline-equation | done | The caret that reaches an inline equation opens its editor; arrows at its ends go on in the text; `ui-editor-finish equation` |
 | edit.text-color | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.highlight-color | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.block-color | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
@@ -117,12 +117,12 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | edit.block-handle | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.block-menu | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.turn-into | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
-| edit.turn-into-page-in | partial | Pages and databases work (`ui-editor` blocks); a database template is no destination yet |
+| edit.turn-into-page-in | done | Pages, databases and database templates (turn-into.tsx asks for the template); `ui-editor-finish turnInto` |
 | edit.drag-drop | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.drag-duplicate | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.indent | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.copy-block-link | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
-| edit.paste-block-link | partial | A page or block link becomes a mention; synced copies are made with Copy and sync in the synced block |
+| edit.paste-block-link | done | A page or block link becomes a mention; for a block link the menu also offers "Synced copy of the block" (block-link-sync.ts); `ui-editor-finish blockLink` |
 | edit.paste-url-menu | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-page-url | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-over-selection | done | paste.ts, PasteMenu; `ui-editor` pasting |
@@ -130,9 +130,9 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | edit.paste-columns | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-copy-markdown | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.drop-files | done | handleDrop; quick-note window test (paste) |
-| edit.click-below | done | keys.ts handleClick; no test |
+| edit.click-below | done | keys.ts handleClick; `ui-editor-finish` clickBelow |
 | edit.recent-blocks | done | catalog.ts Recent; `ui-editor` slash |
-| edit.word-spell | partial | Select the word, then right click: the system menu with suggestions. A right click on a line opens the block menu |
+| edit.word-spell | done | A right click on a word keeps the system menu with its spelling suggestions and "learn word"; beside the text it opens the block menu (with spelling off: always the block menu); `ui-editor-finish spelling` |
 | edit.scribble | not applicable | iPad |
 | inline.mention-page | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-create | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
@@ -140,19 +140,19 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | inline.reminder | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-person | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-group | not applicable | Other people |
-| inline.mention-agent | missing | Belongs to the AI area |
+| inline.mention-agent | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list |
 | inline.link-mention | done | mention kind link with icon and title; `ui-editor` roundtrip |
-| inline.shorten-url | missing | Pasted addresses stay complete; Mention and Bookmark show the title instead |
+| inline.shorten-url | done | Long pasted addresses show as host/…/last-part; the first undo brings back the whole address (paste.ts shortAddress); `ui-editor-finish addresses` |
 | inline.emoji | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
-| inline.custom-emoji | done | /emoji, Upload; no test |
+| inline.custom-emoji | done | /emoji, Upload; `ui-editor-finish` ownEmoji |
 | inline.template-vars | done | fillTemplate in button-actions.ts; `ui-editor` button. The database templates must call it when a page is made |
-| inline.reaction | done | React in the toolbar; no test |
+| inline.reaction | done | React in the toolbar; `ui-editor-finish` reaction |
 | link.backlinks | done | PageMeta.tsx over backlinks({id}) of the workspace area; not seen with real data here |
-| link.anchor | done | blockTarget and revealPosition; no test |
+| link.anchor | done | blockTarget and revealPosition; `ui-editor-finish` anchor |
 | md.bold | done | keys.ts, extensions; `ui-editor` typing |
 | md.italic | done | keys.ts, extensions; `ui-editor` typing |
 | md.code | done | keys.ts, extensions; `ui-editor` typing |
-| md.strike | partial | ~~text~~; a single ~ stays text |
+| md.strike | done | ~~text~~ and ~text~; a lone ~ stays text; `ui-editor-finish marks` |
 | md.equation | done | keys.ts, extensions; `ui-editor` typing |
 | md.bullet | done | keys.ts, extensions; `ui-editor` typing |
 | md.todo | done | keys.ts, extensions; `ui-editor` typing |
@@ -176,12 +176,12 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | slash.media | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.embeds | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.database | done | catalog.ts, triggers.ts; `ui-editor` slash |
-| slash.advanced | partial | All except /meet (meeting session) and /custom (hosted) |
+| slash.advanced | partial | All except /custom (hosted). /meet opens the Meetings section; `ui-editor-finish slash` |
 | slash.color | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.turn | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.actions | done | catalog.ts, triggers.ts; `ui-editor` slash |
-| slash.import | missing | The import is a part of the workspace area; a slash entry can call it after merging |
-| slash.ai | done | Ask AI, summary, action items, continue, AI block; needs the connected account, not run here |
+| slash.import | done | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs open the import dialog for this page; /templates and each starter template too; `ui-editor-finish slash` |
+| slash.ai | done | Ask AI, summary, action items, continue, translate, give an agent work, AI block; needs the connected account, not run here |
 | slash.localized | not applicable | The interface is English |
 | comment.page | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.inline | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
@@ -199,7 +199,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | comment.mute | not applicable | Other people |
 | comment.unread | not applicable | Other people |
 | suggest.edits | done | suggest.ts; `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
-| suggest.by-agent | missing | Belongs to the AI area; compareContent makes the needed marks from two versions |
+| suggest.by-agent | done | Ask AI › Suggest edits: the answer comes as insertions and deletions by the assistant's name, one per change, accepted one by one (ai-suggest.ts); `ui-editor-finish aiSuggests` with a replaced model |
 | btn.page | done | buttonBlock: name, icon, color; `ui-editor` button |
 | btn.action.insert | done | button-actions.ts; `ui-editor` button |
 | btn.action.add-page | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
