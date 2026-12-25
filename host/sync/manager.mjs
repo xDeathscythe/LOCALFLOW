@@ -70,8 +70,8 @@ export function createSyncManager({ directory, notes, account, changed = () => {
     }
   }
   const set = (peer, status, error = '') => { if (peer.status !== status || peer.error !== error) { peer.status = status; peer.error = error; emit(); } };
-  /** Who talks first when both can: the one with the smaller id. The other steps in when it hears nothing. */
-  const passive = peer => { const heard = inbound.get(peer.id); return account.self().hostId > peer.id && heard && Date.now() - heard.at < time.passive && !peer.asked; };
+  /** Who talks first when both can: the one with the smaller id. The other steps in when it hears nothing. A computer that cannot reach the other one is content with being reached. */
+  const passive = peer => { const heard = inbound.get(peer.id); return heard && Date.now() - heard.at < time.passive && !peer.asked && (peer.unreachable || account.self().hostId > peer.id); };
   async function decide() {
     const others = [...peers.values()].filter(peer => peer.replica && ['online', 'syncing'].includes(statusOf(peer))), run = !others.some(peer => peer.replica < state.id); if (lease !== run) { lease = run; await call('syncLease', { run }); }
   }
@@ -80,14 +80,14 @@ export function createSyncManager({ directory, notes, account, changed = () => {
     while (peers.get(peer.id) === peer && !closed) {
       if (!active()) { peer.link = null; set(peer, 'off'); await rest(time.longest); continue; } if (passive(peer)) { set(peer, 'online'); await decide(); await rest(time.passive / 3); continue; }
       try {
-        peer.asked = false; if (!peer.link) set(peer, 'connecting'); await greet(peer); set(peer, 'syncing'); if (state.here) await take(peer); if (peer.keeps) await give(peer); await exchangeFiles(peer); failures = 0; peer.lastSync = Date.now(); peer.progress = 0; set(peer, 'online'); emit(); await decide();
+        peer.asked = false; if (!peer.link) set(peer, 'connecting'); await greet(peer); set(peer, 'syncing'); if (state.here) await take(peer); if (peer.keeps) await give(peer); await exchangeFiles(peer); failures = 0; peer.unreachable = false; peer.lastSync = Date.now(); peer.progress = 0; set(peer, 'online'); emit(); await decide();
         // Then wait: for the other computer to say that it has something, or for a change here.
         while (active() && peers.get(peer.id) === peer && !peer.asked && !passive(peer)) {
           const before = seq; peer.waiting ||= ask(peer, 'wait', { peer: state.id, seq: peer.theirSeq }, time.wait + 15_000).finally(() => { peer.waiting = null; }); let answer, error; const waiting = peer.waiting.then(value => { answer = value; }, failure => { error = failure; }); await pause(time.wait + 20_000, waiting); if (error) throw error; if (!active() || peer.asked) break;
           if (answer && state.here && answer.seq > (peer.theirSeq || 0)) { set(peer, 'syncing'); await take(peer); peer.theirSeq = Math.max(peer.theirSeq, answer.seq); } if (seq !== before && peer.keeps) await give(peer); if (answer?.files || peer.lacksFiles || state.files) { peer.lacksFiles = 0; await exchangeFiles(peer); } peer.lastSync = Date.now(); set(peer, 'online');
         }
       } catch (error) {
-        peer.link = null; if (closed) return; failures++; const off = error.code === 'offline' || error.status === 503; set(peer, off ? 'offline' : /turned off|paused/.test(error.message) ? 'other-off' : 'error', off ? '' : plain(error)); await refresh().catch(() => {}); await decide().catch(() => {}); await rest(Math.min(time.longest, time.retry * 2 ** Math.min(failures - 1, 5)));
+        peer.link = null; peer.unreachable = true; if (closed) return; failures++; const off = error.code === 'offline' || error.status === 503; set(peer, off ? 'offline' : /turned off|paused/.test(error.message) ? 'other-off' : 'error', off ? '' : plain(error)); await refresh().catch(() => {}); await decide().catch(() => {}); await rest(Math.min(time.longest, time.retry * 2 ** Math.min(failures - 1, 5)));
       }
     }
   }

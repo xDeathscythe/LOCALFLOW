@@ -94,11 +94,14 @@ async function getAccount() {
   })().catch(error => { accountReady = null; throw error; });
   return accountReady;
 }
+// The account state also changes with every sync of the notes; the meetings only want to know about other events.
+let calendarShown = '';
 async function updateMeetingCalendar(events) {
-  if (closing) return;
+  const next = JSON.stringify(events || []); if (closing || next === calendarShown) return;
   const { meetingCalendarEvents } = await import('../host/meetings/calendar-events.mjs');
   const service = await getMeetings();
   if (!closing) await service.call('calendar-events', { events:meetingCalendarEvents(events) });
+  calendarShown = next;
 }
 const auth = createCleanupAuthManager({ codexBin: runtime.resolveCodexBinary, userDataPath: directory,
   notify: value => notify('cleanup-auth-event', value), openBrowser: url => native('open-url', url) });
