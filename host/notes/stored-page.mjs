@@ -49,11 +49,13 @@ export function storedRow(storage, request, env = {}) {
   return { database: { ...database, rows: raw }, ...present(storage, env, resolver, database, raw), dependencies: dependencies(resolver, request.id), result: resultTypes(database, resolver), total: raw.length, offset: 0 };
 }
 
+/** A database in the trash keeps its data but is not shown. */
+const available = (storage, id, env) => storage.database.exists(id) && (!env.page || Boolean(env.page(id)));
 /** The view to show: the stored one with unsaved changes on top, and the database it reads. */
-export function activeView(storage, request) {
+export function activeView(storage, request, env = {}) {
   const container = storage.database.metadata(request.id), stored = container.views.find(view => view.id === request.viewId) || container.views[0];
   let view = request.view ? { ...stored, ...request.view, id: stored.id, name: request.view.name || stored.name } : stored, source = container;
-  if (view.sourceId && view.sourceId !== container.id) { if (!storage.database.exists(view.sourceId)) return { container, view, missing: true }; source = storage.database.metadata(view.sourceId); }
+  if (view.sourceId && view.sourceId !== container.id) { if (!available(storage, view.sourceId, env)) return { container, view, missing: true }; source = storage.database.metadata(view.sourceId); }
   const ids = new Set(source.properties.map(property => property.id));
   // Another database may have lost a property since this view was saved.
   if (source !== container) view = cleanView(view, id => ids.has(id));
@@ -85,7 +87,7 @@ export function viewRows(storage, request, env, { container, view, source }, res
 export function storedPage(storage, request, env = {}) {
   const db = storage.db;
   if (request.metadataOnly) { const database = storage.database.metadata(request.id); return { database: env.deleted ? { ...database, deletedProperties: env.deleted(request.id) } : database, rows: [], related: [], dependencies: [database.id], total: 0, offset: 0 }; }
-  const active = activeView(storage, request), { container, view, source } = active, sources = sourceList(storage, container, env);
+  const active = activeView(storage, request, env), { container, view, source } = active, sources = sourceList(storage, container, env);
   const outer = source === container ? {} : { container: Object.fromEntries(['id', 'revision', 'views', 'description', 'locked'].filter(key => container[key] !== undefined).map(key => [key, container[key]])) }, extra = sources.length > 1 || source !== container ? { sources } : {};
   if (active.missing) return { database: container, rows: [], related: [], dependencies: [container.id], total: 0, offset: 0, viewId: view.id, queryError: 'The database shown here was deleted.', container: { id: container.id, revision: container.revision, views: container.views }, sources };
   const properties = source.properties, property = id => properties.find(item => item.id === id), search = String(request.search || '');
@@ -157,10 +159,10 @@ export function storedPage(storage, request, env = {}) {
   return { database: { ...source, rows: raw }, ...outer, ...extra, ...shown, dependencies: [...new Set([container.id, ...dependencies(resolver, source.id)])], total, offset, viewId: view.id, earliestDate, queryError, neighbors, result: resultTypes(source, resolver), ...(groups ? { groups, rowGroups } : {}), ...(totals ? { calculations: totals } : {}), ...(chart ? { chart } : {}) };
 }
 const plain = value => Array.isArray(value) ? value.map(plain) : value?.page && 'db' in value ? { page: value.page, name: value.name } : value;
-export const sourceList = (storage, container, env = {}) => [...new Set([...(container.linked ? [] : [container.id]), ...container.views.map(view => view.sourceId).filter(Boolean)])].filter(id => storage.database.exists(id)).map(id => ({ id, label: env.label?.(id) || '' }));
+export const sourceList = (storage, container, env = {}) => [...new Set([...(container.linked ? [] : [container.id]), ...container.views.map(view => view.sourceId).filter(Boolean)])].filter(id => available(storage, id, env)).map(id => ({ id, label: env.label?.(id) || '' }));
 /** Every row of the view as text, for CSV. Ranges keep both ends. */
 export function storedExport(storage, request, env = {}) {
-  const active = activeView(storage, request), { view, source } = active; if (active.missing) throw new Error('The database shown here was deleted.');
+  const active = activeView(storage, request, env), { view, source } = active; if (active.missing) throw new Error('The database shown here was deleted.');
   const { rows, resolver, get, load } = viewRows(storage, request, env, active), shown = [...new Set([...(view.order || []), ...source.properties.map(property => property.id)])].map(id => source.properties.find(property => property.id === id)).filter(property => property && property.type !== 'button' && (!view.visible || view.visible.includes(property.id) || property.type === 'title'));
   load(shown.map(property => property.id));
   const cell = (property, value) => property.type === 'relation' ? list(value).map(id => resolver.label(property.target, id) || id).join(', ') : ['date', 'created_time', 'last_edited_time'].includes(property.type) && value?.end ? `${value.start} → ${value.end}` : property.type === 'files' ? list(value).map(file => file?.url || displayValue(file)).join(', ') : property.type === 'unique_id' ? formatValue(property, value) : displayValue(plain(value));
