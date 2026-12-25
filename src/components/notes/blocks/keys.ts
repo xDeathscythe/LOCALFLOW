@@ -126,7 +126,7 @@ export const BlockKeys = Extension.create({
         },
         // A click below the last block starts a new line.
         handleClick: (view, _pos, event) => {
-          if (!editor.isEditable || !(event.target instanceof HTMLElement) || event.target !== view.dom) return false; const last = view.state.doc.lastChild, dom = last && view.nodeDOM(view.state.doc.content.size - last.nodeSize);
+          if (!editor.isEditable || bridgeOf(editor).simple || !(event.target instanceof HTMLElement) || event.target !== view.dom) return false; const last = view.state.doc.lastChild, dom = last && view.nodeDOM(view.state.doc.content.size - last.nodeSize);
           if (!last || !(dom instanceof HTMLElement) || event.clientY < dom.getBoundingClientRect().bottom + 2) return false; if (last.type.name === 'paragraph' && !last.content.size) return false;
           const { tr } = view.state; tr.insert(tr.doc.content.size, view.state.schema.nodes.paragraph.create()); tr.setSelection(Selection.atEnd(tr.doc)); view.dispatch(tr); view.focus(); return true;
         },

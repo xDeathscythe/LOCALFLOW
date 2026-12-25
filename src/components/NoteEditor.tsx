@@ -43,6 +43,9 @@ let aiSwitch: Promise<boolean> | undefined;
 /** AI can be turned off; without the AI area it follows the connected account as before. */
 const aiEnabled = () => aiSwitch ||= callNotes<{ enabled?: boolean }>('aiSettings').then(settings => settings.enabled !== false).catch(() => true);
 
+/** The line after a table or picture is there from the start; adding it on the first click would count as an edit. */
+const addTail = (editor: Editor) => { const { doc, tr, schema } = editor.state; if (doc.lastChild?.type.name !== 'paragraph') editor.view.dispatch(tr.insert(doc.content.size, schema.nodes.paragraph.create()).setMeta('preventUpdate', true).setMeta('addToHistory', false)); };
+
 export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; /** a small field inside a form */ embedded?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
   const [source, setSource] = useState<string | null>(null), [error, setError] = useState(''), [uploading, setUploading] = useState(false), [panel, setPanel] = useState<Panel | null>(null), [offer, setOffer] = useState<{ url: string; from: number; to: number; page: boolean } | null>(null);
   const [handle, setHandle] = useState<{ from: number; x: number; y: number } | null>(null), [drop, setDrop] = useState<{ left: number; top: number; width: number; height: number } | null>(null), [finding, setFinding] = useState(false), [comments, setComments] = useState(false), [presenting, setPresenting] = useState(false), [ai, setAi] = useState(true);
@@ -86,13 +89,14 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         },
       },
     },
+    onCreate: ({ editor }) => addTail(editor),
     onUpdate: ({ editor }) => latest.current.onChange(() => ({ content: editor.getMarkdown(), document: editor.getJSON() })),
   });
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable && !uploading, false); if (!editable) { setHandle(null); setPanel(null); setOffer(null); setSource(null); } }, [editor, editable, uploading]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedVersion.current === loadVersion) return; loadedVersion.current = loadVersion;
-    editor.commands.setContent(noteDocument || html || content, { contentType: noteDocument ? 'json' : html ? 'html' : 'markdown', emitUpdate: false }); if (source !== null) setSource(content);
+    editor.commands.setContent(noteDocument || html || content, { contentType: noteDocument ? 'json' : html ? 'html' : 'markdown', emitUpdate: false }); addTail(editor); if (source !== null) setSource(content);
   }, [editor, loadVersion, content, noteDocument, html, source]);
   // Links to a block or a discussion open everything around them.
   useEffect(() => {

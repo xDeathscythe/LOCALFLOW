@@ -24,7 +24,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | page.customize-backlinks | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.customize-comments | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.present | done | BlockPresentation.tsx; `ui-editor` look |
-| page.verify | done | PageMeta.tsx: owner, until a date or for ever; the reminder on expiry belongs to the inbox |
+| page.verify | done | PageMeta.tsx: owner, until a date or for ever; no test; the reminder on expiry belongs to the inbox |
 | block.text | done | blocks/*; `ui-editor` typing, roundtrip |
 | block.page | done | pageLink block with live title and icon; `ui-editor` slash, blocks |
 | block.todo | done | blocks/*; `ui-editor` typing, roundtrip |
@@ -130,7 +130,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | edit.paste-columns | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-copy-markdown | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.drop-files | done | handleDrop; quick-note window test (paste) |
-| edit.click-below | done | keys.ts handleClick |
+| edit.click-below | done | keys.ts handleClick; no test |
 | edit.recent-blocks | done | catalog.ts Recent; `ui-editor` slash |
 | edit.word-spell | partial | Select the word, then right click: the system menu with suggestions. A right click on a line opens the block menu |
 | edit.scribble | not applicable | iPad |
@@ -144,11 +144,11 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | inline.link-mention | done | mention kind link with icon and title; `ui-editor` roundtrip |
 | inline.shorten-url | missing | Pasted addresses stay complete; Mention and Bookmark show the title instead |
 | inline.emoji | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
-| inline.custom-emoji | done | /emoji, Upload |
+| inline.custom-emoji | done | /emoji, Upload; no test |
 | inline.template-vars | done | fillTemplate in button-actions.ts; `ui-editor` button. The database templates must call it when a page is made |
-| inline.reaction | done | React in the toolbar |
+| inline.reaction | done | React in the toolbar; no test |
 | link.backlinks | done | PageMeta.tsx over backlinks({id}) of the workspace area; not seen with real data here |
-| link.anchor | done | blockTarget and revealPosition |
+| link.anchor | done | blockTarget and revealPosition; no test |
 | md.bold | done | keys.ts, extensions; `ui-editor` typing |
 | md.italic | done | keys.ts, extensions; `ui-editor` typing |
 | md.code | done | keys.ts, extensions; `ui-editor` typing |
@@ -183,32 +183,32 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | slash.import | missing | The import is a part of the workspace area; a slash entry can call it after merging |
 | slash.ai | done | Ask AI, summary, action items, continue, AI block; needs the connected account, not run here |
 | slash.localized | not applicable | The interface is English |
-| comment.page | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.inline | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
+| comment.page | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.inline | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.property | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
-| comment.media | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
+| comment.media | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.db-row | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
-| comment.reply | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.resolve | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.edit-delete | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.panel | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.rich | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.attach | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.link | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
-| comment.reactions | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments |
+| comment.reply | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.resolve | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.edit-delete | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.panel | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.rich | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.attach | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.link | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.reactions | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.mute | not applicable | Other people |
 | comment.unread | not applicable | Other people |
 | suggest.edits | done | suggest.ts; `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
 | suggest.by-agent | missing | Belongs to the AI area; compareContent makes the needed marks from two versions |
 | btn.page | done | buttonBlock: name, icon, color; `ui-editor` button |
 | btn.action.insert | done | button-actions.ts; `ui-editor` button |
-| btn.action.add-page | done | Runs through runActions of the engine; without it only adding with a title works |
-| btn.action.edit-pages | done | Runs through runActions of the engine; without it only adding with a title works |
+| btn.action.add-page | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
+| btn.action.edit-pages | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
 | btn.action.confirm | done | button-actions.ts; `ui-editor` button |
 | btn.action.open | done | button-actions.ts; `ui-editor` button |
-| btn.action.notify | done | Runs through runActions of the engine; without it only adding with a title works |
-| btn.action.webhook | done | Runs through runActions of the engine; without it only adding with a title works |
-| btn.action.variables | done | Runs through runActions of the engine; without it only adding with a title works |
+| btn.action.notify | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
+| btn.action.webhook | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
+| btn.action.variables | done | Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine |
 | btn.multi-step | done | button-actions.ts; `ui-editor` button |
 | key.find | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.enter | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
