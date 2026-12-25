@@ -199,7 +199,7 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   Object.assign(methods, createNotesSync(storage, methods));
   // Features live in host/notes/<feature>.mjs and are listed in host/notes/features.mjs. Each gets this context
   // and returns { methods, reads }; its methods run inside the same transaction and event delivery as the ones above.
-  const context = { root, storage, methods, find, parentOf, get state() { return state; }, commit, emit: event => events.push(event), assertUnlocked, databases,
+  const context = { root, files: join(directory, 'notes'), storage, methods, find, parentOf, get state() { return state; }, commit, emit: event => events.push(event), assertUnlocked, databases,
     reload() { state=storage.readState();indexTree(); } };
   const engine = context.engine = createDatabaseEngine(context, { label, assertUnlocked });
   const featureReads = [];
