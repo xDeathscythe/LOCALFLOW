@@ -13,25 +13,3 @@ export function writeJsonFile(file, value) {
   renameSync(temporary, file);
 }
 
-// One host owns this store. Serialize refresh and login so rotated tokens cannot race.
-export function credentialStore(file, codec = { encode: (v) => v, decode: (v) => v }) {
-  const saved = readJsonFile(file, {});
-  const credentials = Object.fromEntries(Object.entries(saved).map(([id, value]) => [id, JSON.parse(codec.decode(value))]));
-  let pending = Promise.resolve();
-  const serialize = (fn) => {
-    const result = pending.then(fn);
-    pending = result.catch(() => {});
-    return result;
-  };
-  const persist = () => writeJsonFile(file, Object.fromEntries(Object.entries(credentials).map(([id, value]) => [id, codec.encode(JSON.stringify(value))])));
-  return {
-    read: async (id) => structuredClone(credentials[id]),
-    list: async () => Object.entries(credentials).map(([providerId, value]) => ({ providerId, type: value.type })),
-    modify: (id, fn) => serialize(async () => {
-      const value = await fn(structuredClone(credentials[id]));
-      if (value !== undefined) { credentials[id] = value; persist(); }
-      return structuredClone(credentials[id]);
-    }),
-    delete: (id) => serialize(() => { delete credentials[id]; persist(); }),
-  };
-}

@@ -1,5 +1,4 @@
 // What each writing action asks for. The source text is data, never an instruction.
-export const TONES = ['professional', 'casual', 'friendly', 'confident', 'direct', 'persuasive'];
 export const TASKS = {
   improve: 'Improve clarity, flow and wording. Keep meaning, facts, voice and formatting.',
   proofread: 'Correct spelling, grammar and punctuation only. Change nothing else.',

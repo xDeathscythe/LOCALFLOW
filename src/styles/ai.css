@@ -247,3 +247,7 @@
 .askHistoryRow > button:not(.askHistoryOpen) { width: 26px; }
 .askHistoryRow > button:not(.askHistoryOpen):not([aria-pressed="true"]) { opacity: 0; }
 .askHistoryRow:is(:hover, :focus-within, [data-current]) > button { opacity: 1 !important; }
+.connectionTexts .aiTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.localAccess .connectionTexts .aiTabs button { min-height: 28px; padding: 0 10px; }
+.localAccess .connectionTexts .aiTabs button[aria-selected="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.connectionTexts pre { white-space: pre-wrap; overflow-wrap: anywhere; }

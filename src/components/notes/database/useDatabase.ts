@@ -1,7 +1,7 @@
 // Loads the rows of the active view and writes changes. Edits show at once, are written in order, and can be undone.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Condition, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
-import { call, conflict, openPage, errorText, requestedView, runEffects, store, toast, type OpenMode } from './api';
+import { call, conflict, openPage, errorText, runEffects, store, toast, type OpenMode } from './api';
 import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
 
 export type RowGroup = Omit<GroupSummary, 'subgroups'> & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
@@ -27,7 +27,7 @@ async function loadPeople() {
 export type SettingsPane = { pane: 'view' | 'layout' | 'visibility' | 'filter' | 'sort' | 'group' | 'subitems' | 'colors' | 'automations' | 'templates' | 'source' | 'properties' | 'property' | 'database' | 'sprints' | 'deleted' | 'history' | 'archived' | 'archive' | 'form' | 'chart' | 'rowlayout'; id?: string };
 export type DatabaseProps = { id: string; open: (id: string) => void; embedded?: boolean; pageId?: string; viewIds?: string[]; /** a dashboard widget or a page tab shows exactly this view */ fixedView?: string; /** filter of the dashboard around it */ extraFilter?: Condition; viewId?: string };
 export function useDatabase({ id, open: openProp, embedded = false, pageId, viewIds, fixedView, extraFilter, viewId: startView }: DatabaseProps) {
-  const [viewId, chooseView] = useState(() => fixedView || startView || requestedView(id) || readStore<string>(LAST)[id] || ''), [search, setSearch] = useState(''), [range, setRange] = useState<{ from: string; to: string } | null>(null);
+  const [viewId, chooseView] = useState(() => fixedView || startView || readStore<string>(LAST)[id] || ''), [search, setSearch] = useState(''), [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [data, setData] = useState<Loaded | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
   const [draft, setDraftState] = useState<Draft>({}), [wanted, setWanted] = useState(0), [groupWanted, setGroupWanted] = useState<Record<string, number>>({}), [fresh, setFresh] = useState<string | null>(null), [ready, setReady] = useState(0), [expanded, setExpanded] = useState<string[]>([]), [checked, setChecked] = useState<string[]>([]), [peek, setPeek] = useState<{ rowId: string; pageId: string; mode: 'side' | 'center' } | null>(null), [settings, setSettings] = useState<SettingsPane | null>(null), [asking, setAsking] = useState<{ message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; run: () => void } | null>(null), [folded, setFolded] = useState<string[] | null>(null);
   const order = useRef<DatabaseRow[]>([]), setOrder = useCallback((rows: DatabaseRow[]) => { order.current = rows; }, []);
@@ -71,7 +71,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const extra = JSON.stringify(extraFilter);
   useEffect(() => { schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
   useEffect(() => window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && (!event.ids?.length || event.ids.some(value => (live.current.data?.dependencies || [id]).includes(value) || value === id)) && !writing.current) schedule(150); }), [id, schedule]);
-  useEffect(() => { if (localUser.name === 'Me') void loadPeople(); const view = (event: Event) => { const detail = (event as CustomEvent<{ databaseId: string; viewId: string }>).detail; if (!fixedView && detail.databaseId === id) { requestedView(id); selectView(detail.viewId); } }; window.addEventListener('localflow-open-view', view); return () => window.removeEventListener('localflow-open-view', view); }, [id]);
+  useEffect(() => { if (localUser.name === 'Me') void loadPeople(); }, [id]);
 
   const container = data ? data.container || data.database : null, database = data?.database || null;
   const views = useMemo(() => container?.views.filter(view => fixedView ? view.id === fixedView : viewIds?.length ? viewIds.includes(view.id) : !view.hidden) || [], [container?.views, viewIds?.join(), fixedView]);
@@ -231,7 +231,6 @@ export type LoadedApi = Omit<DatabaseApi, 'database' | 'view' | 'saved' | 'conta
 const Context = createContext<LoadedApi | null>(null);
 export const DatabaseProvider = Context.Provider;
 export const useDb = () => { const value = useContext(Context); if (!value) throw new Error('This part belongs inside a database.'); return value; };
-export const useMaybeDb = () => useContext(Context);
 
 function merge(result: DatabasePageResult, next: DatabasePageResult) {
   const known = new Set(result.rows.map(row => row.id)), raw = new Set(result.database.rows.map(row => row.id)); result.rows.push(...next.rows.filter(row => !known.has(row.id))); result.database.rows.push(...next.database.rows.filter(row => !raw.has(row.id)));

@@ -5,7 +5,6 @@ import {join} from 'node:path';
 import {formula,computedRows,queryRows,matches} from '../host/notes/database-engine.mjs';
 import {createNotesStore} from '../host/notes-store.mjs';
 import {readNotionDirectory,resolveAsset,exportedPage} from '../host/notes/notion-import.mjs';
-import {enrichNotionBundle} from '../host/notes/notion-metadata.mjs';
 const shortened = new Map([['1234'+'a'.repeat(24)+'5678',{id:'database'}]]);
 assert.equal(exportedPage(shortened,'資料 1234-5678.csv').id,'database');
 shortened.set('1234'+'b'.repeat(24)+'5678',{id:'other'});
@@ -29,8 +28,6 @@ writeFileSync(join(group,'photo.png'),'fixture');writeFileSync(join(group,'親',
 const bundle=readNotionDirectory(source,hash),page=bundle.items[0].children[0].children[0],db=page.children[0];
 assert.equal(page.presentation.wide,true);assert.equal(page.presentation.coverPosition,79);assert(page.presentation.cover.startsWith('localflow-asset:'));assert(page.html.includes('data-column-width="18.75"'));assert(page.html.includes('data-column-width="81.25"'));
 assert.equal(db.database.rows.length,1,'CSV and HTML refer to the same row');assert.equal(db.children[0].id,`notion-${c}`);assert(!page.html.includes('onerror'));assert(!page.html.includes('<script'));assert(page.content.includes(`localflow-note://notion-${b}`));assert(page.html.includes('Keep this text'));
-enrichNotionBundle(bundle,{[b]:{states:[{url:'collection://one',schema:{Name:{name:'Name',type:'title'},数:{name:'数',type:'number'},式:{name:'式',type:'formula',codeUrl:'formulaCode://one/x'}}}],views:[{url:'view://table',type:'table',name:'Filtered',simpleFilters:[{filter:{property:'数',operator:'enum_is',value:{type:'exact',value:5}}}]}]}},{formulas:{'formulaCode://one/x':'prop("数") * 2'}});
-assert.equal(computedRows(db.database)[0].values[db.database.properties.find(p=>p.type==='formula').id],10);
 const store=createNotesStore(directory);const original=store.create({label:'Existing',content:'Do not lose'});store.importBundle(bundle);assert.equal(store.read(original.id).content,'Do not lose');assert(store.importBundle(bundle).alreadyImported);assert.equal(store.read(`notion-${c}`).content,'Note content');
 const before=store.databaseRead(db.id),updated=store.databaseSave({...before,rows:before.rows.map(r=>({...r,values:{...r.values,[before.properties.find(p=>p.type==='title').id]:'Renamed'}}))});assert.equal(store.read(`notion-${c}`).label,'Renamed');assert.throws(()=>store.databaseSave(before),/changed elsewhere/);
 store.databaseAddRow({id:db.id,label:'New',values:{p1:12}});assert.equal(store.databaseRead(db.id).rows.length,2);

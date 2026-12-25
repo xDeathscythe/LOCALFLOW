@@ -79,9 +79,9 @@ export const toCsv = markdown => '\ufeff' + tablesOf(markdown)[0].rows.map(row =
 
 export async function exportAnswer({ directory, native, title = 'Answer', markdown, format }) {
   if (typeof markdown !== 'string' || !markdown.trim()) throw new Error('There is no text to save.');
-  if (!['md', 'docx', 'xlsx', 'csv', 'pdf'].includes(format)) throw new Error('Unknown file type.');
+  if (!['md', 'docx', 'xlsx', 'csv', 'pdf', 'pptx'].includes(format)) throw new Error('Unknown file type.');
   const target = await native('save-dialog', { title: 'Save answer', defaultName: `${String(title).replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').slice(0, 100) || 'Answer'}.${format}`, extensions: [format] });
   if (!target) return null;
   if (format === 'pdf') { const html = await require('../pdf.cjs').printableHtml(join(directory, 'notes'), { title, html: marked.parse(markdown, { async: false }) }), request = { html, path: target, landscape: false }; return process.platform === 'darwin' ? require('../pdf-browser.cjs').printPdf(request) : native('print-pdf', request); }
-  await writeFile(target, format === 'md' ? markdown : format === 'csv' ? toCsv(markdown) : format === 'docx' ? toDocx(title, markdown) : toXlsx(markdown)); return target;
+  await writeFile(target, format === 'pptx' ? await (await import('../export/pptx.mjs')).markdownToPptx(title, markdown) : format === 'md' ? markdown : format === 'csv' ? toCsv(markdown) : format === 'docx' ? toDocx(title, markdown) : toXlsx(markdown)); return target;
 }
