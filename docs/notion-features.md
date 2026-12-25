@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 0 done, 1 partial, 0 missing, 37 needs, 20 not applicable, 918 open.
+976 abilities: 329 done, 11 partial, 10 missing, 37 needs, 27 not applicable, 562 open.
 
 ## Workspace and sidebar
 
@@ -338,244 +338,244 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| db.create | Create full-page or inline database from blank, template, linked source, AI, or CSV | pre-2020 | local | open |  |
+| db.create | Create full-page or inline database from blank, template, linked source, AI, or CSV | pre-2020 | local | done | `databaseLinked`, `databaseImportCsv`, `databaseTemplateCreate`, create; `tests/database-views.test.mjs` `tests/database-transfer.test.mjs` |
 | db.inline-full | Turn inline into full page and back; open inline as page | pre-2020 | local | open |  |
-| db.title-desc-icon | Title, icon, cover, description text; hide title in a view | pre-2020 | local | open |  |
-| db.row-page | Every row is a page with properties and free content | pre-2020 | local | open |  |
-| db.new-row | Add row: New button, + in view, in a group, on a day, at a timeline spot; new row takes values from active filters | pre-2020 | local | open |  |
-| db.new-row-esc | Esc removes an empty new row | 2022-04 | local | open |  |
-| db.row-menu | Row menu: open in…, delete, duplicate, copy link, rename, move to, edit property, comment, edit icon | pre-2020 | local | open |  |
-| db.bulk-edit | Select rows or cards and edit a property, move, duplicate, delete | 2023-02 | local | open |  |
-| db.lock | Lock database (structure and views), values stay editable | pre-2020 | local | open |  |
-| db.duplicate | Duplicate with or without content | 2023-12 | local | open |  |
-| db.data-sources | Several data sources in one database: add, link, move, unlink, trash | 2025? | local | open |  |
-| db.linked | Linked database: own views, shared rows and properties | pre-2020 | local | open |  |
-| db.convert-from-table | Make a database from a simple table | 2021-11 | local | open |  |
-| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | open |  |
-| db.search | Search inside a database (title and property values) | pre-2020 | local | open |  |
-| db.load-limit | Load limit: 10, 25, 50, 100 rows, load more | 2020-11 | local | open |  |
-| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | open |  |
-| db.paste-rows | Paste cells or lists; paste one value in many cells | 2021-12 | local | open |  |
-| db.csv-merge | Merge CSV into an existing database with column mapping | 2025-07 | local | open |  |
-| db.archived-view | View archived pages of the database | 2026-03 | local | open |  |
-| db.deleted-props | List of deleted properties: restore or delete for good | 2023? | local | open |  |
+| db.title-desc-icon | Title, icon, cover, description text; hide title in a view | pre-2020 | local | done | metadata.description; title and icon belong to the page |
+| db.row-page | Every row is a page with properties and free content | pre-2020 | local | done | children pages of the database; `tests/database-features.test.mjs` |
+| db.new-row | Add row: New button, + in view, in a group, on a day, at a timeline spot; new row takes values from active filters | pre-2020 | local | done | `databasePageAction add` with viewId, group, subgroup, view, parentRow; `tests/database-views.test.mjs` |
+| db.new-row-esc | Esc removes an empty new row | 2022-04 | local | done | `databaseRowsRemove`; `tests/database-features.test.mjs` |
+| db.row-menu | Row menu: open in…, delete, duplicate, copy link, rename, move to, edit property, comment, edit icon | pre-2020 | local | done | `databasePageAction`, `databaseRowsMove/Duplicate/Remove`; `tests/database-features.test.mjs` `tests/database-transfer.test.mjs` |
+| db.bulk-edit | Select rows or cards and edit a property, move, duplicate, delete | 2023-02 | local | done | `databaseRowsEdit/Move/Duplicate/Remove`; `tests/database-transfer.test.mjs` |
+| db.lock | Lock database (structure and views), values stay editable | pre-2020 | local | done | metadata.locked, checked on every write; `tests/database-transfer.test.mjs` |
+| db.duplicate | Duplicate with or without content | 2023-12 | local | done | `databaseDuplicate({content})`; `tests/database-transfer.test.mjs` |
+| db.data-sources | Several data sources in one database: add, link, move, unlink, trash | 2025? | local | done | `databaseAddSource`, `databaseRemoveSource`, `sources`; `tests/database-views.test.mjs` |
+| db.linked | Linked database: own views, shared rows and properties | pre-2020 | local | done | `databaseLinked`, views with sourceId; `tests/database-views.test.mjs` |
+| db.convert-from-table | Make a database from a simple table | 2021-11 | local | done | `databaseFromTable`; `tests/database-transfer.test.mjs` |
+| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | done | `databaseTasks`; `tests/database-automations.test.mjs` |
+| db.search | Search inside a database (title and property values) | pre-2020 | local | done | titles, values, linked titles, formatted dates and results; `tests/database-views.test.mjs` |
+| db.load-limit | Load limit: 10, 25, 50, 100 rows, load more | 2020-11 | local | done | view.limit, offset, group paging; `tests/database-views.test.mjs` |
+| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | done | rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
+| db.paste-rows | Paste cells or lists; paste one value in many cells | 2021-12 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| db.csv-merge | Merge CSV into an existing database with column mapping | 2025-07 | local | done | `databaseImportCsv` with preview, mapping, key; `tests/database-transfer.test.mjs` |
+| db.archived-view | View archived pages of the database | 2026-03 | local | partial | `databaseArchived` and `databaseRowsRestore`: archiving uses the trash, there is no archive apart from it; `tests/database-features.test.mjs` |
+| db.deleted-props | List of deleted properties: restore or delete for good | 2023? | local | done | DatabasePatch.restoreProperty / purgeProperty, `databaseSource().deletedProperties`; `tests/database-views.test.mjs` |
 | db.settings-menu | Settings panel: view settings and database settings in one place | 2022-03 | local | open |  |
 | db.suggested-props | Suggested properties when adding one | 2024-07 | local | open |  |
-| db.page-history | Version history and restore for databases (rows, properties, views) | pre-2020 | local | open |  |
-| db.limits | Limits: 500 properties per database | 2026? | local | open |  |
-| db.build-with-ai | Build database from a description with preview | 2025-02 | hosted | open |  |
+| db.page-history | Version history and restore for databases (rows, properties, views) | pre-2020 | local | done | `databaseHistory`, `databaseVersion`, `databaseRestoreVersion` (2 000 steps or 30 MB per database); `tests/database-transfer.test.mjs` |
+| db.limits | Limits: 500 properties per database | 2026? | local | done | 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
+| db.build-with-ai | Build database from a description with preview | 2025-02 | hosted | missing | belongs to the AI area (`aiRun`); the store takes the result as a normal patch |
 | db.gallery-templates | Ready setups on creation: tasks, projects, meeting notes, docs, brainstorm | 2025-02 | local | open |  |
-| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | open |  |
+| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | missing | wiki pages belong to the page areas; owner and verification exist as properties |
 
 ## Row pages and layouts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
 | row.peek | Open row in side peek, centre peek or full page, per view | 2022-07 | local | open |  |
-| row.peek-nav | Next and previous row from the open page | 2022-01 | local | open |  |
-| row.props-visibility | Per property on the page: always show, hide when empty, always hide | 2020-11 | local | open |  |
+| row.peek-nav | Next and previous row from the open page | 2022-01 | local | done | `neighbors`; `tests/database-pagination.test.mjs` |
+| row.props-visibility | Per property on the page: always show, hide when empty, always hide | 2020-11 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
 | row.props-reorder | Reorder, rename, change type, duplicate, delete property from the page | pre-2020 | local | open |  |
-| row.layout-builder | Custom layout for all pages of a database, with preview, apply to all, reset | 2024-10 | local | open |  |
-| row.layout-pinned | Layout: pin up to 15 properties under the title | 2024-10 | local | open |  |
-| row.layout-group | Layout: property group with named sections and search over properties | 2024-10 | local | open |  |
-| row.layout-panel | Layout: details panel at the side, open and close | 2024-10 | local | open |  |
-| row.layout-modules | Layout: own module for a property (relation, long text, sub-items), move up/down, to panel, to page, remove | 2024-10 | local | open |  |
-| row.layout-tabs | Layout: tabbed structure, tab with content and tabs with views of other databases | 2025-03 | local | open |  |
-| row.layout-options | Layout options: property icons, discussions, inline comments, backlinks, full width | 2024-10 | local | open |  |
-| row.relation-section | Show a relation as its own page section | 2022-08 | local | open |  |
+| row.layout-builder | Custom layout for all pages of a database, with preview, apply to all, reset | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-pinned | Layout: pin up to 15 properties under the title | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-group | Layout: property group with named sections and search over properties | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-panel | Layout: details panel at the side, open and close | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-modules | Layout: own module for a property (relation, long text, sub-items), move up/down, to panel, to page, remove | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-tabs | Layout: tabbed structure, tab with content and tabs with views of other databases | 2025-03 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-options | Layout options: property icons, discussions, inline comments, backlinks, full width | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.relation-section | Show a relation as its own page section | 2022-08 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
 | row.copy-value | Copy button on property values | 2021-09 | local | open |  |
 
 ## Properties
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| prop.title | Name (title), cannot be deleted, can be renamed and hidden in gallery | pre-2020 | local | open |  |
-| prop.text | Text with styles, links, mentions | pre-2020 | local | open |  |
-| prop.number | Number | pre-2020 | local | open |  |
-| prop.number-format | Number formats: number, with commas, percent, US/Australian/Canadian/Singapore/Hong Kong/New Zealand/New Taiwan dollar, euro, pound, yen, yuan, won, ruble, rupee, Pakistani rupee, real, lira, rupiah, franc, krona, Norwegian krone, Danish krone, zloty, forint, koruna, leu, baht, ringgit, Vietnamese dong, Philippine/Mexican/Chilean/Colombian/Argentine/Uruguayan peso, Peruvian sol, rand, naira, shekel, dirham, riyal, bitcoin | pre-2020 | local | open |  |
-| prop.number-decimals | Decimal places (default, 0 and up) | 2023? | local | open |  |
-| prop.number-visual | Show number as number, bar or ring: colour, divide by, show the number | 2022-08 | local | open |  |
-| prop.select | Select: one tag | pre-2020 | local | open |  |
-| prop.multi-select | Multi-select: many tags | pre-2020 | local | open |  |
-| prop.options-edit | Options: add while typing, rename, colour (ten), description†, reorder, sort manually, A–Z or Z–A, delete | pre-2020 | local | open |  |
-| prop.status | Status with groups To-do, In progress, Complete; own options, colours, default; show as select or checkbox | 2022-06 | local | open |  |
-| prop.date | Date, range, time, reminder | pre-2020 | local | open |  |
-| prop.date-format | Date formats: full, short, month/day/year, day/month/year, year/month/day, relative; time 12 h, 24 h, hidden; time zone | pre-2020 | local | open |  |
-| prop.date-reminder | Reminder on a date: at the time, minutes/hours before, day before, week before† | pre-2020 | local | open |  |
-| prop.date-natural | Type dates in words | pre-2020 | local | open |  |
+| prop.title | Name (title), cannot be deleted, can be renamed and hidden in gallery | pre-2020 | local | done | page title and row value stay equal; `tests/database-transfer.test.mjs` |
+| prop.text | Text with styles, links, mentions | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.number | Number | pre-2020 | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-format | Number formats: number, with commas, percent, US/Australian/Canadian/Singapore/Hong Kong/New Zealand/New Taiwan dollar, euro, pound, yen, yuan, won, ruble, rupee, Pakistani rupee, real, lira, rupiah, franc, krona, Norwegian krone, Danish krone, zloty, forint, koruna, leu, baht, ringgit, Vietnamese dong, Philippine/Mexican/Chilean/Colombian/Argentine/Uruguayan peso, Peruvian sol, rand, naira, shekel, dirham, riyal, bitcoin | pre-2020 | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-decimals | Decimal places (default, 0 and up) | 2023? | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-visual | Show number as number, bar or ring: colour, divide by, show the number | 2022-08 | local | done | property.display, `numberShare`; drawing is interface work |
+| prop.select | Select: one tag | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| prop.multi-select | Multi-select: many tags | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| prop.options-edit | Options: add while typing, rename, colour (ten), description†, reorder, sort manually, A–Z or Z–A, delete | pre-2020 | local | done | properties patch, DatabasePatch.renameOption (rows, filters, groups, templates, automations, formulas, linked views); `tests/database-views.test.mjs` |
+| prop.status | Status with groups To-do, In progress, Complete; own options, colours, default; show as select or checkbox | 2022-06 | local | done | `tests/database-views.test.mjs` |
+| prop.date | Date, range, time, reminder | pre-2020 | local | done | DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
+| prop.date-format | Date formats: full, short, month/day/year, day/month/year, year/month/day, relative; time 12 h, 24 h, hidden; time zone | pre-2020 | local | done | DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
+| prop.date-reminder | Reminder on a date: at the time, minutes/hours before, day before, week before† | pre-2020 | local | done | stored in DateValue.reminder; sending belongs to the workspace area |
+| prop.date-natural | Type dates in words | pre-2020 | local | partial | `readDateText` reads written dates (December 25, 2026 10:30 AM, 25.12.2026, a → b); words such as "tomorrow 5pm" are read by the date picker |
 | prop.date-shift-click | Shift+click in the picker sets end date | 2023-08 | local | open |  |
-| prop.checkbox | Checkbox, also toggled in every view | pre-2020 | local | open |  |
-| prop.url | URL: click opens, edit button, short or full address | pre-2020 | local | open |  |
-| prop.email | Email: click writes mail | pre-2020 | local | open |  |
-| prop.phone | Phone: click calls | pre-2020 | local | open |  |
-| prop.files | Files & media: many files, upload, link, reorder, download, full screen, rename† | pre-2020 | local | open |  |
-| prop.person | Person: people or groups, limit to one, default none or creator, notification choice | pre-2020 | people | open |  |
-| prop.relation | Relation to a database | pre-2020 | local | open |  |
-| prop.relation-twoway | Relation: one-way or shown on both databases | 2022-05 | local | open |  |
-| prop.relation-self | Relation to the same database | pre-2020 | local | open |  |
-| prop.relation-limit | Relation limit: one page or no limit | 2022-08 | local | open |  |
-| prop.relation-shown-props | Choose which properties of linked pages show in the relation, and their order | 2022-06 | local | open |  |
-| prop.relation-picker | Relation picker with search, create new page, remove | 2022-06 | local | open |  |
-| prop.rollup | Rollup over a relation | pre-2020 | local | open |  |
-| prop.rollup-fns | Rollup functions: show original, show unique, count all, count values, count unique, count empty, count not empty, percent empty, percent not empty; checkbox: checked, unchecked, percent checked, percent unchecked; status/select: count and percent per group; number: sum, average, median, min, max, range; date: earliest, latest, range | pre-2020 | local | open |  |
-| prop.rollup-format | Rollup number format, decimals, bar or ring | 2026-04 | local | open |  |
-| prop.formula | Formula property | pre-2020 | local | open |  |
-| prop.created-time | Created time | pre-2020 | local | open |  |
-| prop.created-by | Created by | pre-2020 | local | open |  |
-| prop.edited-time | Last edited time | pre-2020 | local | open |  |
-| prop.edited-by | Last edited by | pre-2020 | local | open |  |
-| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | open |  |
-| prop.button | Button property | 2024-02 | local | open |  |
-| prop.place | Place: address, place name, current location | 2025-11 | hosted | open |  |
-| prop.verification | Verification with expiry, and Owner | 2023-04 | local | open |  |
-| prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | open |  |
-| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | open |  |
-| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | open |  |
+| prop.checkbox | Checkbox, also toggled in every view | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| prop.url | URL: click opens, edit button, short or full address | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.email | Email: click writes mail | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.phone | Phone: click calls | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.files | Files & media: many files, upload, link, reorder, download, full screen, rename† | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.person | Person: people or groups, limit to one, default none or creator, notification choice | pre-2020 | people | partial | people are local names, {me:true}, limit one, default; groups and notices to others need accounts of other people |
+| prop.relation | Relation to a database | pre-2020 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-twoway | Relation: one-way or shown on both databases | 2022-05 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-self | Relation to the same database | pre-2020 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-limit | Relation limit: one page or no limit | 2022-08 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-shown-props | Choose which properties of linked pages show in the relation, and their order | 2022-06 | local | done | shownProperties come with `related` |
+| prop.relation-picker | Relation picker with search, create new page, remove | 2022-06 | local | done | `databaseOptions`, `databasePageAction add`; the picker is interface work |
+| prop.rollup | Rollup over a relation | pre-2020 | local | done | all aggregations; `tests/database-views.test.mjs` |
+| prop.rollup-fns | Rollup functions: show original, show unique, count all, count values, count unique, count empty, count not empty, percent empty, percent not empty; checkbox: checked, unchecked, percent checked, percent unchecked; status/select: count and percent per group; number: sum, average, median, min, max, range; date: earliest, latest, range | pre-2020 | local | done | all aggregations; `tests/database-views.test.mjs` |
+| prop.rollup-format | Rollup number format, decimals, bar or ring | 2026-04 | local | done | `formatValue` for rollups; `tests/database-formulas.test.mjs` |
+| prop.formula | Formula property | pre-2020 | local | done | `tests/database-formulas.test.mjs` `tests/database-views.test.mjs` |
+| prop.created-time | Created time | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.created-by | Created by | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-time | Last edited time | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-by | Last edited by | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | done | numbers are never used twice; `tests/database-features.test.mjs` |
+| prop.button | Button property | 2024-02 | local | done | `tests/database-features.test.mjs` |
+| prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
+| prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
+| prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | missing | needs a sign-in at Google, Figma, Zendesk or GitHub |
+| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | open |  |
-| prop.rename | Rename property | pre-2020 | local | open |  |
-| prop.icon | Property icon | 2022-11 | local | open |  |
-| prop.description | Property description | 2023-12 | local | open |  |
-| prop.change-type | Change type with conversion of values | pre-2020 | local | open |  |
-| prop.duplicate | Duplicate property | pre-2020 | local | open |  |
-| prop.delete | Delete property | pre-2020 | local | open |  |
-| prop.access | Column permissions per person or agent | 2026-10 | people | open |  |
+| prop.rename | Rename property | pre-2020 | local | done | formulas follow the new name; `tests/database-views.test.mjs` |
+| prop.icon | Property icon | 2022-11 | local | done | stored with the property |
+| prop.description | Property description | 2023-12 | local | done | stored with the property |
+| prop.change-type | Change type with conversion of values | pre-2020 | local | done | `databaseConvertProperty` with a preview of what is lost; `tests/database-features.test.mjs` |
+| prop.duplicate | Duplicate property | pre-2020 | local | done | DatabasePatch.copyProperty; `tests/database-pagination.test.mjs` |
+| prop.delete | Delete property | pre-2020 | local | done | values stay for restoring; `tests/database-views.test.mjs` |
+| prop.access | Column permissions per person or agent | 2026-10 | people | not applicable | needs other people |
 
 ## Views: general
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| view.multiple | Many views per database as tabs; add, name, reorder, duplicate, delete | pre-2020 | local | open |  |
-| view.icon | View icon | 2022-11 | local | open |  |
-| view.description | View description | 2023-12 | local | open |  |
+| view.multiple | Many views per database as tabs; add, name, reorder, duplicate, delete | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
+| view.icon | View icon | 2022-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.description | View description | 2023-12 | local | done | stored with the view, checked and cleaned; drawing is interface work |
 | view.tab-display | Tabs show icon only, text only, both | 2026-04 | local | open |  |
 | view.copy-link | Copy link to view | pre-2020 | local | open |  |
-| view.switch-layout | Change layout of a view at any time | pre-2020 | local | open |  |
-| view.copy-existing | Make a view from an existing view of any source | 2022-03 | local | open |  |
-| view.prop-visibility | Per view: show, hide, reorder properties; show/hide all | pre-2020 | local | open |  |
-| view.wrap | Wrap all content, or per property | 2022-04 | local | open |  |
-| view.page-icon | Show or hide page icon | 2024-02 | local | open |  |
-| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | open |  |
-| view.load-limit | Load limit per view | 2020-11 | local | open |  |
-| view.conditional-color | Conditional colour: rules by select, multi-select, status, title, text, number, date, person, checkbox, formula, relation, rollup; whole row or only the property (table); in table, board, list, calendar, timeline, feed | 2025-11 | local | open |  |
-| view.personal-changes | Unsaved filter and sort changes stay yours: Save for everyone, Reset | 2022-03 | local | open |  |
-| view.show-title | Show or hide database title above a linked view | 2022-03 | local | open |  |
-| view.drag-rows | Drag rows or cards by hand when no sort is set | pre-2020 | local | open |  |
+| view.switch-layout | Change layout of a view at any time | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
+| view.copy-existing | Make a view from an existing view of any source | 2022-03 | local | done | views in the patch; `tests/database-views.test.mjs` |
+| view.prop-visibility | Per view: show, hide, reorder properties; show/hide all | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
+| view.wrap | Wrap all content, or per property | 2022-04 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.page-icon | Show or hide page icon | 2024-02 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.load-limit | Load limit per view | 2020-11 | local | done | view.limit; `tests/database-views.test.mjs` |
+| view.conditional-color | Conditional colour: rules by select, multi-select, status, title, text, number, date, person, checkbox, formula, relation, rollup; whole row or only the property (table); in table, board, list, calendar, timeline, feed | 2025-11 | local | done | colour rules use every filter operator, over computed values; `tests/database-views.test.mjs` |
+| view.personal-changes | Unsaved filter and sort changes stay yours: Save for everyone, Reset | 2022-03 | local | done | request.view previews unsaved changes; `tests/database-views.test.mjs` |
+| view.show-title | Show or hide database title above a linked view | 2022-03 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.drag-rows | Drag rows or cards by hand when no sort is set | pre-2020 | local | done | DatabasePatch.reorder with beforeId or afterId; `tests/database-transfer.test.mjs` |
 
 ## Views: layouts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| view.table | Table view | pre-2020 | local | open |  |
-| view.table-columns | Table: drag columns, resize, double-click to fit | pre-2020 | local | open |  |
-| view.table-freeze | Table: freeze up to a column | 2023-09 | local | open |  |
-| view.table-vertical-lines | Table: vertical lines on/off | 2022-11 | local | open |  |
-| view.table-row-lines | Table: row numbers/row height choices† | ? | local | open |  |
-| view.table-calc | Column calculations: none, count all, values, unique, empty, not empty, percent empty, percent not empty; checkbox checked/unchecked and percent; sum, average, median, min, max, range; earliest, latest date, date range; also per group | pre-2020 | local | open |  |
-| view.table-fill | Table: drag the corner of a cell to fill, cmd/ctrl+D down, cmd/ctrl+R right | 2022-08 | local | open |  |
-| view.table-cells | Table: select a range of cells, copy, paste, clear | pre-2020 | local | open |  |
-| view.board | Board view, columns by status, select, multi-select, person, relation and most types | pre-2020 | local | open |  |
-| view.board-drag | Board: drag cards between columns, reorder columns | pre-2020 | local | open |  |
-| view.board-subgroup | Board: sub-groups as rows | 2021-10 | local | open |  |
-| view.board-color | Board: colour columns on/off | 2021-10 | local | open |  |
-| view.board-column-menu | Board: hide column, collapse, add card in column, delete or rename group | pre-2020 | local | open |  |
-| view.board-calc | Board: count or calculation in each column head | pre-2020 | local | open |  |
+| view.table | Table view | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| view.table-columns | Table: drag columns, resize, double-click to fit | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.table-freeze | Table: freeze up to a column | 2023-09 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.table-vertical-lines | Table: vertical lines on/off | 2022-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.table-row-lines | Table: row numbers/row height choices† | ? | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.table-calc | Column calculations: none, count all, values, unique, empty, not empty, percent empty, percent not empty; checkbox checked/unchecked and percent; sum, average, median, min, max, range; earliest, latest date, date range; also per group | pre-2020 | local | done | over all rows of the view and per group; `tests/database-views.test.mjs` |
+| view.table-fill | Table: drag the corner of a cell to fill, cmd/ctrl+D down, cmd/ctrl+R right | 2022-08 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| view.table-cells | Table: select a range of cells, copy, paste, clear | pre-2020 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| view.board | Board view, columns by status, select, multi-select, person, relation and most types | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| view.board-drag | Board: drag cards between columns, reorder columns | pre-2020 | local | done | `groupValue`, group.order; `tests/database-views.test.mjs` |
+| view.board-subgroup | Board: sub-groups as rows | 2021-10 | local | done | `tests/database-views.test.mjs` |
+| view.board-color | Board: colour columns on/off | 2021-10 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.board-column-menu | Board: hide column, collapse, add card in column, delete or rename group | pre-2020 | local | done | `groupValue`, group.order; `tests/database-views.test.mjs` |
+| view.board-calc | Board: count or calculation in each column head | pre-2020 | local | done | `tests/database-views.test.mjs` |
 | view.board-edit-props | Board: edit properties on the card | 2022-08 | local | open |  |
-| view.card-preview | Board and gallery card picture: none, page cover, page content, a files property | pre-2020 | local | open |  |
-| view.card-size | Card size small, medium, large | pre-2020 | local | open |  |
-| view.card-fit | Fit image on/off, reposition | pre-2020 | local | open |  |
-| view.card-layout | Card layout: compact or list; property full line or inline | 2025? | local | open |  |
+| view.card-preview | Board and gallery card picture: none, page cover, page content, a files property | pre-2020 | local | done | rows[].page with cover, icon and text preview |
+| view.card-size | Card size small, medium, large | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.card-fit | Fit image on/off, reposition | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.card-layout | Card layout: compact or list; property full line or inline | 2025? | local | done | stored with the view, checked and cleaned; drawing is interface work |
 | view.gallery | Gallery view, name can be hidden | pre-2020 | local | open |  |
 | view.list | List view, properties at the right, edit in place, tab between | pre-2020 | local | open |  |
-| view.calendar | Calendar view by a date property | pre-2020 | local | open |  |
-| view.calendar-range | Calendar: month or week | 2023-04 | local | open |  |
-| view.calendar-weekends | Calendar: weekends on/off | 2024-02 | local | open |  |
+| view.calendar | Calendar view by a date property | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| view.calendar-range | Calendar: month or week | 2023-04 | local | done | `tests/database-views.test.mjs` |
+| view.calendar-weekends | Calendar: weekends on/off | 2024-02 | local | done | stored with the view, checked and cleaned; drawing is interface work |
 | view.calendar-drag | Calendar: drag to another day, stretch over days | pre-2020 | local | open |  |
-| view.calendar-nodate | Calendar: list of items without a date | pre-2020 | local | open |  |
-| view.calendar-nav | Calendar: previous, next, today, endless scroll | pre-2020 | local | open |  |
-| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | open |  |
-| view.timeline-zoom | Timeline zoom: hours, day, week, two weeks, month, quarter, year, five years | 2020-11 | local | open |  |
-| view.timeline-table | Timeline: table at the left with own properties and calculations, show/hide | 2020-11 | local | open |  |
+| view.calendar-nodate | Calendar: list of items without a date | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| view.calendar-nav | Calendar: previous, next, today, endless scroll | pre-2020 | local | done | `tests/database-views.test.mjs` |
+| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | done | `tests/database-views.test.mjs` |
+| view.timeline-zoom | Timeline zoom: hours, day, week, two weeks, month, quarter, year, five years | 2020-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
+| view.timeline-table | Timeline: table at the left with own properties and calculations, show/hide | 2020-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
 | view.timeline-drag | Timeline: drag to move, drag edges to change length, jump arrows to off-screen items, Today | 2020-11 | local | open |  |
-| view.timeline-deps | Timeline: dependency arrows, drag to connect | 2022-12 | local | open |  |
-| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | open |  |
-| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | open |  |
-| view.custom | Custom view built with code | 2026-12 | hosted | open |  |
-| view.form | Form view | 2024-10 | local | open |  |
-| view.dashboard | Dashboard view: up to 12 widgets, 4 per row, from one or more sources | 2026-03 | local | open |  |
+| view.timeline-deps | Timeline: dependency arrows, drag to connect | 2022-12 | local | done | dependencies: `tests/database-features.test.mjs` |
+| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | done | rows[].page with cover, icon and text preview |
+| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | partial | rows and places are delivered; the map picture needs a tile server |
+| view.custom | Custom view built with code | 2026-12 | hosted | missing | running own code as a view is not built |
+| view.form | Form view | 2024-10 | local | done | `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| view.dashboard | Dashboard view: up to 12 widgets, 4 per row, from one or more sources | 2026-03 | local | done | widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
 | view.dashboard-edit | Dashboard: edit and view modes, add, duplicate, delete, move, resize width and height | 2026-03 | local | open |  |
-| view.dashboard-filter | Dashboard: global filters over several widgets | 2026-03 | local | open |  |
+| view.dashboard-filter | Dashboard: global filters over several widgets | 2026-03 | local | done | widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
 
 ## Filters
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
 | filter.quick | Quick filters as chips at the top of the view | 2022-03 | local | open |  |
-| filter.advanced | Advanced filter: AND/OR groups nested three deep; turn a quick filter into advanced; duplicate, delete rule | 2020-05 | local | open |  |
-| filter.text | Text, title, URL, email, phone: is, is not, contains, does not contain, starts with, ends with, is empty, is not empty | pre-2020 | local | open |  |
-| filter.number | Number, ID: =, ≠, >, <, ≥, ≤, is empty, is not empty | pre-2020 | local | open |  |
-| filter.select | Select: is, is not (one or several), is empty, is not empty | pre-2020 | local | open |  |
-| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | open |  |
-| filter.status | Status: is, is not, by option or by group, is empty, is not empty | 2022-06 | local | open |  |
-| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | open |  |
-| filter.date-start-end | For ranges choose start or end date† | ? | local | open |  |
-| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | open |  |
-| filter.date-within | Is within: past week, month, year; this week; next week, month, year; custom number of days, weeks, months, years† | pre-2020 | local | open |  |
-| filter.checkbox | Checkbox: is, is not | pre-2020 | local | open |  |
-| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | open |  |
-| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | open |  |
-| filter.relation-self | In a template: filter a linked view by the page being made | 2020-05 | local | open |  |
-| filter.files | Files: is empty, is not empty | pre-2020 | local | open |  |
-| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | open |  |
-| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | open |  |
-| filter.verification | Verification: verified, expired, none | 2025-03 | local | open |  |
-| filter.place | Place: text in name or address | 2025-11 | local | open |  |
-| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | open |  |
+| filter.advanced | Advanced filter: AND/OR groups nested three deep; turn a quick filter into advanced; duplicate, delete rule | 2020-05 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.text | Text, title, URL, email, phone: is, is not, contains, does not contain, starts with, ends with, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.number | Number, ID: =, ≠, >, <, ≥, ≤, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.select | Select: is, is not (one or several), is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.status | Status: is, is not, by option or by group, is empty, is not empty | 2022-06 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-start-end | For ranges choose start or end date† | ? | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-within | Is within: past week, month, year; this week; next week, month, year; custom number of days, weeks, months, years† | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.checkbox | Checkbox: is, is not | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.relation-self | In a template: filter a linked view by the page being made | 2020-05 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.files | Files: is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.verification | Verification: verified, expired, none | 2025-03 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.place | Place: text in name or address | 2025-11 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
 
 ## Sorts and groups
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| sort.property | Sort by property ascending or descending; several sorts, drag for priority | pre-2020 | local | open |  |
-| sort.logic | Sort logic: text A–Z, number, date, options in their own order, checkbox | pre-2020 | local | open |  |
-| sort.manual | Manual order when unsorted | pre-2020 | local | open |  |
-| sort.save | Save sort for all or keep it yours | 2022-03 | local | open |  |
-| group.any-view | Group table, list, gallery, timeline, board, with toggles | 2021-10 | local | open |  |
-| group.by-type | Group by select, multi-select, status (option or group), person, relation, checkbox, created by, edited by, formula | 2021-10 | local | open |  |
-| group.by-date | Group dates: relative, day, week, month, year | 2021-10 | local | open |  |
-| group.by-text | Group text: exact or first letter | 2021-10 | local | open |  |
-| group.by-number | Group numbers in ranges: from, to, step | 2021-10 | local | open |  |
-| group.sort | Group order: manual, ascending, descending | 2021-10 | local | open |  |
-| group.hide | Hide or show groups, hide empty groups | 2021-10 | local | open |  |
-| group.new | Add a group (new option) from the view | pre-2020 | local | open |  |
-| group.toggle-all | Open or close all groups (cmd/ctrl+alt+T) | 2022-08 | local | open |  |
+| sort.property | Sort by property ascending or descending; several sorts, drag for priority | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.logic | Sort logic: text A–Z, number, date, options in their own order, checkbox | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.manual | Manual order when unsorted | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.save | Save sort for all or keep it yours | 2022-03 | local | done | stored views and request.view; `tests/database-views.test.mjs` |
+| group.any-view | Group table, list, gallery, timeline, board, with toggles | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-type | Group by select, multi-select, status (option or group), person, relation, checkbox, created by, edited by, formula | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-date | Group dates: relative, day, week, month, year | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-text | Group text: exact or first letter | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-number | Group numbers in ranges: from, to, step | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.sort | Group order: manual, ascending, descending | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.hide | Hide or show groups, hide empty groups | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.new | Add a group (new option) from the view | pre-2020 | local | done | new option in the properties patch |
+| group.toggle-all | Open or close all groups (cmd/ctrl+alt+T) | 2022-08 | local | done | group.collapsed; `tests/database-views.test.mjs` |
 
 ## Sub-items, dependencies, sprints
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| sub.enable | Sub-items on/off; choose parent and sub-item relation | 2022-12 | local | open |  |
-| sub.display | Sub-items shown: nested with toggle, parents only with count, flat list; on cards as property | 2022-12 | local | open |  |
-| sub.add | Add sub-item under a row; drag to nest | 2022-12 | local | open |  |
-| sub.toggle-column | Choose the column that shows the arrow | 2025? | local | open |  |
-| sub.duplicate-delete | Duplicate, move and delete include sub-items | 2022-12 | local | open |  |
-| dep.enable | Dependencies: blocked by and blocking | 2022-12 | local | open |  |
-| dep.shift | Date shift: only on overlap, keep gap, never | 2023-08 | local | open |  |
-| dep.weekends | Avoid weekends when shifting | 2023-08 | local | open |  |
-| sprint.enable | Sprints on a task database: sprint board (current, planning, backlog) and sprints database | 2023-05 | local | open |  |
-| sprint.settings | Sprint length 1–8 weeks, start day, unfinished tasks to next, backlog or stay, automatic completion | 2023-05 | local | open |  |
-| sprint.complete | Complete sprint | 2023-05 | local | open |  |
+| sub.enable | Sub-items on/off; choose parent and sub-item relation | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.display | Sub-items shown: nested with toggle, parents only with count, flat list; on cards as property | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.add | Add sub-item under a row; drag to nest | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.toggle-column | Choose the column that shows the arrow | 2025? | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.duplicate-delete | Duplicate, move and delete include sub-items | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.enable | Dependencies: blocked by and blocking | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.shift | Date shift: only on overlap, keep gap, never | 2023-08 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.weekends | Avoid weekends when shifting | 2023-08 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sprint.enable | Sprints on a task database: sprint board (current, planning, backlog) and sprints database | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
+| sprint.settings | Sprint length 1–8 weeks, start day, unfinished tasks to next, backlog or stay, automatic completion | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
+| sprint.complete | Complete sprint | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
 
 ## Database templates
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| tmpl.create | Templates per database: title, property values, content, sub-pages, icon, cover | pre-2020 | local | open |  |
-| tmpl.default | Default template for all views or one view | 2022-08 | local | open |  |
-| tmpl.repeat | Repeat daily, weekly, monthly, yearly: interval, days, start, time | 2022-11 | local | open |  |
-| tmpl.manage | Edit, duplicate, delete, reorder† templates | pre-2020 | local | open |  |
-| tmpl.dynamic | @today, @now, @me in text, title and properties | 2021-09 | local | open |  |
-| tmpl.nested | Databases inside templates with own templates, up to three levels | ? | local | open |  |
-| tmpl.linked-filter | Linked views in a template filtered by the new page | 2020-05 | local | open |  |
+| tmpl.create | Templates per database: title, property values, content, sub-pages, icon, cover | pre-2020 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.default | Default template for all views or one view | 2022-08 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.repeat | Repeat daily, weekly, monthly, yearly: interval, days, start, time | 2022-11 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.manage | Edit, duplicate, delete, reorder† templates | pre-2020 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.dynamic | @today, @now, @me in text, title and properties | 2021-09 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.nested | Databases inside templates with own templates, up to three levels | ? | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.linked-filter | Linked views in a template filtered by the new page | 2020-05 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
 
 ## Template gallery
 
@@ -590,209 +590,209 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| formula.editor | Formula editor with list of properties, built-ins, functions, help with examples, error messages | 2023-09 | local | open |  |
-| formula.multiline | Line breaks, indents and comments /* */ in formulas† | 2023-09 | local | open |  |
-| formula.preview | Live result preview for a chosen row, show result type | 2023-09 | local | open |  |
-| formula.dot | Dot style calls: value.fn() besides fn(value) | 2023-09 | local | open |  |
-| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | open |  |
-| formula.relation-access | Reach into linked pages: relation.map(current.prop("X")) | 2023-09 | local | open |  |
-| formula.current-index | Names current and index inside list functions | 2023-09 | local | open |  |
-| formula.prop | prop("Name") reads any property type: title, text, number, select, status, multi-select (list), checkbox, date, person, relation (list of pages), rollup, email, URL, phone, ID, created and edited fields | pre-2020 | local | open |  |
-| formula.op-math | Operators + - * / % ^ and + for joining text | pre-2020 | local | open |  |
-| formula.op-compare | Operators == != > >= < <= | pre-2020 | local | open |  |
-| formula.op-logic | and, or, not (also && \|\| !) | pre-2020 | local | open |  |
-| formula.op-ternary | condition ? a : b | pre-2020 | local | open |  |
-| formula.const-bool | Constants true and false | pre-2020 | local | open |  |
-| formula.lists | List values [1, 2, 3] | 2023-09 | local | open |  |
-| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | open |  |
-| formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | open |  |
-| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | open |  |
-| formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | open |  |
+| formula.editor | Formula editor with list of properties, built-ins, functions, help with examples, error messages | 2023-09 | local | partial | data side: `formulaCheck` (type, value, error with position), `formulaFunctions`; the editor itself is interface work |
+| formula.multiline | Line breaks, indents and comments /* */ in formulas† | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.preview | Live result preview for a chosen row, show result type | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.dot | Dot style calls: value.fn() besides fn(value) | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.relation-access | Reach into linked pages: relation.map(current.prop("X")) | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.current-index | Names current and index inside list functions | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.prop | prop("Name") reads any property type: title, text, number, select, status, multi-select (list), checkbox, date, person, relation (list of pages), rollup, email, URL, phone, ID, created and edited fields | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-math | Operators + - * / % ^ and + for joining text | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-compare | Operators == != > >= < <= | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-logic | and, or, not (also && \|\| !) | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-ternary | condition ? a : b | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.const-bool | Constants true and false | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.lists | List values [1, 2, 3] | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | missing | belongs to the AI area; `formulaCheck` can check what a model writes |
+| formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 
 ## Formulas: functions
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| formula.fn.if | if(condition, a, b) | pre-2020 | local | open |  |
-| formula.fn.ifs | ifs(cond1, v1, cond2, v2, …, else) | 2023-09 | local | open |  |
-| formula.fn.empty | empty(value): 0, "" and [] count as empty | pre-2020 | local | open |  |
-| formula.fn.length | length(text or list) | pre-2020 | local | open |  |
-| formula.fn.substring | substring(text, start, end?) | 2023-09 | local | open |  |
-| formula.fn.contains | contains(text, search) | pre-2020 | local | open |  |
-| formula.fn.test | test(text, regex) | pre-2020 | local | open |  |
-| formula.fn.match | match(text, regex) → list | 2023-09 | local | open |  |
-| formula.fn.replace | replace(text, regex, new): first match | pre-2020 | local | open |  |
-| formula.fn.replaceAll | replaceAll(text, regex, new) | pre-2020 | local | open |  |
-| formula.fn.lower | lower(text) | 2023-09 | local | open |  |
-| formula.fn.upper | upper(text) | 2023-09 | local | open |  |
-| formula.fn.trim | trim(text) | ? | local | open |  |
-| formula.fn.repeat | repeat(text, n) | 2023-09 | local | open |  |
-| formula.fn.link | link(label, url) | 2023-09 | local | open |  |
-| formula.fn.style | style(text, …): b, u, i, c, s; gray, brown, orange, yellow, green, blue, purple, pink, red and the same with _background | 2023-09 | local | open |  |
-| formula.fn.unstyle | unstyle(text, styles?) | 2023-09 | local | open |  |
-| formula.fn.format | format(value) → text | pre-2020 | local | open |  |
-| formula.fn.formatNumber | formatNumber(number, format, decimals?), e.g. "usd", 0 | ? | local | open |  |
-| formula.fn.add | add(a, b) | pre-2020 | local | open |  |
-| formula.fn.subtract | subtract(a, b) | pre-2020 | local | open |  |
-| formula.fn.multiply | multiply(a, b) | pre-2020 | local | open |  |
-| formula.fn.divide | divide(a, b) | pre-2020 | local | open |  |
-| formula.fn.mod | mod(a, b) | pre-2020 | local | open |  |
-| formula.fn.pow | pow(base, exponent) | pre-2020 | local | open |  |
-| formula.fn.min | min(numbers or list) | pre-2020 | local | open |  |
-| formula.fn.max | max(numbers or list) | pre-2020 | local | open |  |
-| formula.fn.sum | sum(numbers or lists) | 2023-09 | local | open |  |
-| formula.fn.median | median(numbers or lists) | 2024-04 | local | open |  |
-| formula.fn.mean | mean(numbers or lists) | 2024-04 | local | open |  |
-| formula.fn.abs | abs(n) | pre-2020 | local | open |  |
-| formula.fn.round | round(n, decimals?), decimals may be negative | pre-2020 | local | open |  |
-| formula.fn.ceil | ceil(n) | pre-2020 | local | open |  |
-| formula.fn.floor | floor(n) | pre-2020 | local | open |  |
-| formula.fn.sqrt | sqrt(n) | pre-2020 | local | open |  |
-| formula.fn.cbrt | cbrt(n) | pre-2020 | local | open |  |
-| formula.fn.exp | exp(n) | pre-2020 | local | open |  |
-| formula.fn.ln | ln(n) | pre-2020 | local | open |  |
-| formula.fn.log10 | log10(n) | pre-2020 | local | open |  |
-| formula.fn.log2 | log2(n) | pre-2020 | local | open |  |
-| formula.fn.sign | sign(n) → 1, 0, -1 | pre-2020 | local | open |  |
-| formula.fn.pi | pi() | pre-2020 | local | open |  |
-| formula.fn.e | e() | pre-2020 | local | open |  |
-| formula.fn.toNumber | toNumber(text, date, checkbox) | pre-2020 | local | open |  |
-| formula.fn.now | now() | pre-2020 | local | open |  |
-| formula.fn.today | today() | 2024-04 | local | open |  |
-| formula.fn.minute | minute(date) 0–59 | pre-2020 | local | open |  |
-| formula.fn.hour | hour(date) 0–23 | pre-2020 | local | open |  |
-| formula.fn.day | day(date) weekday 1 Monday – 7 Sunday | pre-2020 | local | open |  |
-| formula.fn.date | date(date) day of month 1–31 | pre-2020 | local | open |  |
-| formula.fn.week | week(date) ISO week 1–53 | 2023-09 | local | open |  |
-| formula.fn.month | month(date) 1–12 | pre-2020 | local | open |  |
-| formula.fn.year | year(date) | pre-2020 | local | open |  |
-| formula.fn.dateAdd | dateAdd(date, n, unit); units years, quarters, months, weeks, days, hours, minutes | pre-2020 | local | open |  |
-| formula.fn.dateSubtract | dateSubtract(date, n, unit) | pre-2020 | local | open |  |
-| formula.fn.dateBetween | dateBetween(a, b, unit) | pre-2020 | local | open |  |
-| formula.fn.dateRange | dateRange(start, end) | 2023-09 | local | open |  |
-| formula.fn.dateStart | dateStart(range) (was start) | pre-2020 | local | open |  |
-| formula.fn.dateEnd | dateEnd(range) (was end) | pre-2020 | local | open |  |
-| formula.fn.timestamp | timestamp(date) → milliseconds | pre-2020 | local | open |  |
-| formula.fn.fromTimestamp | fromTimestamp(ms) | pre-2020 | local | open |  |
-| formula.fn.formatDate | formatDate(date, pattern): YYYY, MM, MMMM, DD, D, h, mm, A … | pre-2020 | local | open |  |
-| formula.fn.parseDate | parseDate(ISO text) | 2023-09 | local | open |  |
-| formula.fn.name | name(person) | 2023-09 | local | open |  |
-| formula.fn.email | email(person) | 2023-09 | local | open |  |
-| formula.fn.at | at(list, index) | 2023-09 | local | open |  |
-| formula.fn.first | first(list) | 2023-09 | local | open |  |
-| formula.fn.last | last(list) | 2023-09 | local | open |  |
-| formula.fn.slice | slice(list, start, end?) | pre-2020 | local | open |  |
-| formula.fn.concat | concat(lists…) | pre-2020 | local | open |  |
-| formula.fn.sort | sort(list, by?†) | 2023-09 | local | open |  |
-| formula.fn.reverse | reverse(list) | 2023-09 | local | open |  |
-| formula.fn.join | join(list, separator) | pre-2020 | local | open |  |
-| formula.fn.split | split(text, separator) | 2023-09 | local | open |  |
-| formula.fn.unique | unique(list) | 2023-09 | local | open |  |
-| formula.fn.includes | includes(list, value) | 2023-09 | local | open |  |
-| formula.fn.find | find(list, condition) | 2023-09 | local | open |  |
-| formula.fn.findIndex | findIndex(list, condition) | 2023-09 | local | open |  |
-| formula.fn.filter | filter(list, condition) | 2023-09 | local | open |  |
-| formula.fn.some | some(list, condition) | 2023-09 | local | open |  |
-| formula.fn.every | every(list, condition) | 2023-09 | local | open |  |
-| formula.fn.map | map(list, expression) | 2023-09 | local | open |  |
-| formula.fn.flat | flat(list of lists) | 2023-09 | local | open |  |
-| formula.fn.id | id(page?) | pre-2020 | local | open |  |
-| formula.fn.equal | equal(a, b) | pre-2020 | local | open |  |
-| formula.fn.unequal | unequal(a, b) | pre-2020 | local | open |  |
-| formula.fn.let | let(name, value, expression) | 2023-09 | local | open |  |
-| formula.fn.lets | lets(a, va, b, vb, …, expression) | 2023-09 | local | open |  |
+| formula.fn.if | if(condition, a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.ifs | ifs(cond1, v1, cond2, v2, …, else) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.empty | empty(value): 0, "" and [] count as empty | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.length | length(text or list) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.substring | substring(text, start, end?) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.contains | contains(text, search) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.test | test(text, regex) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.match | match(text, regex) → list | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.replace | replace(text, regex, new): first match | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.replaceAll | replaceAll(text, regex, new) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.lower | lower(text) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.upper | upper(text) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.trim | trim(text) | ? | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.repeat | repeat(text, n) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.link | link(label, url) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.style | style(text, …): b, u, i, c, s; gray, brown, orange, yellow, green, blue, purple, pink, red and the same with _background | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.unstyle | unstyle(text, styles?) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.format | format(value) → text | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.formatNumber | formatNumber(number, format, decimals?), e.g. "usd", 0 | ? | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.add | add(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.subtract | subtract(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.multiply | multiply(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.divide | divide(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.mod | mod(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.pow | pow(base, exponent) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.min | min(numbers or list) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.max | max(numbers or list) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.sum | sum(numbers or lists) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.median | median(numbers or lists) | 2024-04 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.mean | mean(numbers or lists) | 2024-04 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.abs | abs(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.round | round(n, decimals?), decimals may be negative | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.ceil | ceil(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.floor | floor(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.sqrt | sqrt(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.cbrt | cbrt(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.exp | exp(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.ln | ln(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.log10 | log10(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.log2 | log2(n) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.sign | sign(n) → 1, 0, -1 | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.pi | pi() | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.e | e() | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.toNumber | toNumber(text, date, checkbox) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.now | now() | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.today | today() | 2024-04 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.minute | minute(date) 0–59 | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.hour | hour(date) 0–23 | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.day | day(date) weekday 1 Monday – 7 Sunday | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.date | date(date) day of month 1–31 | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.week | week(date) ISO week 1–53 | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.month | month(date) 1–12 | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.year | year(date) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateAdd | dateAdd(date, n, unit); units years, quarters, months, weeks, days, hours, minutes | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateSubtract | dateSubtract(date, n, unit) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateBetween | dateBetween(a, b, unit) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateRange | dateRange(start, end) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateStart | dateStart(range) (was start) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.dateEnd | dateEnd(range) (was end) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.timestamp | timestamp(date) → milliseconds | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.fromTimestamp | fromTimestamp(ms) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.formatDate | formatDate(date, pattern): YYYY, MM, MMMM, DD, D, h, mm, A … | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.parseDate | parseDate(ISO text) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.name | name(person) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.email | email(person) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.at | at(list, index) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.first | first(list) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.last | last(list) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.slice | slice(list, start, end?) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.concat | concat(lists…) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.sort | sort(list, by?†) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.reverse | reverse(list) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.join | join(list, separator) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.split | split(text, separator) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.unique | unique(list) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.includes | includes(list, value) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.find | find(list, condition) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.findIndex | findIndex(list, condition) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.filter | filter(list, condition) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.some | some(list, condition) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.every | every(list, condition) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.map | map(list, expression) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.flat | flat(list of lists) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.id | id(page?) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.equal | equal(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.unequal | unequal(a, b) | pre-2020 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.let | let(name, value, expression) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.fn.lets | lets(a, va, b, vb, …, expression) | 2023-09 | local | done | `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 
 ## Automations
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| auto.create | Automations per database: name, several triggers, several actions, whole database or one view | 2023-09 | local | open |  |
-| auto.any-all | Run when any trigger or when all triggers happen (within three seconds) | 2024? | local | open |  |
-| auto.trigger.page-added | Trigger: page added | 2023-09 | local | open |  |
-| auto.trigger.property-edited | Trigger: any property edited, or a chosen one edited | 2023-09 | local | open |  |
-| auto.trigger.property-value | Trigger: property is set to, contains, starts with and similar conditions (name, text, number, select, status, multi-select, person, relation, checkbox, date†) | 2024? | local | open |  |
-| auto.trigger.schedule | Trigger: every day, week, month, year†, with time, start and end date, time zone | 2025-02 | local | open |  |
-| auto.action.edit-property | Action: edit property of the page; add, remove or replace single values | 2023-09 | local | open |  |
-| auto.action.add-page | Action: add page to a database, with values and template | 2023-09 | local | open |  |
-| auto.action.edit-pages | Action: edit pages in a database, all or by filter or variable | 2023-09 | local | open |  |
-| auto.action.archive-pages | Action: archive pages | 2026-03 | local | open |  |
-| auto.action.notify | Action: send app notification to people or a person property | 2024-04 | people | open |  |
-| auto.action.mail | Action: send mail from own Gmail: to, cc, bcc, subject, message, sender name, reply-to | 2024-10 | account | open |  |
-| auto.action.webhook | Action: POST to a web address with own headers and chosen properties, up to five | 2024-12 | local | open |  |
-| auto.action.slack | Action: Slack message to channel | 2023-09 | account | open |  |
-| auto.action.variables | Action: define variables from mentions and formulas for later actions | 2024-10 | local | open |  |
-| auto.action.confetti | Confetti effect | 2026-01 | local | open |  |
-| auto.mentions | @ mentions and formulas in action fields: trigger page, its properties, now, today, who triggered | 2024-10 | local | open |  |
-| auto.manage | Edit, duplicate, delete, pause and resume an automation | 2023-09 | local | open |  |
-| auto.errors | Error hints, pause on error, notice | 2025-02 | local | open |  |
+| auto.create | Automations per database: name, several triggers, several actions, whole database or one view | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.any-all | Run when any trigger or when all triggers happen (within three seconds) | 2024? | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.page-added | Trigger: page added | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.property-edited | Trigger: any property edited, or a chosen one edited | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.property-value | Trigger: property is set to, contains, starts with and similar conditions (name, text, number, select, status, multi-select, person, relation, checkbox, date†) | 2024? | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.schedule | Trigger: every day, week, month, year†, with time, start and end date, time zone | 2025-02 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.edit-property | Action: edit property of the page; add, remove or replace single values | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.add-page | Action: add page to a database, with values and template | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.edit-pages | Action: edit pages in a database, all or by filter or variable | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.archive-pages | Action: archive pages | 2026-03 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.notify | Action: send app notification to people or a person property | 2024-04 | people | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
+| auto.action.mail | Action: send mail from own Gmail: to, cc, bcc, subject, message, sender name, reply-to | 2024-10 | account | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| auto.action.webhook | Action: POST to a web address with own headers and chosen properties, up to five | 2024-12 | local | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
+| auto.action.slack | Action: Slack message to channel | 2023-09 | account | missing | needs a Slack sign-in |
+| auto.action.variables | Action: define variables from mentions and formulas for later actions | 2024-10 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.confetti | Confetti effect | 2026-01 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.mentions | @ mentions and formulas in action fields: trigger page, its properties, now, today, who triggered | 2024-10 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.manage | Edit, duplicate, delete, pause and resume an automation | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.errors | Error hints, pause on error, notice | 2025-02 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
 
 ## Buttons
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| btn.page | Button on a page: name, icon, colour | 2023-03 | local | open |  |
-| btn.db | Button as database property | 2024-02 | local | open |  |
-| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | open |  |
-| btn.action.add-page | Add page to a database with values and template | 2023-03 | local | open |  |
-| btn.action.edit-pages | Edit pages in a database, with filter | 2023-03 | local | open |  |
-| btn.action.edit-this | Edit properties of this page (database button) | 2024-02 | local | open |  |
-| btn.action.confirm | Show confirmation with own text and button labels | 2023? | local | open |  |
-| btn.action.open | Open page (existing or just made) or web address | 2023? | local | open |  |
-| btn.action.notify | Send notification | 2024-12 | people | open |  |
-| btn.action.mail | Send mail through Gmail | 2024-12 | account | open |  |
-| btn.action.webhook | Send webhook | 2024-12 | local | open |  |
-| btn.action.slack | Send Slack message | 2025-05 | account | open |  |
-| btn.action.variables | Define variables | 2024-10 | local | open |  |
-| btn.multi-step | Several actions in order, reorder, delete | 2023-03 | local | open |  |
-| btn.trigger-automation | A button's change may start database automations | 2024? | local | open |  |
+| btn.page | Button on a page: name, icon, colour | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.db | Button as database property | 2024-02 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.add-page | Add page to a database with values and template | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.edit-pages | Edit pages in a database, with filter | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.edit-this | Edit properties of this page (database button) | 2024-02 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.confirm | Show confirmation with own text and button labels | 2023? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.open | Open page (existing or just made) or web address | 2023? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.notify | Send notification | 2024-12 | people | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
+| btn.action.mail | Send mail through Gmail | 2024-12 | account | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| btn.action.webhook | Send webhook | 2024-12 | local | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
+| btn.action.slack | Send Slack message | 2025-05 | account | missing | needs a Slack sign-in |
+| btn.action.variables | Define variables | 2024-10 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.multi-step | Several actions in order, reorder, delete | 2023-03 | local | done | actions run in order; `tests/database-features.test.mjs` |
+| btn.trigger-automation | A button's change may start database automations | 2024? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 
 ## Forms
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| form.create | Form from blank or from an existing database; questions tied to properties | 2024-10 | local | open |  |
-| form.header | Title, description, icon, cover | 2024-10 | local | open |  |
-| form.questions | Question types: text (short, long), number, select, multi-select, status†, date, checkbox, person, files, URL, email, phone, relation, place† | 2024-10 | local | open |  |
-| form.question-options | Question: required, description, list or dropdown, most answers allowed, synced or own name, duplicate, delete, reorder | 2024-10 | local | open |  |
-| form.conditional | Follow-up questions depend on earlier answers | 2025-03 | local | open |  |
-| form.submit-screen | Submit button text and colour, thank-you title and text, "submit another"† | 2024-10 | local | open |  |
+| form.create | Form from blank or from an existing database; questions tied to properties | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.header | Title, description, icon, cover | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.questions | Question types: text (short, long), number, select, multi-select, status†, date, checkbox, person, files, URL, email, phone, relation, place† | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.question-options | Question: required, description, list or dropdown, most answers allowed, synced or own name, duplicate, delete, reorder | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.conditional | Follow-up questions depend on earlier answers | 2025-03 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.submit-screen | Submit button text and colour, thank-you title and text, "submit another"† | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
 | form.preview | Preview | 2024-10 | local | open |  |
-| form.share-web | Anyone on the web with the link can answer | 2024-10 | hosted | open |  |
-| form.share-workspace | Members answer; set what they may do with their answer (none, view, comment, edit, full) | 2025-02 | people | open |  |
-| form.close | Close form to new answers | 2024-10 | hosted | open |  |
-| form.anonymous | Anonymous answers on/off | 2024-10 | people | open |  |
-| form.branding | Hide the Notion logo | 2024-10 | hosted | open |  |
-| form.email-copy | Mail to you for each answer, copy to person | 2024-10 | hosted | open |  |
-| form.responses | Answers land as rows in a Responses table, can be filtered, charted | 2024-10 | local | open |  |
-| form.automations | Automations on new answers | 2024-10 | local | open |  |
-| form.embed | Embed form in other sites | 2024-10 | hosted | open |  |
-| form.ai | Agent builds a form | 2025-12 | hosted | open |  |
+| form.share-web | Anyone on the web with the link can answer | 2024-10 | hosted | not applicable | needs a public server |
+| form.share-workspace | Members answer; set what they may do with their answer (none, view, comment, edit, full) | 2025-02 | people | not applicable | needs other people |
+| form.close | Close form to new answers | 2024-10 | hosted | done | view.form.closed; `tests/database-features.test.mjs` |
+| form.anonymous | Anonymous answers on/off | 2024-10 | people | not applicable | needs other people |
+| form.branding | Hide the Notion logo | 2024-10 | hosted | not applicable | LocalFlow shows no other brand |
+| form.email-copy | Mail to you for each answer, copy to person | 2024-10 | hosted | not applicable | needs a public server |
+| form.responses | Answers land as rows in a Responses table, can be filtered, charted | 2024-10 | local | done | answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
+| form.automations | Automations on new answers | 2024-10 | local | done | answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
+| form.embed | Embed form in other sites | 2024-10 | hosted | not applicable | needs a public server |
+| form.ai | Agent builds a form | 2025-12 | hosted | missing | belongs to the AI area |
 
 ## Charts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| chart.vbar | Vertical bar chart | 2024-08 | local | open |  |
-| chart.hbar | Horizontal bar chart | 2024-08 | local | open |  |
-| chart.line | Line chart | 2024-08 | local | open |  |
-| chart.donut | Donut chart | 2024-08 | local | open |  |
-| chart.number | Number chart (one big value), title on/off | 2025? | local | open |  |
-| chart.x | X axis: property, date steps, sort (manual, X up/down, Y up/down), visible groups, omit zero values | 2024-08 | local | open |  |
-| chart.y | Y axis: count or property with an aggregate (sum, average, median, min, max, range, unique …), min and max of axis | 2024-08 | local | open |  |
-| chart.group-by | Second grouping: stacked, side by side, 100 percent | 2024-08 | local | open |  |
-| chart.cumulative | Cumulative values | 2024-08 | local | open |  |
-| chart.color | Palettes: auto, colorful, gray, blue, yellow, green, purple, teal, orange, pink, red; colour by value | 2024-08 | local | open |  |
-| chart.height | Height small, medium, large, extra large | 2024-08 | local | open |  |
-| chart.grid | Grid lines none, horizontal, vertical, both | 2024-08 | local | open |  |
-| chart.axis-names | Axis names none, X, Y, both | 2024-08 | local | open |  |
-| chart.labels | Data labels; donut: none, value, name, both; value in the centre | 2024-08 | local | open |  |
-| chart.line-style | Smooth line, gradient area | 2024-08 | local | open |  |
-| chart.legend | Legend off, bottom, side; click hides a group | 2024-08 | local | open |  |
-| chart.reference-line | Reference lines: value, label, colour, solid or dashed | 2025? | local | open |  |
-| chart.caption | Caption | 2025? | local | open |  |
-| chart.drilldown | Click a part to see its rows; save as a view | 2025-03 | local | open |  |
+| chart.vbar | Vertical bar chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.hbar | Horizontal bar chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.line | Line chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.donut | Donut chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.number | Number chart (one big value), title on/off | 2025? | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.x | X axis: property, date steps, sort (manual, X up/down, Y up/down), visible groups, omit zero values | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.y | Y axis: count or property with an aggregate (sum, average, median, min, max, range, unique …), min and max of axis | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.group-by | Second grouping: stacked, side by side, 100 percent | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.cumulative | Cumulative values | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.color | Palettes: auto, colorful, gray, blue, yellow, green, purple, teal, orange, pink, red; colour by value | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.height | Height small, medium, large, extra large | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.grid | Grid lines none, horizontal, vertical, both | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.axis-names | Axis names none, X, Y, both | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.labels | Data labels; donut: none, value, name, both; value in the centre | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.line-style | Smooth line, gradient area | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.legend | Legend off, bottom, side; click hides a group | 2024-08 | local | done | stored in view.chart; drawing is interface work |
+| chart.reference-line | Reference lines: value, label, colour, solid or dashed | 2025? | local | done | stored in view.chart; drawing is interface work |
+| chart.caption | Caption | 2025? | local | done | stored in view.chart; drawing is interface work |
+| chart.drilldown | Click a part to see its rows; save as a view | 2025-03 | local | done | `chartData`; `tests/database-views.test.mjs` |
 | chart.export | Copy PNG, save PNG or SVG, choose background | 2024? | local | open |  |
-| chart.limits | Up to 200 groups and 50 sub-groups | 2024-08 | local | open |  |
+| chart.limits | Up to 200 groups and 50 sub-groups | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
 
 ## Search
 

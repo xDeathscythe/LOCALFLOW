@@ -7,15 +7,19 @@ import { fileURLToPath } from 'node:url';
 const docs = fileURLToPath(new URL('../docs/', import.meta.url)), check = process.argv.includes('--check');
 const statuses = ['done', 'partial', 'missing', 'needs', 'not applicable'];
 const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(?<!\\)\|/).map(cell => cell.trim());
-const status = new Map(), problems = [];
-for (const file of readdirSync(docs + 'parity').filter(name => name.endsWith('.md')).sort()) {
+const status = new Map(), problems = [], mixed = [];
+for (const file of readdirSync(docs + 'parity').filter(name => name.endsWith('.md')).sort((a, b) => (a === 'lead.md') - (b === 'lead.md') || a.localeCompare(b))) {
   for (const line of readFileSync(`${docs}parity/${file}`, 'utf8').split('\n')) {
     if (!/^\|\s*`?[a-z][\w-]*\.[\w.-]+`?\s*\|/.test(line)) continue;
     const [id, value, ...note] = cells(line), key = id.replaceAll('`', ''), state = value.toLowerCase().replace(/[*_]/g, '');
+    // The store side has nothing to do here; the interface area gives the status.
+    if (state === 'interface only') continue;
     if (!statuses.includes(state)) problems.push(`${file}: ${key} has the unknown status "${value}"`);
-    const before = status.get(key);
-    // Two areas may each finish a part of one ability: the better status counts, both notes stay.
-    status.set(key, before ? { state: statuses[Math.min(statuses.indexOf(before.state), statuses.indexOf(state))], note: `${before.note} · ${note.join(' ')}` } : { state, note: note.join(' ') });
+    // Several areas may report one ability. lead.md decides; otherwise it is only done when every area says so.
+    const before = status.get(key), text = note.join(' ');
+    if (file === 'lead.md') status.set(key, { state, note: text });
+    else if (!before) status.set(key, { state, note: text });
+    else { if (before.state !== state) mixed.push(`${key} (${before.state}, ${file}: ${state})`); status.set(key, { state: before.state === state ? state : 'partial', note: before.note === text ? text : `${before.note} · ${text}` }); }
   }
 }
 const output = [], counts = Object.fromEntries([...statuses, 'open'].map(name => [name, 0])), known = new Set(), open = [];
@@ -43,6 +47,7 @@ ${output.join('\n')}
 `;
 console.log(Object.entries(counts).map(([name, count]) => `${name} ${count}`).join(' · '), `· total ${total}`);
 if (open.length) console.log('Open:', open.slice(0, 40).join(' '), open.length > 40 ? `and ${open.length - 40} more` : '');
+if (mixed.length) console.log('Areas differ, counted as partial unless lead.md decides:', mixed.join(', '));
 if (check) {
   if (open.length) problems.push(`${open.length} abilities have no status.`);
   if (!existsSync(docs + 'notion-features.md') || readFileSync(docs + 'notion-features.md', 'utf8').replaceAll('\r\n', '\n') !== text) problems.push('docs/notion-features.md is old. Run node scripts/notion-features.mjs.');
