@@ -103,6 +103,26 @@ try {
     store.close();
     const again = createNotesStore(join(directory, 'reimport')); assert.equal(count(again.list().items, child), 1); again.close();
   }
+  // 5. A backup restored into another profile holds the same content in every table and every file, byte for byte.
+  {
+    const { DatabaseSync } = await import('node:sqlite'), { createHash } = await import('node:crypto');
+    const from = join(directory, 'backup-from'), to = join(directory, 'backup-to'), store = createNotesStore(from), asset = '1'.repeat(32);
+    mkdirSync(join(from, 'notes', 'imports', asset), { recursive: true }); writeFileSync(join(from, 'notes', 'imports', asset, 'scan.pdf'), Buffer.from([0, 1, 2, 255, 13, 10]));
+    const page = store.create({ label: 'Ünïcode 🌍 page', content: `Text ![](localflow-asset://${asset}/scan.pdf)`, document: doc('Rich text') });
+    store.save({ ...store.read(page.id), content: 'Second', document: doc('Second') }); store.versionName({ id: page.id, revision: store.read(page.id).revision, name: 'Kept' });
+    store.commentsSave({ pageId: page.id, thread: { id: 'thread-1', kind: 'page', comments: [{ id: 'comment-1', text: 'A comment', by: 'Me', createdAt: new Date().toISOString() }] } });
+    const db = store.create({ kind: 'database', label: 'Table' }); store.databaseAddRow({ id: db.id, label: 'Row' }); store.emojiSave({ name: 'own', icon: `localflow-asset://${asset}/scan.pdf` });
+    const gone = store.create({ label: 'In the Trash', content: 'bin' }); store.remove(gone.id); store.workspaceSave({ favorites: [page.id], settings: { user: { name: 'Tester' } } });
+    store.close();
+    const file = join(directory, 'full.localflow-backup'); await worker({ task: 'write', notesRoot: join(from, 'notes'), path: file, version: 'test' });
+    createNotesStore(to).close(); const { database } = await worker({ task: 'unpack', notesRoot: join(to, 'notes'), path: file });
+    const target = createNotesStore(to); target.backupRestore({ path: database }); target.close(); rmSync(database, { force: true });
+    const derived = /^(sqlite_|search_|page_links|page_reminders|attachment_|import_staging|remote_sync_|database_search)/, tables = path => { const raw = new DatabaseSync(path, { readOnly: true }); try { return Object.fromEntries(raw.prepare("SELECT name FROM sqlite_master WHERE type='table' AND sql NOT LIKE 'CREATE VIRTUAL%'").all().map(row => row.name).filter(name => !derived.test(name)).sort().map(name => [name, raw.prepare(`SELECT * FROM "${name}"`).all().map(row => JSON.stringify(row)).sort()])); } finally { raw.close(); } };
+    const before = tables(join(from, 'notes', 'workspace.sqlite')), after = tables(join(to, 'notes', 'workspace.sqlite'));
+    for (const name of Object.keys(before)) assert.deepEqual(after[name], before[name], `table ${name} is restored exactly`);
+    const sum = folder => Object.fromEntries(readdirSync(folder, { recursive: true }).filter(name => !name.endsWith('locations.json') && existsSync(join(folder, name)) && !require('node:fs').statSync(join(folder, name)).isDirectory()).map(name => [name.replace(/\\/g, '/'), createHash('sha256').update(readFileSync(join(folder, name))).digest('hex')]));
+    assert.deepEqual(sum(join(to, 'notes', 'imports')), sum(join(from, 'notes', 'imports')), 'every file comes back byte for byte');
+  }
   console.log('NOTES_DATA_SAFETY_OK: refused drafts stay in the history, shared files stay, backups are whole');
 } finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 void existsSync; void readdirSync;
