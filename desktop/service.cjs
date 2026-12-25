@@ -30,10 +30,12 @@ const native = (method, ...args) => new Promise((resolve, reject) => {
   nativePending.set(nativeId, { resolve, reject, timer }); send({ native: method, nativeId, args });
 });
 let notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex, meetings, meetingsReady, account, accountReady;
+const notesListeners = { changed: [], ready: [], close: [] };
 async function getNotes() {
   if (!notesReady) notesReady = (async () => {
     const { createNotesService } = await import('../host/notes-service.mjs');
     notes = createNotesService(directory, change => {
+      for (const listen of notesListeners.changed) try { listen(change); } catch (error) { report(error); }
       notify('niwa-event', { type: 'notes-changed', ...change });
     });
     return notes;
@@ -182,6 +184,7 @@ const handlers = {
   },
   'text-tools-cancel': owner => { textRequests.get(owner)?.abort(); },
   'desktop-ready': () => {
+    notesListeners.ready.splice(0).forEach(run => run());
     if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey();
     if (!process.env.LOCALFLOW_TEST_NO_WARMUP) void transcription.send('warmup').catch(report);
     void getMeetings().catch(report);
@@ -274,11 +277,12 @@ const handlers = {
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
-  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
+  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,...notesListeners.close.map(async run => run())]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
 // Notes features: a method of host/notes/features.mjs, or a host-side one that needs files, dialogs or the network.
 const { createNotesHost } = require('../host/notes/host-features.cjs');
-const notesHost = createNotesHost({ directory, native, notify, runtime, report, getNotes, getAgent });
+const notesHost = createNotesHost({ directory, native, notify, runtime, report, getNotes, getAgent,
+  onNotesChanged: run => notesListeners.changed.push(run), onReady: run => notesListeners.ready.push(run), onClose: run => notesListeners.close.push(run) });
 handlers['notes-call'] = async (method, value) => Object.hasOwn(notesHost, method) ? notesHost[method](value ?? {}) : (await getNotes()).call(method, value ?? {});
 const agentMethods = {'projects':'projects','open-folder':'openFolder','new-chat':'newChat','select-chat':'selectChat','rename-chat':'renameChat','manage-project':'manageProject','undo-changes':'undoChanges','snapshot':'snapshot','connect':'connect','send':'send','start-voice':'startVoice','disconnect-browser':'disconnectBrowser','stop-voice':'stopVoice','interrupt':'interrupt','configure':'configure','save-connector':'saveConnector','toggle-connector':'toggleConnector','remove-connector':'removeConnector','forget':'forget','respond':'respond','claude-tasks':'claudeTasks','claude-task':'claudeTask','claude-start':'claudeStart','claude-message':'claudeMessage','claude-stop':'claudeStop','claude-respond':'claudeRespond','claude-remove':'claudeRemove','claude-refresh':'claudeRefresh'};
 for (const [channel, method] of Object.entries(agentMethods)) handlers['niwa-'+channel] = async (...args) => (await getAgent())[method](...args);
