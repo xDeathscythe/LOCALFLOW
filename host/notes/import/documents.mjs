@@ -8,6 +8,7 @@ import { safePath, storedPath } from './files.mjs';
 import { child, children, find, findAll, parseXml, textOf } from './xml.mjs';
 import { evernoteNote, titleKey } from './evernote.mjs';
 import { isKeepNote, keepNote } from './keep.mjs';
+import { isGoogleDocs, prepareGoogleDocs } from './google-docs.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 32), extensionOf = name => name.match(/\.([^./]+)$/)?.[1].toLowerCase() || '', basename = name => name.slice(name.lastIndexOf('/') + 1), dirname = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '', stem = name => basename(name).replace(/\.[^.]*$/, '');
 const markdown = new Set(['md', 'markdown', 'mdown', 'mkdn', 'mkd', 'rmd', 'mdx']), tables = new Set(['csv', 'tsv', 'dsv', 'xlsx', 'xlsm', 'ods']);
@@ -74,6 +75,7 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
     text(item, name) { setHtml(item, decode(files.read(name)).replace(/\r\n?/g, '\n').split(/\n{2,}/).map(part => `<p>${escapeHtml(part).replace(/\n/g, '<br>')}</p>`).join(''), name); },
     html(item, name) {
       const document = documentOf(decode(files.read(name))), title = document.querySelector('#title-text')?.textContent.trim().split(' : ').at(-1) || document.querySelector('title')?.textContent.trim() || document.querySelector('h1')?.textContent.trim(); if (title) item.label = title.replace(/\s+/g, ' ').slice(0, 300);
+      if (isGoogleDocs(document)) prepareGoogleDocs(document);
       const body = document.querySelector('#main-content') || document.body, first = body.querySelector('h1'); if (first && first.textContent.trim() === item.label) first.remove();
       for (const code of body.querySelectorAll('.code.panel, .preformatted.panel')) { const pre = code.querySelector('pre'); if (pre) code.replaceWith(pre); } for (const panel of body.querySelectorAll('.confluence-information-macro, .panel')) { const aside = document.createElement('aside'); aside.append(...panel.childNodes); panel.replaceWith(aside); }
       setHtml(item, body.innerHTML, name);
