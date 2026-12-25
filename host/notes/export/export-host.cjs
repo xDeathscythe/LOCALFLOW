@@ -25,11 +25,11 @@ exports.createExportHost = context => {
     await (process.platform === 'darwin' ? require('../pdf-browser.cjs').printPdf(request) : native('print-pdf', request)); return { path: options.path, pages: value.pages, bytes: fs.existsSync(options.path) ? fs.statSync(options.path).size : undefined, warnings: [] };
   }
   const methods = {
-    /** options: see export-job.mjs; format html, markdown, pdf or site. Returns null when the dialog is closed. */
+    /** options: see export-job.mjs; format html, markdown, pdf, pptx (pages as slides, pptx.mjs) or site. Returns null when the dialog is closed. */
     async exportStart(options) {
-      if (!['html', 'markdown', 'pdf', 'site'].includes(options.format)) throw new Error('Choose a format.'); const name = safeName(options.title), site = options.format === 'site';
-      const target = site ? (await native('open-dialog', { title: 'Choose a folder for the website', directory: true }))[0] : await native('save-dialog', { title: 'Export', defaultName: `${name}.${options.format === 'pdf' ? 'pdf' : 'zip'}`, extensions: [options.format === 'pdf' ? 'pdf' : 'zip'] }); if (!target) return null;
-      const notes = await getNotes(); return view(start(options.format, async tools => options.format === 'pdf' ? print({ ...options, path: target }) : site ? (await import('./site.mjs')).exportSite({ notes, root, target, options, ...tools }) : (await import('./export-job.mjs')).exportArchive({ notes, root, target, options, ...tools })));
+      if (!['html', 'markdown', 'pdf', 'site', 'pptx'].includes(options.format)) throw new Error('Choose a format.'); const name = safeName(options.title), site = options.format === 'site';
+      const target = site ? (await native('open-dialog', { title: 'Choose a folder for the website', directory: true }))[0] : await native('save-dialog', { title: 'Export', defaultName: `${name}.${['pdf', 'pptx'].includes(options.format) ? options.format : 'zip'}`, extensions: [['pdf', 'pptx'].includes(options.format) ? options.format : 'zip'] }); if (!target) return null;
+      const notes = await getNotes(); return view(start(options.format, async tools => options.format === 'pdf' ? print({ ...options, path: target }) : options.format === 'pptx' ? (await import('./pptx.mjs')).exportSlides({ notes, root, target, options, ...tools }) : site ? (await import('./site.mjs')).exportSite({ notes, root, target, options, ...tools }) : (await import('./export-job.mjs')).exportArchive({ notes, root, target, options, ...tools })));
     },
     async exportCancel({ job: id }) { if (job?.id === id) job.cancelled = true; return view(job); },
     async exportState() { return view(job); },

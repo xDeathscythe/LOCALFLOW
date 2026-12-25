@@ -192,6 +192,7 @@ public descriptions of the format.
 | export.pdf | done | paper, scale, landscape, files, sub-pages, comments. notes-export.test on macOS; Windows prints in the shell (compiled, not run) |
 | export.html | done | notes-export.test follows every link of every page |
 | export.markdown | done | notes-export.test, the ZIP can be imported again |
+| export.pptx | done | Pages as slides (headings start slides, tables, pictures, databases as table slides), ExportDialog "PowerPoint"; `npm run test:pptx` |
 | export.options | done | ExportDialog.tsx |
 | export.view-filter | done | "As the first view shows them" |
 | export.workspace | done | Notes settings or command, with index.html |

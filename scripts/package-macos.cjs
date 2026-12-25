@@ -31,7 +31,7 @@ if(!fs.existsSync(shell))throw Error('Build the release shell first: npx tauri b
 fs.copyFileSync(shell,path.join(contents,'MacOS/LocalFlow'));
 fs.chmodSync(path.join(contents,'MacOS/LocalFlow'),0o755);
 
-for(const directory of ['desktop','host','backend','tts','licenses','extensions','docs'])copy(directory);
+for(const directory of ['desktop','host','bin','backend','tts','licenses','extensions','docs'])copy(directory);
 for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statSync(path.join(root,'assets',file)).isFile()))copy('assets/'+file);
 copy('assets/tts/README.md');
 copy('runtime/print-math','assets/print-math');

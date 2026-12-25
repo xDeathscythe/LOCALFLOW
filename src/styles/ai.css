@@ -221,3 +221,7 @@
 .localLog li { display: grid; grid-template-columns: 52px 120px minmax(0, 1fr); gap: 8px; color: var(--color-text-soft); overflow-wrap: anywhere; }
 .localLog li[data-ok="false"] span:last-child { color: var(--color-danger-text); }
 @media (max-width: 600px) { .settingField { grid-template-columns: 1fr; } .askTabs button span { display: none; } }
+.connectionTexts .aiTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.localAccess .connectionTexts .aiTabs button { min-height: 28px; padding: 0 10px; }
+.localAccess .connectionTexts .aiTabs button[aria-selected="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.connectionTexts pre { white-space: pre-wrap; overflow-wrap: anywhere; }

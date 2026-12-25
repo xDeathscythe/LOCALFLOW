@@ -11,6 +11,6 @@ exports.createLocalApiHost = context => {
   context.onClose?.(() => api?.close());
   const names = ['connectionsState', 'connectionsConfigure', 'connectionsTokenCreate', 'connectionsTokenChange', 'connectionsTokenRemove', 'webhookSave', 'webhookRemove', 'webhookTest'];
   return { ...Object.fromEntries(names.map(name => [name, async value => (await load()).methods[name](value)])),
-    /** What other programs need to start the bridge for stdio clients. */
-    connectionsStdio: () => ({ command: process.execPath, args: [join(__dirname, 'mcp-stdio.mjs')] }) };
+    /** What other programs need to start the bridge for stdio clients, and the command line program (bin/). */
+    connectionsStdio: () => ({ command: process.execPath, args: [join(__dirname, 'mcp-stdio.mjs')], cli: join(__dirname, '..', '..', 'bin', process.platform === 'win32' ? 'localflow-notes.cmd' : 'localflow-notes'), platform: process.platform }) };
 };

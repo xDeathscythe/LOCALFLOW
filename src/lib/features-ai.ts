@@ -54,7 +54,7 @@ export interface AiFeatures {
   aiPromptRemove(value: { id: string }): true;
   aiPromptText(value: { id: string }): string;
   aiPickFiles(): string[];
-  aiExport(value: { title: string; markdown: string; format: 'md' | 'docx' | 'xlsx' | 'csv' | 'pdf' }): string | null;
+  aiExport(value: { title: string; markdown: string; format: 'md' | 'docx' | 'xlsx' | 'csv' | 'pdf' | 'pptx' }): string | null;
   aiHandOver(value: { text: string; pageIds?: string[] }): import('./claude').ClaudeTask;
   aiChatList(value?: { search?: string }): AiChat[];
   aiChatRead(value: { id: string }): AiChat & { messages: AiMessage[]; approvals: AiApproval[] };
@@ -86,5 +86,5 @@ export interface AiFeatures {
   webhookSave(value: { id?: string; name: string; url: string; events?: string[]; pages?: 'all' | string[]; enabled?: boolean }): ConnectionsState & { secret?: string };
   webhookRemove(value: { id: string }): ConnectionsState;
   webhookTest(value: { id: string }): ConnectionsState;
-  connectionsStdio(): { command: string; args: string[] };
+  connectionsStdio(): { command: string; args: string[]; cli?: string; platform?: string };
 }

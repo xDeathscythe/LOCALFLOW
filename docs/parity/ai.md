@@ -15,7 +15,7 @@ Ids from `docs/notion-features-raw.md`. Proof: A = `npm run test:ai`, L = `npm r
 | ai.chat | done | side panel, floating window, full page (U) |
 | ai.chat-context | partial | open page, selection, @ pages and databases, files, web on/off (A, U). People and dates as context are missing: the words in the question do the same |
 | ai.chat-files | done | PDF, pictures, CSV, XLSX, DOCX, PPTX, ODS, ZIP and text (A); scanned PDF pages have to be attached as pictures |
-| ai.chat-files-out | partial | DOCX, XLSX, CSV, PDF, Markdown (A); PPTX needs a slide writer |
+| ai.chat-files-out | done | DOCX, XLSX, CSV, PDF, Markdown (A); PowerPoint by the own slide writer `host/notes/export/pptx.mjs` (`npm run test:pptx`, read back with python-pptx and Quick Look on macOS) |
 | ai.chat-history | done | search, rename, pin, delete, unread dot (A, U); an icon can be stored, there is no picker for it |
 | ai.chat-share | not applicable | a link for others needs a server |
 | ai.citations | done | links in the text and a source list that opens the page; block links when the search gives the block (A, U) |
@@ -75,12 +75,12 @@ Ids from `docs/notion-features-raw.md`. Proof: A = `npm run test:ai`, L = `npm r
 
 | id | status | where and proof, or what it would take |
 | --- | --- | --- |
-| int.api | partial | `127.0.0.1`: pages, search, databases, rows, comments, history (L); files, users, templates and custom emoji are missing |
+| int.api | done | `127.0.0.1`: pages, search with filters, databases, rows, views, page templates, files (read and add), local people, comments, history (L, `tests/local-api-tools.test.mjs`); pictures used as own emoji are files of their pages; the list of uploaded icon pictures is kept by the interface, not in the notes |
 | int.api-markdown | done | (L) |
 | int.webhooks | done | signed, retried twice, names the page and never its text (L) |
 | int.tokens | partial | tokens with read or write and a page list (L); OAuth needs a server |
 | int.mcp-server | done | HTTP and stdio, tested with the official client (L); meeting notes are pages; memories are not offered |
-| int.cli | partial | `curl` with the shown examples; no own program |
+| int.cli | done | `bin/localflow-notes` (macOS) and `bin/localflow-notes.cmd` (Windows) with the bundled Node, packaged by both package scripts; search, find, read, create, append, files, people, rows, views, templates, any tool, MCP over stdio (L; the Windows wrapper not run) |
 | int.workers | not applicable | hosted code; webhooks and the API do it on this computer |
 | int.synced-db, int.slack, int.github, int.jira | missing | sign-in at each service and a registered app |
 | int.zapier, int.siri-ifttt | missing | these services cannot reach a computer; needs a public server. Webhooks can call their addresses |
