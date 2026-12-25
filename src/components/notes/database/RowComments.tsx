@@ -42,6 +42,6 @@ export function RowReactions({ row, me }: { row: DatabaseRow; me: string }) {
   if (!pageId) return null;
   const react = (emoji: string) => { setAnchor(null); void store('rowReact', { pageId, emoji, by: me }).then(setValue, error => toast(errorText(error), true)); };
   return <div className="dbReactions" role="group" aria-label="Reactions">{Object.entries(value).map(([emoji, people]) => <button key={emoji} type="button" aria-pressed={people.includes(me)} aria-label={`${emoji} ${people.length}`} title={people.join(', ')} onClick={() => react(emoji)}><span aria-hidden>{emoji}</span>{people.length}</button>)}
-    <button type="button" aria-label="Add reaction" title="Add reaction" onClick={event => setAnchor(anchorOf(event))}><SmilePlus size={13}/></button>
+    <button type="button" aria-label="React to this post" title="Add reaction" onClick={event => setAnchor(anchorOf(event))}><SmilePlus size={13}/></button>
     {anchor && <Popover label="Reactions" anchor={anchor} close={() => setAnchor(null)}><div className="dbReactionPick">{choices.map(emoji => <button key={emoji} type="button" aria-label={`React with ${emoji}`} onClick={() => react(emoji)}>{emoji}</button>)}</div></Popover>}</div>;
 }

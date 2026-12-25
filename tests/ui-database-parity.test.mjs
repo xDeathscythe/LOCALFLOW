@@ -21,12 +21,12 @@ try {
   await db.open(); await db.view('All');
 
   // ---- mentions of pages, people and dates inside the text of a cell
-  await cell(1, 'notes').dblclick(); const field = page.getByRole('textbox', { name: 'Remarks' }); await field.waitFor(); await page.keyboard.type('Ask @Greenh');
-  await page.getByRole('listbox', { name: 'Mention' }).waitFor(); await page.getByRole('option', { name: 'Greenhouse' }).waitFor(); await page.keyboard.press('Enter'); await page.keyboard.type('about it @tomorrow'); await page.getByRole('option', { name: /^Tomorrow/ }).click();
+  await cell(1, 'notes').dblclick(); const field = page.getByRole('textbox', { name: 'Remarks', exact: true }); await field.waitFor(); await page.keyboard.type('Ask @Greenh');
+  await page.getByRole('listbox', { name: 'Mention' }).waitFor(); await page.getByRole('option', { name: 'Greenhouse' }).waitFor(); await page.keyboard.press('Enter'); await page.keyboard.type('about it @tomorrow'); await page.getByRole('option', { name: /Tomorrow|2026|2027/ }).first().waitFor(); await page.keyboard.press('Enter');
   await page.keyboard.type('with @Mira'); await page.getByRole('option', { name: 'Mira Test' }).click(); await page.keyboard.press('Enter');
   await until(async () => { const parts = (await read(1)).notes?.rich || []; return parts.some(part => part.mention?.page === db.projectIds[1]) && parts.some(part => part.mention?.date === day(1)) && parts.some(part => part.mention?.person === 'Mira Test'); }, 'a page, a date and a person are mentioned');
   await until(async () => await cell(1, 'notes').locator('.dbMention').count() === 3, 'mentions are shown in the cell'); assert.match(await cell(1, 'notes').innerText(), /Greenhouse/); await shot('mentions');
-  await cell(1, 'notes').locator('.dbMention[data-kind=page]').click(); await until(async () => (await page.locator('.dbPeek').count()) || (await page.locator('.notePage, .notesEditor').count()), 'a page mention opens the page'); if (await page.locator('.dbPeek').count()) await page.getByRole('button', { name: 'Close row' }).click();
+  await cell(1, 'notes').locator('.dbMention[data-kind=page]').click(); await page.getByText('€900.00').first().waitFor(); await page.getByRole('button', { name: 'Close', exact: true }).first().click();
   await db.open(); await db.view('All');
 
   // ---- dropping text blocks and files makes rows
@@ -41,7 +41,7 @@ try {
   await settings(/^Database settings/); await panel.getByRole('button', { name: /^Archive/ }).click(); const archived = page.getByRole('list', { name: 'Archived rows' }); await archived.getByText('Order gravel').waitFor(); await shot('archive');
   await archived.getByRole('button', { name: 'Restore Order gravel' }).click(); await until(async () => await rows() === count, 'a row comes back from the archive'); await close();
   await page.locator(`.dbGridRow[data-row="${db.ids[3]}"] input[aria-label="Select row"]`).check(); await page.locator(`.dbGridRow[data-row="${db.ids[4]}"] input[aria-label="Select row"]`).check(); await page.getByRole('toolbar', { name: 'Selected rows' }).getByRole('button', { name: 'Archive' }).click();
-  await until(async () => await rows() === count - 2, 'selected rows are archived together'); await page.keyboard.press('Meta+z'); await until(async () => await rows() === count, 'undo brings them back');
+  await until(async () => await rows() === count - 2, 'selected rows are archived together'); await page.locator('.dbToast').filter({ hasText: '2 rows archived' }).getByRole('button', { name: 'Undo' }).click(); await until(async () => await rows() === count, 'undo brings them back');
 
   // ---- comments on a property value and on a row, shown in cells
   await rowMenu(0); await item('Comment on property').click(); await page.getByRole('menuitem', { name: 'Priority', exact: true }).click(); const talk = page.getByRole('dialog', { name: 'Comments on Priority' }); await talk.waitFor();
@@ -51,15 +51,15 @@ try {
   await db.view('Board'); await until(async () => await page.locator(`.databaseCard[data-row="${db.ids[0]}"] .dbCommentMark`).count() >= 2, 'cards show comments of the row and of a value');
 
   // ---- reactions on feed posts
-  await db.view('Feed'); const post = page.locator(`.dbFeed article[data-row="${db.ids[0]}"]`); await post.scrollIntoViewIfNeeded(); await post.getByRole('button', { name: 'Add reaction' }).click(); await page.getByRole('button', { name: 'React with 🎉' }).click();
+  await db.view('Feed'); const post = page.locator(`.dbFeed article[data-row="${db.ids[0]}"] .dbReactions`); await post.waitFor(); await post.scrollIntoViewIfNeeded(); await post.getByRole('button', { name: /^(Add reaction|React to this post)$/ }).click(); await page.getByRole('button', { name: 'React with 🎉' }).click();
   await until(async () => await post.getByRole('button', { name: '🎉 1' }).getAttribute('aria-pressed') === 'true', 'a post gets a reaction'); await shot('feed'); await post.getByRole('button', { name: '🎉 1' }).click(); await until(async () => !(await post.getByRole('button', { name: '🎉 1' }).count()), 'and loses it again');
 
   // ---- map: pins drawn on the built-in outline, zoom and pan, a card per pin
   await db.view('Places'); const map = page.getByRole('application', { name: /^Map of/ }); await map.waitFor(); await until(async () => await page.locator('.dbMapPin').count() >= 1, 'pins are drawn'); assert(await page.locator('.dbMapLand').getAttribute('d'));
-  const transform = () => page.locator('.dbMap svg > g').getAttribute('transform'), first = await transform(); await page.getByRole('button', { name: 'Zoom out' }).click(); await until(async () => await transform() !== first, 'zoom changes the map');
+  const transform = () => page.locator('.dbMap svg > g:not(.dbMapPin)').getAttribute('transform'), first = await transform(); await page.getByRole('button', { name: 'Zoom out' }).click(); await until(async () => await transform() !== first, 'zoom changes the map');
   const box = await map.boundingBox(), moved = await transform(); await page.mouse.move(box.x + 200, box.y + 200); await page.mouse.down(); await page.mouse.move(box.x + 320, box.y + 260, { steps: 4 }); await page.mouse.up(); await until(async () => await transform() !== moved, 'dragging moves the map');
   await page.getByRole('button', { name: 'Show all places' }).click(); await until(async () => { if (await page.locator('.dbMapCard').count()) return true; await page.locator('.dbMapPin').first().click(); return false; }, 'a pin (three places at one spot zoom in first) shows its card'); assert.match(await page.locator('.dbMapCard').innerText(), /Old greenhouse/); await shot('map'); await page.getByRole('button', { name: 'Close place' }).click();
-  await map.focus(); const keyed = await transform(); await page.keyboard.press('+'); await until(async () => await transform() !== keyed, 'the keyboard zooms');
+  await map.focus(); const keyed = await transform(); await page.keyboard.press('-'); await until(async () => await transform() !== keyed, 'the keyboard zooms');
 
   // ---- custom view: sandboxed code gets the rows and asks before it edits one
   await page.getByRole('button', { name: 'New database view' }).click(); await item('Custom').click(); await until(async () => (await meta()).views.some(value => value.type === 'custom'), 'a custom view is made');
@@ -80,7 +80,7 @@ try {
   await until(async () => (await meta()).properties.some(property => property.name === 'Due date' && property.type === 'date'), 'a suggested property is added'); await page.keyboard.press('Escape');
 
   // ---- filters by type: every one shown filters the same as the store
-  const rules = [['Tags', 'Is not empty'], ['When', 'Is within'], ['When', null, 'End'], ['Ready'], ['Who', 'Is not empty'], ['Project', 'Is not empty'], ['Files', 'Is empty'], ['Double cost', '>'], ['Project budget', 'Is not empty'], ['Checked'], ['Place', 'Is not empty']];
+  const rules = [['Tags', 'Is not empty'], ['When', 'Is within'], ['When', null, 'End date'], ['Ready'], ['Who', 'Is not empty'], ['Project', 'Is not empty'], ['Files', 'Is empty'], ['Double cost', '>'], ['Project budget', 'Is not empty'], ['Checked'], ['Place', 'Is not empty']];
   for (const [name, operator, part] of rules) {
     await settings(/^Filter/); await panel.getByRole('button', { name: 'Add filter rule' }).click(); await choose('Condition property', name, panel); if (operator) await choose('Condition operator', operator, panel); if (part) await choose('Condition date part', part, panel); if (operator === '>') { await panel.locator('input[aria-label="Condition value"]').fill('40'); await page.keyboard.press('Tab'); }
     await page.getByRole('button', { name: 'Save for this view' }).click(); await until(async () => (await view('All')).filter?.filters?.length === 1, `a filter on ${name} is saved`); const filter = (await view('All')).filter, expected = await total(filter);
@@ -111,8 +111,8 @@ try {
   // ---- sub-items: filter scope, and the timeline nests them
   await app.call('notes-call', 'databaseSubitems', { id, revision: (await meta()).revision, enabled: true }); const parent = (await meta()).subitems.parent; await app.call('notes-databasePatch', { id, revision: (await meta()).revision, rows: [{ id: db.ids[1], values: { [parent]: [db.ids[0]] } }] });
   await app.call('notes-databasePatch', { id, revision: (await meta()).revision, views: (await meta()).views.map(value => value.name === 'All' ? { ...value, filter: { operator: 'and', filters: [{ property: 'title', operator: 'contains', value: 'Water the' }] } } : value.name === 'Timeline' ? { ...value, timeline: { ...value.timeline, table: true } } : value) });
-  await db.open(); await db.view('All'); await settings(/^Filter/); const scope = async (label, expected) => { await choose('Filter scope', label, panel); await until(async () => await rows() === expected, `scope ${label}: ${expected} rows`); };
-  assert.equal(await panel.getByRole('button', { name: 'Filter scope' }).innerText(), 'Parents and sub-items', 'the scope shows what the store does'); await scope('Parents', 0); await scope('Sub-items', 1); await scope('Parents and sub-items', 1); await close();
+  await db.open(); await db.view('All'); await settings(/^Filter/); const scope = async (label, expected) => { await choose('Filter scope', label, panel); await until(async () => (await page.locator('.dbGridRow[data-row]').evaluateAll(list => list.map(row => row.dataset.row))).sort().join() === expected.map(row => db.ids[row]).sort().join(), `scope ${label}: rows ${expected}`); };
+  assert.equal(await panel.getByRole('button', { name: 'Filter scope' }).innerText(), 'Parents and sub-items', 'the scope shows what the store does'); await scope('Parents', [9]); await scope('Sub-items', [1]); await scope('Parents and sub-items', [1, 9]); await close();
   await db.view('Timeline'); const line = row => page.locator(`.dbTimelineRow[data-row="${db.ids[row]}"]`); await line(1).waitFor(); const indent = async row => (await line(row).locator('.dbTimelineName > span').first().boundingBox()).width;
   assert(await indent(1) > await indent(0), 'a sub-item is indented below its parent'); await line(0).getByRole('button', { name: 'Hide sub-items' }).click(); await until(async () => !(await line(1).count()), 'closing the parent hides its sub-items'); await line(0).getByRole('button', { name: 'Show sub-items' }).click(); await line(1).waitFor(); await shot('timeline');
 

@@ -22,8 +22,8 @@ export const pageTitle = (id: string) => pages?.find(page => page.id === id)?.la
 export function mentionChoices(query: string, persons: Person[], list: { id: string; label: string }[]): MentionChoice[] {
   const needle = query.trim().toLocaleLowerCase(), match = (text: string) => !needle || text.toLocaleLowerCase().includes(needle);
   const dates: MentionChoice[] = [], typed = needle ? readDate(query.trim()) : undefined;
-  if (typed?.start) dates.push({ key: `date:${typed.start}`, label: formatDate(typed), section: 'Date', mention: { date: typed.start }, text: `@${formatDate(typed)}` });
   for (const [name, offset] of [['Today', 0], ['Tomorrow', 1], ['Yesterday', -1]] as const) if (match(name)) { const day = dateKey(addDays(new Date(), offset)); if (!dates.some(item => item.mention.date === day)) dates.push({ key: `date:${day}`, label: `${name}, ${formatDate({ start: day })}`, section: 'Date', mention: { date: day }, text: `@${formatDate({ start: day })}` }); }
+  if (typed?.start && !dates.some(item => item.mention.date === typed.start)) dates.unshift({ key: `date:${typed.start}`, label: formatDate(typed), section: 'Date', mention: { date: typed.start }, text: `@${formatDate(typed)}` });
   const people = persons.filter(person => match(person.name)).slice(0, 5).map(person => ({ key: `person:${person.id || person.name}`, label: person.name, section: 'People', mention: { person: person.name, ...(person.id ? { personId: person.id } : {}) }, text: `@${person.name}` }));
   const found = list.filter(page => match(page.label)).slice(0, 8).map(page => ({ key: `page:${page.id}`, label: page.label, section: 'Pages', mention: { page: page.id }, text: page.label }));
   return [...found, ...people, ...dates];

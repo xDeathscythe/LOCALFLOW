@@ -33,7 +33,8 @@ export const starterCode = `<style>
 </script>
 `;
 /** Runs before the code of the view: the small bridge to the rows. */
-const bridge = `<script>(() => {
+const bridge = `<style>:root { color-scheme: light dark; color: var(--text, CanvasText); background: var(--background, Canvas); font: 14px system-ui, sans-serif; }</style>
+<script>(() => {
   let data = { rows: [], properties: [], view: {} }, next = 1; const listeners = [], waiting = new Map(), send = message => parent.postMessage(Object.assign({ localflowView: true }, message), '*');
   const theme = colors => { for (const [name, value] of Object.entries(colors || {})) document.documentElement.style.setProperty('--' + name, value); };
   window.localflow = Object.freeze({
