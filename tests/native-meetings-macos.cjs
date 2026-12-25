@@ -91,9 +91,10 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
   await wait(900); shot('ended');
   const stopped = Date.now(); await meeting('stop'); await wait(700); shot('working');
   const id = active.id;
-  const session = await until(async () => { const found = (await meeting('status')).sessions.find(item => item.id === id); return found && !found.pendingChunks && found.state !== 'processing' && found; }, 'The recording is transcribed.', 600_000);
+  const session = await until(async () => { const found = (await meeting('status')).sessions.find(item => item.id === id); return found && !found.pendingChunks && (found.summaryState === 'ready' || found.summaryError) && found; }, 'The recording is transcribed.', 600_000);
   step('transcribed');
   report.transcribedMs = Date.now() - stopped;
+  // Without a Codex connection the note has the transcript and says why the summary is missing.
   const detail = await meeting('read', { id });
   Object.assign(report, { spoken: session.spoken, elapsedMs: session.elapsedMs, summaryState: session.summaryState, summaryError: session.summaryError, transcript: detail.transcript.map(({ source, startMs, language, text }) => ({ source, startMs, language, text })) });
   assert(detail.transcript.some(segment => segment.source === 'remote' && segment.text));

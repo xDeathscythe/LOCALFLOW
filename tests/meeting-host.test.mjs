@@ -141,6 +141,13 @@ try {
   detected = []; await delay(80); const bare = await call('offer', { kind: 'manual' });
   assert.equal(bare.focus.processId, 0); await call('accept'); assert.deepEqual([captured.processId, captured.loopbackMode], [0, 'system']); await call('stop');
   assert.deepEqual(await call('request-permission', { kind: 'system-audio' }), { kind: 'system-audio' }); await call('open-privacy-settings', { kind: 'microphone' }); assert.deepEqual(calls.at(-1), { action: 'open-privacy-settings', kind: 'microphone' });
+
+  // An app that is refused twice in a row is left alone until the user allows it again.
+  const player = { callId: 'noise-1', processId: 11, application: 'Player', capture: true, render: true };
+  for (const callId of ['noise-1', 'noise-2']) { detected = [{ ...player, callId }]; await until(status, value => value.offer?.callId === callId, callId); await call('decline'); }
+  detected = [{ ...player, callId: 'noise-3' }]; await delay(150);
+  assert.equal((await status()).offer, null, 'No third question.');
+  await call('configure', { askAgain: 'Player' }); await until(status, value => value.offer?.callId === 'noise-3', 'asked again'); await call('decline');
   assert(states.every((value, index) => !index || value !== states[index - 1]), 'Nothing is sent when nothing changed.');
   console.log('MEETING_HOST_OK: languages, second recognition, resumable translation, echo and fragments, automatic offers, end of call, pill focus, rename, delete');
 } finally { await service.close(); await notes.close(); }

@@ -25,7 +25,7 @@ export type MeetingSources = {
   sessions: { processId: number; application: string; source: string; active?: boolean; [key: string]: unknown }[];
   candidates: { processId: number; application: string; [key: string]: unknown }[];
 };
-export type MeetingSettings = { automaticOffers: boolean; retainAudio: boolean; summaryLanguage: string; languages?: string[]; translateTo?: string | null; folderId?: string };
+export type MeetingSettings = { automaticOffers: boolean; retainAudio: boolean; summaryLanguage: string; languages?: string[]; translateTo?: string | null; declined?: Record<string, number>; folderId?: string };
 export type MeetingState = {
   active: MeetingSession | null; offer: MeetingOffer | null; sessions: MeetingSession[]; settings: MeetingSettings;
   capabilities: MeetingSources | null; candidates: MeetingSources['candidates']; errors: { sessionId?: string; message: string }[];
@@ -71,6 +71,8 @@ export const translationState = (session: MeetingSession, language: string) => {
 // Progress of the work after a meeting, 0 to 1, or null when there is nothing left to do.
 export function meetingWork(session: MeetingSession): { label: string; progress: number } | null {
   if (isRecording(session)) return null;
+  // A failed summary is retried by itself, but until then it is a problem to show and not work in progress.
+  if (!session.pendingChunks && session.summaryState !== 'running' && session.summaryError) return null;
   if (session.pendingChunks) return { label: 'Transcribing', progress: session.processedChunks / Math.max(1, session.chunkCount) };
   if (session.summaryState === 'running' || session.state === 'processing') return { label: 'Writing the summary', progress: 1 };
   return null;

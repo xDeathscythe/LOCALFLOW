@@ -239,7 +239,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     detected = next;
     const session = active();
     if (!session) {
-      const call = settings.automaticOffers && (!offer || offer.kind === 'calendar') && now.find(value => detected.get(value.callId).calls >= 2 && !suppressed.has(value.callId));
+      const call = settings.automaticOffers && (!offer || offer.kind === 'calendar') && now.find(value => !(settings.declined?.[value.application] >= 2) && detected.get(value.callId).calls >= 2 && !suppressed.has(value.callId));
       if (call) {
         const time = Date.now(), planned = calendarEvents.filter(event => event.startMs - 5 * 60_000 <= time && event.endMs > time);
         const event = offer?.calendarEvent || (planned.length === 1 ? planned[0] : undefined);
@@ -272,7 +272,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     const loopbackMode = value.loopbackMode === 'system' ? 'system' : 'process';
     if (loopbackMode === 'process' && (!Number.isSafeInteger(value.processId) || value.processId < 1)) throw new Error('Choose the application whose call audio should be recorded.');
     const id = randomUUID(), now = Date.now();
-    const session = { id, title: shortText(value.title) || `Meeting ${new Date(now).toLocaleString()}`, application: shortText(value.application), callId: shortText(value.callId, 500), conferenceId: shortText(value.conferenceId || value.calendarEvent?.conferenceId, 500), calendarEvent: value.calendarEvent,
+    const session = { id, title: shortText(value.title) || (shortText(value.application) ? `${shortText(value.application, 100)} call` : 'Meeting'), application: shortText(value.application), callId: shortText(value.callId, 500), conferenceId: shortText(value.conferenceId || value.calendarEvent?.conferenceId, 500), calendarEvent: value.calendarEvent,
       startedAt: now, state: 'starting', elapsedMs: 0, muted: false, processId: value.processId || 0, loopbackMode, microphoneDeviceId: value.microphoneDeviceId,
       summaryState: 'waiting', errors: [], chunks: [], audioRetained: true, readable: true, ...(value.languages ? { languages: value.languages } : {}) };
     mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session); activeId = id; offer = null; recordedNow.add(id);
@@ -342,15 +342,22 @@ export async function createMeetingService({ directory, notes, transcription, na
     'browser-disconnect': () => { browser?.disconnect(); publish(); return status(); },
     accept: value => {
       const selected = offer ? { ...offer, ...value } : value;
+      if (settings.declined?.[offer?.application]) methods.configure({ askAgain: offer.application });
       return start(offer && !selected.processId ? { ...selected, processId: 0, loopbackMode: 'system' } : selected);
     },
     dismiss: value => { if (offer?.id === value.id) return methods.decline(); dismissed.add(store.get(value.id).id); publish(); return status(); },
-    decline: () => { if (offer) suppress(offer); offer = null; publish(); return status(); },
+    decline: () => {
+      // Some apps listen and play sound without a call. After two refusals in a row LocalFlow stops asking for that app.
+      if (offer?.kind === 'call' && offer.application) { settings.declined = { ...settings.declined, [offer.application]: (settings.declined?.[offer.application] || 0) + 1 }; persistSettings(); }
+      if (offer) suppress(offer);
+      offer = null; publish(); return status();
+    },
     stop,
     configure: value => {
       if (Object.hasOwn(value, 'automaticOffers')) { if (typeof value.automaticOffers !== 'boolean') throw new Error('Invalid meeting notification setting.'); settings.automaticOffers = value.automaticOffers; }
       if (Object.hasOwn(value, 'retainAudio')) { if (typeof value.retainAudio !== 'boolean') throw new Error('Invalid audio retention setting.'); settings.retainAudio = value.retainAudio; }
       if (Object.hasOwn(value, 'summaryLanguage')) { if (typeof value.summaryLanguage !== 'string' || !/^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/.test(value.summaryLanguage)) throw new Error('Choose a language code.'); settings.summaryLanguage = value.summaryLanguage; }
+      if (typeof value.askAgain === 'string') { const { [value.askAgain]: _, ...others } = settings.declined || {}; settings.declined = others; }
       if (Object.hasOwn(value, 'languages')) settings.languages = languageList(value.languages);
       if (Object.hasOwn(value, 'translateTo')) { if (value.translateTo !== null && !isLanguage(value.translateTo)) throw new Error('Choose a language code.'); settings.translateTo = value.translateTo; }
       persistSettings(); publish(); return status();
