@@ -27,7 +27,7 @@ CERTAIN = 0.95
 # Whisper heard far less Serbian and Bosnian than Croatian in training and leans that way. Measured on FLEURS.
 LEAN = {"sr": 10.0, "bs": 3.0}
 UNSURE = 0.003
-SWITCH = math.log(0.15)
+SWITCH = math.log(0.3)
 NEW_LANGUAGE = 0.02
 
 

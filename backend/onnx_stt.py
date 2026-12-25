@@ -12,6 +12,9 @@ ONNX_STT_MODELS = {
 CANARY_LANGUAGE_CODES = {"sr": "hr", "en": "en", "auto": "en"}
 CANARY_LANGUAGES = ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"]
 
+# Average log probability of a Canary text below which none of the languages tried was the spoken one.
+TRANSLATING = -0.15
+
 
 def is_onnx_stt_model(model_name: str) -> bool:
     return model_name in ONNX_STT_MODELS
@@ -90,22 +93,16 @@ def transcribe(model: Any, model_name: str, audio_path: Path, language: str, spe
     return {"text": text, "language": detected_language, "duration": duration, "segments": segments}
 
 
-def canary_candidates(languages: list[str], familiar: list[str], heard: dict[str, float]) -> dict[str, str]:
-    """Languages worth trying and the Canary code of each. Serbian is not among them, its closest relative is."""
+def canary_codes(languages: list[str]) -> dict[str, str]:
+    """The Canary code of each language. Serbian is not among them, its closest relative is."""
     from meeting_speech import relatives
-    def codes(wanted):
-        found = {}
-        for language in wanted:
-            code = language if language in CANARY_LANGUAGES else next((item for item in sorted(relatives(language), reverse=True) if item in CANARY_LANGUAGES), None)
-            # Croatian and Serbian share one code; the first name wins, and a choice comes first.
-            if code and code not in found.values():
-                found[language] = code
-        return found
-    if languages:
-        return codes(languages) or {"en": "en"}
-    total = sum(heard.values())
-    # Trying everything is slow, so only a meeting's first seconds do.
-    return codes([*familiar, *(CANARY_LANGUAGES if total < 15 else ["en", *(code for code, amount in heard.items() if amount > 0.05 * total)])])
+    found: dict[str, str] = {}
+    for language in languages:
+        code = language if language in CANARY_LANGUAGES else next((item for item in sorted(relatives(language), reverse=True) if item in CANARY_LANGUAGES), None)
+        # Croatian and Serbian share one code; the first name wins.
+        if code and code not in found.values():
+            found[language] = code
+    return found
 
 
 def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages: list[str], familiar: list[str], heard: dict[str, float], check: Any) -> dict[str, Any]:
@@ -116,28 +113,36 @@ def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages:
     waveform, duration = decode_audio(audio_path)
     stretches = speech(waveform)
     seconds = [(end - start) / 16_000 for start, end in stretches]
-    texts, found = [], []
-    candidates = canary_candidates(languages, familiar, heard) if model_name == "nemo-canary-1b-v2" else {}
-    for start, end in stretches:
-        check()
-        part = waveform[start:end]
-        if not candidates:
-            texts.append({"": model.recognize(part, sample_rate=16_000).strip()})
-            continue
-        tried, sure = {}, {}
-        for language, code in candidates.items():
-            answer = model.with_timestamps().recognize(part, sample_rate=16_000, language=code, target_language=code, pnc=True)
-            tried[language] = answer.text.strip()
-            sure[language] = math.exp(20 * sum(answer.logprobs) / len(answer.logprobs)) if answer.logprobs else 1e-9
-        total = sum(sure.values())
-        found.append({language: value / total for language, value in sure.items()})
-        texts.append(tried)
-    if candidates:
-        spoken = decide(found, seconds, list(candidates), familiar, heard)
+    canary, answers = model_name == "nemo-canary-1b-v2", {}
+
+    def recognize(stretch: tuple[int, int], code: str | None) -> tuple[str, float]:
+        if (stretch, code) not in answers:
+            check()
+            part = waveform[stretch[0]:stretch[1]]
+            if not code:
+                answers[stretch, code] = model.recognize(part, sample_rate=16_000).strip(), 0.0
+            else:
+                answer = model.with_timestamps().recognize(part, sample_rate=16_000, language=code, target_language=code, pnc=True)
+                answers[stretch, code] = answer.text.strip(), sum(answer.logprobs) / len(answer.logprobs) if answer.logprobs else -1.0
+        return answers[stretch, code]
+
+    found: list[dict[str, float]] = []
+    if canary and stretches:
+        total = sum(heard.values())
+        codes = canary_codes(languages or [*familiar, *(code for code, amount in heard.items() if amount > 0.05 * total), "en"]) or {"en": "en"}
+        longest = max(stretches, key=lambda stretch: stretch[1] - stretch[0])
+        if not languages and max(recognize(longest, code)[1] for code in codes.values()) < TRANSLATING:
+            other = max(CANARY_LANGUAGES, key=lambda code: recognize(longest, code)[1])
+            codes = canary_codes([*codes, other])
+        for stretch in stretches:
+            sure = {language: math.exp(20 * recognize(stretch, code)[1]) for language, code in codes.items()}
+            found.append({language: value / sum(sure.values()) for language, value in sure.items()})
+        spoken = decide(found, seconds, list(codes), familiar, heard)
+        texts = [recognize(stretch, codes[language])[0] for stretch, language in zip(stretches, spoken)]
     else:
         spoken = [languages[0] if len(languages) == 1 else "auto"] * len(stretches)
-    segments = [{"start": start / 16_000, "end": end / 16_000, "text": tried[language if candidates else ""], "language": language}
-                for (start, end), tried, language in zip(stretches, texts, spoken) if tried[language if candidates else ""]]
+        texts = [recognize(stretch, None)[0] for stretch in stretches]
+    segments = [{"start": start / 16_000, "end": end / 16_000, "text": text, "language": language} for (start, end), text, language in zip(stretches, texts, spoken) if text]
     evidence: dict[str, float] = {}
     for item, language, length in zip(found, spoken, seconds):
         evidence[language] = round(evidence.get(language, 0) + item[language] * length, 3)
