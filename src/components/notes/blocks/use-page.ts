@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MarkdownNote } from '../../../lib/workspace';
 import { message } from './platform';
+import { draftJournal, restoredDraft, type DraftEntry } from '../../../lib/features-drafts';
 
 type Body = Pick<MarkdownNote, 'content' | 'document'>;
 const SAVE_MS = 650;
@@ -8,6 +9,7 @@ const SAVE_MS = 650;
 export function usePageDraft(noteId: string) {
   const [note, setNote] = useState<MarkdownNote | null>(null), [version, setVersion] = useState(0), [saved, setSaved] = useState(true), [error, setError] = useState(''), [missing, setMissing] = useState(false);
   const draft = useRef<MarkdownNote | null>(null), editor = useRef<(() => Body) | null>(null), dirty = useRef(false), saving = useRef<Promise<void> | null>(null), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), id = useRef(noteId);
+  const journal = useRef(draftJournal()).current, keep = () => { const at = draft.current?.id; if (at) journal.keep(() => draft.current?.id === at ? { ...draft.current, ...editor.current?.() } as DraftEntry : null); };
   const materialize = () => { if (editor.current && draft.current) { draft.current = { ...draft.current, ...editor.current(), html: undefined }; editor.current = null; } };
   const show = (value: MarkdownNote | null) => { editor.current = null; draft.current = value; dirty.current = false; setNote(value); setSaved(true); setVersion(current => current + 1); };
   const flush = async (): Promise<void> => {
@@ -19,7 +21,7 @@ export function usePageDraft(noteId: string) {
         const result = await window.localflow.notesSave(before);
         if (draft.current?.id !== before.id) return;
         const unchanged = draft.current === before && !editor.current;
-        draft.current = unchanged ? result : { ...draft.current, revision: result.revision }; dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged);
+        draft.current = unchanged ? result : { ...draft.current, revision: result.revision }; dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged); if (unchanged) journal.drop(before.id);
       }
       setError('');
     })();
@@ -27,12 +29,12 @@ export function usePageDraft(noteId: string) {
   };
   const latest = useRef(flush); latest.current = flush;
   const schedule = () => { clearTimeout(timer.current); timer.current = setTimeout(() => void latest.current().catch(() => {}), SAVE_MS); };
-  const edited = (read: () => Body) => { editor.current = read; dirty.current = true; setSaved(false); schedule(); };
-  const change = (patch: Partial<Pick<MarkdownNote, 'label' | 'presentation'>>) => { if (!draft.current) return; draft.current = { ...draft.current, ...patch }; dirty.current = true; setNote(draft.current); setSaved(false); schedule(); };
+  const edited = (read: () => Body) => { editor.current = read; dirty.current = true; setSaved(false); schedule(); keep(); };
+  const change = (patch: Partial<Pick<MarkdownNote, 'label' | 'presentation'>>) => { if (!draft.current) return; draft.current = { ...draft.current, ...patch }; dirty.current = true; setNote(draft.current); setSaved(false); schedule(); keep(); };
   const reload = async () => { show(await window.localflow.notesRead(noteId)); setError(''); };
   useEffect(() => {
     let live = true; id.current = noteId; setMissing(false); setError('');
-    void window.localflow.notesRead(noteId).then(value => { if (live) show(value); }).catch(failure => { if (live) { if (/Note not found/.test(String(failure))) setMissing(true); else setError(message(failure)); } });
+    void window.localflow.notesRead(noteId).then(async value => { const kept = await restoredDraft(value); if (!live) return; show(kept || value); if (kept) { dirty.current = true; setSaved(false); schedule(); } }).catch(failure => { if (live) { if (/Note not found/.test(String(failure))) setMissing(true); else setError(message(failure)); } });
     const off = window.localflow.onNiwaEvent(event => {
       if (event.type !== 'notes-changed' || (event.ids?.length && !event.ids.includes(noteId)) || dirty.current || saving.current) return;
       const before = draft.current;

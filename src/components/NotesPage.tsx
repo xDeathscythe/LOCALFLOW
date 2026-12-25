@@ -31,6 +31,7 @@ import type { AppearanceTheme } from '../types';
 import '../styles/note-pages.css';
 import '../styles/note-layout.css';
 import './notes/workspace/workspace.css';
+import { draftJournal, restoredDraft, type DraftEntry } from '../lib/features-drafts';
 const DatabasePage = lazy(() => import('./notes/DatabasePage').then(module => ({ default: module.DatabasePage })));
 const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: module.NoteEditor })));
 const HomeView = lazy(() => import('./notes/workspace/HomeView').then(module => ({ default: module.HomeView }))), InboxView = lazy(() => import('./notes/workspace/InboxView').then(module => ({ default: module.InboxView }))), CalendarView = lazy(() => import('./notes/workspace/CalendarView').then(module => ({ default: module.CalendarView })));
@@ -60,7 +61,9 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
   const tab = tabs.find(item => item.key === activeKey), ref = refOf(tab), { view, id: selectedId, viewId } = parseRef(ref);
   const choose = (value: MarkdownNote | null) => { clearTimeout(saveTimer.current); editorDraft.current = null; draft.current = value; dirty.current = false; setNote(value); setSaved(true); setLoadVersion(current => current + 1); };
   const materialize = () => { if (editorDraft.current && draft.current) { draft.current = { ...draft.current, ...editorDraft.current(), html: undefined }; editorDraft.current = null; } };
-  const change = (patch: Partial<MarkdownNote>) => { if (!draft.current) return; if ('content' in patch) { materialize(); setLoadVersion(current => current + 1); } draft.current = { ...draft.current, ...patch }; dirty.current = true; setNote(draft.current); setSaved(false); };
+  const change = (patch: Partial<MarkdownNote>) => { if (!draft.current) return; if ('content' in patch) { materialize(); setLoadVersion(current => current + 1); } draft.current = { ...draft.current, ...patch }; dirty.current = true; setNote(draft.current); setSaved(false); keepDraft(); };
+  // The newest unsaved state goes to disk at once, so that a crash or a forced quit loses nothing (src/lib/features-drafts.ts).
+  const journal = useRef(draftJournal()).current, keepDraft = () => { const id = draft.current?.id; if (id) journal.keep(() => draft.current?.id === id ? { ...draft.current, ...editorDraft.current?.() } as DraftEntry : null); };
   const list = async () => { const value = await window.localflow.notesList(); itemsRef.current = value.items; setItems(value.items); return value.items; };
   const flush = async (): Promise<void> => {
     if (saving.current) return saving.current;
@@ -72,7 +75,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
         if (draft.current?.id !== before.id) return;
         const unchanged = draft.current === before && !editorDraft.current;
         draft.current = unchanged ? { ...result, label: before.label } : { ...draft.current, revision: result.revision };
-        dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged);
+        dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged); if (unchanged) journal.drop(before.id);
       }
     })();
     saving.current = task;
@@ -80,13 +83,14 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
   };
   const flushRef = useRef(flush); flushRef.current = flush;
   const scheduleSave = () => { clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => { void flushRef.current().catch(error => setError(errorText(error))); }, 650); };
-  const editorChanged = (read: () => Pick<MarkdownNote, 'content' | 'document'>) => { editorDraft.current = read; dirty.current = true; setSaved(false); scheduleSave(); };
+  const editorChanged = (read: () => Pick<MarkdownNote, 'content' | 'document'>) => { editorDraft.current = read; dirty.current = true; setSaved(false); scheduleSave(); keepDraft(); };
   const run = async (work: () => Promise<unknown>) => { setPending(true); try { setError(''); await work(); } catch (error) { setError(errorText(error)); } finally { setPending(false); } };
   /** Loads what a tab shows. The tabs themselves are changed by the callers. */
   const sequence = useRef(0), load = async (next: string) => {
     const turn = ++sequence.current, target = parseRef(next); if (target.view) { choose(null); setBlockTarget(''); return; }
-    const node = findNode(itemsRef.current, target.id), value = node?.kind === 'note' ? await window.localflow.notesRead(target.id) : null; if (turn !== sequence.current) return;
-    if (draft.current?.id !== value?.id || !value) choose(value); setBlockTarget(''); if (target.anchor) requestAnimationFrame(() => setBlockTarget(target.anchor));
+    const node = findNode(itemsRef.current, target.id), value = node?.kind === 'note' ? await window.localflow.notesRead(target.id) : null, kept = value && draft.current?.id !== value.id ? await restoredDraft(value) : null; if (turn !== sequence.current) return;
+    if (draft.current?.id !== value?.id || !value) choose(kept || value);
+    if (kept) { dirty.current = true; setSaved(false); scheduleSave(); showToast({ text: 'Text that was not saved before LocalFlow stopped is back on this page.' }); } setBlockTarget(''); if (target.anchor) requestAnimationFrame(() => setBlockTarget(target.anchor));
     if (node) void window.localflow.notesCall('pageVisit', { id: target.id }).catch(() => {});
   };
   const activate = async (key: string) => { if (key === activeRef.current) return; await flush(); const next = tabsRef.current.find(item => item.key === key); if (!next) return; setActiveKey(key); await load(refOf(next)); };

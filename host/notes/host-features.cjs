@@ -11,5 +11,6 @@ const modules = [
   require('./file-save.cjs').createFileSave,
   require('./ai-host.cjs').createAiHost,
   require('./local-api-host.cjs').createLocalApiHost,
+  require('./drafts.cjs').createDrafts,
 ];
 exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));
