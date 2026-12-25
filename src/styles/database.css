@@ -28,7 +28,7 @@
 
 /* ---------- page ---------- */
 .notesDatabasePage { position: relative; min-height: 0; min-width: 0; flex: 1; display: flex; flex-direction: column; overflow: hidden; background: var(--workspace-bg); --dbPad: 26px; }
-.dbDesign { margin-bottom: -14px; } .dbDesign .notePageCover { max-height: 150px; } .dbDesign:not(:has(.notePageCover,.notePageIcon)) { padding-top: 8px; }
+.dbDesign { margin-bottom: -14px; } .dbDesign .notePageLookRow { max-width: none; padding-inline: var(--dbPad); } .dbDesign .notePageCover { max-height: 150px; } .dbDesign:not(:has(.notePageCover,.notePageIcon)) { padding-top: 8px; }
 .dbHeader { display: flex; align-items: center; gap: 8px; padding: 4px var(--dbPad) 6px; }
 .dbTitle:is(.dbTheme,.dbTheme *) { flex: 1; min-width: 60px; border: 0; padding: 2px 0; font-size: 26px; font-weight: 650; line-height: 34px; text-overflow: ellipsis; }
 .dbTitle:is(.dbTheme,.dbTheme *):focus { outline: none; }
@@ -36,7 +36,7 @@
 .dbSprintButton:is(.dbTheme,.dbTheme *) { border: 1px solid var(--dbLine); }
 .dbDescription { padding: 0 var(--dbPad) 8px; } .databaseToolbar + .dbDescription { padding-top: 7px; } .dbDescription { color: var(--color-text-soft); white-space: pre-wrap; max-width: 90ch; }
 .databaseToolbar { display: flex; align-items: center; gap: 10px; padding: 0 var(--dbPad); border-bottom: 1px solid var(--dbLine); min-height: 38px; }
-.dbTabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: stretch; } .dbTabs::-webkit-scrollbar { display: none; }
+.dbTabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: stretch; } .dbTabs::-webkit-scrollbar { display: none; } .dbTabs[data-more=right] { mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); } .dbTabs[data-more=left] { mask-image: linear-gradient(to left, #000 calc(100% - 36px), transparent); } .dbTabs[data-more=both] { mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent); }
 .dbTabs:is(.dbTheme,.dbTheme *) > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--color-text-soft); position: relative; flex-shrink: 0; }
 .dbTabs:is(.dbTheme,.dbTheme *) > [aria-selected=true] { color: var(--color-text); font-weight: 500; } .dbTabs > [aria-selected=true]::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -5px; height: 2px; border-radius: 2px; background: var(--color-text); }
 .dbTabs > input { width: 130px; }

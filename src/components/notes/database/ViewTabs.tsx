@@ -1,5 +1,5 @@
 // The tabs of a database: switch, order by hand, rename, copy, add.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Copy, Link, Pencil, Plus, Settings2, Table2, Trash2, Database } from 'lucide-react';
 import type { DatabaseView, ViewType } from '../../../lib/database';
 import { errorText, store, toast, viewLink } from './api';
@@ -8,6 +8,7 @@ import { DatabaseList } from './menus';
 import { layouts } from './model';
 import { defaultsFor, duplicateView, removeView } from './settings';
 import { anchorAt, anchorOf, Menu, type Anchor } from './ui';
+import { useEdgeFade } from './overflow';
 import { ViewIcon } from './values';
 import { useDb, type LoadedApi } from './useDatabase';
 
@@ -16,10 +17,11 @@ export function addView(db: LoadedApi, type: ViewType, more: Partial<DatabaseVie
   const next: DatabaseView = { id: crypto.randomUUID(), name, type, sorts: [], colors: [], ...(db.view.sourceId ? { sourceId: db.view.sourceId } : {}), ...defaultsFor(type, db.database), ...more }; void db.editViews(views => [...views, next], 'New view').then(() => { db.selectView(next.id); if (type === 'chart') db.setSettings({ pane: 'chart' }); }); return next;
 }
 export function ViewTabs() {
+  const strip = useRef<HTMLDivElement>(null); useEdgeFade(strip);
   const db = useDb(), [menu, setMenu] = useState<{ view: DatabaseView; anchor: Anchor } | null>(null), [adding, setAdding] = useState<Anchor | null>(null), [source, setSource] = useState<Anchor | null>(null), [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null), [renaming, setRenaming] = useState<string | null>(null);
   const drag = (event: React.PointerEvent, view: DatabaseView) => { if (db.locked) return; const over = (point: { x: number; y: number; over: Element | null }) => { const tab = point.over?.closest<HTMLElement>('[data-view]'); return tab ? { id: tab.dataset.view!, after: side(tab, point, 'x') } : null; }; startDrag(event, { ghost: () => view.name, move: point => setDrop(over(point)), end: () => setDrop(null), drop: point => { const to = over(point); if (to) void db.editViews(views => reorder(views, views.findIndex(value => value.id === view.id), views.findIndex(value => value.id === to.id), to.after), 'Move view'); } }); };
   const step = (by: number) => { const at = db.views.findIndex(view => view.id === db.view.id), next = db.views[(at + by + db.views.length) % db.views.length]; db.selectView(next.id); requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-view="${CSS.escape(next.id)}"]`)?.focus()); };
-  return <div className="dbTabs" role="tablist" aria-label="Database views">{db.views.map(view => { const active = view.id === db.view.id, show = view.tab || 'both'; return renaming === view.id ? <input key={view.id} autoFocus aria-label="View name" defaultValue={view.name} onFocus={event => event.currentTarget.select()} onBlur={event => { const name = event.target.value.trim(); setRenaming(null); if (name && name !== view.name) void db.saveView({ name }, view.id, 'Rename view'); }} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { event.currentTarget.value = view.name; event.currentTarget.blur(); } }}/>
+  return <div ref={strip} className="dbTabs" role="tablist" aria-label="Database views">{db.views.map(view => { const active = view.id === db.view.id, show = view.tab || 'both'; return renaming === view.id ? <input key={view.id} autoFocus aria-label="View name" defaultValue={view.name} onFocus={event => event.currentTarget.select()} onBlur={event => { const name = event.target.value.trim(); setRenaming(null); if (name && name !== view.name) void db.saveView({ name }, view.id, 'Rename view'); }} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { event.currentTarget.value = view.name; event.currentTarget.blur(); } }}/>
       : <button key={view.id} type="button" role="tab" data-view={view.id} data-drop={drop?.id === view.id ? drop.after ? 'after' : 'before' : undefined} aria-selected={active} tabIndex={active ? 0 : -1} aria-label={view.name} title={view.description || view.name} onPointerDown={event => drag(event, view)} onClick={event => active && !db.locked ? setMenu({ view, anchor: anchorOf(event) }) : db.selectView(view.id)} onDoubleClick={() => { if (!db.locked) { setMenu(null); setRenaming(view.id); } }} onContextMenu={event => { event.preventDefault(); setMenu({ view, anchor: anchorAt(event.clientX, event.clientY) }); }} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); step(event.key === 'ArrowRight' ? 1 : -1); } else if (event.key === 'F2' && !db.locked) setRenaming(view.id); }}>{show !== 'text' && <ViewIcon type={view.type} icon={view.icon}/>}{show !== 'icon' && <span>{view.name}</span>}</button>; })}
     {!db.locked && <button type="button" aria-label="New database view" title="New view" onClick={event => setAdding(anchorOf(event))}><Plus size={15}/></button>}
     {adding && <Menu label="New view" anchor={adding} close={() => setAdding(null)} items={[...layouts.map((layout, index) => ({ label: layout.label, section: index ? undefined : 'New view', icon: <ViewIcon type={layout.type}/>, run: () => { addView(db, layout.type); } })), { label: 'View of another database…', icon: <Database size={14}/>, line: true, run: () => setSource(adding) }]}/>}
