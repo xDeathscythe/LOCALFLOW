@@ -68,6 +68,30 @@ Optional STT/TTS engines download only after selection and confirmation. Agent
 and realtime services require the account and internet access used by those
 services. A mobile client is not included in this release.
 
+## Claude Opus background tasks (optional, local)
+
+This adds Claude Opus 5.6 to the coding models of this computer's profile. On Windows run
+`powershell -ExecutionPolicy Bypass -File scripts\install-claude-agent-windows.ps1`, on a Mac
+`./scripts/install-claude-agent-macos.sh`. It needs Node.js 24 and
+[Claude Code](https://claude.com/claude-code) installed and signed in here; LocalFlow runs that
+program and never reads its credentials. Restart LocalFlow, open a Niwa chat and choose
+**Claude Opus 5.6**, or ask Niwa for Claude or Opus.
+
+- Each message starts a background task next to Codex, voice, dictation and notes. Open it
+  under **Background tasks** for progress, the result, follow-ups and **Stop**.
+- **Read only** gives Claude reading and search tools only. **Ask for approval** lets it edit
+  the project; other writes ask you. On a Mac commands run in a sandbox, and network hosts and
+  unsandboxed commands ask. Windows has no sandbox for Claude, so commands there ask.
+  **Full access** does not ask. The first two skip Claude's own settings files,
+  hooks and MCP servers, which could add access.
+- Closing the window keeps tasks running. Quitting stops them; a follow-up continues the
+  same Claude session.
+
+The add-on installs the Claude Agent SDK in the profile and is not part of LocalFlow builds:
+Anthropic does not allow products to offer Claude plan sign-in to their users
+([terms](https://code.claude.com/docs/en/legal-and-compliance)). A public version would need
+API keys. Delete `runtime/claude-agent` in the profile to remove it.
+
 ## Meetings and connected devices
 
 The side notch opens the Meetings recorder. Choose a call application (or all

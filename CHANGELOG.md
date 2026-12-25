@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Optional local add-on for Windows (`scripts/install-claude-agent-windows.ps1`) and macOS
+  (`scripts/install-claude-agent-macos.sh`): Claude Opus 5.6 as a coding model, run by the
+  Claude Code installed and signed in on the computer. Tasks run in the background
+  beside Codex and voice, with progress, approvals, follow-ups in the same session and stop;
+  Niwa can start and manage them by voice. Builds do not contain the Claude Agent SDK, and
+  without the add-on nothing changes. With it, the home conversation moves to a new Codex
+  thread once (messages stay) because Codex fixes a thread's tools when it starts.
+- macOS: clicking the Dock icon brings back a closed LocalFlow window.
+- GitHub Actions builds the app shell and runs the shared checks on Windows and macOS for
+  every change (`.github/workflows/platforms.yml`).
+
 ## 0.3.23 (2026-12-12, Windows)
 
 - The widget and recording panel block the browser menu and print shortcut from the moment they load.

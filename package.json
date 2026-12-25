@@ -30,6 +30,7 @@
     "test:notes-editing": "node tests/notes-editing-store.test.mjs && node tests/page-tools.test.mjs && node tests/notes-pdf.test.cjs",
     "test:notes-databases": "node tests/notes-databases.test.mjs && node tests/database-pagination.test.mjs && node tests/database-storage.test.mjs",
     "test:niwa": "node tests/niwa.test.mjs && node tests/conversation-recovery.test.mjs",
+    "test:claude": "node tests/claude-tasks.test.mjs",
     "test:niwa-screen": "node tests/niwa-screen.test.mjs",
     "test:latency": "node tests/paste-text.test.cjs && node scripts/run-python.cjs tests/paste-input.test.py",
     "test:runtime": "node tests/transcription-worker.test.cjs",
