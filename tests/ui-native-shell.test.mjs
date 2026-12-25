@@ -45,13 +45,20 @@ for (const [platform, theme] of [['mac', 'dark'], ['windows', 'light']]) {
 {
   const app = await openApp({ platform: 'windows', theme: 'dark' });
   try {
-    const { page, natives } = app;
+    const { page, natives, answers } = app;
+    answers['shell-settings'] = [{ tray: true, login: false, loginAvailable: true }];
+    answers['shell-tray'] = [{ tray: false, login: false, loginAvailable: true }];
+    answers['shell-login'] = [{ tray: false, login: true, loginAvailable: true }];
     await app.section('settings');
     const follow = page.getByRole('button', { name: /Follow the system/ });
     await follow.click();
     assert.deepEqual(natives.filter(call => call[0] === 'set-appearance').at(-1), ['set-appearance', 'system']);
-    assert.equal(await follow.getAttribute('aria-pressed'), 'true');
-    assert.equal(await page.getByText('Show in the notification area, with your next events').count(), 0, 'Without an answer from the shell its switches stay away.');
+    await page.locator('[data-theme-option=system][aria-pressed=true]').waitFor();
+    const tray = page.getByRole('checkbox', { name: 'Show in the notification area, with your next events' }), login = page.getByRole('checkbox', { name: 'Open LocalFlow at login' });
+    assert(await tray.isChecked()); assert(!await login.isChecked());
+    await tray.click(); await page.waitForFunction(() => ![...document.querySelectorAll('input[type=checkbox]')].find(box => box.parentElement.textContent.includes('notification area')).checked);
+    await login.click(); await page.waitForFunction(() => [...document.querySelectorAll('input[type=checkbox]')].find(box => box.parentElement.textContent.includes('at login')).checked);
+    assert.deepEqual(natives.filter(call => call[0].startsWith('shell-')), [['shell-settings'], ['shell-tray', false], ['shell-login', true]]);
     await shot(page, 'settings-windows-dark');
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }

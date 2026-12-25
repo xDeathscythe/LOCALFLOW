@@ -4,7 +4,7 @@ import { Check } from "lucide-react";
 import type { AppearanceChoice } from "../types";
 
 const themes: { id: AppearanceChoice; label: string; description: string }[] = [
-  { id: "system", label: "Follow the system", description: "Dark or light glass, as the system is set" },
+  { id: "system", label: "Follow the system", description: "Light or dark, like the system" },
   { id: "dark", label: "Dark glass", description: "Dark, translucent surfaces" },
   { id: "light", label: "Light glass", description: "Light, translucent surfaces" },
   { id: "static-black", label: "Pure black", description: "Solid black. No transparency." },
