@@ -11,7 +11,7 @@ import { editable } from './model';
 import { useDatabases, useSource } from './PropertyPane';
 import { anchorOf, Field, Menu, Pick, SortableList, TextInput, type Anchor, type MenuItem } from './ui';
 import { PropertyIcon } from './values';
-const NoteEditor = lazy(() => import('../../NoteEditor').then(module => ({ default: module.NoteEditor })));
+const BlocksEditor = lazy(() => import('../blocks/BlocksEditor').then(module => ({ default: module.BlocksEditor })));
 
 type Kind = DatabaseAction['type'];
 type Source = Pick<NotesDatabase, 'id' | 'properties'>;
@@ -51,7 +51,7 @@ function ActionFields({ action, database, variables, change }: Fields & { action
     default: return null;
   }
 }
-function ContentField({ content, change }: { content: import('@tiptap/core').JSONContent[]; change: (content: import('@tiptap/core').JSONContent[]) => void }) { const [start] = useState(() => ({ type: 'doc', content })); return <div className="dbActionContent"><Suspense fallback={<p className="dbHint">Loading editor…</p>}><NoteEditor content="" document={start} loadVersion={0} onChange={read => { const next = read().document?.content; if (next) change(next); }}/></Suspense></div>; }
+function ContentField({ content, change }: { content: import('@tiptap/core').JSONContent[]; change: (content: import('@tiptap/core').JSONContent[]) => void }) { return <div className="dbActionContent"><Suspense fallback={<p className="dbHint">Loading editor…</p>}><BlocksEditor value={content} onChange={change}/></Suspense></div>; }
 function OpenFields({ action, context, set, text }: { action: Extract<DatabaseAction, { type: 'open' }>; context: Fields; set: (patch: Record<string, unknown>) => void; text: (key: string, label: string, options?: { placeholder?: string }) => ReactNode }) {
   const mode = action.url !== undefined ? 'url' : action.variable ? `v:${action.variable}` : 'page', [anchor, setAnchor] = useState<Anchor | null>(null), [pages, setPages] = useState<PageInfo[]>([]), page = pages.find(value => value.id === action.pageId); useEffect(() => { let live = true; void allPages().then(value => { if (live) setPages(value); }); return () => { live = false; }; }, []);
   return <><Field label="Open"><Pick label="What to open" value={mode} options={[{ value: 'page', label: 'A page' }, { value: 'url', label: 'A web address' }, ...context.variables.map(name => ({ value: `v:${name}`, label: `Page in ${name}` }))]} change={value => set(value === 'url' ? { url: 'https://', pageId: undefined, variable: undefined } : value === 'page' ? { url: undefined, variable: undefined } : { url: undefined, pageId: undefined, variable: value.slice(2) })}/></Field>{mode === 'url' && text('url', 'Address', { placeholder: 'https://' })}{mode === 'page' && <Field label="Page"><button type="button" className="dbPick" aria-label="Page to open" onClick={event => setAnchor(anchorOf(event))}><span>{page?.label || (action.pageId ? 'Page' : context.database ? 'This page' : 'Choose a page')}</span></button></Field>}{anchor && <Menu label="Page to open" anchor={anchor} close={() => setAnchor(null)} search="Search pages…" width={280} items={[context.database && { label: 'This page', run: () => set({ pageId: undefined }) }, ...pages.slice(0, 400).map(value => ({ label: value.label, hint: value.path.at(-1)?.label, run: () => set({ pageId: value.id }) }))]}/>}</>;
