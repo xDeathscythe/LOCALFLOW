@@ -67,7 +67,7 @@ export function createDatabaseRows(context, writer) {
   }
   /** A new row in a view takes the values its filter and group ask for. */
   function add(value) {
-    const holder = writer.metadata(value.containerId || value.id), known = holder.views.some(view => view.id === value.viewId), active = known ? activeView(storage, { id: holder.id, viewId: value.viewId }) : null; if (active?.missing) throw new Error('The database shown here was deleted.');
+    const holder = writer.metadata(value.containerId || value.id), known = holder.views.some(view => view.id === value.viewId), active = known ? activeView(storage, { id: holder.id, viewId: value.viewId, view: value.view }, writer.env()) : null; if (active?.missing) throw new Error('The database shown here was deleted.');
     const id = active?.source.id || value.id, database = writer.metadata(id), view = active?.view, scope = { me: writer.me(), pageId: value.pageId, properties: database.properties, now: Date.now() }, values = view ? valuesFromFilter(view.filter, database.properties, scope) : {};
     const put = (grouping, key) => { const property = database.properties.find(item => item.id === grouping?.property), next = key === undefined ? undefined : groupValue(property, grouping, key, scope); if (next !== undefined && !computedTypes.includes(property.type)) values[property.id] = next; };
     if (view) { put(viewGrouping(view), value.group); put(view.subgroup, value.subgroup); }

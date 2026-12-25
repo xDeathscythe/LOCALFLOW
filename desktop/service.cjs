@@ -34,7 +34,7 @@ async function getNotes() {
   if (!notesReady) notesReady = (async () => {
     const { createNotesService } = await import('../host/notes-service.mjs');
     notes = createNotesService(directory, change => {
-      notify('niwa-event', { type: 'notes-changed', ...change });
+      notify('niwa-event', { type: 'notes-changed', ...change }); notesHost.notesChanged(change);
     });
     return notes;
   })().catch(error => { notesReady = null; throw error; });

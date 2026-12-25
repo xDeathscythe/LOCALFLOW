@@ -72,7 +72,7 @@ jobs:
       - name: Claude background tasks
         run: npm run test:claude
       - name: Shared host checks
-        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
+        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:notes-databases && npm run test:graphical-rule
       - name: Notch springs, note anywhere and shortcuts
         run: |
           npx playwright install chromium-headless-shell

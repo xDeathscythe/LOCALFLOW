@@ -211,6 +211,7 @@ declare global {
       /** Progress of imports, exports and backups, clipped pages, links opened from outside. */
       onNotesEvent: (callback: (event: import('./lib/features-workspace').NotesEvent) => void) => () => void;
       onNotesInbox: (callback: (event: import('./lib/features-workspace').InboxEvent) => void) => () => void;
+      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

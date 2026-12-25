@@ -27,7 +27,7 @@ export function createNotesStore(directory, changed = () => {}) {
   const text = value => { if (typeof value !== 'string' || value.length > 2_000_000) throw new Error('Markdown must be at most 2 million characters.'); return value; };
   const write = (id, content) => { file(id); storage.write(id,text(content)); };
   const commit = (ids = [], tree = true, treeEvent = tree) => { if(tree){indexTree();storage.writeState(state,ids,true);}else storage.updatePages(ids.map(id=>find(id)).filter(Boolean));events.push({ids,tree:treeEvent}); };
-  const databases = createDatabaseStore(root, change=>events.push(change), storage);
+  const databases = createDatabaseStore(root, storage);
   const writeRich = (id, content, value, serialized) => storage.writeRich(id, { document: value.document || null, html: value.html || null },serialized);
   const snapshot = (item, content, rich, serialized = JSON.stringify(rich)) => ({ ...item, content, ...rich, revision: createHash('sha256').update(content).update('\0').update(item.label).update('\0').update(serialized).update('\0').update(String(JSON.stringify(item.presentation))).digest('hex'), path: join(root,'workspace.sqlite') });
   const read = id => {
@@ -104,12 +104,12 @@ export function createNotesStore(directory, changed = () => {}) {
       const entry = state.trash?.find(value => value.item.id === id);
       if (!entry || find(id)) throw new Error('Page not found in trash.');
       const parent = entry.parentId ? find(entry.parentId) : null;
-      if (parent?.kind === 'database') {
+      if (parent?.kind === 'database' && !entry.item.presentation?.template) {
         const db = storage.database.metadata(parent.id);
         methods.databasePatch({id:parent.id,revision:db.revision,insertRows:[entry.row || {id,pageId:id,values:{[db.properties.find(p=>p.type==='title').id]:entry.item.label}}]});
       }
       (parent ? (parent.children ||= []) : state.items).push(entry.item);
-      state.trash = state.trash.filter(value => value !== entry); commit(); return list();
+      state.trash = state.trash.filter(value => value !== entry); commit(); if (entry.template) engine.restoreTemplate(entry); return list();
     },
     history(id) { read(id); return versions.read(id).map(({revision,label,updatedAt,content}) => ({revision,label,updatedAt,preview:content.slice(0,300)})).reverse(); },
     restoreVersion({id, revision}) {
