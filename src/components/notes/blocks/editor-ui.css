@@ -48,3 +48,4 @@
 .noteNested .noteQuickTools { display:none; }.noteDocumentScroll .noteNested .noteProse,.noteBlocksEditor .noteProse { min-height:0!important; }.noteDocumentScroll .noteNested .noteProse > :last-child { margin-bottom:0; }
 /* Every space the user types stays. */
 .ProseMirror.noteProse,.ProseMirror.noteProse :is(p,h1,h2,h3,h4,h5,h6,summary),.ProseMirror.noteCommentInput p { white-space:break-spaces; }
+.noteDocumentScroll :is(.noteNested,.noteBlocksEditor) .richNoteEditor { min-height:0; }.contextualNoteEditor .noteProse :is(.node-syncedBlock,.node-buttonBlock,.node-databaseEmbed,.node-tabs,.node-aiBlock).ProseMirror-selectednode { outline:0; }

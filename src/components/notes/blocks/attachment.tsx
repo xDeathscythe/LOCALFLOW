@@ -33,7 +33,7 @@ function AttachmentView(props: NodeViewProps) {
 export const Attachment = Node.create({
   name: 'attachment', group: 'block', atom: true, draggable: true,
   addAttributes: () => ({ href: { default: '' }, title: { default: 'Attachment' }, ...Object.fromEntries(['kind', 'size', 'width', 'height'].map(name => [name, { default: null, parseHTML: (element: HTMLElement) => { const value = element.getAttribute(`data-${name}`); return name === 'kind' ? value : Number(value) || null; }, renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: attrs[name] } : {} }])), ...mediaAttributes }),
-  parseHTML: () => [{ tag: 'a[data-type="attachment"]', getAttrs: element => ({ href: element.getAttribute('href'), title: element.textContent }) }],
+  parseHTML: () => [{ tag: 'a[data-type="attachment"]', priority: 2000, getAttrs: element => ({ href: element.getAttribute('href'), title: element.textContent }) }],
   renderHTML: ({ node, HTMLAttributes }) => ['a', mergeAttributes(HTMLAttributes, { 'data-type': 'attachment', href: node.attrs.href, title: null }), node.attrs.title],
   renderMarkdown: node => {
     const { kind, size, width, height, caption, align, title, href } = node.attrs || {}, link = `[${String(title).replace(/[[\]]/g, '\\$&')}](${href})`;

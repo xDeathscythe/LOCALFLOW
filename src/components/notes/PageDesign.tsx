@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImagePlus, MessageSquare, MoveVertical, Smile } from 'lucide-react';
+import { ImagePlus, MessageSquare, MoveVertical, SlidersHorizontal, Smile } from 'lucide-react';
 import type { PagePresentation } from '../../lib/workspace';
 import { coverGallery, coverImage, coverStyle } from './blocks/covers';
 import { loadEmoji } from './blocks/emoji';
@@ -28,9 +28,19 @@ function CoverPicker({ value, change, close }: { value: PagePresentation; change
   </div>;
 }
 
+function PageSettings({ value, patch }: { value: PagePresentation; patch: (next: PagePresentation) => void }) {
+  const toggle = (label: string, on: boolean, next: PagePresentation) => <button type="button" role="switch" aria-checked={on} onClick={() => patch(next)}>{label}<span className="noteSwitch"/></button>;
+  return <div className="notePageSettings">
+    <div className="noteFontOptions" role="radiogroup" aria-label="Page font">{(['default', 'serif', 'mono'] as const).map(font => <button key={font} type="button" role="radio" aria-checked={(value.font || 'default') === font} data-font={font} onClick={() => patch({ font })}>Ag<small>{font[0].toUpperCase() + font.slice(1)}</small></button>)}</div>
+    {toggle('Small text', Boolean(value.small), { small: !value.small })}{toggle('Full width', Boolean(value.wide), { wide: !value.wide })}{toggle('Outline at the right', value.outline !== false, { outline: value.outline === false })}
+    <label>Backlinks<select aria-label="Backlinks" value={value.backlinks || 'popover'} onChange={event => patch({ backlinks: event.target.value as PagePresentation['backlinks'] })}><option value="expanded">Always shown</option><option value="popover">On click</option><option value="off">Off</option></select></label>
+    <label>Comments<select aria-label="Comments" value={value.comments || 'default'} onChange={event => patch({ comments: event.target.value as PagePresentation['comments'] })}><option value="default">Shown</option><option value="minimal">Only markers</option><option value="off">Off</option></select></label>
+  </div>;
+}
+
 /** Cover, icon and the quiet buttons above the title. `value` is note.presentation, `change` receives the whole next one. */
 export function PageDesign({ value = {}, change, editable = true, onComment }: { value?: PagePresentation; change: (value: PagePresentation) => void; editable?: boolean; onComment?: () => void }) {
-  const [picker, setPicker] = useState<{ kind: 'icon' | 'cover'; anchor: Anchor } | null>(null), [moving, setMoving] = useState<number | null>(null), drag = useRef<{ y: number; from: number; height: number } | null>(null), root = useRef<HTMLDivElement>(null);
+  const [picker, setPicker] = useState<{ kind: 'icon' | 'cover' | 'settings'; anchor: Anchor } | null>(null), [moving, setMoving] = useState<number | null>(null), drag = useRef<{ y: number; from: number; height: number } | null>(null), root = useRef<HTMLDivElement>(null);
   const latest = useRef(value); latest.current = value;
   const patch = (next: PagePresentation) => change({ ...latest.current, ...next });
   useEffect(() => { if (moving === null) return; const key = (event: KeyboardEvent) => { if (event.key === 'Escape') { event.stopPropagation(); setMoving(null); } if (event.key === 'Enter') { patch({ coverPosition: moving }); setMoving(null); } if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { event.preventDefault(); setMoving(Math.max(0, Math.min(100, moving + (event.key === 'ArrowUp' ? 2 : -2)))); } }; document.addEventListener('keydown', key, true); return () => document.removeEventListener('keydown', key, true); }, [moving]);
@@ -48,10 +58,10 @@ export function PageDesign({ value = {}, change, editable = true, onComment }: {
         {!icon && <button type="button" onClick={() => void addIcon()}><Smile size={14}/>Add icon</button>}
         {!value.cover && <button type="button" onClick={event => setPicker({ kind: 'cover', anchor: below(event.currentTarget) })}><ImagePlus size={14}/>Add cover</button>}
         {onComment && <button type="button" onClick={onComment}><MessageSquare size={14}/>Add comment</button>}
-        {/* The page menu opens the design from here. */}
-        <button type="button" className="srOnly" tabIndex={-1} aria-label="Page design" onClick={event => setPicker({ kind: 'cover', anchor: below(event.currentTarget.parentElement!) })}/>
+        {/* The page menu opens these settings as well. */}
+        <button type="button" aria-label="Page design" title="Customize page" onClick={event => setPicker({ kind: 'settings', anchor: below(event.currentTarget) })}><SlidersHorizontal size={14}/>Customize</button>
       </div>}
     </div>
-    {picker && <Popover anchor={picker.anchor} label={picker.kind === 'icon' ? 'Page icon' : 'Page cover'} close={() => setPicker(null)}>{picker.kind === 'icon' ? <IconPicker value={value} onChange={patch} close={() => setPicker(null)}/> : <CoverPicker value={value} change={patch} close={() => setPicker(null)}/>}</Popover>}
+    {picker && <Popover anchor={picker.anchor} label={picker.kind === 'icon' ? 'Page icon' : picker.kind === 'cover' ? 'Page cover' : 'Customize page'} close={() => setPicker(null)}>{picker.kind === 'settings' ? <PageSettings value={value} patch={patch}/> : null}{picker.kind === 'icon' ? <IconPicker value={value} onChange={patch} close={() => setPicker(null)}/> : picker.kind === 'cover' ? <CoverPicker value={value} change={patch} close={() => setPicker(null)}/> : null}</Popover>}
   </div>;
 }

@@ -16,7 +16,7 @@ registerBox('embed', { node: 'embed', atom: true, attributes: ['url', 'width', '
 
 function BookmarkView(props: NodeViewProps) {
   const { node, editor, updateAttributes } = props, attrs = node.attrs, [error, setError] = useState(''), [busy, setBusy] = useState(false);
-  const load = async () => { setBusy(true); setError(''); try { const { url, ...found } = await window.localflow.notesCall('linkPreview', { url: attrs.url }); updateAttributes({ ...found, description: found.description || null, image: found.image || null, icon: found.icon || null }); } catch (failure) { setError(message(failure)); if (!attrs.title) updateAttributes({ title: host(attrs.url) }); } finally { setBusy(false); } };
+  const load = async () => { setBusy(true); setError(''); try { const { url, ...found } = await window.localflow.notesCall('linkPreview', { url: attrs.url }); if (editor.isDestroyed) return; updateAttributes({ ...found, description: found.description || null, image: found.image || null, icon: found.icon || null }); } catch (failure) { if (editor.isDestroyed) return; setError(message(failure)); if (!attrs.title) updateAttributes({ title: host(attrs.url) }); } finally { setBusy(false); } };
   useEffect(() => { if (!attrs.title && attrs.url && editor.isEditable) void load(); }, [attrs.url]);
   const embed = embedFor(attrs.url), pos = props.getPos;
   return <MediaFrame props={props} className="noteBookmark" minWidth={240} tools={<button type="button" aria-label="Reload bookmark" title="Reload" disabled={busy || !editor.isEditable} onClick={() => void load()}><RefreshCw size={14}/></button>}
@@ -42,7 +42,7 @@ function EmbedView(props: NodeViewProps) {
 export const Bookmark = Node.create({
   name: 'bookmark', group: 'block', atom: true, draggable: true,
   addAttributes: () => ({ url: { default: '', parseHTML: element => element.getAttribute('data-url') }, title: data('title'), description: data('description'), image: data('image'), icon: data('icon'), site: data('site'), width: data('width', true), ...mediaAttributes }),
-  parseHTML: () => [{ tag: 'div[data-type="bookmark"]' }, { tag: 'a.bookmark', getAttrs: element => ({ url: element.getAttribute('href'), title: element.querySelector('.bookmark-title')?.textContent || null, description: element.querySelector('.bookmark-description')?.textContent || null }) }],
+  parseHTML: () => [{ tag: 'div[data-type="bookmark"]' }, { tag: 'a.bookmark', priority: 2000, getAttrs: element => ({ url: element.getAttribute('href'), title: element.querySelector('.bookmark-title')?.textContent || null, description: element.querySelector('.bookmark-description')?.textContent || null }) }],
   renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'bookmark', 'data-url': node.attrs.url }), ['a', { href: node.attrs.url }, node.attrs.title || node.attrs.url]],
   renderMarkdown: node => writeBox('bookmark', node.attrs, `[${String(node.attrs?.title || node.attrs?.url).replace(/[[\]]/g, '\\$&')}](${node.attrs?.url})`),
   addNodeView: () => ReactNodeViewRenderer(BookmarkView, { stopEvent: inControl }),
