@@ -20,8 +20,9 @@ import { createPeople } from './people.mjs';
 import { createTransfer } from './workspace/transfer.mjs';
 import { createActivity } from './workspace/activity.mjs';
 import { createReplica } from '../sync/replica.mjs';
+import { createConnectSync } from './connect/synced-store.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer, createConnectSync,
   // Last: page versions wrap the final save, and the sync watches the tables of all the others.
   createComments, createDatabaseComments, createPageVersions, createPageBlocks, createActivity, createPeople, createReplica,
 ];

@@ -109,7 +109,8 @@ export type DatabaseAction =
   | { type: 'define'; name: string; expression: string; values: Record<string, Binding> }
   | { type: 'notify'; message: string; values: Record<string, Binding> }
   | { type: 'webhook'; url: string; headers?: { name: string; value: string }[]; properties?: string[]; values: Record<string, Binding> }
-  | { type: 'mail'; to: string; cc?: string; bcc?: string; subject?: string; message?: string; values: Record<string, Binding> }
+  | { type: 'mail'; to: string; cc?: string; bcc?: string; subject?: string; message?: string; /** send through the own mail server (Settings → Connections) instead of opening a draft */ send?: boolean; senderName?: string; replyTo?: string; values: Record<string, Binding> }
+  | { type: 'slack'; message: string; /** omitted: the channel of the Slack connection */ channel?: string; values: Record<string, Binding> }
   | { type: 'open'; pageId?: string; variable?: string; url?: string; values: Record<string, Binding> }
   | { type: 'confirm'; message: string; confirmLabel?: string; cancelLabel?: string; values: Record<string, Binding> }
   | { type: 'insert_blocks'; position: 'above' | 'below' | 'top' | 'bottom'; content: import('@tiptap/core').JSONContent[]; values: Record<string, Binding> }

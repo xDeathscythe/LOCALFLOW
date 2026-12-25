@@ -32,16 +32,17 @@ async function sendWebhook({ url, headers = [], body, typed = false }, { lookup 
   });
 }
 
-function createDatabaseHost({ getNotes, notify, report }, { interval = 30000, send = sendWebhook } = {}) {
+/** `deliver` sends the Slack messages and mails of automations and buttons (host/notes/connect/connect-host.cjs). */
+function createDatabaseHost({ getNotes, notify, report }, { interval = 30000, send = sendWebhook, deliver = () => Promise.reject(new Error('Connections are not available.')) } = {}) {
   let timer, stopped = false, running = null, again = false, failed = '';
   const show = (value, effects) => { if (effects.length) notify('notes-effects', { ...(value.databaseId ? { databaseId: value.databaseId } : {}), ...(value.automation ? { automation: value.automation } : {}), effects }); };
   async function work() {
     const notes = await getNotes(), { effects } = await notes.call('databaseTick', {}), groups = new Map(), hooks = [];
-    for (const entry of effects) { if (entry.effect.type === 'webhook') { hooks.push(entry.effect); continue; } const key = `${entry.databaseId}\n${entry.automation}`; if (!groups.has(key)) groups.set(key, { ...entry, list: [] }); groups.get(key).list.push(entry.effect); }
+    for (const entry of effects) { if (['webhook', 'slack', 'mail-send'].includes(entry.effect.type)) { hooks.push(entry.effect); continue; } const key = `${entry.databaseId}\n${entry.automation}`; if (!groups.has(key)) groups.set(key, { ...entry, list: [] }); groups.get(key).list.push(entry.effect); }
     for (const group of groups.values()) show(group, group.list);
     // One after the other per address keeps the order the user expects; different addresses do not wait.
-    const queues = new Map(); for (const hook of hooks) { const origin = new URL(hook.url).origin; if (!queues.has(origin)) queues.set(origin, []); queues.get(origin).push(hook); }
-    void Promise.all([...queues.values()].map(async list => { for (const hook of list) try { await send(hook); } catch (error) { const message = `Webhook: ${error.message}`; show({ databaseId: hook.databaseId, automation: hook.name }, [{ type: 'notify', message: `${hook.name || 'Webhook'}: ${error.message}` }]); if (hook.automationId && !stopped) await notes.call('databaseEffectFailed', { databaseId: hook.databaseId, automationId: hook.automationId, error: message }).catch(() => {}); } }));
+    const queues = new Map(); for (const hook of hooks) { const origin = hook.type === 'webhook' ? new URL(hook.url).origin : hook.type; if (!queues.has(origin)) queues.set(origin, []); queues.get(origin).push(hook); }
+    void Promise.all([...queues.values()].map(async list => { for (const hook of list) try { if (hook.type === 'webhook') await send(hook); else await deliver(hook); } catch (error) { const what = hook.type === 'slack' ? 'Slack' : hook.type === 'mail-send' ? 'Mail' : 'Webhook', message = `${what}: ${error.message}`; show({ databaseId: hook.databaseId, automation: hook.name }, [{ type: 'notify', message: `${hook.name || what}: ${error.message}` }, ...(hook.type === 'mail-send' && hook.draft ? [{ type: 'mail', url: hook.draft }] : [])]); if (hook.automationId && !stopped) await notes.call('databaseEffectFailed', { databaseId: hook.databaseId, automationId: hook.automationId, error: message }).catch(() => {}); } }));
   }
   /** Runs now; calls during a run make one more run after it. */
   function tick() {
@@ -52,5 +53,5 @@ function createDatabaseHost({ getNotes, notify, report }, { interval = 30000, se
   let soon; return { tick, /** After a change effects may be waiting. */ changed() { if (stopped || soon) return; soon = setTimeout(() => { soon = null; void tick(); }, 50); soon.unref?.(); }, close() { stopped = true; clearInterval(timer); clearTimeout(soon); } };
 }
 /** The module for host-features.cjs. */
-function createDatabaseModule(context) { const host = createDatabaseHost(context); context.onNotesChanged(() => host.changed()); context.onClose(() => host.close()); return { databaseTickNow: () => host.tick() }; }
+function createDatabaseModule(context) { const host = createDatabaseHost(context, { deliver: hook => context.host.connectDeliver(hook) }); context.onNotesChanged(() => host.changed()); context.onClose(() => host.close()); return { databaseTickNow: () => host.tick() }; }
 module.exports = { createDatabaseHost, createDatabaseModule, sendWebhook, privateAddress };

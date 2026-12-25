@@ -62,8 +62,8 @@ async function keychain(value, decrypt) {
 }
 const protect = (value, decrypt) => process.platform === 'darwin' ? keychain(value, decrypt) : dpapi(value, decrypt);
 
-export function createAccountVault(directory, codec = { encode: value => protect(value, false), decode: value => protect(value, true) }) {
-  const file = join(directory, 'account', 'credentials.json');
+/** `file`: another file for other secrets (the keys of connections), protected the same way. */
+export function createAccountVault(directory, codec = { encode: value => protect(value, false), decode: value => protect(value, true) }, file = join(directory, 'account', 'credentials.json')) {
   let writing = Promise.resolve();
   return {
     async read() { const saved = readJsonFile(file, null); return saved ? JSON.parse(await codec.decode(saved.protected)) : null; },

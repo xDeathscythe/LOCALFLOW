@@ -6,7 +6,7 @@ export const propertyTypes = ['title', 'text', 'number', 'select', 'multi_select
 const viewTypes = ['table', 'board', 'list', 'gallery', 'calendar', 'timeline', 'form', 'chart', 'feed', 'map', 'dashboard', 'custom'];
 const operators = ['is', 'is_not', 'contains', 'not_contains', 'starts_with', 'ends_with', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte', 'before', 'after', 'on_or_before', 'on_or_after', 'between', 'relative_date'];
 export const aggregations = ['none', 'show', 'show_unique', 'count', 'count_values', 'count_unique', 'empty', 'not_empty', 'percent_empty', 'percent_not_empty', 'checked', 'unchecked', 'percent_checked', 'percent_unchecked', 'count_per_group', 'percent_per_group', 'sum', 'average', 'median', 'min', 'max', 'range', 'earliest', 'latest', 'date_range'];
-const actionTypes = ['add_row', 'edit_row', 'edit_pages', 'archive_pages', 'define', 'notify', 'webhook', 'mail', 'open', 'confirm', 'insert_blocks', 'confetti'];
+const actionTypes = ['add_row', 'edit_row', 'edit_pages', 'archive_pages', 'define', 'notify', 'webhook', 'mail', 'slack', 'open', 'confirm', 'insert_blocks', 'confetti'];
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const fail = message => { throw new Error(message); };
 const short = (value, length, message) => { if (value !== undefined && (typeof value !== 'string' || value.length > length)) fail(message); };
@@ -33,6 +33,7 @@ export function checkRepeat(repeat) {
 export function checkActions(actions, own = () => true) {
   if (!Array.isArray(actions) || actions.length > 50) fail('Invalid button actions.');
   if (actions.filter(action => action?.type === 'webhook').length > 5) fail('Use at most five webhooks.');
+  if (actions.filter(action => action?.type === 'slack' || (action?.type === 'mail' && action.send)).length > 5) fail('Use at most five messages to send.');
   for (const action of actions) {
     if (!plain(action) || !actionTypes.includes(action.type) || !plain(action.values)) fail('Invalid button actions.');
     for (const binding of Object.values(action.values)) if (!plain(binding) || !['property', 'now', 'today', 'me', 'value', 'formula', 'variable', 'add', 'remove', 'clear'].includes(binding.kind)) fail('Invalid action value.');
@@ -40,7 +41,8 @@ export function checkActions(actions, own = () => true) {
     if (action.type === 'webhook') { short(action.url, 2000, 'Invalid web address.'); if (action.headers && (!Array.isArray(action.headers) || action.headers.length > 20 || action.headers.some(header => !/^[\w!#$%&'*+.^`|~-]{1,100}$/.test(header?.name) || typeof header.value !== 'string' || /[\r\n\0]/.test(header.value) || header.value.length > 4000))) fail('Invalid webhook header.'); }
     if (action.type === 'define' && (!/^[\p{L}_][\p{L}\p{N}_]{0,60}$/u.test(action.name) || typeof action.expression !== 'string')) fail('A variable needs a name of letters and a formula.');
     if (action.type === 'insert_blocks' && (!Array.isArray(action.content) || !['above', 'below', 'top', 'bottom'].includes(action.position))) fail('Invalid blocks.');
-    for (const key of ['message', 'subject', 'to', 'confirmLabel', 'cancelLabel']) short(action[key], 20000, 'This text is too long.');
+    for (const key of ['message', 'subject', 'to', 'confirmLabel', 'cancelLabel', 'channel', 'senderName', 'replyTo']) short(action[key], 20000, 'This text is too long.');
+    if (action.send !== undefined && typeof action.send !== 'boolean') fail('Invalid button actions.');
   }
 }
 /** Checks a whole database. source(id) returns the properties of another database for views that show it. */
