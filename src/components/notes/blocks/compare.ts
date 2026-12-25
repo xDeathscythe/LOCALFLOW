@@ -14,7 +14,7 @@ export function align<T>(a: T[], b: T[], same: (x: T, y: T) => boolean): [number
   }
   for (let index = end; index > 0; index--) pairs.push([a.length - index, b.length - index]); return pairs;
 }
-const atoms: Record<string, string> = { image: 'Picture', attachment: 'File', bookmark: 'Bookmark', embed: 'Embed', horizontalRule: 'Divider', blockMath: 'Equation', databaseEmbed: 'Database', syncedBlock: 'Synced block', pageLink: 'Page link', tableOfContents: 'Table of contents', buttonBlock: 'Button', breadcrumb: 'Breadcrumb' };
+const atoms: Record<string, string> = { image: 'Picture', attachment: 'File', bookmark: 'Bookmark', embed: 'Embed', htmlBlock: 'Interactive block', horizontalRule: 'Divider', blockMath: 'Equation', databaseEmbed: 'Database', syncedBlock: 'Synced block', pageLink: 'Page link', tableOfContents: 'Table of contents', buttonBlock: 'Button', breadcrumb: 'Breadcrumb' };
 const isText = (node: JSONContent) => ['paragraph', 'heading', 'detailsSummary'].includes(node.type || '');
 /** The whole block with one mark; blocks without text are named instead. */
 function whole(node: JSONContent, type: Mark): JSONContent {

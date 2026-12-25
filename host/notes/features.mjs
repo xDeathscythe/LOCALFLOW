@@ -14,7 +14,7 @@ import { createDatabaseLook } from './database-look.mjs';
 import { createTransfer } from './workspace/transfer.mjs';
 import { createActivity } from './workspace/activity.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures, createDatabaseLook,
-  createTransfer,
-  createActivity, // last: it watches the methods above
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createTransfer,
+  // Last: page versions wrap the final save, and the activity log watches every method before it.
+  createComments, createPageVersions, createPageBlocks, createActivity,
 ];

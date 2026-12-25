@@ -14,6 +14,7 @@ import { NoteBridge, type Bridge } from './blocks/bridge';
 import { NoteCode } from './blocks/code';
 import { NoteImage } from './blocks/image';
 import { Callout, Column, Columns, Quote, Toggle, ToggleContent, ToggleSummary } from './blocks/layout-nodes';
+import { HtmlBlock } from './blocks/html';
 import { NoteBoxes } from './blocks/markdown';
 import { CommentMark, Deletion, Insertion, NoteLink, TextColor, TextHighlight } from './blocks/marks';
 import { NoteBlockMath, NoteInlineMath } from './blocks/math';
@@ -37,6 +38,6 @@ export const noteExtensions = (openNote?: (id: string) => void, bridge: Bridge =
   TableKit.configure({ table: { resizable: true } }), TaskList, TaskItem.configure({ nested: true }),
   Toggle.configure({ persist: true }), ToggleSummary, ToggleContent, NoteImage.configure({ allowBase64: false }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }), TextStyle, FontFamily, FontSize, LineHeight, TextColor, TextHighlight, NoteInlineMath, NoteBlockMath,
-  Callout, Columns, Column, Tabs, Tab, Attachment, Bookmark, EmbedBlock, TableOfContents, Breadcrumb, PageLink, ButtonBlock, AiBlock, Mention, PageIcon,
+  Callout, Columns, Column, Tabs, Tab, Attachment, Bookmark, EmbedBlock, HtmlBlock, TableOfContents, Breadcrumb, PageLink, ButtonBlock, AiBlock, Mention, PageIcon,
   CommentMark, Insertion, Deletion, BlockAppearance, BlockMetadata, SyncedBlock.configure({ openNote }), DatabaseEmbed.configure({ openNote }),
 ];

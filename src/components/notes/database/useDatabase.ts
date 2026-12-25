@@ -26,13 +26,17 @@ async function loadPeople() {
 /** One page of the settings panel. */
 export type SettingsPane = { pane: 'view' | 'layout' | 'visibility' | 'filter' | 'sort' | 'group' | 'subitems' | 'colors' | 'automations' | 'templates' | 'source' | 'properties' | 'property' | 'database' | 'sprints' | 'deleted' | 'history' | 'archived' | 'form' | 'chart' | 'rowlayout'; id?: string };
 export type DatabaseProps = { id: string; open: (id: string) => void; embedded?: boolean; pageId?: string; viewIds?: string[]; /** a dashboard widget or a page tab shows exactly this view */ fixedView?: string; /** filter of the dashboard around it */ extraFilter?: Condition; viewId?: string };
-export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixedView, extraFilter, viewId: startView }: DatabaseProps) {
+export function useDatabase({ id, open: openProp, embedded = false, pageId, viewIds, fixedView, extraFilter, viewId: startView }: DatabaseProps) {
   const [viewId, chooseView] = useState(() => fixedView || startView || requestedView(id) || readStore<string>(LAST)[id] || ''), [search, setSearch] = useState(''), [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [data, setData] = useState<Loaded | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
   const [draft, setDraftState] = useState<Draft>({}), [wanted, setWanted] = useState(0), [groupWanted, setGroupWanted] = useState<Record<string, number>>({}), [fresh, setFresh] = useState<string | null>(null), [ready, setReady] = useState(0), [expanded, setExpanded] = useState<string[]>([]), [checked, setChecked] = useState<string[]>([]), [peek, setPeek] = useState<{ rowId: string; pageId: string; mode: 'side' | 'center' } | null>(null), [settings, setSettings] = useState<SettingsPane | null>(null), [asking, setAsking] = useState<{ message: string; confirmLabel?: string; cancelLabel?: string; danger?: boolean; run: () => void } | null>(null), [folded, setFolded] = useState<string[] | null>(null);
   const order = useRef<DatabaseRow[]>([]), setOrder = useCallback((rows: DatabaseRow[]) => { order.current = rows; }, []);
   const live = useRef({ data, viewId, search, draft, wanted, groupWanted, range, pageId, extraFilter, expanded, folded }); live.current = { data, viewId, search, draft, wanted, groupWanted, range, pageId, extraFilter, expanded, folded };
   const revisions = useRef(new Map<string, string>()), /** properties and views as they are stored, without changes on their way */ stored = useRef(new Map<string, { revision: string; database: Pick<NotesDatabase, 'properties' | 'views'> }>()), sequence = useRef(0), writing = useRef(0), chain = useRef<Promise<unknown>>(Promise.resolve()), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined), mounted = useRef(true);
+  // Always the opener of the last render: an older one does not know pages made meanwhile.
+  const opener = useRef(openProp); opener.current = openProp; const open = useCallback((page: string) => opener.current(page), []);
+  /** Opens a page that was made a moment ago, as soon as the page tree has it. */
+  const openNew = useCallback((page: string) => { let done = false; const go = () => { if (!done) { done = true; off(); setTimeout(() => opener.current(page), 60); } }, off = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.tree !== false) setTimeout(go, 250); }); setTimeout(go, 700); }, []);
   const past = useRef<Undo[]>([]), future = useRef<Undo[]>([]), quiet = useRef(false);
 
   const load = useCallback(async () => {
@@ -92,7 +96,7 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
       }
     });
     chain.current = next.catch(() => {});
-    return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule(0); } });
+    return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule((live.current.data?.rows.length || 0) < 300 ? 0 : 900); } });
   }, [schedule]);
   const record = useCallback((entry: Undo) => { if (quiet.current) return; past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
   const step = useCallback(async (from: Undo[], to: Undo[], kind: 'undo' | 'redo') => {
@@ -111,7 +115,11 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
     const current = live.current.data; if (!current || !changes.length) return Promise.resolve();
     const source = current.database.id, before = changes.map(change => { const row = current.database.rows.find(row => row.id === change.rowId) || current.rows.find(row => row.id === change.rowId); return { rowId: change.rowId, values: Object.fromEntries(Object.keys(change.values).map(key => [key, row?.values[key] ?? null])) }; });
     record({ label, undo: () => patchRows(source, before), redo: () => patchRows(source, changes) });
-    return patchRows(source, changes).catch(() => {});
+    const refresh = async () => {
+      if (current.rows.length < 300 || changes.length > 20) return; const fresh = await Promise.all(changes.map(change => window.localflow.notesDatabaseRow({ id: source, rowId: change.rowId }))), byId = new Map(fresh.flatMap(result => result.rows).map(row => [row.id, row]));
+      if (mounted.current && !writing.current) setData(now => now && now.database.id === source ? { ...now, rows: now.rows.map(row => byId.has(row.id) ? { ...row, ...byId.get(row.id) } : row) } : now);
+    };
+    return patchRows(source, changes).then(refresh).catch(() => {});
   }, [patchRows, record]);
 
   const showStructure = (databaseId: string, patch: Patch) => setData(current => {
@@ -189,8 +197,8 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   }, [data?.groups, data?.rowGroups, data?.rows, grouping?.property]);
   const loadMore = useCallback((group?: string) => {
     const now = live.current.data, amount = saved?.limit || 100; if (!now) return;
-    if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + amount })); }
-    else setWanted(now.rows.length + amount);
+    if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + Math.max(amount, Math.min(1000, count)) })); }
+    else setWanted(now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)));
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
   const run = useCallback(async (row: DatabaseRow, property: Property, confirmed = false): Promise<{ message: string; confirmLabel?: string; cancelLabel?: string } | undefined> => {
@@ -213,7 +221,7 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   }, [container?.locked, grouping, saveView, view?.group?.collapsed]);
   const toggleGroups = useCallback(() => { const keys = live.current.data?.groups?.filter(group => !group.hidden).map(group => group.key) || [], closed = keys.every(key => (view?.group?.collapsed || []).includes(key)); if (!grouping || !keys.length) return; if (container?.locked) setFolded(closed ? [] : keys); else void saveView(stored => ({ group: { ...groupingOf(stored)!, collapsed: closed ? [] : keys } })); }, [grouping, container?.locked, saveView, view?.group?.collapsed]);
   const openRow = useCallback((row: DatabaseRow, mode?: OpenMode) => { if (!row.pageId) return; const how = mode || view?.openIn || (view && ['board', 'gallery', 'calendar', 'timeline'].includes(view.type) ? 'center' : 'side'); if (how === 'side' || how === 'center') setPeek({ rowId: row.id, pageId: row.pageId, mode: how }); else { setPeek(null); openPage(row.pageId, how, open); } }, [view?.openIn, view?.type, open]);
-  return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, runButton, saveOptions, addOptions, collapseGroup, toggleGroups, openRow, id, open, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
+  return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, runButton, saveOptions, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
     draft, dirty, setDraft, saveDraft, resetDraft, search, setSearch, range, setRange, error, setError, loading, saving, ready, loadMore, setWanted, fresh, setFresh, people: persons, me: localUser, locked: Boolean(container?.locked || database?.locked),
     expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
 }

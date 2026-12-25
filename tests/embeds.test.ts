@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 registerHooks({ load: (url, context, next) => url.endsWith('.json') ? { format: 'module', shortCircuit: true, source: `export default ${readFileSync(new URL(url), 'utf8')}` } : next(url, context) });
 const { embedFor } = await import('../src/components/notes/blocks/embeds.ts');
 const hosts: string[] = JSON.parse(readFileSync(new URL('../src/lib/embed-hosts.json', import.meta.url), 'utf8')), policy: string = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')).app.security.csp;
-assert.deepEqual(/frame-src ([^;]+)/.exec(policy)![1].split(' ').sort(), hosts.map(host => `https://${host}`).sort(), 'The policy allows exactly the listed sites.');
+assert.deepEqual(/frame-src ([^;]+)/.exec(policy)![1].split(' ').sort(), ['localflow-asset:', 'http://localflow-asset.localhost', ...hosts.map(host => `https://${host}`)].sort(), 'The policy allows exactly the listed sites and the own files.');
 for (const [url, src] of Object.entries({
   'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=1m5s': 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=65', 'https://youtu.be/dQw4w9WgXcQ': 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
   'https://vimeo.com/76979871': 'https://player.vimeo.com/video/76979871', 'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC?si=x': 'https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC',

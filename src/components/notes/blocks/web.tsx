@@ -14,10 +14,13 @@ const host = (url: string) => { try { return new URL(url).hostname.replace(/^www
 registerBox('bookmark', { node: 'bookmark', atom: true, attributes: ['url', 'title', 'description', 'image', 'icon', 'site', 'caption', 'align', 'width', 'blockId'] });
 registerBox('embed', { node: 'embed', atom: true, attributes: ['url', 'width', 'height', 'caption', 'align', 'blockId'] });
 
+/** Addresses added a moment ago. Older bookmarks without a title are not read again by themselves: opening a page changes nothing. */
+const added = new Set<string>();
+export const newBookmark = (url: string) => { added.add(url); return { type: 'bookmark', attrs: { url } }; };
 function BookmarkView(props: NodeViewProps) {
   const { node, editor, updateAttributes } = props, attrs = node.attrs, [error, setError] = useState(''), [busy, setBusy] = useState(false);
   const load = async () => { setBusy(true); setError(''); try { const { url, ...found } = await window.localflow.notesCall('linkPreview', { url: attrs.url }); if (editor.isDestroyed) return; updateAttributes({ ...found, description: found.description || null, image: found.image || null, icon: found.icon || null }); } catch (failure) { if (editor.isDestroyed) return; setError(message(failure)); if (!attrs.title) updateAttributes({ title: host(attrs.url) }); } finally { setBusy(false); } };
-  useEffect(() => { if (!attrs.title && attrs.url && editor.isEditable) void load(); }, [attrs.url]);
+  useEffect(() => { if (!attrs.title && added.delete(attrs.url) && editor.isEditable) void load(); }, [attrs.url]);
   const embed = embedFor(attrs.url), pos = props.getPos;
   return <MediaFrame props={props} className="noteBookmark" minWidth={240} tools={<button type="button" aria-label="Reload bookmark" title="Reload" disabled={busy || !editor.isEditable} onClick={() => void load()}><RefreshCw size={14}/></button>}
     menu={embed && <button type="button" onClick={() => { const at = pos(); if (typeof at === 'number') editor.chain().insertContentAt({ from: at, to: at + node.nodeSize }, { type: 'embed', attrs: { url: attrs.url } }).run(); }}>Show {embed.provider}</button>}>
@@ -30,7 +33,7 @@ function EmbedView(props: NodeViewProps) {
   const { node, editor, updateAttributes, getPos } = props, attrs = node.attrs, embed = embedFor(attrs.url || ''), [height, setHeight] = useState<number | null>(attrs.height), [moving, setMoving] = useState(false), [near, setNear] = useState(false), [box, setBox] = useState<HTMLDivElement | null>(null);
   // Frames load when they come near the screen, and never before the page is read.
   useEffect(() => { if (!box) return; const observer = new IntersectionObserver(entries => { if (entries.some(entry => entry.isIntersecting)) { setNear(true); observer.disconnect(); } }, { rootMargin: '300px' }); observer.observe(box); return () => observer.disconnect(); }, [box]);
-  const bookmark = () => { const at = getPos(); if (typeof at === 'number') editor.chain().insertContentAt({ from: at, to: at + node.nodeSize }, { type: 'bookmark', attrs: { url: attrs.url } }).run(); };
+  const bookmark = () => { const at = getPos(); if (typeof at === 'number') editor.chain().insertContentAt({ from: at, to: at + node.nodeSize }, newBookmark(attrs.url)).run(); };
   const resize = (event: React.PointerEvent) => { event.preventDefault(); event.stopPropagation(); const from = box!.offsetHeight, y = event.clientY; let next = from; setMoving(true); const move = (moved: PointerEvent) => { next = Math.max(100, Math.min(1400, from + moved.clientY - y)); setHeight(next); }; const end = () => { document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', end); setMoving(false); updateAttributes({ height: next }); }; document.addEventListener('pointermove', move); document.addEventListener('pointerup', end); };
   return <MediaFrame props={props} className="noteEmbed" minWidth={220} tools={<button type="button" aria-label="Open in browser" title={attrs.url} onClick={() => openLink(attrs.url)}><ExternalLink size={14}/></button>} menu={<button type="button" aria-label="Show as bookmark" title="Show as bookmark" onClick={bookmark}><BookmarkIcon size={14}/></button>}>
     {embed ? <div ref={setBox} className="noteEmbedBox" data-moving={moving} style={height ? { height } : embed.height ? { height: embed.height } : { aspectRatio: String(embed.ratio) }}>
