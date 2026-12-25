@@ -144,7 +144,7 @@ function AiView({ editor, node, getPos, updateAttributes }: NodeViewProps) {
     const prompt = String(node.attrs.prompt || '').trim(); if (!prompt) return; setBusy(true); setError('');
     try {
       const own = getPos()!, before = editor.state.doc.cut(0, own).toJSON(), text = editor.markdown!.serialize(before) || 'The page is empty.'; let result: string;
-      try { result = await callNotes<string>('aiRun', { task: 'write', text, prompt }); } catch (failure) { if (!missingMethod(failure)) throw failure; result = await window.localflow.notesSkill({ skill: 'ask', text, prompt }); }
+      try { result = await callNotes<string>('aiRun', { task: 'ask', text, prompt }); } catch (failure) { if (!missingMethod(failure)) throw failure; result = await window.localflow.notesSkill({ skill: 'ask', text, prompt }); }
       const at = getPos()!, current = editor.state.doc.nodeAt(at); if (current?.type.name !== 'aiBlock') return; const content = editor.markdown!.parse(result).content || [];
       editor.chain().insertContentAt({ from: at + 1, to: at + current.nodeSize - 1 }, content.length ? content : [{ type: 'paragraph' }]).run(); updateAttributes({ at: new Date().toISOString() });
     } catch (failure) { setError(message(failure)); } finally { setBusy(false); }

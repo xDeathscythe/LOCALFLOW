@@ -11,9 +11,11 @@ export type BlockRequest =
   | { type: 'image'; pos: number }
   | { type: 'comment'; thread: string }
   | { type: 'media'; kind: string; pos?: number };
-export type Bridge = { noteId?: string; openNote?: (id: string) => void; request?: (value: BlockRequest) => void };
-export const NoteBridge = Extension.create<{ bridge: Bridge }, { bridge: Bridge }>({
-  name: 'noteBridge', addOptions: () => ({ bridge: {} }), addStorage() { return { bridge: this.options.bridge }; },
+export type EditorCommand = 'comment' | 'menu' | 'link' | 'math' | 'ai' | 'find' | 'move' | 'copy-link' | 'page';
+export type Bridge = { /** the slash, mention and emoji menus take keys first */ menuKey?: (event: KeyboardEvent) => boolean; command?: (name: EditorCommand) => void; /** quick notes and small editors inside forms */ simple?: boolean; noteId?: string; openNote?: (id: string) => void; request?: (value: BlockRequest) => void };
+// A function, because options are copied and the bridge must stay the same object.
+export const NoteBridge = Extension.create<{ bridge: () => Bridge }, { bridge: Bridge }>({
+  name: 'noteBridge', addOptions: () => ({ bridge: () => ({}) }), addStorage() { return { bridge: this.options.bridge() }; },
 });
 export const bridgeOf = (editor: Editor): Bridge => (editor.storage as unknown as { noteBridge?: { bridge: Bridge } }).noteBridge?.bridge || {};
 export const openPage = (editor: Editor, id: string) => { const { openNote } = bridgeOf(editor); if (openNote) openNote(id); else window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })); };

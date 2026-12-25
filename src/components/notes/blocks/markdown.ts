@@ -1,7 +1,7 @@
 import { Extension, type JSONContent, type MarkdownToken } from '@tiptap/core';
 
 // Blocks that Markdown does not know are written as one HTML element around readable Markdown:
-//   <aside data-type="callout" data-attrs="{&quot;icon&quot;:&quot;💡&quot;}">
+//   <aside data-type="callout" data-attrs='{"icon":"💡"}'>
 //
 //   Text with **styles**
 //
@@ -10,17 +10,17 @@ import { Extension, type JSONContent, type MarkdownToken } from '@tiptap/core';
 type Box = { node: string; tag?: string; atom?: boolean; attributes?: string[]; read?: (element: Record<string, string>) => Record<string, unknown>; /** makes the node from the parsed blocks */ build?: (attrs: Record<string, unknown>, content: JSONContent[]) => JSONContent };
 const boxes = new Map<string, Box>();
 export const registerBox = (type: string, box: Box) => { boxes.set(type, box); };
-const encode = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-const decode = (text: string) => text.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+const encode = (text: string) => text.replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const decode = (text: string) => text.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 /** Attributes that differ from their defaults are kept in data-attrs. */
 export function writeBox(type: string, attrs: Record<string, unknown> | undefined, inner: string, head = '') {
   const { tag = 'div', attributes = [], atom } = boxes.get(type)!;
   const kept = Object.fromEntries(attributes.map(name => [name, attrs?.[name]]).filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== 'default' && value !== false));
-  const data = Object.keys(kept).length ? ` data-attrs="${encode(JSON.stringify(kept))}"` : '';
+  const data = Object.keys(kept).length ? ` data-attrs='${encode(JSON.stringify(kept))}'` : '';
   // An atom stays on its lines without blank ones, so other Markdown programs show the text inside.
   return atom ? `<${tag} data-type="${type}"${data}>\n${inner ? inner + '\n' : ''}</${tag}>` : `<${tag} data-type="${type}"${data}>\n${head}\n${inner}\n\n</${tag}>`;
 }
-const opening = /^<(\w+) data-type="([\w-]+)"((?:\s+[\w-]+(?:="[^"]*")?)*)\s*>/;
+const opening = /^<(\w+) data-type="([\w-]+)"((?:\s+[\w-]+(?:="[^"]*"|='[^']*')?)*)\s*>/;
 
 function readBox(source: string) {
   const start = opening.exec(source), box = start && boxes.get(start[2]); if (!start || !box) return undefined;
@@ -45,8 +45,8 @@ export const NoteBoxes = Extension.create({
     name: 'noteBox', level: 'block', start: (source: string) => { const at = source.search(/^<\w+ data-type="/m); return at; },
     tokenize: (source, _tokens, lexer) => {
       const found = readBox(source); if (!found) return undefined;
-      const attributes = Object.fromEntries([...found.start[3].matchAll(/([\w-]+)(?:="([^"]*)")?/g)].map(match => [match[1], decode(match[2] || '')]));
-      return { type: 'noteBox', raw: found.raw, box: found.start[2], attributes, tokens: found.box.atom ? [] : lexer.blockTokens(found.inner.replace(/^\s*<summary>([\s\S]*?)<\/summary>/, (_whole, title: string) => `${title}\n\n`).replace(/^\s*\n/, '').replace(/\s+$/, '')) };
+      const attributes = Object.fromEntries([...found.start[3].matchAll(/([\w-]+)(?:="([^"]*)"|='([^']*)')?/g)].map(match => [match[1], decode(match[2] ?? match[3] ?? '')]));
+      return { type: 'noteBox', raw: found.raw, box: found.start[2], attributes, tokens: found.box.atom ? [] : lexer.blockTokens(found.inner.replace(/^\s*<summary>([\s\S]*?)<\/summary>\s*/, (_whole, title: string) => `${title}\n\n`).replace(/^\s*\n/, '').replace(/\s+$/, '')) };
     },
   },
   parseMarkdown: (token: MarkdownToken, helpers) => {

@@ -216,7 +216,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
   useEffect(()=>{const key=(event:KeyboardEvent)=>{if(event.key==='Escape')setPresenting(false);};window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);},[]);
   useEffect(()=>{
     const key=(event:KeyboardEvent)=>{
-      if(!visible || pending || !selectedId || !(event.ctrlKey||event.metaKey))return;
+      if(event.defaultPrevented || !visible || pending || !selectedId || !(event.ctrlKey||event.metaKey))return;
       const input=(event.target as HTMLElement).closest('input,textarea,[contenteditable=true]');
       if(event.key.toLowerCase()==='p'&&event.altKey&&selected?.kind==='note'){event.preventDefault();command(selectedId,'present');}
       else if(event.key.toLowerCase()==='p'&&event.shiftKey){event.preventDefault();command(selectedId,'move');}

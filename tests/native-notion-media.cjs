@@ -30,7 +30,7 @@ module.exports = async function checkNotionMedia(page, directory) {
   await page.locator('.notesPageTreeRow').filter({ hasText: media.label }).first().click();
   await page.waitForSelector(`.richNoteEditor[data-note-id="${media.id}"] .noteProse`);
   await page.waitForSelector('.notePageCover');
-  const selectors = ['.notePageCover', '.notePageIcon img', '.noteProse img[data-type="page-icon"]', '.noteProse img[data-asset-src]'];
+  const selectors = ['.notePageCover img', '.notePageIcon img', '.noteProse img[data-type="page-icon"]', '.noteProse img[data-asset-src]'];
   await page.waitForFunction(selectors => selectors.every(selector => {
     const image = document.querySelector(selector);
     return image?.complete && image.naturalWidth > 0;

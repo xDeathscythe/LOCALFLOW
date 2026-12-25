@@ -32,3 +32,5 @@ export const toggleReaction = (comment: PageComment, emoji: string): PageComment
   const me = localUser().name, people = comment.reactions?.[emoji] || [], next = people.includes(me) ? people.filter(name => name !== me) : [...people, me];
   const reactions = { ...comment.reactions, [emoji]: next }; if (!next.length) delete reactions[emoji]; return { ...comment, reactions };
 };
+/** A reaction to words of the page is a discussion that starts with the emoji. */
+export const reactTo = (pageId: string, id: string, quote: string, emoji: string) => saveThread(pageId, { id, kind: 'text', quote, comments: [newComment({ text: emoji })] });
