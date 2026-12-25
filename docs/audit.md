@@ -35,7 +35,7 @@ State: **works**, **fixed** (was broken, found here, repaired in this branch), *
 | 25 | Brainstorm, chat | The name "Brainstorm space" stands twice above each other, also above a chat | left: the owner may redo this page |
 | 26 | Niwa | Its note tools could not search, rename, delete, restore or edit rows | fixed, see `docs/parity/ai.md` |
 | 27 | Tests | `tests/project-notes.test.mjs` failed on macOS because the temporary folder is a link | fixed |
-| 28 | Tests | `test:tts` and the Windows part of `test:shortcuts` fail on this Mac, before and after this work: they expect Windows paths and a Python environment | left |
+| 28 | Tests | `test:tts` and the Windows part of `test:shortcuts` failed on a Mac: they expected Windows paths and the Windows hook watcher | fixed in the second audit, see below |
 
 ## Screens and controls
 
@@ -62,3 +62,43 @@ State: **works**, **fixed** (was broken, found here, repaired in this branch), *
 
 - Meetings: the green icon and button use colours outside the four themes.
 - Meetings: in the hidden browser the page shows "The native meeting recorder state could not be verified", because the harness answers native calls with nothing. This is expected there.
+
+## Second audit, after the merge of all areas
+
+25 December 2026, branch `t3/pptx-local-api-audit`. Every screen outside Notes and every value of Settings was opened again
+with the real host in the hidden browser at 1280×820 and 900×600, in dark, light, static black and static white
+(`npm run test:ui-audit`: `tests/ui-audit.test.mjs` for the screens, `tests/ui-settings.test.mjs` for the effect of each
+Notes setting). Windows was not run.
+
+| # | Where | What was wrong | State |
+| --- | --- | --- | --- |
+| 29 | Settings → Notes, "When Notes opens" | Offered "The first page in the sidebar", which Notes does not know; it acted like "the page I used last". The inbox, which Notes offers, was missing | fixed: the same three choices as in Notes |
+| 30 | Settings → Notes | No date and time format, although every date has one | fixed: "Dates" and "Times" set the look of every date without its own format (database cells, date mentions, calendar), default unchanged |
+| 31 | Date picker | Started the week by the system language, not by "Week starts on" | fixed |
+| 32 | Settings → Connections | Only raw JSON for MCP; nothing ready for Claude Code, the Claude app or Codex; no program for scripts | fixed: ready texts for Claude Code, the Claude desktop app, Codex (address and program), other MCP clients, the command line and HTTP, for the system it runs on; `bin/localflow-notes` |
+| 33 | Notes chat, Download | No PowerPoint | fixed: own slide writer, also as a format of the page export |
+| 34 | Tests | `test:tts` expected the Windows layout and a Windows voice installation | fixed: macOS checks its own paths and runs real synthesis when Piper is installed, else says so; Windows unchanged |
+| 35 | Tests | `test:shortcuts` ran the Windows hook watcher on every system | fixed: Windows runs it as before; macOS replays keys and mouse side buttons through its event-tap helper (`tests/macos-mouse.test.cjs`, new mouse replay in `scripts/macos-input.swift`) |
+| 36 | Code | Unused: Notion metadata enrichment (`host/notes/notion-metadata.mjs`), a view request nobody sent, and twelve exports nobody imported | removed |
+
+### Every value of Settings
+
+| Tab | Value | Takes effect | Proof |
+| --- | --- | --- | --- |
+| General | Theme (four themes) | at once, every window | ui-audit, four rounds |
+| General | Edge panel | at once | ui-audit; the panel itself is the edge session's |
+| General | Account, Shortcuts, History links | open their page | ui-audit |
+| Dictation | Language, shortcut mode, model, cleanup level, cleanup model | sent to the speech worker | ui-audit (states); the worker itself not run |
+| Niwa & AI | Codex sign-in, API key, voice output, browser | stored, checked with "Check again" | ui-audit with the stand-in; a real account not used |
+| Notes | Your name | comments, mentions, "Assigned to me" | ui-settings (stored), workspace tests |
+| Notes | When Notes opens | Notes opens Home, the inbox or the last page, also after a restart | ui-settings |
+| Notes | Week starts on | date picker and calendar | ui-settings |
+| Notes | Dates, Times | every date without its own format | ui-settings |
+| Notes | Font, small text, full width of new pages | each new page | ui-settings |
+| Notes | Check spelling | the notes area | ui-settings |
+| Notes | Notifications for reminders | system notices stop; the inbox still gets them | ui-settings (stored); the notice itself is checked in `host/notes/workspace/workspace-host.cjs` |
+| Notes | Empty the trash | pages older than the chosen days go for good | ui-settings |
+| Notes | Automatic backup, folder, copies | a daily backup while LocalFlow runs, the newest copies stay | ui-settings (stored), `npm run test:export` (daily backup) |
+| Notes | AI switches, model, effort, approval, web, memory, name, instructions, style | used by every AI action in Notes | `npm run test:ai`, `npm run test:ui-ai` |
+| Connections | Browser | Niwa's browser tools | ui-audit; Chrome not run |
+| Connections | Allow connections, port, tokens, webhooks | the local API and MCP server | `npm run test:local-api` |

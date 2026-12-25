@@ -69,7 +69,7 @@ public descriptions of the format.
 | set.theme | partial | four themes, Cmd/Ctrl+Shift+L switches light and dark; no "follow the system" |
 | set.high-contrast | done | Notes settings > Appearance: system, standard, high (themes.css data-contrast) |
 | set.language | not applicable | the interface of LocalFlow is English by rule of the project |
-| set.week-start | done | Notes settings > Start; used by the calendar page |
+| set.week-start | done | Notes settings > Start and Settings → Notes; used by the calendar page and the date picker (`tests/ui-settings.test.mjs`) |
 | set.timezone | partial | the calendar can show times in another zone; everything else follows the system |
 | set.open-links-app | partial | localflow-note links open the app; there is no browser version to choose |
 | set.startup | done | tabs come back. ui-workspace.test step restart |

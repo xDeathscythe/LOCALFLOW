@@ -1,13 +1,13 @@
 import { Node, mergeAttributes, type NodeViewRendererProps } from '@tiptap/core';
 import type { DateValue } from '../../../lib/database';
-import { formatDate, reminderAt } from '../../../lib/dates';
+import { dateDefaults, formatDate, reminderAt } from '../../../lib/dates';
 import { assetUrl } from '../../../lib/asset-url';
 import { bridgeOf, drawIcon, openPage, releaseIcon } from './bridge';
 import { pageInfo, pagesLoaded, subscribePages } from './pages';
 
 /** A chip in the text: a page, a date with an optional reminder, a person, or a web link with its icon and title. */
 export type MentionAttrs = { kind: 'page' | 'date' | 'person' | 'link'; id?: string | null; label?: string | null; value?: DateValue & { format?: 'full' | 'short' | 'relative' | 'ymd' } | null; url?: string | null; icon?: string | null; /** Template: becomes the date of use */ template?: 'today' | 'now' | 'me' | null };
-export const dateText = (value: MentionAttrs['value'], relative = true) => formatDate(value, { format: value?.format || (relative ? 'relative' : 'full') });
+export const dateText = (value: MentionAttrs['value'], relative = true) => formatDate(value, { format: value?.format || dateDefaults().format || (relative ? 'relative' : 'full') });
 /** Dates in Markdown: [Tomorrow](localflow-date:2026-12-26T09:00/2026-12-27?remind=30&at=09:00) */
 export function dateHref(value: DateValue & { format?: string } = {}) {
   const extra = new URLSearchParams({ ...(value.reminder ? { remind: String(value.reminder.minutesBefore), ...(value.reminder.at ? { at: value.reminder.at } : {}) } : {}), ...(value.timeZone ? { zone: value.timeZone } : {}), ...(value.format ? { format: value.format } : {}) }).toString();

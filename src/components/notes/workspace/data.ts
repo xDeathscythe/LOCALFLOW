@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import type { NoteNode } from '../../../lib/workspace';
 import type { Workspace, WorkspacePatch } from '../../../lib/features-workspace';
 import type { IconValue } from '../PageIcon';
+import { setDateDefaults } from '../../../lib/dates';
 
 export type ViewId = 'home' | 'inbox' | 'calendar' | 'library' | 'trash' | 'templates' | 'settings';
 export const views: Record<ViewId, string> = { home: 'Home', inbox: 'Inbox', calendar: 'Calendar', library: 'All pages', trash: 'Trash', templates: 'Templates', settings: 'Notes settings' };
@@ -21,7 +22,7 @@ export const pageLink = (ref: string) => `localflow-note://${ref}`;
 
 const empty: Workspace = { favorites: [], recents: [], sections: [{ id: 'favorites', kind: 'favorites' }, { id: 'recents', kind: 'recents' }, { id: 'private', kind: 'private' }], home: { widgets: [] }, calendar: { sources: [], reminders: true, google: true }, settings: { user: { name: '', color: 'blue' }, weekStart: 1, startPage: 'last', newTab: 'search', trashDays: 0, notifications: true, zoom: 1, backup: { enabled: false, folder: '', count: 7 } }, unread: 0 };
 let current = empty, loaded = false, stop: (() => void) | null = null; const listeners = new Set<() => void>();
-const publish = (value: Workspace) => { current = value; loaded = true; for (const listener of [...listeners]) listener(); };
+const publish = (value: Workspace) => { current = value; loaded = true; setDateDefaults({ format: value.settings.dateFormat || undefined, time: value.settings.timeFormat || undefined, weekStart: value.settings.weekStart }); for (const listener of [...listeners]) listener(); };
 export const loadWorkspace = async () => { publish(await window.localflow.notesCall('workspaceRead')); return current; };
 export const saveWorkspace = async (patch: WorkspacePatch) => {
   // Shown at once; the stored form follows.

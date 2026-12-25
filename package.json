@@ -28,7 +28,7 @@
     "test:local-api": "node tests/local-api.test.mjs && node tests/local-api-tools.test.mjs",
     "test:pptx": "node tests/pptx.test.mjs",
     "test:ui-ai": "node tests/ui-ai.test.mjs",
-    "test:ui-audit": "node tests/ui-audit.test.mjs",
+    "test:ui-audit": "node tests/ui-audit.test.mjs && node tests/ui-settings.test.mjs",
     "test:account": "node tests/account-remote.test.mjs",
     "test:native:inference": "node tests/native-desktop.test.cjs src-tauri/target/release/localflow-desktop.exe --inference",
     "test:native:glass": "npm run test:native -- --glass",

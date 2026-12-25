@@ -8,7 +8,7 @@ import '../../styles/ai.css';
 
 type Backup = { enabled: boolean; folder: string; count: number };
 type Page = { font?: 'default' | 'serif' | 'mono'; small?: boolean; wide?: boolean };
-type Workspace = { user: { name: string; color: string }; weekStart: 0 | 1 | 6; startPage: string; trashDays: number; notifications: boolean; backup: Backup; page?: Page; spellcheck?: boolean };
+type Workspace = { user: { name: string; color: string }; weekStart: 0 | 1 | 6; startPage: string; trashDays: number; notifications: boolean; backup: Backup; page?: Page; spellcheck?: boolean; dateFormat?: string; timeFormat?: string };
 type Patch = Omit<Partial<Workspace>, 'user' | 'backup'> & { user?: Partial<Workspace['user']>; backup?: Partial<Backup> };
 // The workspace module keeps these settings; its types belong to that area.
 const notes = window.localflow.notesCall as unknown as (method: string, value?: unknown) => Promise<{ settings: Workspace }>;
@@ -31,8 +31,10 @@ export function NotesSettings() {
   return <>
     {workspace && <div className="settingsGroup"><div className="settingsGroupHeading"><strong>Pages</strong></div>
       <TextSetting label="Your name" hint="Shown with comments, mentions and changes" value={workspace.user.name} save={name => void change({ user: { name } })} />
-      <label className="settingField"><span>When Notes opens</span><select value={workspace.startPage} onChange={event => void change({ startPage: event.target.value })}><option value="last">The page I used last</option><option value="home">Home</option><option value="top">The first page in the sidebar</option></select></label>
+      <label className="settingField"><span>When Notes opens</span><select value={['home', 'inbox'].includes(workspace.startPage) ? workspace.startPage : 'last'} onChange={event => void change({ startPage: event.target.value })}><option value="last">Continue where I stopped</option><option value="home">Home</option><option value="inbox">The inbox</option></select></label>
       <label className="settingField"><span>Week starts on</span><select value={workspace.weekStart} onChange={event => void change({ weekStart: Number(event.target.value) as Workspace['weekStart'] })}><option value={1}>Monday</option><option value={0}>Sunday</option><option value={6}>Saturday</option></select></label>
+      <label className="settingField"><span>Dates<small>For dates without a format of their own</small></span><select value={workspace.dateFormat || ''} onChange={event => void change({ dateFormat: event.target.value })}>{([['', 'As each place shows them'], ['full', 'Full: March 12, 2026'], ['short', 'Short: Mar 12'], ['relative', 'Relative: Today, Tomorrow'], ['mdy', 'Month/day/year: 03/12/2026'], ['dmy', 'Day/month/year: 12/03/2026'], ['ymd', 'Year, month, day: 2026-03-12']] as const).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+      <label className="settingField"><span>Times</span><select value={workspace.timeFormat || ''} onChange={event => void change({ timeFormat: event.target.value })}><option value="">As the system</option><option value="12">12 hours: 5:30 PM</option><option value="24">24 hours: 17:30</option></select></label>
       <label className="settingField"><span>Font of new pages</span><select value={look.font || 'default'} onChange={event => void change({ page: { ...look, font: event.target.value as Page['font'] } })}><option value="default">Default</option><option value="serif">Serif</option><option value="mono">Mono</option></select></label>
       <Toggle label="Small text on new pages" checked={Boolean(look.small)} change={small => change({ page: { ...look, small } })} /><Toggle label="Full width on new pages" checked={Boolean(look.wide)} change={wide => change({ page: { ...look, wide } })} />
       <Toggle label="Check spelling while typing" hint="Uses the languages of your system" checked={workspace.spellcheck !== false} change={spellcheck => change({ spellcheck })} />

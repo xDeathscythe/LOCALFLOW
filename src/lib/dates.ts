@@ -89,7 +89,11 @@ export function parseDateWords(text: string, now = new Date()): DateValue | null
 }
 
 export type DateStyle = { format?: 'full' | 'short' | 'mdy' | 'dmy' | 'ymd' | 'relative'; time?: '12' | '24' | 'hidden' };
-export function formatMoment(value: string, { format = 'full', time }: DateStyle = {}, now = new Date(), timeZone?: string) {
+// Settings → Notes: the date and time format of every date without its own, and the first day of the week.
+let defaults: DateStyle & { weekStart?: number } = {};
+export const setDateDefaults = (value: DateStyle & { weekStart?: number }) => { defaults = value; };
+export const dateDefaults = () => defaults;
+export function formatMoment(value: string, { format = defaults.format || 'full', time = defaults.time }: DateStyle = {}, now = new Date(), timeZone?: string) {
   const date = toDate(value), days = Math.round((new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
   if (Number.isNaN(date.getTime())) return value;
   const [day, month, year] = [pad(date.getDate()), pad(date.getMonth() + 1), String(date.getFullYear())];
