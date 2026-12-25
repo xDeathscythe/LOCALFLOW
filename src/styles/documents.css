@@ -38,7 +38,7 @@
 .markdownBody ul { list-style: disc; }.markdownBody ol { list-style: decimal; }
 .markdownBody :is(ul,ol) { padding-left: 24px; margin: 10px 0; }.markdownBody li { margin: 4px 0; }.markdownBody li p { margin: 0; }
 .markdownBody blockquote { border-left: 3px solid var(--color-border-strong); padding-left: 16px; margin: 16px 0; color: var(--color-text-soft); }
-.markdownBody a { color: var(--niwa-color-primary); text-decoration: underline; }
+.markdownBody a { color: var(--niwa-color-text-link); text-decoration: underline; }
 .markdownBody pre { white-space: pre; overflow: auto; padding: 16px; background: var(--diff-card-bg); border-radius: 8px; margin: 12px 0; font: 12px/1.6 Consolas, monospace; }
 .markdownBody code { font-family: Consolas, monospace; font-size: .92em; }.markdownBody :not(pre) > code { padding: 2px 5px; background: var(--niwa-control-hover); border-radius: 4px; }
 .markdownBody table { width: 100%; border-collapse: collapse; margin: 16px 0; table-layout: fixed; }

@@ -1,0 +1,31 @@
+.notePopover { position:fixed; z-index:185; max-width:calc(100vw - 16px); max-height:calc(100vh - 16px); overflow:auto; color:var(--color-text); background:var(--niwa-color-surface-base); border:1px solid var(--color-border); border-radius:10px; box-shadow:0 10px 35px #0005; font-size:13px; outline:0; scrollbar-width:thin; }
+.notePopover input:not([type=checkbox],[type=radio],[type=color],[type=range]),.notePopover select,.notePopover textarea { min-width:0; color:inherit; background:var(--workspace-bg); border:1px solid var(--color-border); border-radius:6px; padding:6px 8px; font:inherit; font-size:13px; }
+:where(.notePopover button) { background:transparent; color:inherit; border-radius:5px; font:inherit; }
+:where(.notePopover) button:hover:not(:disabled) { background:var(--niwa-control-hover); }
+.notePopover [role=alert] { color:var(--color-danger-text); font-size:12px; }
+
+/* The ten colours: readable on dark and on light. */
+:root { --note-gray:#9b9b9b; --note-brown:#b98a70; --note-orange:#d99b52; --note-yellow:#d8bd65; --note-green:#70af8b; --note-blue:#76aadd; --note-purple:#ad89d3; --note-pink:#d988b1; --note-red:#dd7878; }
+:root[data-theme=light],:root[data-theme=static-white] { --note-gray:#6f6f6f; --note-brown:#92603f; --note-orange:#b96a12; --note-yellow:#977211; --note-green:#377d59; --note-blue:#2b6fb0; --note-purple:#7b51ad; --note-pink:#ae3f7e; --note-red:#c23c3c; }
+[data-icon-color=gray] { color:var(--note-gray); }[data-icon-color=brown] { color:var(--note-brown); }[data-icon-color=orange] { color:var(--note-orange); }[data-icon-color=yellow] { color:var(--note-yellow); }[data-icon-color=green] { color:var(--note-green); }[data-icon-color=blue] { color:var(--note-blue); }[data-icon-color=purple] { color:var(--note-purple); }[data-icon-color=pink] { color:var(--note-pink); }[data-icon-color=red] { color:var(--note-red); }
+.noteEmojiIcon { display:inline-flex; align-items:center; justify-content:center; font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif; }
+.noteImageIcon { object-fit:contain; border-radius:3px; }
+
+.noteIconPicker { display:flex; flex-direction:column; width:348px; max-width:100%; height:372px; padding:10px; gap:8px; }
+.noteIconPicker > header { display:flex; justify-content:space-between; border-bottom:1px solid var(--color-border); padding-bottom:7px; }
+.noteIconPicker > header button { padding:5px 9px; font-size:12px; color:var(--color-text-soft); }.noteIconPicker [role=tab][aria-selected=true] { color:var(--color-text); background:var(--niwa-control-hover); }
+.noteIconSearch { display:flex; gap:4px; }.noteIconSearch input { flex:1; }.noteIconSearch button { width:32px; height:32px; display:grid; place-items:center; flex:none; font-size:16px; }
+.noteIconScroll { flex:1; overflow-y:auto; min-height:0; scrollbar-width:thin; }.noteIconScroll small,.noteIconUpload small { display:block; padding:8px 4px 5px; color:var(--color-text-soft); font-size:11px; }.noteIconPicker p { padding:12px 4px; color:var(--color-text-soft); }
+.noteIconGrid { display:grid; grid-template-columns:repeat(9,1fr); }.noteIconGrid button { display:grid; place-items:center; height:35px; padding:0; font-size:22px; font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif; }
+.noteIconColors { display:flex; gap:7px; padding:2px 3px; }.noteIconColors button { width:20px; height:20px; border-radius:50%; padding:0; background:currentColor!important; }.noteIconColors button[aria-checked=true] { outline:2px solid currentColor; outline-offset:2px; }
+.noteIconUpload { display:grid; gap:10px; overflow:auto; align-content:start; }.noteIconUpload form { display:flex; gap:6px; }.noteIconUpload form input { flex:1; }.noteIconUpload form button,.noteUploadDrop { padding:6px 10px; background:var(--niwa-control-hover)!important; }.noteUploadDrop { display:flex; align-items:center; justify-content:center; gap:8px; min-height:76px; border:1px dashed var(--color-border)!important; }
+
+.noteDatePicker { display:grid; gap:8px; width:252px; padding:10px; }
+.noteDatePicker form { display:grid; gap:4px; }.noteDatePicker form input { width:100%; }.noteDatePicker form input[aria-invalid=true] { border-color:var(--color-danger-text); }.noteDatePicker small { color:var(--color-text-soft); font-size:11px; }
+.noteDateHead { display:flex; align-items:center; gap:2px; }.noteDateHead strong { flex:1; font-size:12.5px; font-weight:600; padding-left:4px; }.noteDateHead button { padding:4px 6px; font-size:12px; display:grid; place-items:center; color:var(--color-text-soft); }
+.noteDateGrid { display:grid; grid-template-columns:repeat(7,1fr); }.noteDateGrid small { text-align:center; padding:3px 0; }.noteDateGrid button { height:30px; padding:0; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.noteDateGrid [data-outside=true] { color:var(--color-text-faint); opacity:.55; }.noteDateGrid [data-between=true] { background:var(--niwa-color-primary-subtle); border-radius:0; }.noteDateGrid [aria-current=date] { font-weight:700; box-shadow:inset 0 0 0 1px var(--color-border-strong); }
+.notePopover .noteDateGrid button[aria-pressed=true],.noteDateGrid button[aria-pressed=true] { background:var(--color-text); color:var(--workspace-bg); opacity:1; }
+.noteDateTimes { display:flex; gap:8px; }.noteDateTimes label { flex:1; display:grid; gap:3px; font-size:11px; color:var(--color-text-soft); }.noteDateTimes input { width:100%; color-scheme:inherit; }
+.noteDateOptions { border-top:1px solid var(--color-border); padding-top:6px; display:grid; }.noteDateOptions :is(button,label) { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:30px; padding:4px 5px; font-size:12.5px; text-align:left; }.noteDateOptions select { width:138px; padding:4px; font-size:12px; }
+.noteSwitch { width:28px; height:16px; padding:2px; border-radius:9px; background:#7776; }.noteSwitch::before { content:''; display:block; width:12px; height:12px; border-radius:50%; background:#fff; transition:transform .1s; }[aria-checked=true] > .noteSwitch { background:#5a967d; }[aria-checked=true] > .noteSwitch::before { transform:translateX(12px); }

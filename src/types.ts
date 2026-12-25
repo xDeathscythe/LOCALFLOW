@@ -159,7 +159,6 @@ declare global {
       notesHistory: (id:string) => Promise<{revision:string;label:string;updatedAt?:string;preview:string}[]>;
       notesRestoreVersion: (value:{id:string;revision:string}) => Promise<MarkdownNote>;
       notesSkill: (value: { skill: string; text: string; prompt?: string }) => Promise<string>;
-      notesImportNotion: () => Promise<(NotesIndex & { alreadyImported?: boolean; report: { pages: number; databases: number; rows: number; warnings: unknown[] } }) | null>;
       notesOpenAsset: (url: string) => Promise<void>;
       notesPickAssets: () => Promise<{name:string;url:string;mime:string;size:number}[]>;
       notesUploadAssets: (files:{name:string;data:Uint8Array}[]) => Promise<{name:string;url:string;mime:string;size:number}[]>;
@@ -215,6 +214,13 @@ declare global {
       claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
       claudeRemove: (id: string) => Promise<void>;
       claudeRefresh: () => Promise<ClaudeStatus>;
+      /** Size of everything in this window, 0.5 to 2. */
+      setZoom: (factor: number) => Promise<void>;
+      /** Markdown files opened with LocalFlow from the system, given out once. */
+      openedFiles: () => Promise<{ name: string; path: string; text: string }[]>;
+      /** Progress of imports, exports and backups, clipped pages, links opened from outside. */
+      onNotesEvent: (callback: (event: import('./lib/features-workspace').NotesEvent) => void) => () => void;
+      onNotesInbox: (callback: (event: import('./lib/features-workspace').InboxEvent) => void) => () => void;
       onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;

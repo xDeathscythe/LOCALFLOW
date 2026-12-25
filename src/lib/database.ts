@@ -27,6 +27,7 @@ export type Property = {
   numberFormat?: string; decimals?: number; display?: NumberDisplay;
   dateFormat?: 'full' | 'short' | 'mdy' | 'dmy' | 'ymd' | 'relative'; timeFormat?: '12' | '24' | 'hidden';
   prefix?: string; // unique_id
+  fullUrl?: boolean; // url: the whole address instead of a short one
   expression?: string;
   target?: string; /** property id in `target` that mirrors this relation */ inverse?: string; limit?: 'one'; shownProperties?: string[];
   relation?: string; targetProperty?: string; aggregation?: Aggregation | string; groupValues?: string[];
@@ -70,7 +71,7 @@ export type FormSettings = { title?: string; description?: string; icon?: string
 export type DashboardSettings = { widgets: { id: string; viewId: string; title?: string; width: 1 | 2 | 3 | 4; height?: number }[]; filter?: Condition };
 export type ViewType = 'table' | 'board' | 'list' | 'gallery' | 'calendar' | 'timeline' | 'form' | 'chart' | 'feed' | 'map' | 'dashboard';
 export type DatabaseView = {
-  id: string; name: string; type: ViewType; icon?: string; description?: string; /** hidden views are only shown inside a dashboard */ hidden?: boolean;
+  id: string; name: string; type: ViewType; icon?: string; /** what the tab shows; default both */ tab?: 'icon' | 'text' | 'both'; description?: string; /** hidden views are only shown inside a dashboard */ hidden?: boolean;
   /** The database whose rows and properties this view shows. Omitted: the database that holds the view. Linked databases and several sources use it. */
   sourceId?: string;
   filter?: Condition; /** ids of the filters shown as chips are their index in the top level `and` group */ quickFilters?: boolean;

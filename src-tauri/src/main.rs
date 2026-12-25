@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod embeds;
 mod assets;
 mod bridge;
 mod capture;
@@ -6,6 +7,7 @@ mod edge;
 mod edge_region;
 mod meeting;
 mod native;
+mod notes_shell;
 mod paths;
 #[cfg(target_os = "macos")]
 mod panel;
@@ -47,7 +49,7 @@ async fn host_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
-    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) {
+    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) && !(notes_shell::is_window(window.label()) && notes_shell::allows_host(&method)) {
         return Err("This operation belongs to the main window.".into());
     }
     app.state::<Desktop>()
@@ -62,7 +64,13 @@ async fn native_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
+    // Every window sets its own size of the page.
+    if method == "window-zoom" && (window.label() == "main" || notes_shell::is_window(window.label())) {
+        let factor = args[0].as_f64().filter(|factor| (0.5..=2.0).contains(factor)).ok_or("Invalid size.")?;
+        return window.set_zoom(factor).map(|_| Value::Null).map_err(|e| e.to_string());
+    }
     if window.label() != "main"
+        && !(notes_shell::is_window(window.label()) && notes_shell::allows_native(&method))
         && !(text_tools::is_window(window.label()) && matches!(method.as_str(), "text-tools-close" | "text-tools-open" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize"))
         && !(window.label() == quick_note::LABEL && quick_note::allows_native(&method))
         && !(window.label() == "edge"
@@ -148,6 +156,7 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     });
     edge::create(&app)?;
     quick_note::prepare(&app);
+    notes_shell::ready(&app);
     Ok(())
 }
 #[tauri::command]
@@ -207,6 +216,7 @@ fn quit(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let result = async {
             quick_note::flush(&app).await?;
+            notes_shell::flush(&app).await?;
             frontend(&app, "main", "flush", json!([])).await?;
             app.state::<Desktop>()
                 .bridge
@@ -260,7 +270,7 @@ fn main() {
         edge: Mutex::new(json!({})),
     };
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| if !notes_shell::open_links(app, arguments) { show(app) }))
         .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_clipboard_manager::init())
         .manage(desktop)
         .register_uri_scheme_protocol("localflow-asset", |_, request| assets::response(request))
@@ -269,12 +279,12 @@ fn main() {
             let theme = native::theme()?;
             let initialization = format!("window.__LOCALFLOW_THEME={};", serde_json::to_string(&theme)?);
             let preferences:Value=std::fs::read(paths::profile()?.join("ui-settings.json")).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or(json!({}));
-            let preferences=format!("try{{if(!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
+            let preferences=format!("try{{if(window===window.top&&!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .profile_webview()?
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
                 .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
-                .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
+                .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||embeds::allowed(url)||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
                 .background_color(tauri::window::Color(0, 0, 0, 0));
             // macOS keeps its own traffic lights over the page instead of LocalFlow's caption buttons.
             #[cfg(target_os = "macos")]
@@ -284,11 +294,15 @@ fn main() {
             native::appearance(&window, &theme)?;
             native::microphone(&window)?;
             text_context::install(&window)?;
+            notes_shell::register();
+            notes_shell::open_links(app.handle(), std::env::args().skip(1));
             let show_item = MenuItem::with_id(app, "show", "Show LocalFlow", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
+            let search_item = MenuItem::with_id(app, "notes-search", "Search notes", true, None::<&str>)?;
+            let note_item = MenuItem::with_id(app, "notes-new", "New page", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &search_item, &note_item, &quit_item])?;
             TrayIconBuilder::new().icon(tauri::image::Image::from_bytes(include_bytes!("../../assets/localflow-logo-32.png"))?).tooltip("LocalFlow")
-                .menu(&menu).on_menu_event(|app, event| match event.id.as_ref() { "show" => show(app), "quit" => quit(app.clone()), _ => {} }).build(app)?;
+                .menu(&menu).on_menu_event(|app, event| match event.id.as_ref() { "show" => show(app), "notes-search" => notes_shell::open(app, "view:search"), "notes-new" => notes_shell::open(app, "view:new"), "quit" => quit(app.clone()), _ => {} }).build(app)?;
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -300,6 +314,9 @@ fn main() {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.emit("quick-note-close", ()); }
                 #[cfg(windows)]
                 if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { quick_note::moved(window.app_handle()); }
+            }
+            if notes_shell::is_window(window.label()) {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); notes_shell::close(window); }
             }
             if window.label() == "main" {
                 if matches!(event,tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
@@ -319,6 +336,9 @@ fn main() {
             // Clicking the Dock icon brings a closed window back. The edge panel counts as a visible window, so that flag says nothing about this one.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event { show(app); }
+            // A page link that was opened in another program.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { ref urls } = event { notes_shell::open_links(app, urls.iter().map(ToString::to_string)); }
             if let tauri::RunEvent::Exit = event { app.state::<Desktop>().bridge.stop(); }
         });
 }

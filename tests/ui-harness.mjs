@@ -15,7 +15,7 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, 'runt
 const { chromium } = await import('playwright');
 const { storeUploads } = await import('../host/notes/uploads.mjs');
 const { resolveAsset } = (await import('../host/notes/asset-path.cjs')).default;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
 
 export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {} } = {}) {
   const temporary = !profile;

@@ -1,0 +1,16 @@
+import { lazy, Suspense, useEffect, useRef } from 'react';
+import { ChevronsRight, Maximize2, PanelRight, Square, X } from 'lucide-react';
+import type { NoteNode } from '../../../lib/workspace';
+import { PageIcon } from '../PageIcon';
+import { RowProperties } from '../RowProperties';
+import { lookOf, parentOf, parseRef, trailOf } from './data';
+const DatabasePage = lazy(() => import('../DatabasePage').then(module => ({ default: module.DatabasePage }))), PageBody = lazy(() => import('../PageBody').then(module => ({ default: module.PageBody })));
+
+/** One page beside or above the open one. Links inside it stay in the peek. */
+export function SidePeek({ refId, mode, items, close, open, peek, setMode }: { refId: string; mode: 'side' | 'center'; items: NoteNode[]; close: () => void; open: (ref: string) => void; peek: (ref: string) => void; setMode: (mode: 'side' | 'center') => void }) {
+  const { id, anchor } = parseRef(refId), trail = trailOf(items, id), node = trail.at(-1), panel = useRef<HTMLElement>(null), parent = parentOf(items, id);
+  useEffect(() => { const key = (event: KeyboardEvent) => { if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('[data-note-popover],.notesDialogBackdrop,.wsPaletteShade')) return; const inside = panel.current?.contains(document.activeElement); if (inside || document.activeElement === document.body) { event.preventDefault(); close(); } }; document.addEventListener('keydown', key); return () => document.removeEventListener('keydown', key); }, [close]);
+  const body = <aside ref={panel} className="wsPeek" data-mode={mode} aria-label={node?.label || 'Page'}><header><button type="button" aria-label="Close" title="Close" onClick={close}>{mode === 'side' ? <ChevronsRight size={16}/> : <X size={16}/>}</button><button type="button" aria-label="Open as full page" title="Open as full page" onClick={() => open(refId)}><Maximize2 size={14}/></button><button type="button" aria-label={mode === 'side' ? 'Show in the middle' : 'Show at the side'} title={mode === 'side' ? 'Show in the middle' : 'Show at the side'} onClick={() => setMode(mode === 'side' ? 'center' : 'side')}>{mode === 'side' ? <Square size={14}/> : <PanelRight size={14}/>}</button><span className="wsPeekPath" dir="auto">{trail.slice(0, -1).map(item => item.label).join(' / ')}</span></header>
+    <div className="wsPeekBody">{!node ? <p className="wsEmpty">This page is no longer here.</p> : <Suspense fallback={<p className="wsEmpty">Loading…</p>}>{node.kind === 'database' ? <DatabasePage key={id} id={id} label={node.label} open={peek}/> : node.kind === 'folder' ? <div className="wsFolderPeek"><h2>{node.label}</h2>{(node.children || []).map(item => <button key={item.id} type="button" onClick={() => peek(item.id)}><PageIcon value={lookOf(item)} kind={item.kind}/>{item.label}</button>)}</div> : <PageBody key={id} noteId={id} compact onOpenNote={peek} blockTarget={anchor} header={parent?.kind === 'database' ? <RowProperties databaseId={parent.id} pageId={id} open={peek}/> : undefined}/>}</Suspense>}</div></aside>;
+  return mode === 'side' ? body : <div className="wsPeekShade" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}>{body}</div>;
+}

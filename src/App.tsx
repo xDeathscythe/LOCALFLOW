@@ -228,7 +228,20 @@ export function App() {
     position: 0,
   });
   const activeSection = navigation.sections[navigation.position];
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(() => innerWidth > 640);
+  // A hidden sidebar comes back while the pointer is at the left edge.
+  const [sidebarPeek, setSidebarPeek] = useState(false);
+  // The position decides, not a leave event: a quick movement can pass the edge without ever entering the sidebar.
+  useEffect(() => {
+    if (!sidebarPeek) return;
+    const away = (event: PointerEvent) => { const right = document.querySelector('.sidebar')?.getBoundingClientRect().right || 0; if (event.clientX > Math.max(40, right + 12) && !document.querySelector('[data-note-popover],.notesPageMenu')) setSidebarPeek(false); };
+    window.addEventListener('pointermove', away); return () => window.removeEventListener('pointermove', away);
+  }, [sidebarPeek]);
+  useEffect(() => {
+    const toggle = () => { setSidebarPeek(false); setSidebarOpen(open => !open); };
+    window.addEventListener('localflow-toggle-sidebar', toggle);
+    return () => window.removeEventListener('localflow-toggle-sidebar', toggle);
+  }, []);
   const setActiveSection = useCallback((section: NavSection) => {
     setNavigation(current => current.sections[current.position] === section ? current : {
       sections: [...current.sections.slice(0, current.position + 1), section],
@@ -298,8 +311,8 @@ export function App() {
     return () => stops.forEach(stop => stop());
   }, []);
   useEffect(() => {
-    // Links to notes in chats, answers and other pages. NotesPage may take the event itself with preventDefault().
-    const openNote = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail; setTimeout(() => { if (event.defaultPrevented) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
+    // Links to notes in chats, answers and other pages. An open NotesPage takes the event itself and marks it.
+    const openNote = (event: Event) => { const detail = (event as CustomEvent<{ id: string; handled?: boolean }>).detail, { id } = detail; setTimeout(() => { if (detail.handled) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
     const ask = (event: Event) => { setAskRequest({ id: Date.now(), value: (event as CustomEvent<AskRequest>).detail || {} }); setAskOpen(true); setNotesOpened(true); setActiveSection('notes'); };
     const key = (event: KeyboardEvent) => { if ((isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'j') { event.preventDefault(); if (event.shiftKey) window.dispatchEvent(new CustomEvent('localflow-ask', { detail: {} })); else if (document.querySelector('.workspace[data-page="notes"]')) setAskOpen(open => !open); } };
     window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
@@ -1085,7 +1098,9 @@ export function App() {
     </button>;
   };
 
-  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined}>
+  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined} data-sidebar-peek={!sidebarOpen && sidebarPeek || undefined}>
+      {!sidebarOpen && <div className="sidebarEdge" aria-hidden="true" onPointerEnter={() => setSidebarPeek(true)} />}
+      {!sidebarOpen && !isMac && <button type="button" className="sidebarShow" aria-label="Show sidebar" title="Show sidebar" onClick={() => setSidebarOpen(true)}><PanelLeft size={16} /></button>}
       <RecordingOverlay startedAt={state === 'recording' ? startedAtRef.current : 0} seconds={recordingSeconds} section={activeSection}
         recording={state === 'recording'} starting={state === 'starting'}
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
@@ -1107,7 +1122,7 @@ export function App() {
           </div>
         </div>}
         {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
-        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen}>
+        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen && !sidebarPeek}>
         <div className="brand">
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>

@@ -4,6 +4,11 @@
 const modules = [
   require('./database-host.cjs').createDatabaseModule,
   require('./import/import-host.cjs').createImportHost,
+  require('./export/export-host.cjs').createExportHost,
+  require('./workspace/workspace-host.cjs').createWorkspaceHost,
+  require('./clipper/clipper-host.cjs').createClipperHost,
+  require('./link-preview.cjs').createLinkPreview,
+  require('./file-save.cjs').createFileSave,
   require('./ai-host.cjs').createAiHost,
   require('./local-api-host.cjs').createLocalApiHost,
 ];

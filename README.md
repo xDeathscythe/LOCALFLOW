@@ -167,6 +167,10 @@ npm run test:meetings
 npm run test:account
 npm run test:notes-editing
 npm run test:notes-databases
+npm run test:import
+npm run test:export
+npm run test:workspace-notes
+npm run test:ui:workspace
 npm run test:workspace
 npm run test:niwa
 npm run test:niwa-screen

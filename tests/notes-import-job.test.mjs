@@ -20,7 +20,7 @@ try {
   // First import, then the same export again, then a newer one with a changed and a new page.
   const first = notionExport('html'), zip = join(directory, 'export.zip'); await writeNotionZip(zip, first.files, { parts: 2 });
   let job = await start([zip]); assert.equal(job.status, 'done', job.error); assert.equal(job.report.added, first.expected.pages + first.expected.databases);
-  const home = first.ids('home'), page = await notes.read(home); assert(page.html.includes('Comments') && page.html.includes('Please check this')); const url = page.html.match(/localflow-asset:[^"]+/)[0]; assert(existsSync(resolveAsset(join(directory, 'notes'), url)));
+  const home = first.ids('home'), page = await notes.read(home); assert.deepEqual((await notes.call('commentsList', { pageId: home })).threads.map(thread => [thread.comments[0].by, thread.comments[0].text, thread.createdAt.slice(0, 4)]), [['Jon Sample', 'Please check this', '2026']]); const url = page.html.match(/localflow-asset:[^"]+/)[0]; assert(existsSync(resolveAsset(join(directory, 'notes'), url)));
   job = await start([zip]); assert.equal(job.status, 'question'); assert.equal(job.question.existing, 18); assert.equal(job.question.edited.length, 0);
   job = await decide(job, { mode: 'update' }); assert.equal(job.report.unchanged, 16, JSON.stringify(job.report)); assert.equal(job.report.added, 0); assert.equal(flatten((await notes.list()).items).filter(item => item.id === home).length, 1, 'an update never doubles pages');
   const mine = await notes.read(first.ids('dup-a')); await notes.save({ ...mine, content: 'My own words', html: undefined, document: undefined });
@@ -55,6 +55,9 @@ try {
   assert.match((await read('One')).html, /Chapter text/); const trip = await read('Trip'); assert(trip.html.includes('data-checked="true"') && trip.html.includes('<img') && trip.html.includes('#travel'), trip.html); assert.equal(trip.createdAt, '2026-01-02T03:04:05.000Z');
   assert.match((await read('Outline')).content, /- A\n\s+- B/); const board = await notes.databaseRead(all.find(item => item.label === 'My board').id); assert.equal(board.rows[0].values.p1, 'Doing'); assert.match((await read('Card')).html, /data-checked="true"/); assert.match((await read('Shopping')).html, /Milk/); assert.match((await read('Plain')).content, /One\n\nTwo & three/);
   const table = await notes.databaseRead(all.find(item => item.label === 'Table').id); assert.deepEqual(table.properties.map(property => property.type), ['title', 'number', 'multi_select']); assert.equal(table.rows[0].values.p1, 1200);
-  assert.equal((await notes.call('importLog', {})).length, 7);
+  // A small PDF: its text becomes the page, the file stays on it.
+  const objects = ['<</Type/Catalog/Pages 2 0 R>>', '<</Type/Pages/Kids[3 0 R]/Count 1>>', '<</Type/Page/Parent 2 0 R/MediaBox[0 0 300 200]/Contents 4 0 R/Resources<</Font<</F1 5 0 R>>>>>>', '<</Length 52>>stream\nBT /F1 18 Tf 20 100 Td (Words inside a paper) Tj ET   \nendstream', '<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>'], offsets = []; let pdf = '%PDF-1.4\n'; objects.forEach((body, at) => { offsets.push(pdf.length); pdf += `${at + 1} 0 obj${body}endobj\n`; }); const start_ = pdf.length; pdf += `xref\n0 6\n0000000000 65535 f \n${offsets.map(at => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${start_}\n%%EOF`;
+  job = await start([write('Paper.pdf', pdf)]); assert.equal(job.status, 'done', job.error); const paper = await notes.read(job.report.roots[0].id); assert.match(paper.html, /Words inside a paper/); assert.match(paper.html, /data-kind="pdf"/);
+  assert.equal((await notes.call('importLog', {})).length, 8);
   console.log('NOTES_IMPORT_JOB_OK: first import, update, kept edits, copy, cancel, errors; Markdown folder, docx, xlsx, epub, enex, opml, Trello, Keep, txt, csv');
 } finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }

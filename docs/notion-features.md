@@ -7,132 +7,132 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 364 done, 26 partial, 22 missing, 37 needs, 33 not applicable, 494 open.
+976 abilities: 480 done, 71 partial, 33 missing, 37 needs, 76 not applicable, 214 open, NaN other area.
 
 ## Workspace and sidebar
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| nav.sidebar-tree | Sidebar tree of pages nested to any depth, with expand/collapse arrows | pre-2020 | local | open |  |
-| nav.sidebar-db-views | Views of a full-page database listed under it in the sidebar; click jumps to that view | pre-2020 | local | open |  |
-| nav.sidebar-drag | Drag pages in the sidebar to reorder, nest, un-nest or move between sections | pre-2020 | local | open |  |
-| nav.sidebar-toggle | Collapse/expand the sidebar (<< / >>, cmd/ctrl+\); peek on hover while hidden† | pre-2020 | local | open |  |
-| nav.sidebar-resize | Drag the sidebar edge to resize | pre-2020 | local | open |  |
-| nav.sidebar-section-collapse | Collapse each section by clicking its heading | pre-2020 | local | open |  |
-| nav.sidebar-section-reorder | Reorder sections (drag, or Move up / Move down) | 2024-04 | local | open |  |
-| nav.sidebar-section-sort | Sort a section Manual or by Last edited | 2024-06 | local | open |  |
-| nav.sidebar-section-limit | Choose how many pages a section shows (5 up to all), with a More pane | 2024-06 | local | open |  |
-| nav.sidebar-pane | Side pane listing a whole section: search, sort, keep open, new page | 2024-06 | local | open |  |
-| nav.sidebar-tabs | Sidebar made of up to six tabs (Home, Chats, Meetings and own tabs); add, delete, reset a tab | 2026-03 | local | open |  |
-| nav.sidebar-tab-items | Per tab: show, hide, reorder up to 25 shortcuts and 25 sections | 2026 | local | open |  |
-| nav.sidebar-pin-view | Pin a database view into a sidebar tab (up to three per tab), keeps filter and sort | 2026 | local | open |  |
-| nav.sidebar-page-shortcut | Add a shortcut to a page in one tab without making it a favourite | 2026 | local | open |  |
-| nav.favorites | Star a page to list it in Favorites; reorder; remove | pre-2020 | local | open |  |
-| nav.recents | Recents section and list of recently visited pages | pre-2020 | local | open |  |
-| nav.recents-sync | Recent pages follow you across devices | 2021-09 | account | open |  |
-| nav.private-section | Private section: pages only you see | pre-2020 | local | open |  |
-| nav.shared-section | Shared section: pages shared with chosen people, pin/unpin | 2021-03 | people | open |  |
-| nav.library | Library: full-page browser with tabs Teamspaces, Recents, Favorites, Shared, Private, Notetaker, Agents (also Skills) | 2026-02 | local | open |  |
-| nav.library-filter | In Library: search by name, filter, choose shown details | 2026-02 | local | open |  |
-| nav.library-bulk | In Library: select many pages and move, delete, unfavourite, or change icon at once | 2026-02 | local | open |  |
-| nav.home | Home: greeting page/tab with recents, upcoming events, my tasks, a chosen database view, suggested pages | 2024-02 | local | open |  |
-| nav.my-tasks | My tasks: every task assigned to you from all task databases in one list | 2024-02 | local | open |  |
-| nav.home-calendar | Today's calendar events shown in Home, with join link and related notes | 2024-06 | account | open |  |
-| nav.home-db-widget | Put any database view on Home | 2024-06 | local | open |  |
-| nav.new-page-button | New page button in the sidebar, opens a draft whose location you choose later | 2024-04 | local | open |  |
-| nav.new-item-menu | New menu: page, AI chat, meeting note, database, agent | 2026-03 | local | open |  |
-| nav.breadcrumb | Breadcrumb path at the top of a page; click an ancestor; click own title to scroll to top | pre-2020 | local | open |  |
-| nav.breadcrumb-siblings | Hover a breadcrumb item to list sibling pages, also inside databases | 2026-04 | local | open |  |
-| nav.back-forward | Back and forward buttons and keys, also while previewing a page | pre-2020 | local | open |  |
-| nav.open-on-start | Choose start page: last visited, top of sidebar, Home, or Notion AI | 2022-01 | local | open |  |
-| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | open |  |
-| nav.side-peek-links | Open any page link in side peek (alt/option+click†) | 2023-04 | local | open |  |
-| ws.name-icon | Set workspace name and icon | pre-2020 | local | open |  |
-| ws.multiple | Create, switch, reorder, hide, leave and delete several workspaces | pre-2020 | local | open |  |
-| ws.multi-account | Stay signed in to several accounts and switch between them | 2020-08 | account | open |  |
-| ws.auto-account-switch | Opening a link switches to the account that has access | 2021-12 | account | open |  |
-| ws.settings-search | Search inside Settings | 2025-02 | local | open |  |
-| ws.quick-jump-settings | Type "home", "settings", "templates" in search to jump to that place | 2024-10 | local | open |  |
-| ws.trash | Trash with search and filters (last edited by, in page, teamspace); open, restore, delete for good; auto-empty after 30 days | pre-2020 | local | open |  |
-| ws.trash-undo-toast | Undo pop-up after trashing or moving an item | 2022-04 | local | open |  |
-| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | open |  |
-| ws.usage-storage | See file storage used | 2026? | account | open |  |
-| ws.reset-app | Reset app data / clear cache† | ? | local | open |  |
-| ws.custom-domain-handle | Choose workspace domain name for links | 2021-07 | hosted | open |  |
+| nav.sidebar-tree | Sidebar tree of pages nested to any depth, with expand/collapse arrows | pre-2020 | local | done | NotesTree.tsx; open branches are remembered. ui-workspace.test (pages, organize), tree-motion |
+| nav.sidebar-db-views | Views of a full-page database listed under it in the sidebar; click jumps to that view | pre-2020 | local | done | views below a database in the tree, a click opens that view. ui-workspace.test step starter. |
+| nav.sidebar-drag | Drag pages in the sidebar to reorder, nest, un-nest or move between sections | pre-2020 | local | done | before, after, inside, between sections, several pages with Shift, undo. ui-workspace.test step drag |
+| nav.sidebar-toggle | Collapse/expand the sidebar (<< / >>, cmd/ctrl+\); peek on hover while hidden† | pre-2020 | local | done | Cmd/Ctrl+\\, button, shows itself at the left edge. ui-workspace.test step sidebar |
+| nav.sidebar-resize | Drag the sidebar edge to resize | pre-2020 | local | done | was there before (PanelResize.tsx) |
+| nav.sidebar-section-collapse | Collapse each section by clicking its heading | pre-2020 | local | done | Sidebar.tsx, stored in the workspace |
+| nav.sidebar-section-reorder | Reorder sections (drag, or Move up / Move down) | 2024-04 | local | done | drag a heading, or Move up / Move down in its menu |
+| nav.sidebar-section-sort | Sort a section Manual or by Last edited | 2024-06 | local | done | section menu: by hand, last edited, newest, title |
+| nav.sidebar-section-limit | Choose how many pages a section shows (5 up to all), with a More pane | 2024-06 | local | done | section menu: 5 to 50 or all, rest behind "n more" |
+| nav.sidebar-pane | Side pane listing a whole section: search, sort, keep open, new page | 2024-06 | local | partial | All pages (LibraryView.tsx) lists, searches and sorts everything; there is no pane that opens beside the sidebar for one section |
+| nav.sidebar-tabs | Sidebar made of up to six tabs (Home, Chats, Meetings and own tabs); add, delete, reset a tab | 2026-03 | local | missing | The sidebar has sections with their own name, icon and order instead of several tabs. Needs a second level in the stored sections and a tab bar |
+| nav.sidebar-tab-items | Per tab: show, hide, reorder up to 25 shortcuts and 25 sections | 2026 | local | partial | sections can be hidden, shown and ordered; the fixed entries (Home, Inbox …) cannot |
+| nav.sidebar-pin-view | Pin a database view into a sidebar tab (up to three per tab), keeps filter and sort | 2026 | local | done | star beside a view in the tree puts it into Favorites. ui-workspace.test step starter. Filter and sort come from the view |
+| nav.sidebar-page-shortcut | Add a shortcut to a page in one tab without making it a favourite | 2026 | local | missing | belongs to sidebar tabs; Favorites cover the use |
+| nav.favorites | Star a page to list it in Favorites; reorder; remove | pre-2020 | local | done | star in the page bar, menu, All pages; order by drag. ui-workspace.test step favorites |
+| nav.recents | Recents section and list of recently visited pages | pre-2020 | local | done | section Recent, Home, All pages > Recent, empty search |
+| nav.recents-sync | Recent pages follow you across devices | 2021-09 | account | missing | needs the account sync to carry workspace settings; the store is one JSON per key (notes_workspace), so it can be added there |
+| nav.private-section | Private section: pages only you see | pre-2020 | local | done | section Private; without other people every page is private |
+| nav.shared-section | Shared section: pages shared with chosen people, pin/unpin | 2021-03 | people | not applicable | needs other people |
+| nav.library | Library: full-page browser with tabs Teamspaces, Recents, Favorites, Shared, Private, Notetaker, Agents (also Skills) | 2026-02 | local | partial | LibraryView.tsx: All, Recent, Favorites, Top level, Archived. No tabs for meetings and agents |
+| nav.library-filter | In Library: search by name, filter, choose shown details | 2026-02 | local | done | title, kind, database rows, shown details, sort by every column. ui-workspace.test step library |
+| nav.library-bulk | In Library: select many pages and move, delete, unfavourite, or change icon at once | 2026-02 | local | done | move, favorite, icon, Trash with undo. ui-workspace.test step library |
+| nav.home | Home: greeting page/tab with recents, upcoming events, my tasks, a chosen database view, suggested pages | 2024-02 | local | done | HomeView.tsx with chosen widgets. ui-workspace.test step home |
+| nav.my-tasks | My tasks: every task assigned to you from all task databases in one list | 2024-02 | local | done | homeTasks over every database with a status or done checkbox. notes-workspace.test, ui-workspace.test step home |
+| nav.home-calendar | Today's calendar events shown in Home, with join link and related notes | 2024-06 | account | done | widget Today: databases, reminders and the connected Google calendar with a Join link. Google part not verified with a real account |
+| nav.home-db-widget | Put any database view on Home | 2024-06 | local | done | widget Database view |
+| nav.new-page-button | New page button in the sidebar, opens a draft whose location you choose later | 2024-04 | local | partial | opens an untitled page at once; the place is chosen afterwards with Move to, not asked in the draft |
+| nav.new-item-menu | New menu: page, AI chat, meeting note, database, agent | 2026-03 | local | partial | page, database, folder, template. Meeting note and AI chat start from their own sections |
+| nav.breadcrumb | Breadcrumb path at the top of a page; click an ancestor; click own title to scroll to top | pre-2020 | local | done | Breadcrumb.tsx in the header. ui-workspace.test step page |
+| nav.breadcrumb-siblings | Hover a breadcrumb item to list sibling pages, also inside databases | 2026-04 | local | done | the "/" before a page lists the pages beside it (click, not hover) |
+| nav.back-forward | Back and forward buttons and keys, also while previewing a page | pre-2020 | local | done | per tab, buttons and Cmd/Ctrl+[ ]. ui-workspace.test step history |
+| nav.open-on-start | Choose start page: last visited, top of sidebar, Home, or Notion AI | 2022-01 | local | partial | last pages, Home or Inbox; not "top of the sidebar" or AI |
+| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | other area | page body, see docs/parity/editor.md |
+| nav.side-peek-links | Open any page link in side peek (alt/option+click†) | 2023-04 | local | done | Alt/Option+click on any page link, also in the text; menu "Open at the side" |
+| ws.name-icon | Set workspace name and icon | pre-2020 | local | done | Notes settings > You; the icon is stored, the sidebar shows the name |
+| ws.multiple | Create, switch, reorder, hide, leave and delete several workspaces | pre-2020 | local | missing | one profile has one workspace. Several would need one database file per workspace and a switch in the notes service |
+| ws.multi-account | Stay signed in to several accounts and switch between them | 2020-08 | account | not applicable | account area |
+| ws.auto-account-switch | Opening a link switches to the account that has access | 2021-12 | account | not applicable | account area |
+| ws.settings-search | Search inside Settings | 2025-02 | local | done | search field in Notes settings |
+| ws.quick-jump-settings | Type "home", "settings", "templates" in search to jump to that place | 2024-10 | local | done | commands "Go to …" in the search. ui-workspace.test step search |
+| ws.trash | Trash with search and filters (last edited by, in page, teamspace); open, restore, delete for good; auto-empty after 30 days | pre-2020 | local | done | TrashView.tsx: search, kind, preview, restore, delete for good, emptying after 7 to 365 days (off until chosen, so that nothing old is lost by an update). ui-workspace.test step trash, notes-workspace.test |
+| ws.trash-undo-toast | Undo pop-up after trashing or moving an item | 2022-04 | local | done | ui-workspace.test steps delete and drag |
+| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | other area | page body, see docs/parity/editor.md |
+| ws.usage-storage | See file storage used | 2026? | account | partial | Notes settings > Storage shows the size of the database, not of the attached files |
+| ws.reset-app | Reset app data / clear cache† | ? | local | missing | not built: deleting everything is only possible by restoring an empty backup or removing the profile |
+| ws.custom-domain-handle | Choose workspace domain name for links | 2021-07 | hosted | not applicable | hosted |
 
 ## Settings and preferences
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| set.theme | Appearance: system, light, dark; toggle with cmd/ctrl+shift+L | 2021-01 | local | open |  |
-| set.high-contrast | High contrast: system, standard, high (per device) | 2026-07 | local | open |  |
-| set.language | Interface language: English, Arabic, Chinese (simplified, traditional), Danish, Dutch, Finnish, French, German, Hebrew, Indonesian, Italian, Japanese, Korean, Norwegian, Portuguese, Spanish, Swedish, Thai, Vietnamese (Arabic, Hebrew, Italian, Chinese inferred from the site's languages) | 2020-08 | local | open |  |
-| set.week-start | Start week on Monday or Sunday | pre-2020 | local | open |  |
-| set.timezone | Time zone automatic or manual | 2023-09 | local | open |  |
-| set.open-links-app | Open page links in the desktop app, or in the browser | 2022-12 | local | open |  |
-| set.startup | On startup: continue where you left off (tabs) or a default page | 2024-04 | local | open |  |
-| set.new-tab-search | New tab opens search (on/off) | 2024? | local | open |  |
-| set.menu-bar | Show icon in menu bar / tray | 2023-11 | local | open |  |
-| set.command-search-hotkey | Change the global hotkeys for Command Search and for AI | 2023-11 | local | open |  |
-| set.open-at-login | Open app at login | 2023-11 | local | open |  |
-| set.zoom | Zoom in, out, reset to 100% | 2020-01 | local | open |  |
-| set.spellcheck | Spell check on/off, corrections by right click | pre-2020 | local | open |  |
-| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | open |  |
-| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | open |  |
-| set.profile | Name, photo, drawn portrait (Notion Faces) | pre-2020 | local | open |  |
-| set.profile-discoverable | Hide or show profile to people who know your email | ? | people | open |  |
-| set.view-history-privacy | Do not record my page views, for all or one page | 2023-02 | people | open |  |
-| set.beta-channel | Join the desktop beta | 2026? | local | open |  |
-| set.auto-update | Automatic updates and Check for updates | pre-2020 | hosted | open |  |
-| set.developer-mode | Developer mode: bar with page/block/database/data source IDs, right-click copy ID | 2026-08 | local | open |  |
+| set.theme | Appearance: system, light, dark; toggle with cmd/ctrl+shift+L | 2021-01 | local | partial | four themes, Cmd/Ctrl+Shift+L switches light and dark; no "follow the system" |
+| set.high-contrast | High contrast: system, standard, high (per device) | 2026-07 | local | done | Notes settings > Appearance: system, standard, high (themes.css data-contrast) |
+| set.language | Interface language: English, Arabic, Chinese (simplified, traditional), Danish, Dutch, Finnish, French, German, Hebrew, Indonesian, Italian, Japanese, Korean, Norwegian, Portuguese, Spanish, Swedish, Thai, Vietnamese (Arabic, Hebrew, Italian, Chinese inferred from the site's languages) | 2020-08 | local | not applicable | the interface of LocalFlow is English by rule of the project |
+| set.week-start | Start week on Monday or Sunday | pre-2020 | local | done | Notes settings > Start; used by the calendar page |
+| set.timezone | Time zone automatic or manual | 2023-09 | local | partial | the calendar can show times in another zone; everything else follows the system |
+| set.open-links-app | Open page links in the desktop app, or in the browser | 2022-12 | local | partial | localflow-note links open the app; there is no browser version to choose |
+| set.startup | On startup: continue where you left off (tabs) or a default page | 2024-04 | local | done | tabs come back. ui-workspace.test step restart |
+| set.new-tab-search | New tab opens search (on/off) | 2024? | local | done | search, Home or a new page |
+| set.menu-bar | Show icon in menu bar / tray | 2023-11 | local | partial | the tray icon is always there, now with Search notes and New page; it cannot be hidden |
+| set.command-search-hotkey | Change the global hotkeys for Command Search and for AI | 2023-11 | local | missing | needs a new action in the shortcut watcher (host/shortcuts.cjs, backend) which another area owns; the shell already opens the search with "view:search" |
+| set.open-at-login | Open app at login | 2023-11 | local | missing | needs a login item on macOS and a Run entry on Windows with a switch in the app settings |
+| set.zoom | Zoom in, out, reset to 100% | 2020-01 | local | done | Cmd/Ctrl + − 0 and Notes settings, stored. The shell sets the size of the web view: compiled for both systems, not run |
+| set.spellcheck | Spell check on/off, corrections by right click | pre-2020 | local | partial | on/off for the text; the corrections come from the menu of the system web view |
+| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | other area | page body, see docs/parity/editor.md |
+| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | other area | page body, see docs/parity/editor.md |
+| set.profile | Name, photo, drawn portrait (Notion Faces) | pre-2020 | local | partial | name; no photo or portrait |
+| set.profile-discoverable | Hide or show profile to people who know your email | ? | people | not applicable | people |
+| set.view-history-privacy | Do not record my page views, for all or one page | 2023-02 | people | not applicable | views are counted only on this computer (page information) |
+| set.beta-channel | Join the desktop beta | 2026? | local | missing | LocalFlow has no beta channel |
+| set.auto-update | Automatic updates and Check for updates | pre-2020 | hosted | not applicable | hosted; updates are not part of Notes |
+| set.developer-mode | Developer mode: bar with page/block/database/data source IDs, right-click copy ID | 2026-08 | local | partial | switch adds "Copy ID" to the page menu; no bar with IDs |
 
 ## Pages
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| page.create | Create page with title and body; starter choices (table, board, list, gallery, calendar, timeline, form, import, template, AI) on an empty page | pre-2020 | local | open |  |
-| page.create-notion-new | Create a page by typing notion.new in the browser | 2020-11 | hosted | open |  |
-| page.subpage | Sub-pages without depth limit, as a block or inline in text | pre-2020 | local | open |  |
-| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | open |  |
-| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | open |  |
-| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | open |  |
-| page.icon-bulk | Change icons of several database pages at once | 2023-03 | local | open |  |
-| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | open |  |
-| page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | open |  |
-| page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | open |  |
-| page.small-text | Small text per page | pre-2020 | local | open |  |
-| page.full-width | Full width per page | pre-2020 | local | open |  |
-| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | open |  |
-| page.lock | Lock page against edits; unlock | pre-2020 | local | open |  |
-| page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | open |  |
-| page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | open |  |
-| page.copy-link | Copy link to page (cmd/ctrl+L) | pre-2020 | local | open |  |
-| page.undo-redo | Undo and redo | pre-2020 | local | open |  |
-| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | open |  |
-| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | open |  |
-| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | open |  |
-| page.version-link | Share a link to one version | 2026? | people | open |  |
-| page.archive | Archive a page: banner with date, hidden from search, sidebar and views; sub-pages follow; unarchive | 2026-03 | local | open |  |
-| page.word-count | Word and character count of the page (••• menu) | ? | local | open |  |
-| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | open |  |
-| page.last-edited | Shows when and by whom the page was last edited and created | 2022-08 | local | open |  |
-| page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | open |  |
-| page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | open |  |
-| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | open |  |
-| page.find-replace | Find and replace in page† | ? | local | open |  |
-| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | open |  |
-| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | open |  |
-| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | open |  |
-| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | done | Ask AI → Translate (U for the control) |
-| page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | open |  |
-| page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | open |  |
-| page.turn-into-wiki | Turn page into wiki and undo | 2023-04 | local | open |  |
-| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | done | Settings → Notes and Skills, chosen there and not from the page menu (A) |
-| page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | open |  |
-| page.report | Report a public page | 2021-04 | people | open |  |
-| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | open |  |
-| page.uid-url | Open page through its short ID address | 2023-05 | account | open |  |
-| page.available-offline | Keep page available offline | 2025-08 | local | open |  |
+| page.create | Create page with title and body; starter choices (table, board, list, gallery, calendar, timeline, form, import, template, AI) on an empty page | pre-2020 | local | done | new page at once with title selected; an empty page offers table, board, list, gallery, calendar, timeline, form, template, import (Starter.tsx). ui-workspace.test steps new-page, starter. AI start: AI area |
+| page.create-notion-new | Create a page by typing notion.new in the browser | 2020-11 | hosted | not applicable | hosted |
+| page.subpage | Sub-pages without depth limit, as a block or inline in text | pre-2020 | local | done | any depth in the tree, import and export; sub-page blocks: page body, see docs/parity/editor.md |
+| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | other area | page body, see docs/parity/editor.md |
+| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.icon-bulk | Change icons of several database pages at once | 2023-03 | local | done | All pages > select > Icon (pagesLook) |
+| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | not applicable | hosted |
+| page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | done | page menu, was there before |
+| page.small-text | Small text per page | pre-2020 | local | done | page menu |
+| page.full-width | Full width per page | pre-2020 | local | done | page menu |
+| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | other area | page body, see docs/parity/editor.md |
+| page.lock | Lock page against edits; unlock | pre-2020 | local | done | page menu and command |
+| page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md |
+| page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | partial | whole page with sub-pages, databases and inner links; the copy is named "(copy)", not numbered |
+| page.copy-link | Copy link to page (cmd/ctrl+L) | pre-2020 | local | done | Cmd/Ctrl+L |
+| page.undo-redo | Undo and redo | pre-2020 | local | done | text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
+| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | other area | page body, see docs/parity/editor.md |
+| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.version-link | Share a link to one version | 2026? | people | not applicable | people |
+| page.archive | Archive a page: banner with date, hidden from search, sidebar and views; sub-pages follow; unarchive | 2026-03 | local | done | banner with date, hidden from sidebar, search and exports of everything, with sub-pages. ui-workspace.test step archive, notes-workspace.test |
+| page.word-count | Word and character count of the page (••• menu) | ? | local | done | page menu and page information (words, characters) |
+| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | other area | page body, see docs/parity/editor.md |
+| page.last-edited | Shows when and by whom the page was last edited and created | 2022-08 | local | partial | dates in the menu, page information and All pages; "by whom" needs people |
+| page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | partial | version history and page information; no list of single activities |
+| page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | partial | number of openings and last opening on this computer |
+| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | other area | page body, see docs/parity/editor.md |
+| page.find-replace | Find and replace in page† | ? | local | other area | page body, see docs/parity/editor.md |
+| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | other area | page body, see docs/parity/editor.md; the list itself is the store method backlinks (notes-workspace.test) |
+| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | other area | page body, see docs/parity/editor.md |
+| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | partial | the full-screen page of before; slides: page body, see docs/parity/editor.md |
+| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | partial | Ask AI → Translate (U for the control) · AI area |
+| page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | done | tab, own window (notes_shell.rs), side, middle, full. ui-workspace.test steps peek, window. The native window is compiled for both systems, not run |
+| page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | done | export as PDF |
+| page.turn-into-wiki | Turn page into wiki and undo | 2023-04 | local | done | page menu, was there before |
+| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | partial | Settings → Notes and Skills, chosen there and not from the page menu (A) · AI area |
+| page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | not applicable | people |
+| page.report | Report a public page | 2021-04 | people | not applicable | people |
+| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
+| page.uid-url | Open page through its short ID address | 2023-05 | account | not applicable | account |
+| page.available-offline | Keep page available offline | 2025-08 | local | done | everything is stored locally |
 
 ## Blocks
 
@@ -581,10 +581,10 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| tgal.starter | Built-in starter templates in the app | pre-2020 | local | open |  |
-| tgal.gallery | Public gallery with 20,000+ templates, browse in app | 2021-11 | hosted | open |  |
-| tgal.duplicate | Duplicate a public page or template into own workspace | pre-2020 | hosted | open |  |
-| tgal.sell | Sell templates, payments, reviews, statistics | 2024-10 | hosted | open |  |
+| tgal.starter | Built-in starter templates in the app | pre-2020 | local | done | 17 own templates (templates.ts). ui-workspace.test step templates |
+| tgal.gallery | Public gallery with 20,000+ templates, browse in app | 2021-11 | hosted | not applicable | hosted |
+| tgal.duplicate | Duplicate a public page or template into own workspace | pre-2020 | hosted | not applicable | hosted |
+| tgal.sell | Sell templates, payments, reviews, statistics | 2024-10 | hosted | not applicable | hosted |
 
 ## Formulas: editor and language
 
@@ -798,151 +798,151 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | open |  |
-| search.sort | Sort: best match, last edited newest/oldest, created newest/oldest | 2020-01 | local | open |  |
-| search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | open |  |
-| search.archived | Filter content status: include archived | 2026-03 | local | open |  |
-| search.exact | "Exact phrase" in quotes | 2022-08 | local | open |  |
-| search.preview | Preview of result, marks for popular and verified | 2023-12 | local | open |  |
-| search.open-options | Open result in new tab or window; copy its link | pre-2020 | local | open |  |
-| search.cjk | Chinese, Japanese, Korean search | 2020-01 | local | open |  |
-| search.pdf | Text inside uploaded PDFs is found | 2025-05 | local | open |  |
-| search.command | Global search window from any app by hotkey, tray or menu bar | 2023-11 | local | open |  |
-| search.connected-apps | Search across connected apps (Slack, Drive, GitHub, Jira, Gmail, Teams, SharePoint, OneDrive, Linear, Box, Salesforce, Asana, Zendesk, calendars) | 2025-05 | hosted | open |  |
-| search.ai | Ask a question, answer with sources | 2023-11 | hosted | open |  |
-| search.voice | Search and ask by voice on phone† | 2026-04 | hosted | open |  |
+| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. 20,000 pages: 8 to 50 ms (median, notes-workspace.test). ui-workspace.test step search |
+| search.sort | Sort: best match, last edited newest/oldest, created newest/oldest | 2020-01 | local | done | best, last edited, oldest edit, newest, oldest |
+| search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | partial | title only, kind, in page, created or edited in a range. Created by and teamspace need people |
+| search.archived | Filter content status: include archived | 2026-03 | local | done | filter "Archived too" |
+| search.exact | "Exact phrase" in quotes | 2022-08 | local | done | "words in quotes", notes-workspace.test |
+| search.preview | Preview of result, marks for popular and verified | 2023-12 | local | done | page beside the list in windows from 900 px, check mark for verified pages |
+| search.open-options | Open result in new tab or window; copy its link | pre-2020 | local | done | Mod+Enter tab, Alt+Enter side, Mod+L link |
+| search.cjk | Chinese, Japanese, Korean search | 2020-01 | local | done | Chinese, Japanese, Korean, Thai, Lao, Khmer, Burmese; accents are ignored. notes-workspace.test |
+| search.pdf | Text inside uploaded PDFs is found | 2025-05 | local | done | text of attached PDF files (unpdf in its own thread). The reader is tested through the PDF import; scanned PDFs have no text |
+| search.command | Global search window from any app by hotkey, tray or menu bar | 2023-11 | local | partial | from the tray or menu bar ("Search notes") it opens the search in the main window; no small window of its own and no hotkey |
+| search.connected-apps | Search across connected apps (Slack, Drive, GitHub, Jira, Gmail, Teams, SharePoint, OneDrive, Linear, Box, Salesforce, Asana, Zendesk, calendars) | 2025-05 | hosted | not applicable | hosted |
+| search.ai | Ask a question, answer with sources | 2023-11 | hosted | other area | AI area |
+| search.voice | Search and ask by voice on phone† | 2026-04 | hosted | not applicable | hosted |
 
 ## Import
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| import.markdown | Text and Markdown (.txt, .md), many files | pre-2020 | local | open |  |
-| import.word | Word (.docx), many files | pre-2020 | local | open |  |
-| import.html | HTML with images | pre-2020 | local | open |  |
-| import.csv | CSV as new database or into an existing one, column to property mapping | pre-2020 | local | open |  |
-| import.pdf | PDF to page, many files | 2024-04 | local | open |  |
-| import.zip | ZIP: docx, csv, txt, md, html, xlsx/xls, tsv/dsv, ods, epub, opml, keeps folders | 2023-09 | local | open |  |
-| import.gdocs | Google Docs | 2024-04 | account | open |  |
-| import.evernote | Evernote notebooks (by account) | pre-2020 | account | open |  |
-| import.trello | Trello boards | pre-2020 | account | open |  |
-| import.asana | Asana projects | 2023-05 | account | open |  |
-| import.monday | Monday.com boards | 2024-02 | account | open |  |
-| import.confluence | Confluence by ZIP (local), API, or link | 2020-12 | local | open |  |
-| import.granola | Granola meeting notes | 2026? | account | open |  |
-| import.jira | Jira projects | 2023? | account | open |  |
-| import.others | Guides for Quip, Dropbox Paper, WorkFlowy, Hackpad, Excel through files | pre-2020 | local | open |  |
-| import.progress | Import progress and result list | 2025? | local | open |  |
-| import.open-md | Open .md, .markdown, .mdown, .mkdn, .mkd, .rmd files from the system as read-only preview, up to ten; be the default app | 2026? | local | open |  |
+| import.markdown | Text and Markdown (.txt, .md), many files | pre-2020 | local | done | many files, folders, ZIP; Obsidian links, pictures and callouts, front matter. notes-import-job.test |
+| import.word | Word (.docx), many files | pre-2020 | local | done | headings, lists, tables, pictures, links, footnotes, comments. notes-import-job.test (small made-up file) |
+| import.html | HTML with images | pre-2020 | local | done | with pictures; Confluence HTML too. notes-import-job.test |
+| import.csv | CSV as new database or into an existing one, column to property mapping | pre-2020 | local | done | new database with guessed types; into an existing one with mapping: database area (databaseImportCsv). notes-import.test |
+| import.pdf | PDF to page, many files | 2024-04 | local | done | text and the file itself; layout is not rebuilt. notes-import-job.test |
+| import.zip | ZIP: docx, csv, txt, md, html, xlsx/xls, tsv/dsv, ods, epub, opml, keeps folders | 2023-09 | local | done | docx, csv, tsv, txt, md, html, xlsx, ods, epub, opml with folders. Old .xls is not read (binary format; the message says to save it as .xlsx) |
+| import.gdocs | Google Docs | 2024-04 | account | partial | through a .docx or HTML download; no sign-in |
+| import.evernote | Evernote notebooks (by account) | pre-2020 | account | done | .enex files with notes, tags, to-dos, attachments. No sign-in needed |
+| import.trello | Trello boards | pre-2020 | account | done | JSON export of a board: cards, lists, labels, dates, checklists, comments |
+| import.asana | Asana projects | 2023-05 | account | partial | CSV export |
+| import.monday | Monday.com boards | 2024-02 | account | partial | Excel or CSV export |
+| import.confluence | Confluence by ZIP (local), API, or link | 2020-12 | local | partial | HTML export as ZIP with the page tree. Made after the public format, not tested with a real export |
+| import.granola | Granola meeting notes | 2026? | account | partial | as Markdown or text files |
+| import.jira | Jira projects | 2023? | account | partial | CSV export |
+| import.others | Guides for Quip, Dropbox Paper, WorkFlowy, Hackpad, Excel through files | pre-2020 | local | partial | Google Keep (Takeout JSON) and everything that writes Markdown, HTML, OPML or CSV |
+| import.progress | Import progress and result list | 2025? | local | done | phase, count, cancel, report, list of earlier imports. ui-workspace.test step import |
+| import.open-md | Open .md, .markdown, .mdown, .mkdn, .mkd, .rmd files from the system as read-only preview, up to ten; be the default app | 2026? | local | done | "Open with" LocalFlow shows up to ten files for reading, "Save as a page" keeps one. ui-workspace.test step open-file; the registration is compiled for both systems, not run |
 
 ## Export and backup
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| export.pdf | PDF: paper size, scale 11–199 %, everything or no files/images, include sub-pages, comments | pre-2020 | local | open |  |
-| export.html | HTML with sub-pages in folders, comments, files | pre-2020 | local | open |  |
-| export.markdown | Markdown & CSV with sub-pages in folders, files; callouts as HTML | pre-2020 | local | open |  |
-| export.options | Options: include databases (current view or default view), include content, include sub-pages, create folders for sub-pages, comments | pre-2020 | local | open |  |
-| export.view-filter | Export only what the filtered view shows | 2022-04 | local | open |  |
-| export.workspace | Export the whole workspace (HTML, Markdown, CSV) with index.html, private pages by choice | pre-2020 | local | open |  |
-| export.members | Member list as CSV | 2020-01 | admin | open |  |
-| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | open |  |
-| export.scheduled-api | Start exports by admin API | 2026? | admin | open |  |
-| backup.snapshots | Server backups, support restores up to 30 days back | pre-2020 | hosted | open |  |
+| export.pdf | PDF: paper size, scale 11–199 %, everything or no files/images, include sub-pages, comments | pre-2020 | local | done | paper, scale, landscape, files, sub-pages, comments. notes-export.test on macOS; Windows prints in the shell (compiled, not run) |
+| export.html | HTML with sub-pages in folders, comments, files | pre-2020 | local | done | notes-export.test follows every link of every page |
+| export.markdown | Markdown & CSV with sub-pages in folders, files; callouts as HTML | pre-2020 | local | done | notes-export.test, the ZIP can be imported again |
+| export.options | Options: include databases (current view or default view), include content, include sub-pages, create folders for sub-pages, comments | pre-2020 | local | done | ExportDialog.tsx |
+| export.view-filter | Export only what the filtered view shows | 2022-04 | local | done | "As the first view shows them" |
+| export.workspace | Export the whole workspace (HTML, Markdown, CSV) with index.html, private pages by choice | pre-2020 | local | done | Notes settings or command, with index.html |
+| export.members | Member list as CSV | 2020-01 | admin | not applicable | admin |
+| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | other area | charts, database interface |
+| export.scheduled-api | Start exports by admin API | 2026? | admin | not applicable | admin |
+| backup.snapshots | Server backups, support restores up to 30 days back | pre-2020 | hosted | done | own backup file with everything, automatic daily backup with folder and count, restore with a safety copy. notes-export.test, ui-workspace.test step settings |
 
 ## Keyboard shortcuts (cmd = Mac, ctrl = Windows/Linux)
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| key.find | cmd/ctrl+F: find in page | pre-2020 | local | open |  |
-| key.search | cmd/ctrl+P, or cmd/ctrl+K with nothing selected: search | pre-2020 | local | open |  |
-| key.copy-page-link | cmd/ctrl+L: copy page link | pre-2020 | local | open |  |
-| key.back | cmd/ctrl+[ : back | pre-2020 | local | open |  |
-| key.forward | cmd/ctrl+] : forward | pre-2020 | local | open |  |
-| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | open |  |
-| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | open |  |
-| key.dark-mode | cmd/ctrl+shift+L: dark/light | pre-2020 | local | open |  |
-| key.sidebar | cmd/ctrl+\ : sidebar | pre-2020 | local | open |  |
-| key.new-page | cmd/ctrl+N: new page | pre-2020 | local | open |  |
-| key.new-window | cmd/ctrl+shift+N: new window | pre-2020 | local | open |  |
-| key.open-new-window | option+shift+click: open page in new window | ? | local | open |  |
-| key.open-new-tab | cmd/ctrl+click: open in new tab | 2022-12 | local | open |  |
-| key.new-tab | cmd/ctrl+T: new tab | 2022-12 | local | open |  |
-| key.close-tab | cmd/ctrl+W: close tab† | 2022-12 | local | open |  |
-| key.reopen-tab | cmd/ctrl+shift+T: reopen closed tab | ? | local | open |  |
-| key.switch-tab | ctrl+tab, ctrl+shift+tab: next and previous tab† | 2022-12 | local | open |  |
-| key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | open |  |
-| key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | open |  |
-| key.os-emoji | ctrl+cmd+space (Mac), win+. or win+; : system emoji picker | pre-2020 | local | open |  |
-| key.enter | Enter: new block | pre-2020 | local | open |  |
-| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | open |  |
-| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | open |  |
-| key.bold | cmd/ctrl+B | pre-2020 | local | open |  |
-| key.italic | cmd/ctrl+I | pre-2020 | local | open |  |
-| key.underline | cmd/ctrl+U | 2020-06 | local | open |  |
-| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | open |  |
-| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | open |  |
-| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | open |  |
-| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | open |  |
-| key.tab | Tab: nest | pre-2020 | local | open |  |
-| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | open |  |
-| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | open |  |
-| key.block-1 | …+1: heading 1 | pre-2020 | local | open |  |
-| key.block-2 | …+2: heading 2 | pre-2020 | local | open |  |
-| key.block-3 | …+3: heading 3 | pre-2020 | local | open |  |
-| key.block-4 | …+4: to-do | pre-2020 | local | open |  |
-| key.block-5 | …+5: bulleted list | pre-2020 | local | open |  |
-| key.block-6 | …+6: numbered list | pre-2020 | local | open |  |
-| key.block-7 | …+7: toggle | pre-2020 | local | open |  |
-| key.block-8 | …+8: code block | pre-2020 | local | open |  |
-| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | open |  |
-| key.zoom-in | cmd/ctrl++ : zoom in | pre-2020 | local | open |  |
-| key.zoom-out | cmd/ctrl+- : zoom out | pre-2020 | local | open |  |
-| key.zoom-reset | cmd/ctrl+0: 100 percent | 2020-01 | local | open |  |
-| key.parent-page | cmd/ctrl+shift+U: up to parent page | pre-2020 | local | open |  |
-| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | open |  |
-| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | open |  |
-| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | open |  |
-| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | open |  |
-| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | open |  |
-| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | open |  |
-| key.arrows | Arrows: select another block | pre-2020 | local | open |  |
-| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | open |  |
-| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | open |  |
-| key.shift-click | shift+click: select range | pre-2020 | local | open |  |
-| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | open |  |
-| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | open |  |
-| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | open |  |
-| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | open |  |
-| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | open |  |
-| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | open |  |
-| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | open |  |
-| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | open |  |
-| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | open |  |
-| key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | open |  |
-| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) |
-| key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | open |  |
-| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | open |  |
-| key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | open |  |
-| key.refresh | cmd/ctrl+R: reload app | pre-2020 | local | open |  |
-| key.search-copy | In the global search: cmd+L or cmd+shift+C copies link of result | 2023-11 | local | open |  |
-| key.nav-ui | Tab and Enter through interface buttons | 2021-08 | local | open |  |
+| key.find | cmd/ctrl+F: find in page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.search | cmd/ctrl+P, or cmd/ctrl+K with nothing selected: search | pre-2020 | local | done | ui-workspace.test step search; with text selected Cmd/Ctrl+K stays the link of the editor |
+| key.copy-page-link | cmd/ctrl+L: copy page link | pre-2020 | local | done | NotesPage.tsx |
+| key.back | cmd/ctrl+[ : back | pre-2020 | local | done | ui-workspace.test |
+| key.forward | cmd/ctrl+] : forward | pre-2020 | local | done | ui-workspace.test |
+| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | other area | row peek, database interface |
+| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | other area | row peek, database interface |
+| key.dark-mode | cmd/ctrl+shift+L: dark/light | pre-2020 | local | done | NotesPage.tsx |
+| key.sidebar | cmd/ctrl+\ : sidebar | pre-2020 | local | done | ui-workspace.test |
+| key.new-page | cmd/ctrl+N: new page | pre-2020 | local | done | ui-workspace.test |
+| key.new-window | cmd/ctrl+shift+N: new window | pre-2020 | local | done | opens the current page in a new window |
+| key.open-new-window | option+shift+click: open page in new window | ? | local | done | Alt+Shift+click |
+| key.open-new-tab | cmd/ctrl+click: open in new tab | 2022-12 | local | done | Cmd/Ctrl+click and middle click |
+| key.new-tab | cmd/ctrl+T: new tab | 2022-12 | local | done | shows the search, Home or a new page |
+| key.close-tab | cmd/ctrl+W: close tab† | 2022-12 | local | done | ui-workspace.test |
+| key.reopen-tab | cmd/ctrl+shift+T: reopen closed tab | ? | local | done | ui-workspace.test |
+| key.switch-tab | ctrl+tab, ctrl+shift+tab: next and previous tab† | 2022-12 | local | done | Ctrl+Tab, Ctrl+Shift+Tab, Cmd/Ctrl+1–9 |
+| key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | not applicable | one workspace |
+| key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | not applicable | one workspace |
+| key.os-emoji | ctrl+cmd+space (Mac), win+. or win+; : system emoji picker | pre-2020 | local | done | the system does it |
+| key.enter | Enter: new block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.bold | cmd/ctrl+B | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.italic | cmd/ctrl+I | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.underline | cmd/ctrl+U | 2020-06 | local | other area | page body, see docs/parity/editor.md |
+| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | other area | page body, see docs/parity/editor.md |
+| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | other area | page body, see docs/parity/editor.md |
+| key.tab | Tab: nest | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-1 | …+1: heading 1 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-2 | …+2: heading 2 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-3 | …+3: heading 3 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-4 | …+4: to-do | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-5 | …+5: bulleted list | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-6 | …+6: numbered list | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-7 | …+7: toggle | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-8 | …+8: code block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.zoom-in | cmd/ctrl++ : zoom in | pre-2020 | local | done | see set.zoom |
+| key.zoom-out | cmd/ctrl+- : zoom out | pre-2020 | local | done | see set.zoom |
+| key.zoom-reset | cmd/ctrl+0: 100 percent | 2020-01 | local | done | see set.zoom |
+| key.parent-page | cmd/ctrl+shift+U: up to parent page | pre-2020 | local | done | NotesPage.tsx |
+| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | other area | page body, see docs/parity/editor.md |
+| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | other area | page body, see docs/parity/editor.md |
+| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.arrows | Arrows: select another block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.shift-click | shift+click: select range | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | other area | page body, see docs/parity/editor.md |
+| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | other area | page body, see docs/parity/editor.md |
+| key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | done | Cmd+Option+P, Ctrl+Alt+P |
+| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | partial | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) · AI area |
+| key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | missing | see set.command-search-hotkey |
+| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | done | NotesPage.tsx |
+| key.refresh | cmd/ctrl+R: reload app | pre-2020 | local | done | saves first |
+| key.search-copy | In the global search: cmd+L or cmd+shift+C copies link of result | 2023-11 | local | done | Cmd/Ctrl+L in the search |
+| key.nav-ui | Tab and Enter through interface buttons | 2021-08 | local | done | tree, lists, menus and dialogs by keyboard; dialogs keep the focus |
 
 ## Notifications and reminders
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| notif.inbox | Inbox grouped by page and thread, lock open | 2020-03 | local | open |  |
-| notif.inbox-filter | Filter: unread and read, unread, archived, all updates; by type (access, discussions, mentions, automations and runs, updates, workspace) | 2023-04 | local | open |  |
-| notif.inbox-actions | Mark read/unread, archive one, all, or only read ones; reply in place | 2020-03 | local | open |  |
-| notif.reminders | Reminder notices in inbox, desktop and phone | pre-2020 | local | open |  |
-| notif.desktop | Desktop notifications and app badge | pre-2020 | local | open |  |
-| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | open |  |
-| notif.email | Mail notifications, always send option, digests | 2020-06 | hosted | open |  |
-| notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | open |  |
-| notif.slack | Notices in Slack | 2023-04 | account | open |  |
-| notif.teams | Notices in Microsoft Teams | 2026-10 | account | open |  |
-| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | open |  |
-| notif.verification | Reminder when verification expires | 2023-04 | local | open |  |
+| notif.inbox | Inbox grouped by page and thread, lock open | 2020-03 | local | done | InboxView.tsx, grouped by page. ui-workspace.test step reminder |
+| notif.inbox-filter | Filter: unread and read, unread, archived, all updates; by type (access, discussions, mentions, automations and runs, updates, workspace) | 2023-04 | local | done | all, unread, snoozed, archived; by kind |
+| notif.inbox-actions | Mark read/unread, archive one, all, or only read ones; reply in place | 2020-03 | local | partial | read, unread, archive one or all read, snooze, undo; no reply inside the inbox |
+| notif.reminders | Reminder notices in inbox, desktop and phone | pre-2020 | local | done | on pages, on dates in properties and text, repeating. notes-workspace.test, ui-workspace.test step reminder |
+| notif.desktop | Desktop notifications and app badge | pre-2020 | local | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Compiled for both systems, not run |
+| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | not applicable | account |
+| notif.email | Mail notifications, always send option, digests | 2020-06 | hosted | not applicable | hosted |
+| notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | not applicable | people |
+| notif.slack | Notices in Slack | 2023-04 | account | not applicable | account |
+| notif.teams | Notices in Microsoft Teams | 2026-10 | account | not applicable | account |
+| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | other area | meetings area, was there before |
+| notif.verification | Reminder when verification expires | 2023-04 | local | done | a notice the day after the verification ends (reminders.mjs) |
 
 ## AI writing and chat
 
@@ -1032,23 +1032,23 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| cal.accounts | Google, iCloud, Outlook/365 calendars together; several accounts | 2024-01 | account | open |  |
-| cal.db | Show up to 20 databases with dates as calendars, edit both ways, make and finish tasks | 2024-01 | local | open |  |
-| cal.views | Day, week, month, own number of days; weekends, declined events, week numbers, all-day row, density | 2024-01 | local | open |  |
-| cal.agenda | Agenda and list views, day views 1–3 on phone | 2024-01 | local | open |  |
-| cal.events | Create, edit, move, stretch, delete, many at once; repeat; location; description; colour; reminders | 2024-01 | local | open |  |
-| cal.event-types | Event, focus time, out of office, birthday | 2024-06 | account | open |  |
-| cal.participants | Participants, optional, rooms, RSVP with note, mail participants | 2024-01 | people | open |  |
-| cal.conferencing | Zoom, Google Meet, Teams and others, default per calendar | 2024-01 | account | open |  |
-| cal.link-pages | Attach pages or notes to an event | 2024-01 | local | open |  |
-| cal.scheduling | Scheduling links: one-off, repeating, avoid conflicts, expiry, booking window, reschedule, cancel | 2024-01 | hosted | open |  |
-| cal.blocking | Block time on another calendar, one event or all, with or without details | 2024-01 | account | open |  |
-| cal.timezones | Several time zones with names, travel to a zone | 2024-01 | local | open |  |
-| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | open |  |
-| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | open |  |
-| cal.widgets | Phone home and lock screen widgets | 2024-01 | local | open |  |
-| cal.settings | Theme, language, time format, week start, start with system, notice time and sound | 2024-01 | local | open |  |
-| cal.manage-colors | Hide, colour, order, default calendar | 2024-01 | local | open |  |
+| cal.accounts | Google, iCloud, Outlook/365 calendars together; several accounts | 2024-01 | account | partial | the Google calendars of the connected account; iCloud and Outlook need their own sign-in in the account service |
+| cal.db | Show up to 20 databases with dates as calendars, edit both ways, make and finish tasks | 2024-01 | local | done | up to 40 databases, moving and stretching writes the date, new entries, done entries. ui-workspace.test step calendar |
+| cal.views | Day, week, month, own number of days; weekends, declined events, week numbers, all-day row, density | 2024-01 | local | partial | month, week, day, 30-day agenda; weekends, week numbers, all-day row. No free number of days, declined events are not filtered |
+| cal.agenda | Agenda and list views, day views 1–3 on phone | 2024-01 | local | done | agenda; it is the start view on narrow windows |
+| cal.events | Create, edit, move, stretch, delete, many at once; repeat; location; description; colour; reminders | 2024-01 | local | partial | entries of databases: create, move, stretch, open, undo. Google events are read only: the account service has no permission to write |
+| cal.event-types | Event, focus time, out of office, birthday | 2024-06 | account | not applicable | account |
+| cal.participants | Participants, optional, rooms, RSVP with note, mail participants | 2024-01 | people | not applicable | people |
+| cal.conferencing | Zoom, Google Meet, Teams and others, default per calendar | 2024-01 | account | not applicable | account |
+| cal.link-pages | Attach pages or notes to an event | 2024-01 | local | done | "Make a note about it" on an event |
+| cal.scheduling | Scheduling links: one-off, repeating, avoid conflicts, expiry, booking window, reschedule, cancel | 2024-01 | hosted | not applicable | hosted |
+| cal.blocking | Block time on another calendar, one event or all, with or without details | 2024-01 | account | not applicable | account |
+| cal.timezones | Several time zones with names, travel to a zone | 2024-01 | local | partial | one other time zone for the shown times |
+| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | missing | needs a changing tray title or menu fed by the calendar; the meetings area already offers calls |
+| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | partial | keys T, M, W, D, A and arrows, and the common search |
+| cal.widgets | Phone home and lock screen widgets | 2024-01 | local | not applicable | phone |
+| cal.settings | Theme, language, time format, week start, start with system, notice time and sound | 2024-01 | local | partial | week start, theme and notices are common settings; time format follows the system |
+| cal.manage-colors | Hide, colour, order, default calendar | 2024-01 | local | done | panel "Calendars" |
 
 ## Mail (Notion Mail app; search results say it closed on 22 September 2026)
 
@@ -1069,18 +1069,18 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| site.publish | Publish page and sub-pages to the web, unpublish | pre-2020 | hosted | open |  |
-| site.link-access | Anyone with the link: view, comment, edit | 2020-05 | hosted | open |  |
-| site.expire | End date for a public link | 2022-10 | hosted | open |  |
-| site.domain | notion.site name, own domain, home page | 2021-07 | hosted | open |  |
-| site.slug | Own page address | 2024-10 | hosted | open |  |
-| site.theme | Theme system, light, dark; favicon; share picture | 2024-06 | hosted | open |  |
-| site.header | Header: breadcrumb, search, watermark, navigation links | 2024-06 | hosted | open |  |
-| site.seo | Search engine indexing, title, description | 2023-12 | hosted | open |  |
-| site.analytics | Google Analytics | 2024-06 | hosted | open |  |
-| site.duplicate | Allow duplicate as template | pre-2020 | hosted | open |  |
-| site.embed | Embed code for other sites | 2025? | hosted | open |  |
-| site.manage | List of all public pages, forms, chats | 2023-12 | hosted | open |  |
+| site.publish | Publish page and sub-pages to the web, unpublish | pre-2020 | hosted | partial | export as a website folder that opens without a server and can be put anywhere; publishing it needs a server or an account at a host. notes-export.test |
+| site.link-access | Anyone with the link: view, comment, edit | 2020-05 | hosted | not applicable | hosted |
+| site.expire | End date for a public link | 2022-10 | hosted | not applicable | hosted |
+| site.domain | notion.site name, own domain, home page | 2021-07 | hosted | not applicable | hosted |
+| site.slug | Own page address | 2024-10 | hosted | partial | readable file names from the titles |
+| site.theme | Theme system, light, dark; favicon; share picture | 2024-06 | hosted | partial | system, light, dark; favicon from the icon of the page; no share picture |
+| site.header | Header: breadcrumb, search, watermark, navigation links | 2024-06 | hosted | partial | path, search, page menu; no own navigation links |
+| site.seo | Search engine indexing, title, description | 2023-12 | hosted | partial | title, description, "do not list" |
+| site.analytics | Google Analytics | 2024-06 | hosted | not applicable | hosted |
+| site.duplicate | Allow duplicate as template | pre-2020 | hosted | not applicable | hosted |
+| site.embed | Embed code for other sites | 2025? | hosted | not applicable | hosted |
+| site.manage | List of all public pages, forms, chats | 2023-12 | hosted | not applicable | hosted |
 
 ## Sharing, people and permissions
 
@@ -1102,16 +1102,16 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| desk.apps | Mac (Apple Silicon and Intel) and Windows apps (exe, MSIX, Arm); no Linux app, browser only | pre-2020 | local | open |  |
-| desk.tabs | Tabs: open, close, reorder, reopen, restore at start, hover preview | 2022-12 | local | open |  |
-| desk.tab-pin | Pin tab | 2024-06 | local | open |  |
-| desk.tab-groups | Tab groups | 2026? | local | open |  |
-| desk.windows | Several windows | pre-2020 | local | open |  |
-| desk.tray | Tray / menu bar icon | 2023-11 | local | open |  |
-| desk.deep-links | Links open the app at the page or block | pre-2020 | local | open |  |
-| desk.offline | Offline: read, make and edit pages without network, list of downloaded pages in Settings, sync and text merge later | 2025-08 | local | open |  |
-| desk.offline-auto | Recent and favourite pages kept offline by themselves | 2025-08 | local | open |  |
-| desk.file-association | Open Markdown files with the app | 2026? | local | open |  |
+| desk.apps | Mac (Apple Silicon and Intel) and Windows apps (exe, MSIX, Arm); no Linux app, browser only | pre-2020 | local | done | macOS and Windows |
+| desk.tabs | Tabs: open, close, reorder, reopen, restore at start, hover preview | 2022-12 | local | partial | open, close, reorder, reopen, duplicate, restore at start, Cmd/Ctrl+1–9. ui-workspace.test step tabs. No preview on hover |
+| desk.tab-pin | Pin tab | 2024-06 | local | done | ui-workspace.test step tabs |
+| desk.tab-groups | Tab groups | 2026? | local | missing | tabs are a flat list; a group would be one more field of a tab |
+| desk.windows | Several windows | pre-2020 | local | done | page windows with their own tabs, see page.open-new-window |
+| desk.tray | Tray / menu bar icon | 2023-11 | local | done | Show, Search notes, New page, Quit |
+| desk.deep-links | Links open the app at the page or block | pre-2020 | local | done | localflow-note:// opens page, view or block; strict check in notes_shell.rs with a unit test. ui-workspace.test (open-file uses the same way). Registration compiled for both systems, not run |
+| desk.offline | Offline: read, make and edit pages without network, list of downloaded pages in Settings, sync and text merge later | 2025-08 | local | done | everything is local |
+| desk.offline-auto | Recent and favourite pages kept offline by themselves | 2025-08 | local | done | everything is local |
+| desk.file-association | Open Markdown files with the app | 2026? | local | done | see import.open-md |
 
 ## Mobile and tablet
 
@@ -1135,11 +1135,11 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| clip.extension | Clipper for Chrome and Safari (Firefox†): choose workspace, page or database, title, save text and pictures | pre-2020 | local | open |  |
-| clip.url-prop | Adds URL property; new links database | pre-2020 | local | open |  |
-| clip.recipes | Recipe sites: recipe first | 2022-10 | local | open |  |
-| clip.mobile | Clip through share menu on phone | pre-2020 | local | open |  |
-| clip.new-tab | Chrome new tab extension | ? | account | open |  |
+| clip.extension | Clipper for Chrome and Safari (Firefox†): choose workspace, page or database, title, save text and pictures | pre-2020 | local | partial | extensions/web-clipper for Chrome, Edge and Firefox: article, selection, page or link, any page or database, pictures stored locally. The LocalFlow side is tested (notes-clipper.test); the extension was not loaded into a browser. No Safari version (needs an app extension and an Apple developer account) |
+| clip.url-prop | Adds URL property; new links database | pre-2020 | local | done | notes-clipper.test |
+| clip.recipes | Recipe sites: recipe first | 2022-10 | local | done | notes-clipper.test |
+| clip.mobile | Clip through share menu on phone | pre-2020 | local | not applicable | phone app |
+| clip.new-tab | Chrome new tab extension | ? | account | not applicable | account |
 
 ## Integrations and developer tools
 

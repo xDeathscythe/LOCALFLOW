@@ -29,7 +29,8 @@ const processHandle = spawn(path.resolve(process.argv[2] || 'src-tauri/target/de
 let logs=''; processHandle.stdout.on('data', bytes => { logs+=bytes; }); processHandle.stderr.on('data', bytes => { logs+=bytes; });
 async function run() {
   let browser,connectError;
-  for(let i=0;i<200;i++) {
+  // The first web view on a fresh computer needs longer than 20 seconds now and then.
+  for(let i=0;i<600;i++) {
     if(processHandle.exitCode!==null)throw new Error('Native app exited: '+logs);
     try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); break; } catch (error) { connectError=error; }
     await new Promise(resolve => setTimeout(resolve,100));

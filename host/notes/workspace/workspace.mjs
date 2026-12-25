@@ -3,7 +3,7 @@ import { validatePresentation } from '../presentation.mjs';
 import { dayKey, instantOf } from './dates.mjs';
 
 const text = (value, max, name) => { if (typeof value !== 'string' || value.length > max) throw new Error(`${name} is too long.`); return value; };
-const ids = (value, max = 5000) => { if (!Array.isArray(value) || value.length > max || value.some(id => typeof id !== 'string' || !/^[\w:-]{1,120}$/.test(id))) throw new Error('Invalid page list.'); return [...new Set(value)]; };
+const ids = (value, max = 5000) => { if (!Array.isArray(value) || value.length > max || value.some(id => typeof id !== 'string' || !/^[\w-]{1,100}(\?view=[\w-]{1,100})?$/.test(id))) throw new Error('Invalid page list.'); return [...new Set(value)]; };
 const defaults = { favorites: [], recents: [], sections: [{ id: 'favorites', kind: 'favorites' }, { id: 'recents', kind: 'recents', limit: 5, collapsed: true }, { id: 'private', kind: 'private' }], home: { widgets: [{ id: 'recents', kind: 'recents' }, { id: 'reminders', kind: 'reminders' }, { id: 'tasks', kind: 'tasks' }] }, calendar: { sources: [], reminders: true, google: true }, settings: { user: { name: '', color: 'blue' }, weekStart: 1, startPage: 'last', newTab: 'search', trashDays: 0, notifications: true, zoom: 1, backup: { enabled: false, folder: '', count: 7 } }, version: 1 };
 export const createWorkspace = context => {
   const { storage, methods, find, parentOf, commit, emit, databases, assertUnlocked } = context, db = storage.db;
@@ -11,7 +11,7 @@ export const createWorkspace = context => {
   const get = db.prepare('SELECT value FROM notes_workspace WHERE key=?'), put = db.prepare('INSERT INTO notes_workspace VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
   const read = key => { const row = get.get(key), value = row ? JSON.parse(row.value) : undefined; return Array.isArray(defaults[key]) || value === undefined ? value ?? structuredClone(defaults[key]) : typeof defaults[key] === 'object' ? { ...structuredClone(defaults[key]), ...value } : value; };
   const save = (key, value) => put.run(key, JSON.stringify(value));
-  const state = () => { const value = Object.fromEntries(Object.keys(defaults).map(key => [key, read(key)])); value.favorites = value.favorites.filter(id => find(id.split(':')[0])); value.recents = value.recents.filter(entry => find(entry.id)); value.unread = db.prepare('SELECT count(*) AS count FROM inbox WHERE read=0 AND archived=0 AND (snooze IS NULL OR snooze<=?)').get(Date.now()).count; return value; };
+  const state = () => { const value = Object.fromEntries(Object.keys(defaults).map(key => [key, read(key)])); value.favorites = value.favorites.filter(id => find(id.split('?')[0])); value.recents = value.recents.filter(entry => find(entry.id)); value.unread = db.prepare('SELECT count(*) AS count FROM inbox WHERE read=0 AND archived=0 AND (snooze IS NULL OR snooze<=?)').get(Date.now()).count; return value; };
   context.workspace = { read, save };
   const check = {
     favorites: value => ids(value), recents: value => value.slice(0, 200).map(entry => ({ id: ids([entry.id])[0], at: String(entry.at).slice(0, 40) })),

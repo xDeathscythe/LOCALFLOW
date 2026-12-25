@@ -1,9 +1,11 @@
 // The store side of an import. Pages wait in a table of their own until the import is complete, so a cancelled or
 // broken import leaves nothing behind; the commit is one transaction.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import { parseDate } from './guess.mjs';
 import { validateDatabase } from '../database-store.mjs';
 import { validatePresentation } from '../presentation.mjs';
 
+const isoTime = value => { const time = Date.parse(value || '') || Date.parse(parseDate(String(value || ''))?.start || ''); return time ? new Date(time).toISOString() : undefined; };
 const digest = (content, rich) => createHash('sha256').update(content || '').update('\0').update(rich || '').digest('hex');
 const older = { created_time: 'date', last_edited_time: 'date', created_by: 'person', last_edited_by: 'person', unique_id: 'number', place: 'text', verification: 'text' };
 const flatten = items => items.flatMap(item => [item, ...flatten(item.children || [])]);
@@ -44,7 +46,8 @@ export const createImports = context => {
       const { state } = context, now = new Date().toISOString(), result = { added: 0, updated: 0, unchanged: 0, kept: [], rowsKept: 0, roots: [] }, warnings = [...(report.warnings || [])], seen = new Set();
       const take = id => { const row = payload.get(job, id); return row ? JSON.parse(row.payload) : {}; };
       const body = value => ({ content: value.content || '', rich: JSON.stringify({ document: null, html: value.html || null }) });
-      const comment = (item, comments) => { if (!comments?.length) return; if (typeof methods.commentsImport === 'function') { methods.commentsImport({ pageId: item.id, comments }); return; } const text = comments.map(entry => `<p>${[entry.author, entry.time].filter(Boolean).join(' · ').replace(/[&<>]/g, '')}: ${String(entry.text).replace(/[&<>]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[char])}</p>`).join(''); const row = storage.read(item.id), html = `${row.rich.html || ''}<details><summary>Comments</summary>${text}</details>`; storage.write(item.id, `${row.content}\n\n<details>\n<summary>Comments</summary>\n\n${comments.map(entry => `${[entry.author, entry.time].filter(Boolean).join(' · ')}: ${entry.text}`).join('\n\n')}\n\n</details>`); storage.writeRich(item.id, null, JSON.stringify({ document: null, html })); };
+      // Comments live beside the page and need it in the tree, so they are written after the commit.
+      const talks = [], comment = (item, comments) => { for (const entry of comments || []) if (String(entry.text || '').trim()) talks.push([item.id, entry]); };
       const presentation = item => { try { return item.presentation && Object.keys(item.presentation).length ? validatePresentation(item.presentation) : undefined; } catch { warnings.push(`${item.label}: its cover or icon could not be used.`); return undefined; } };
       const visit = (item, target) => {
         if (seen.has(item.id)) throw new Error('Duplicate import ID.'); seen.add(item.id);
@@ -70,7 +73,9 @@ export const createImports = context => {
       state.trash = (state.trash || []).filter(entry => !seen.has(entry.item.id));
       state.imports ||= {}; state.imports[sourceId] = now; clear.run(job); const summary = { ...report, warnings, ...result };
       db.prepare('INSERT INTO import_log(at,label,report) VALUES(?,?,?)').run(now, String(label || 'Import').slice(0, 300), JSON.stringify(summary)); db.exec('DELETE FROM import_log WHERE id NOT IN (SELECT id FROM import_log ORDER BY id DESC LIMIT 20)');
-      commit([...seen]); emit({ ids: [...seen], tree: true }); return summary;
+      commit([...seen]);
+      for (const [pageId, entry] of talks) { const createdAt = isoTime(entry.time) || now, by = String(entry.author || 'Unknown').slice(0, 200), text = String(entry.text).slice(0, 90_000); if (methods.commentsList({ pageId }).threads.some(thread => thread.comments.some(known => known.text === text && known.by === by))) continue; methods.commentsSave({ pageId, thread: { id: randomUUID(), kind: 'page', resolved: false, createdAt, comments: [{ id: randomUUID(), text, by, createdAt }] } }); }
+      emit({ ids: [...seen], tree: true }); return summary;
     },
     importLog() { return db.prepare('SELECT id,at,label,report FROM import_log ORDER BY id DESC').all().map(row => ({ ...row, report: JSON.parse(row.report) })); },
   }, reads: ['importPlan', 'importLog'] };

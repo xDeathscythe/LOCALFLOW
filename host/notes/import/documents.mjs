@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { csvDelimiter, guessTable, optionsOf, parseCsv } from './guess.mjs';
 import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml } from './html.mjs';
 import { readBook, readExcel, readOpenSheet, readWord } from './office.mjs';
+import { safePath } from './files.mjs';
 import { child, children, find, findAll, parseXml, textOf } from './xml.mjs';
 
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 32), extensionOf = name => name.match(/\.([^./]+)$/)?.[1].toLowerCase() || '', basename = name => name.slice(name.lastIndexOf('/') + 1), dirname = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '', stem = name => basename(name).replace(/\.[^.]*$/, '');
@@ -16,9 +17,9 @@ const evernoteTime = value => stamp(value?.replace(/^(\d{4})(\d\d)(\d\d)T(\d\d)(
 const mimeExtension = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3', 'audio/wav': 'wav', 'audio/mp4': 'm4a', 'video/mp4': 'mp4', 'text/plain': 'txt' };
 
 /** files: see files.mjs; readPdf(bytes) -> pages of text. Returns the same bundle as a Notion import. */
-export async function readDocuments(files, sourceId, { label = 'Import', assetPath = name => name, progress = () => {}, readPdf, single = false } = {}) {
+export async function readDocuments(files, sourceId, { label = 'Import', assetPath = name => name, progress = () => {}, readPdf, single = false, attachPdf = false } = {}) {
   const report = { pages: 0, databases: 0, rows: 0, assets: 0, links: 0, mediaLinks: 0, comments: 0, warnings: [], missingLinks: [], sourceId }, extra = new Map(), usedAssets = new Set();
-  const names = new Set(files.names), pages = files.names.filter(readable), byName = new Map(), byTitle = new Map(), items = new Map(), wait = [];
+  const names = new Set(files.names), pages = (list => { const others = attachPdf ? list.filter(name => extensionOf(name) !== 'pdf') : list; return others.length ? others : list; })(files.names.filter(readable)), converted = new Set(pages), byName = new Map(), byTitle = new Map(), items = new Map(), wait = [];
   const warn = (name, message) => { if (report.warnings.length < 2000) report.warnings.push(`${basename(name)}: ${message}`); };
   const id = value => `import-${hash(`${sourceId}\0${value}`)}`;
   const store = (name, data) => { let path = `_embedded/${name}`; for (let count = 2; extra.has(path) && !extra.get(path).equals(data); count++) path = `_embedded/${count}-${name}`; extra.set(path, data); return `localflow-asset://${sourceId}/${path.split('/').map(encodeURIComponent).join('/')}`; };
@@ -30,7 +31,7 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
     if (!value) return ''; if (/^wiki:/.test(value)) { const target = decodeURIComponentSafe(value.slice(5)), name = byName.get(`${target.toLowerCase()}.md`) || byTitle.get(basename(target).toLowerCase()); if (name) { report.links++; return `localflow-note://${items.get(name).id}`; } const file = files.names.find(entry => basename(entry).toLowerCase() === basename(target).toLowerCase()); if (file) return address(file); report.missingLinks.push({ page: from, target }); return ''; }
     if (/^data:image\/([\w+.-]+);base64,/i.test(value)) { const type = value.slice(5, value.indexOf(';')); return store(`${hash(value).slice(0, 12)}.${mimeExtension[type] || 'png'}`, Buffer.from(value.slice(value.indexOf(',') + 1), 'base64')); }
     if (/^(https?:|mailto:|tel:|localflow-asset:|localflow-note:)/i.test(value)) return value; if (/^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith('#')) return '';
-    for (const candidate of [decodeURIComponentSafe(value), decodeURIComponentSafe(value.split(/[?#]/)[0]), value]) { const target = resolve(from, candidate), page = byName.get(target.toLowerCase()) || byName.get(`${target.toLowerCase()}.md`); if (page) { report.links++; return `localflow-note://${items.get(page).id}`; } if (names.has(target)) return address(target); const near = files.names.find(name => basename(name) === basename(target)); if (near && !readable(near)) return address(near); }
+    for (const candidate of [decodeURIComponentSafe(value), decodeURIComponentSafe(value.split(/[?#]/)[0]), value]) { const target = resolve(from, candidate), page = byName.get(target.toLowerCase()) || byName.get(`${target.toLowerCase()}.md`); if (page) { report.links++; return `localflow-note://${items.get(page).id}`; } if (names.has(target)) return address(target); const near = files.names.find(name => basename(name) === basename(target)); if (near && !converted.has(near)) return address(near); }
     report.missingLinks.push({ page: from, target: value }); return '';
   };
   const setHtml = (item, html, from, convert = value => link(value, from)) => { const document = documentOf(html); normalizeHtml(document.body, convert, report); for (const anchor of [...document.querySelectorAll('a:not([href])')]) anchor.replaceWith(...anchor.childNodes); item.html = document.body.innerHTML.trim(); item.content = markdownOf(document.body); };
@@ -51,7 +52,9 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
         text = text.slice(matter[0].length); const at = fields.findIndex(([key]) => key.toLowerCase() === 'title'); if (at >= 0) { item.label = fields[at][1].slice(0, 300) || item.label; fields.splice(at, 1); }
         const created = fields.find(([key]) => /^(created|date|created_at|creation date)$/i.test(key)); item.createdAt = stamp(created?.[1]); if (fields.length) before = `<table><tbody>${fields.map(([key, value]) => `<tr><td>${escapeHtml(key)}</td><td>${escapeHtml(value)}</td></tr>`).join('')}</tbody></table>`;
       }
-      const heading = text.match(/^\s*#[ \t]+([^\n]+)\n*/); if (heading && (heading[1].trim().toLowerCase() === item.label.toLowerCase() || !matter)) { if (heading[1].trim().toLowerCase() === item.label.toLowerCase() || single) { item.label = heading[1].trim().slice(0, 300); text = text.slice(heading[0].length); } }
+      // The first heading is the title when the file name is that title, also shortened or numbered by an export.
+      const heading = text.match(/^\s*#[ \t]+(?:(\p{Extended_Pictographic}[\p{Emoji_Modifier}\ufe0f\u200d\p{Extended_Pictographic}]*)[ \t]+)?([^\n]+)\n*/u), form = value => safePath(value.replace(/\//g, ' ')).toLowerCase().replace(/\s+/g, ' ').trim(), file = form(stem(name)).replace(/ \(\d+\)$/, '');
+      if (heading && (single || form(heading[2]) === form(item.label) || (file.length > 2 && (form(heading[2]) === file || (file.length > 40 && form(heading[2]).startsWith(file)))))) { item.label = heading[2].trim().slice(0, 300); if (heading[1]) item.presentation = { iconText: heading[1] }; text = text.slice(heading[0].length); }
       text = text.replace(/!\[\[([^\]|\n]+)(?:\|[^\]\n]*)?\]\]/g, (_, target) => /\.(png|jpe?g|gif|webp|svg|avif)$/i.test(target) ? `![](wiki:${encodeURIComponent(target)})` : `[[${target}]]`).replace(/^>\s*\[!(\w+)\][-+]?[ \t]*(.*)\n((?:>.*\n?)*)/gm, (_, kind, title, rest) => `<aside>\n**${title || kind}**\n\n${rest.replace(/^> ?/gm, '')}\n</aside>\n`);
       setHtml(item, before + markdownToHtml(text), name);
     },
@@ -112,13 +115,22 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
     catch (error) { failed.add(name); report.warnings.push(`${basename(name)} was not imported: ${error.message}`); }
   }
   if (failed.size === pages.length) throw new Error(report.warnings[0] || 'There is no file LocalFlow can import.');
+  // A table with a folder of the same name: the files in it are the pages of its rows.
+  const placed = new Set();
+  for (const name of pages) {
+    const item = items.get(name); if (failed.has(name) || item.kind !== 'database' || !/\.(csv|tsv)$/i.test(name)) continue; const inside = pages.filter(other => dirname(other).toLowerCase() === name.replace(/\.[^.]*$/, '').toLowerCase() && items.get(other).kind === 'note' && !failed.has(other)), columns = item.database.properties.slice(1).map(property => property.name);
+    item.children.forEach((child, at) => {
+      const found = inside.findIndex(other => !placed.has(other) && items.get(other).label.replace(/^\p{Extended_Pictographic}\ufe0f?\s+/u, '') === child.label); if (found < 0) return; const page = items.get(inside[found]); placed.add(inside[found]); page.label = child.label; item.children[at] = page; item.database.rows[at].id = item.database.rows[at].pageId = page.id;
+      const document = documentOf(page.html), first = document.body.firstElementChild; if (first?.localName === 'p' && first.innerHTML.split(/<br\/?>\n?/).every(line => columns.some(column => line.startsWith(`${escapeHtml(column)}: `)))) { first.remove(); page.html = document.body.innerHTML.trim(); page.content = markdownOf(document.body); }
+    });
+  }
   // Folders of the source; a page beside a folder of the same name owns its content, as in several note apps.
   const root = { id: id('\0root'), kind: 'folder', label: label.slice(0, 300) || 'Import', children: [] }, groups = new Map([['', root]]), index = files.names.find(name => /^index\.html$/i.test(basename(name))), tree = new Map();
   if (index && !failed.has(index)) { const document = documentOf(decode(files.read(index))); if (files.names.some(name => /\.html$/i.test(name) && name !== index) && document.querySelector('.pageSection, ul ul a')) { for (const anchor of document.querySelectorAll('li a[href]')) { const own = byName.get(resolve(index, decodeURIComponentSafe(anchor.getAttribute('href'))).toLowerCase()), above = anchor.closest('li')?.parentElement?.closest('li')?.querySelector('a[href]'), parent = above && byName.get(resolve(index, decodeURIComponentSafe(above.getAttribute('href'))).toLowerCase()); if (own && parent && own !== parent) tree.set(own, parent); } } }
   const group = folder => { if (groups.has(folder)) return groups.get(folder); const beside = [...markdown, 'html', 'csv'].map(extension => byName.get(`${folder}.${extension}`.toLowerCase())).find(name => name && !failed.has(name) && items.get(name).kind !== 'database'), value = beside ? items.get(beside) : { id: id(`${folder}/`), kind: 'folder', label: basename(folder).slice(0, 300), children: [] }; groups.set(folder, value); if (!beside) group(dirname(folder)).children.push(value); return value; };
-  for (const name of pages) if (!failed.has(name)) { const above = tree.get(name), target = above && !failed.has(above) ? items.get(above) : group(dirname(name)); if (target !== items.get(name)) target.children.push(items.get(name)); else root.children.push(items.get(name)); }
+  for (const name of pages) if (!failed.has(name) && !placed.has(name)) { const above = tree.get(name), target = above && !failed.has(above) ? items.get(above) : group(dirname(name)); if (target !== items.get(name)) target.children.push(items.get(name)); else root.children.push(items.get(name)); }
   const count = list => list.forEach(item => { if (item.kind === 'note') report.pages++; if (item.kind === 'database') { report.databases++; report.rows += item.database.rows.length; } count(item.children || []); }); count(root.children);
-  const assets = files.names.filter(name => !readable(name) || extensionOf(name) === 'pdf'); report.assets = assets.length + extra.size;
+  const assets = files.names.filter(name => !converted.has(name) || extensionOf(name) === 'pdf'); report.assets = assets.length + extra.size;
   if (report.missingLinks.length) report.warnings.push(`${report.missingLinks.length} links point to pages or files that are not part of this import.`);
   let list = [root]; if (root.children.length === 1 && pages.length === 1) list = root.children; else if (root.children.length === 1 && root.children[0].kind === 'folder') list = root.children;
   return { sourceId, items: list, report, assets, extra };
