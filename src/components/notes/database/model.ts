@@ -1,5 +1,5 @@
 // Property types, operators, colours and formats of the database interface. No React here.
-import type { Aggregation, Condition, DatabaseRow, DatabaseView, DateValue, Grouping, NotesDatabase, PlaceValue, Property, PropertyOption, PropertyType, VerificationValue, ViewType } from '../../../lib/database';
+import type { Aggregation, Condition, DatabaseRow, DatabaseView, DateValue, Grouping, NotesDatabase, PlaceValue, Property, PropertyOption, PropertyType, PageValue, RichText, VerificationValue, ViewType } from '../../../lib/database';
 import { displayValue, isEmpty } from '../../../../host/notes/database-engine.mjs';
 
 export const isMac = navigator.platform.startsWith('Mac');
@@ -30,7 +30,7 @@ export function newProperty(type: PropertyType, database: Pick<NotesDatabase, 'p
   return { id: crypto.randomUUID(), name: label, type, ...(type === 'status' ? { options: defaultStatus(), defaultValue: 'Not started' } : ['select', 'multi_select'].includes(type) ? { options: [] } : type === 'button' ? { actions: [], buttonLabel: name } : {}) };
 }
 export const titleOf = (database: Pick<NotesDatabase, 'properties'>) => database.properties.find(property => property.type === 'title')!;
-export const rowTitle = (database: Pick<NotesDatabase, 'properties'>, row: DatabaseRow) => displayValue(row.values[titleOf(database).id]);
+export const rowTitle = (database: Pick<NotesDatabase, 'properties'>, row: DatabaseRow) => plainText(row.values[titleOf(database).id]);
 /** All properties in the order of the view, and those the view shows. */
 export function orderedProperties(database: Pick<NotesDatabase, 'properties'>, view: Pick<DatabaseView, 'order'>) {
   return [...new Set([...(view.order || []), ...database.properties.map(property => property.id)])].map(id => database.properties.find(property => property.id === id)).filter((property): property is Property => Boolean(property));
@@ -98,7 +98,7 @@ export function cleanView(view: DatabaseView, id: string): DatabaseView {
   return { ...view, visible: without(view.visible), order: without(view.order), widths: Object.fromEntries(Object.entries(view.widths || {}).filter(([key]) => key !== id)), wrapped: view.wrapped && Object.fromEntries(Object.entries(view.wrapped).filter(([key]) => key !== id)),
     frozen: view.frozen === id ? undefined : view.frozen, groupBy: view.groupBy === id ? undefined : view.groupBy, group: group(view.group), subgroup: group(view.subgroup), dateProperty: view.dateProperty === id ? undefined : view.dateProperty, endProperty: view.endProperty === id ? undefined : view.endProperty,
     filter: dropProperty(view.filter, id), sorts: view.sorts?.filter(sort => sort.property !== id), calculations: view.calculations && Object.fromEntries(Object.entries(view.calculations).filter(([key]) => key !== id)),
-    colors: view.colors?.map(rule => ({ ...rule, property: rule.property === id ? undefined : rule.property, filter: dropProperty(rule.filter, id) })).filter((rule): rule is NonNullable<DatabaseView['colors']>[number] => Boolean(rule.filter)),
+    colors: view.colors?.map(rule => ({ ...rule, property: rule.property === id ? undefined : rule.property, filter: dropProperty(rule.filter, id) })).filter(rule => rule.filter) as DatabaseView['colors'],
     card: view.card && { ...view.card, cover: view.card.cover === id ? 'none' : view.card.cover, inline: without(view.card.inline) }, chart: view.chart && { ...view.chart, x: group(view.chart.x), groupBy: group(view.chart.groupBy), y: view.chart.y?.property === id ? { aggregation: 'count' } : view.chart.y },
     form: view.form && { ...view.form, questions: view.form.questions?.filter(question => question.property !== id) } };
 }
@@ -158,22 +158,26 @@ export function formatDay(value: string | null | undefined, format: DateFormat =
   const y = date.getFullYear(), m = pad(date.getMonth() + 1), d = pad(date.getDate());
   let text: string;
   switch (format.dateFormat) {
-    case 'full': text = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' }); break;
+    case 'full': text = date.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }); break;
     case 'mdy': text = `${m}/${d}/${y}`; break; case 'dmy': text = `${d}/${m}/${y}`; break; case 'ymd': text = `${y}/${m}/${d}`; break;
     case 'relative': {
       const distance = dayDistance(new Date(), date);
-      text = distance === 0 ? 'Today' : distance === 1 ? 'Tomorrow' : distance === -1 ? 'Yesterday' : Math.abs(distance) < 7 ? (distance < 0 ? `Last ${date.toLocaleDateString(undefined, { weekday: 'long' })}` : date.toLocaleDateString(undefined, { weekday: 'long' })) : date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); break;
+      text = distance === 0 ? 'Today' : distance === 1 ? 'Tomorrow' : distance === -1 ? 'Yesterday' : Math.abs(distance) < 7 ? (distance < 0 ? `Last ${date.toLocaleDateString('en', { weekday: 'long' })}` : date.toLocaleDateString('en', { weekday: 'long' })) : date.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' }); break;
     }
-    default: text = date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+    default: text = date.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
   }
-  if (hasTime(value) && format.timeFormat !== 'hidden') text += ' ' + date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', ...(format.timeFormat ? { hour12: format.timeFormat === '12' } : {}) });
+  if (hasTime(value) && format.timeFormat !== 'hidden') text += ' ' + date.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', ...(format.timeFormat ? { hour12: format.timeFormat === '12' } : {}) });
   return text;
 }
 export const formatDate = (value: unknown, format: DateFormat = {}) => { const { start, end } = dateValue(value); return start ? formatDay(start, format) + (end && end !== start ? ` → ${formatDay(end, format)}` : '') : ''; };
 
+export type RichPart = RichText['rich'][number];
+export const isRich = (value: unknown): value is RichText => Boolean(value && typeof value === 'object' && Array.isArray((value as RichText).rich));
+export const plainText = (value: unknown): string => isRich(value) ? value.rich.map(part => part.text).join('') : displayValue(value);
+export const isPage = (value: unknown): value is PageValue => Boolean(value && typeof value === 'object' && typeof (value as PageValue).page === 'string');
 export type Person = { id?: string; name: string; color?: string; avatar?: string };
 export const people = (value: unknown): Person[] => (Array.isArray(value) ? value : value ? [value] : []).map(item => typeof item === 'object' && item ? { ...item, name: String(item.name || item.id || '') } : { name: String(item) }).filter(person => person.name);
-export const list = (value: unknown): string[] => Array.isArray(value) ? value.map(item => typeof item === 'object' && item ? String((item as { id?: string; name?: string }).id || (item as { name?: string }).name || '') : String(item)).filter(Boolean) : value == null || value === '' ? [] : [String(value)];
+export const list = (value: unknown): string[] => Array.isArray(value) ? value.map(item => typeof item === 'object' && item ? String((item as { page?: string }).page || (item as { id?: string }).id || (item as { name?: string }).name || '') : String(item)).filter(Boolean) : value == null || value === '' ? [] : [String(value)];
 export const placeOf = (value: unknown): PlaceValue => typeof value === 'string' ? { name: value } : value && typeof value === 'object' ? value as PlaceValue : {};
 export const verificationOf = (value: unknown): VerificationValue & { expired?: boolean } => { const item = (value && typeof value === 'object' ? value : { state: 'unverified' }) as VerificationValue; return { ...item, expired: Boolean(item.state === 'verified' && item.until && (parseDay(item.until)?.getTime() || 0) + (hasTime(item.until) ? 0 : dayMs) < Date.now()) }; };
 export const optionOf = (property: Property, name: unknown): PropertyOption => property.options?.find(option => option.name === name) || { name: String(name), color: 'default' };
@@ -192,8 +196,8 @@ export function valueText(property: Property, value: unknown, related: NotesData
     case 'person': case 'created_by': case 'last_edited_by': return people(value).map(person => person.name).join(', ');
     case 'files': return (Array.isArray(value) ? value : []).map(file => typeof file === 'object' && file ? file.name || file.url : String(file)).join(', ');
     case 'relation': return list(value).map(id => relatedTitle(property.target, id, related)).join(', ');
-    case 'formula': case 'rollup': return typeof value === 'number' ? formatNumber(value, property.numberFormat || (String(property.aggregation).startsWith('percent') ? 'percent' : undefined), property.decimals) : typeof value === 'boolean' ? value ? 'Yes' : 'No' : value && typeof value === 'object' && 'start' in value ? formatDate(value, property) : Array.isArray(value) ? value.map(item => valueText(property, item, related)).join(', ') : displayValue(value);
-    default: return displayValue(value);
+    case 'formula': case 'rollup': return typeof value === 'number' ? formatNumber(value, property.numberFormat || (String(property.aggregation).startsWith('percent') ? 'percent' : undefined), property.decimals) : typeof value === 'boolean' ? value ? 'Yes' : 'No' : value && typeof value === 'object' && 'start' in value ? formatDate(value, property) : Array.isArray(value) ? value.map(item => valueText(property, item, related)).join(', ') : isPage(value) ? value.name || 'Untitled' : plainText(value);
+    default: return plainText(value);
   }
 }
 export const uniqueIdText = (property: Property, value: unknown) => value == null || value === '' ? '' : /^\d+$/.test(String(value)) && property.prefix ? `${property.prefix}-${value}` : String(value);

@@ -140,6 +140,7 @@ declare global {
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
       setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding }) => Promise<ShortcutConfig>;
       openPath: (filePath: string) => Promise<string>;
+      openUrl: (url: string) => Promise<void>;
       pasteText: (text: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
