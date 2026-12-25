@@ -30,8 +30,10 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     if (type === 'comment_added') return new Map((await notes.call('commentsList', { pageId: targetId })).threads.flatMap(thread => thread.comments.map(comment => [comment.id, comment.text])));
     return new Map();
   }
+  // An agent belongs to the workspace it was made in and waits while another one is open.
+  let place = 'main'; const away = agent => (agent.workspace || 'main') !== place;
   const watches = agent => !agent.paused && !['manual', 'schedule'].includes(agent.trigger.type);
-  const rebase = async agent => { if (!watches(agent)) { baselines.delete(agent.id); return; } baselines.set(agent.id, await snapshot(agent)); };
+  const rebase = async agent => { if (!watches(agent) || away(agent)) { baselines.delete(agent.id); return; } baselines.set(agent.id, await snapshot(agent)); };
   const pause = (agent, error) => { Object.assign(agent, { paused: true, error }); store.save(agent); publish(agent); };
 
   async function detect() {
@@ -39,6 +41,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     for (const agent of store.all().filter(watches)) {
       if (summary(agent).running) continue; // its own changes become the new state after the run
       if (!tree && !ids.has(agent.trigger.targetId)) continue;
+      if (away(agent)) continue;
       try {
         const before = baselines.get(agent.id), after = await snapshot(agent); baselines.set(agent.id, after);
         if (!before) continue;
@@ -85,7 +88,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   }
   function tick() {
     for (const agent of store.all()) {
-      if (agent.paused || agent.trigger.type !== 'schedule' || !agent.nextAt || agent.nextAt > now()) continue;
+      if (agent.paused || agent.trigger.type !== 'schedule' || !agent.nextAt || agent.nextAt > now() || away(agent)) continue;
       agent.nextAt = nextRun(agent.trigger.repeat, now()); if (!agent.nextAt) agent.paused = true; store.save(agent); enqueue(agent, 'Schedule');
     }
   }
@@ -104,7 +107,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     list: () => store.all().sort((a, b) => a.name.localeCompare(b.name)).map(summary),
     async save(value) {
       const next = await validate(value), previous = value.id ? store.find(value.id, 'Agent') : null;
-      const agent = { ...(previous || { id: randomUUID(), createdAt: now() }), ...next, error: undefined }; agent.nextAt = !agent.paused && agent.trigger.type === 'schedule' ? nextRun(agent.trigger.repeat, now()) : undefined;
+      const agent = { ...(previous || { id: randomUUID(), createdAt: now(), ...(place === 'main' ? {} : { workspace: place }) }), ...next, error: undefined }; agent.nextAt = !agent.paused && agent.trigger.type === 'schedule' ? nextRun(agent.trigger.repeat, now()) : undefined;
       if (agent.trigger.type === 'schedule' && !agent.paused && !agent.nextAt) throw new Error('This schedule has no further date.');
       await rebase(agent); store.save(agent); publish(agent); return summary(agent);
     },
@@ -119,9 +122,9 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   };
   return {
     methods,
-    async start() { for (const agent of store.all().filter(watches)) await rebase(agent).catch(error => pause(agent, error.message)); tick(); timer = setInterval(tick, 30_000); timer.unref?.(); },
+    async start() { place = (await getNotes()).workspaces?.active() || 'main'; for (const agent of store.all().filter(watches)) await rebase(agent).catch(error => pause(agent, error.message)); tick(); timer = setInterval(tick, 30_000); timer.unref?.(); },
     tick,
-    notesChanged({ ids = [], tree }) { if (closed || !store.all().some(watches)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
+    notesChanged({ ids = [], tree, workspace }) { if (workspace) place = workspace; if (closed || !store.all().some(watches)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
     close() { closed = true; clearInterval(timer); clearTimeout(changed); for (const run of live.values()) run.controller.abort(); },
   };
 }

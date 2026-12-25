@@ -11,6 +11,10 @@ import { createPageVersions } from './page-versions.mjs';
 import { createPageBlocks } from './page-blocks.mjs';
 import { createDatabaseFeatures } from './database-features.mjs';
 import { createDatabaseLook } from './database-look.mjs';
+import { createTransfer } from './workspace/transfer.mjs';
+import { createActivity } from './workspace/activity.mjs';
 export const features = [
   createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures, createDatabaseLook,
+  createTransfer,
+  createActivity, // last: it watches the methods above
 ];

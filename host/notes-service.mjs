@@ -5,7 +5,7 @@ const methods = ['list', 'read', 'trash', 'restore', 'history', 'restoreVersion'
 if (!isMainThread) {
   const { createNotesStore } = await import('./notes-store.mjs');
   let changes = [];
-  const store = createNotesStore(workerData.directory, change => changes.push(change));
+  const store = createNotesStore(workerData.directory, change => changes.push(change), workerData.root);
   parentPort.on('message', ({ id, method, args }) => {
     try {
       if (method === 'close') { store.close(); parentPort.postMessage({ id, value: true }); parentPort.close(); return; }
@@ -21,8 +21,8 @@ if (!isMainThread) {
   });
 }
 
-export function createNotesService(directory, changed) {
-  const worker = new Worker(new URL(import.meta.url), { workerData: { directory } });
+export function createNotesService(directory, changed, root) {
+  const worker = new Worker(new URL(import.meta.url), { workerData: { directory, root } });
   let sequence = 0, closed = false, failure, closing;
   const pending = new Map();
   const fail = error => { failure = error; for (const request of pending.values()) request.reject(error); pending.clear(); };

@@ -4,8 +4,8 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 const { Worker } = require('node:worker_threads');
 
-exports.createImportHost = ({ directory, native, notify, getNotes }) => {
-  const picked = new Set(); let job = null;
+exports.createImportHost = context => {
+  const { directory, native, notify, getNotes } = context, picked = new Set(); let job = null; (context.busy ||= []).push(() => ['running', 'question', 'saving'].includes(job?.status) ? 'an import is running' : '');
   const view = value => value && { id: value.id, status: value.status, label: value.label, progress: value.progress, question: value.question, report: value.report, error: value.error };
   const update = (value, patch) => { Object.assign(value, patch); if (job === value) notify('notes-event', { type: 'import', job: view(value) }); };
   const stop = async value => { value.closed = true; await value.worker?.terminate(); await (await getNotes()).call('importDiscard', { job: value.id }).catch(() => {}); };

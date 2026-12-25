@@ -33,8 +33,8 @@ let notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex
 const notesListeners = { changed: [], ready: [], close: [] };
 async function getNotes() {
   if (!notesReady) notesReady = (async () => {
-    const { createNotesService } = await import('../host/notes-service.mjs');
-    notes = createNotesService(directory, change => {
+    const { createNotesWorkspaces } = await import('../host/notes/workspaces.mjs');
+    notes = createNotesWorkspaces(directory, change => {
       for (const listen of notesListeners.changed) try { listen(change); } catch (error) { report(error); }
       notify('niwa-event', { type: 'notes-changed', ...change });
     });
@@ -73,7 +73,7 @@ async function getHistory() { return history ||= (await import('../host/history-
 async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
-    meetings = await createMeetingService({ directory, notes:await getNotes(), transcription, native,
+    meetings = await createMeetingService({ directory, notes:(await getNotes()).meetings, transcription, native,
       binary:runtime.resolveNiwaCodexBinary, getSettings:async () => (await getAgent()).snapshot().settings,
       notify:value => {
         notify('meeting-event', value);
@@ -89,7 +89,7 @@ async function getAccount() {
     const { createAccountService } = await import('../host/account/service.mjs');
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
-    account = await createAccountService({ directory, allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:await getNotes(), openBrowser:url => native('open-url', url),
+    account = await createAccountService({ directory, allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, openBrowser:url => native('open-url', url),
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);

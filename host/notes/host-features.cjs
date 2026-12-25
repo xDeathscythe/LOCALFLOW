@@ -5,6 +5,7 @@ const modules = [
   require('./database-host.cjs').createDatabaseModule,
   require('./import/import-host.cjs').createImportHost,
   require('./export/export-host.cjs').createExportHost,
+  require('./workspace/workspaces-host.cjs').createWorkspacesHost,
   require('./workspace/workspace-host.cjs').createWorkspaceHost,
   require('./clipper/clipper-host.cjs').createClipperHost,
   require('./link-preview.cjs').createLinkPreview,
