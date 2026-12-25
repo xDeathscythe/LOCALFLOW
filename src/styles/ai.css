@@ -228,7 +228,7 @@
 .aiPickerTabs button[aria-selected="true"] { background: var(--niwa-control-bg); color: var(--color-text); }
 .aiPickerList > button:hover { background: var(--niwa-control-hover); }
 .aiReadyDays { padding: 4px; }
-.aiReadyDays [aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.askPanel .aiReadyDays button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
 .aiDayRange { display: flex; align-items: flex-end; gap: 6px; padding: 4px; }
 .aiDayRange label { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--color-text-soft); font-size: 11px; }
 .aiDayRange input { width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-color-surface-sunken); color: var(--color-text); font-size: 12px; }
