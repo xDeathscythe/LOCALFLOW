@@ -8,6 +8,8 @@ import { openApp } from './ui-harness.mjs';
 const windows = process.argv.includes('--windows'), theme = process.argv.includes('--light') ? 'light' : 'dark', chosen = process.argv.slice(2).filter(value => !value.startsWith('--'));
 const app = await openApp({ platform: windows ? 'windows' : 'mac', theme }), { page } = app;
 await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+// Copy and paste belong to the browser, which follows the real system.
+const clipboard = process.platform === 'darwin' ? 'Meta' : 'Control';
 const mod = windows ? 'Control' : 'Meta', digit = windows ? 'Control+Shift+' : 'Meta+Alt+', key = async (...names) => { for (const name of names) await page.keyboard.press(name.replace('Mod', mod)); }, type = text => page.keyboard.type(text), wait = ms => page.waitForTimeout(ms);
 const p = (...content) => ({ type: 'paragraph', content: content.map(value => typeof value === 'string' ? { type: 'text', text: value } : value) }), h = (level, text) => ({ type: 'heading', attrs: { level }, content: [{ type: 'text', text }] }), item = (...content) => ({ type: 'listItem', content }), ul = (...items) => ({ type: 'bulletList', content: items });
 let note, count = 0;
@@ -130,7 +132,7 @@ const parts = {
     await open(); await page.click('.noteProse'); await paste({ 'text/html': '<b style="font-weight:normal" id="docs-internal-guid-1"><h2><span style="color:#000">Doc</span></h2><p><span style="font-weight:700">Strong</span> <span style="font-style:italic">soft</span></p></b>', 'text/plain': 'x' }); assert.match(await md(), /^## Doc\s+\*\*Strong\*\* \*soft\*$/);
     await open([p('see docs')]); await select('docs'); await paste({ 'text/plain': 'https://example.com' }); assert.equal(await md(), 'see [docs](https://example.com)'); await caret('see', false); await paste({ 'text/plain': 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }); await page.waitForSelector('text=Embed YouTube'); await shot('paste'); await key('Escape'); assert.match(await text(), /^https:\/\/www/);
     await open(); await page.click('.noteProse'); await paste({ 'text/plain': 'https://example.com/page' }); await page.waitForSelector('.notePopover >> text=Bookmark'); await key('ArrowDown', 'ArrowDown', 'Enter'); await page.waitForSelector('.noteBookmarkCard'); assert.match(await md(), /data-type="bookmark"/);
-    await open([h(1, 'Rich'), ul(item(p('row')))]); await caret('Rich'); await key('Mod+a', 'Mod+a', 'Mod+c'); await wait(100); const copied = await page.evaluate(() => navigator.clipboard.readText()); assert.equal(copied, '# Rich\n\n- row'); await key('Mod+x'); await wait(50); await key('Mod+v'); await wait(100); assert.match(await md(), /# Rich\s+- row/);
+    await open([h(1, 'Rich'), ul(item(p('row')))]); await caret('Rich'); await key('Mod+a', 'Mod+a', `${clipboard}+c`); await wait(100); const copied = await page.evaluate(() => navigator.clipboard.readText()); assert.equal(copied, '# Rich\n\n- row'); await key(`${clipboard}+x`); await wait(50); await key(`${clipboard}+v`); await wait(100); assert.match(await md(), /# Rich\s+- row/);
   },
   async synced() {
     await open([p('Shared text'), p('Other')]); await caret('Shared'); await key('Mod+/'); await type('synced'); await key('Enter'); await page.waitForSelector('.noteSyncedBlock .noteProse'); const id = (await inEditor(editor => editor.getJSON().content[0])).attrs.sourceId; await wait(800); const first = note;
