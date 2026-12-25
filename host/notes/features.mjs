@@ -10,6 +10,8 @@ import { createComments } from './comments.mjs';
 import { createPageVersions } from './page-versions.mjs';
 import { createPageBlocks } from './page-blocks.mjs';
 import { createDatabaseFeatures } from './database-features.mjs';
+import { createReplica } from '../sync/replica.mjs';
+// The sync comes last: it watches the tables of all the others.
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures, createReplica,
 ];
