@@ -118,6 +118,7 @@ declare global {
       cancelTranscription: (requestId?: string) => Promise<void>;
       meetingCall: <T = import('./lib/meetings').MeetingState>(method: string, value?: unknown) => Promise<T>;
       onMeetingEvent: (callback: (event: import('./lib/meetings').MeetingEvent) => void) => () => void;
+      onMeetingLevel: (callback: (level: { microphone: number; remote: number }) => void) => () => void;
       accountCall: <T = unknown>(method: string, value?: unknown) => Promise<T>;
       onAccountState: <T = unknown>(callback: (value: T) => void) => () => void;
       onBrainstormState: (callback: (value: unknown) => void) => () => void;
