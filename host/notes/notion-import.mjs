@@ -22,6 +22,7 @@ export function exportedPage(byId, filename) {
   return matches.length === 1 ? matches[0][1] : undefined;
 }
 export const isNotionExport = names => names.some(name => /\.(html|md|csv)$/i.test(name) && (pageId(basename(name)) || shortened.test(basename(name))));
+export const notionLimits = 'A Notion export never contains the views of a database (only one table of all rows is made, without its filters, sorting and grouping), formulas and rollup settings, automations, page history, sharing and, unless “Include comments” was chosen, comments.';
 const key = value => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const localId = id => `notion-${id}`;
 const notionHost = /(^|\.)(notion\.(so|com|site)|notion\.new)$/i;
@@ -35,8 +36,8 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
   const pageFiles = files.names.filter(name => /\.(html|md|csv)$/i.test(name) && (pageId(basename(name)) || shortened.test(basename(name)))).sort((a, b) => Number(!pageId(basename(a))) - Number(!pageId(basename(b))));
   if (!pageFiles.length) throw new Error('No Notion pages found. Export HTML or Markdown with subpages enabled.');
   const byPath = new Map(), byId = new Map(), folders = new Map(), parents = new Map(), texts = new Map(), usedAssets = new Set();
-  const report = { pages: 0, databases: 0, rows: 0, assets: 0, links: 0, mediaLinks: 0, comments: 0, warnings: [], missingLinks: [], sourceId };
-  const warn = (item, message) => { const line = `${item.label}: ${message}`; if (report.warnings.length < 2000 && !report.warnings.includes(line)) report.warnings.push(line); };
+  const report = { pages: 0, databases: 0, rows: 0, assets: 0, links: 0, mediaLinks: 0, comments: 0, warnings: [], lost: [], missingLinks: [], sourceId };
+  const warn = (item, message, lost = false) => { const line = `${item.label}: ${message}`, list = lost ? report.lost : report.warnings; if (list.length < 2000 && !list.includes(line)) list.push(line); };
   const text = name => { if (!texts.has(name)) { if (files.size(name) > 60_000_000) throw new Error(`Page exceeds 60 MB: ${basename(name)}`); texts.set(name, repair(name, files.read(name).toString('utf8').replace(/^\ufeff/, ''))); } return texts.get(name); };
   for (const file of pageFiles) {
     const extension = file.slice(file.lastIndexOf('.') + 1).toLowerCase(); let source = pageId(basename(file)), item = source ? byId.get(source) : exportedPage(byId, file);
@@ -180,7 +181,7 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
     for (const child of children) if (child.rowLines) child.rowProperties = undefined;
     const lined = children.map(child => child.rowLines ? { ...child, rowProperties: child.rowLines.map(line => ({ ...line, type: undefined })), source: child } : child);
     // Lines of a Markdown page only tell equal titles apart; the CSV is the record.
-    const { database, pages, retitled } = databaseFromExport(item, text(item.csvFile), lined.map(child => child.source ? { id: child.id, label: child.label, rowTitle: child.rowTitle, rowProperties: child.rowLines.map(line => ({ name: line.name, text: line.text })) } : child), { link: value => link(value, item.csvFile), isFile: value => Boolean(locate(value, item.csvFile).asset), warn: message => warn(item, message) });
+    const { database, pages, retitled } = databaseFromExport(item, text(item.csvFile), lined.map(child => child.source ? { id: child.id, label: child.label, rowTitle: child.rowTitle, rowProperties: child.rowLines.map(line => ({ name: line.name, text: line.text })) } : child), { link: value => link(value, item.csvFile), isFile: value => Boolean(locate(value, item.csvFile).asset), warn: (message, lost) => warn(item, message, lost) });
     item.database = database; for (const [id, title] of retitled || []) if (local.get(id)) local.get(id).label = title.slice(0, 300) || 'Untitled'; item.children.push(...pages); for (const page of pages) { parents.set(page.id, item); local.set(page.id, page); extra.set(page.id, page); }
     databases.push(database); report.databases++; report.rows += database.rows.length; texts.delete(item.csvFile);
     if (pages.length && children.length) warn(item, `${pages.length} rows have no page in the export; they were added as empty pages.`);
@@ -211,7 +212,8 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
   }
   if (unlinked.length) report.warnings.push(`${unlinked.length} ${unlinked.length === 1 ? 'file was' : 'files were'} in the export without being shown on any page; ${unlinked.length === 1 ? 'it was' : 'they were'} added at the end of the page of ${unlinked.length === 1 ? 'its' : 'their'} folder${spare ? ' or to “Files without a page”' : ''}: ${unlinked.slice(0, 5).map(basename).join(', ')}`);
   if (report.loosePropertyPages) report.warnings.push(`${report.loosePropertyPages} ${report.loosePropertyPages === 1 ? 'page has' : 'pages have'} properties of a database that is not in this export; they were kept as a table at the top of the page.`);
-  if (report.missingLinks.length) report.warnings.push(`${report.missingLinks.length} links point to pages or files that are not in this export.`);
+  if (report.missingLinks.length) report.lost.push(`${report.missingLinks.length} ${report.missingLinks.length === 1 ? 'link points' : 'links point'} to pages or files that are not in this export; ${report.missingLinks.length === 1 ? 'its' : 'their'} text was kept without the link.`);
+  report.lost.push(notionLimits);
   for (const item of items) for (const name of ['file', 'importFile', 'csvFile', 'csvHeaders', 'rowProperties', 'rowLines', 'rowTitle', 'description', 'source']) delete item[name];
   return { sourceId, items: [root], report, assets: files.names.filter(name => !byPath.has(name) && name !== index && !/^(index|sitemap)\.html$/i.test(basename(name))) };
 }

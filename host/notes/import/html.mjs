@@ -69,6 +69,12 @@ export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
   const document = root.ownerDocument || root, all = selector => [...root.querySelectorAll(selector)];
   const box = (type, values, href, text) => { const node = document.createElement('div'), anchor = document.createElement('a'); node.setAttribute('data-type', type); for (const [name, value] of Object.entries(values)) if (value) node.setAttribute(`data-${name}`, value); anchor.setAttribute('href', href); anchor.textContent = text || href; node.append(anchor); return node; };
   const attachment = (href, title, extra = {}) => { const anchor = document.createElement('a'); anchor.setAttribute('data-type', 'attachment'); anchor.setAttribute('href', href); for (const [name, value] of Object.entries(extra)) if (value) anchor.setAttribute(name, value); anchor.textContent = title || href || 'File'; return anchor; };
+  // Google Docs, Keep and other editors write bold, italic, underline and strike only as a style of a <span>.
+  for (const element of all('span[style]')) {
+    const style = element.getAttribute('style'), weight = style.match(/font-weight:\s*(bold|[6-9]00)/i), marks = [weight && 'strong', /font-style:\s*italic/i.test(style) && 'em', /text-decoration[^;]*underline/i.test(style) && 'u', /text-decoration[^;]*line-through/i.test(style) && 's'].filter(Boolean);
+    if (!marks.length || element.closest('pre, code, h1, h2, h3, h4, h5, h6') && marks.length === 1 && marks[0] === 'strong') continue;
+    let inner = element; for (const mark of marks) { const node = document.createElement(mark); node.append(...inner.childNodes); inner.append(node); inner = node; }
+  }
   // Equations: the source is kept, the drawing is made again by the editor.
   for (const element of all('figure.equation, .notion-text-equation-token')) {
     const latex = latexOf(element); if (!latex) continue;

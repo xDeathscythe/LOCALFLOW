@@ -102,6 +102,7 @@ export function databaseFromExport(item, csv, children, { link = value => value,
   }
   for (const child of children) if (!rows.some(row => row.child === child)) rows.push({ child, entry: null });
 
+  const spilled = [], spill = (name, list) => { let key = `${hash(name)}-text`; while (spilled.some(item => item.id === key)) key += '1'; spilled.push({ id: key, name, type: 'text' }); list.forEach((value, at) => { if (value) values[at][key] = value; }); };
   const names = [...headers]; for (const name of typed.keys()) if (!names.includes(name)) names.push(name);
   const properties = [], values = rows.map(() => ({})), used = new Set(); let nextUniqueId;
   names.forEach((name, index) => {
@@ -117,17 +118,17 @@ export function databaseFromExport(item, csv, children, { link = value => value,
       if (references?.length && references.every(Boolean)) {
         property.type = 'relation'; const missing = [];
         put(texts.map(text => (text.trim() ? readReferences(text) : []).flatMap(item => { const url = link(item.href); if (url.startsWith('localflow-note://')) return [url.slice(17).split('#')[0]]; missing.push(item.title); return []; })));
-        if (missing.length && missing.length === references.flat().length) { property = { id, name: label, type: 'text' }; put(texts.map(text => text ? readReferences(text).map(item => item.title).join(', ') : null)); warn(`“${name}” links to pages outside this export; their titles were kept as text.`); }
-        else if (missing.length) warn(`“${name}”: ${missing.length} linked ${missing.length === 1 ? 'page is' : 'pages are'} not in this export: ${[...new Set(missing)].slice(0, 5).join(', ')}`);
+        if (missing.length && missing.length === references.flat().length) { property = { id, name: label, type: 'text' }; put(texts.map(text => text ? readReferences(text).map(item => item.title).join(', ') : null)); warn(`“${name}” links to pages outside this export; their titles were kept as text.`, true); }
+        else if (missing.length) warn(`“${name}”: ${missing.length} linked ${missing.length === 1 ? 'page is' : 'pages are'} not in this export: ${[...new Set(missing)].slice(0, 5).join(', ')}`, true);
       } else if (!type && filled.length && filled.every(text => text.split(/,\s*/).every(isFile))) {
         property.type = 'files'; put(texts.map(text => text.split(/,\s*/).filter(Boolean).map(part => ({ name: decodeURIComponent(part.split('/').at(-1)), url: link(part) }))));
       } else {
         const { values: list, unclear, ...guess } = guessColumn(name, texts); Object.assign(property, guess); put(list);
         if (unclear) warn(`“${name}”: day and month of its dates cannot be told apart; month first was assumed.`);
       }
-      if (type === 'formula') { property.warning = 'Notion does not export formulas. The results were kept as values.'; warn(`“${name}” was a formula. Notion does not export the formula itself; its results were kept as values.`); }
-      if (type === 'rollup') { property.warning = 'Notion does not export rollup settings. The results were kept as values.'; warn(`“${name}” was a rollup. Its results were kept as values; it can be set up again from the relation.`); }
-      if (type === 'button') { property.type = 'button'; property.actions = []; property.buttonLabel = name; property.warning = 'Notion does not export what a button does.'; put(rows.map(() => null)); warn(`“${name}” is a button. Notion does not export what it does.`); }
+      if (type === 'formula') { property.warning = 'Notion does not export formulas. The results were kept as values.'; warn(`“${name}” was a formula. Notion does not export the formula itself; its results were kept as values.`, true); }
+      if (type === 'rollup') { property.warning = 'Notion does not export rollup settings. The results were kept as values.'; warn(`“${name}” was a rollup. Its results were kept as values; it can be set up again from the relation.`, true); }
+      if (type === 'button') { property.type = 'button'; property.actions = []; property.buttonLabel = name; property.warning = 'Notion does not export what a button does.'; put(rows.map(() => null)); warn(`“${name}” is a button. Notion does not export what it does.`, true); }
     } else if (type === 'text' && typed.get(name) === 'number') { property.type = 'text'; put(texts.map(text => text || null)); }
     else {
       const order = dateOrder(texts);
@@ -138,7 +139,8 @@ export function databaseFromExport(item, csv, children, { link = value => value,
         if (type === 'multi_select') return text.split(/,\s*/); if (type === 'person' || type.endsWith('_by')) return text.split(/,\s*/).map(name => ({ name }));
         if (type === 'relation') return (readReferences(text) || []).map(item => link(item.href)).filter(url => url.startsWith('localflow-note://')).map(url => url.slice(17)); return text;
       }));
-      if (['date', 'created_time', 'last_edited_time'].includes(type) && cells.some(cell => cell?.text && !cell.value)) warn(`“${name}”: some dates have a form that could not be read.`);
+      // What a column cannot hold is kept beside it as text, so that no value is lost.
+      if (['date', 'created_time', 'last_edited_time'].includes(type)) { const unread = rows.map((row, at) => !values[at][id] && (cells[at]?.text || texts[at] || '').trim() ? (cells[at]?.text || texts[at]).trim() : null); if (unread.some(Boolean)) { spill(`${label} (as written)`, unread); warn(`“${name}”: ${unread.filter(Boolean).length} dates have a form that could not be read; they were kept as text in “${label} (as written)”.`, true); } }
       if (['select', 'status', 'multi_select'].includes(type)) {
         const colors = new Map(); for (const cell of cells) for (const option of cell?.options || []) if (option.color && !colors.has(option.name)) colors.set(option.name, option.color);
         property.options = optionsOf(values.flatMap(row => row[id] ?? []).map(String)).map(option => ({ ...option, color: colors.get(option.name) || (colors.size ? 'default' : option.color) }));
@@ -149,9 +151,9 @@ export function databaseFromExport(item, csv, children, { link = value => value,
         const parts = values.map(row => String(row[id] ?? '').match(/^(?:(.+)-)?(\d+)$/)); property.prefix = parts.find(Boolean)?.[1];
         values.forEach((row, at) => { row[id] = parts[at] ? Number(parts[at][2]) : null; }); nextUniqueId = Math.max(0, ...values.map(row => row[id] || 0)) + 1;
       }
-      if (type === 'relation') { const outside = cells.flatMap(cell => cell?.links || []).filter(item => !item.url.startsWith('localflow-note://')); if (outside.length) { values.forEach(row => { row[id] = (row[id] || []).filter(value => !/^https?:/.test(value) && value); }); warn(`“${name}”: ${outside.length} linked ${outside.length === 1 ? 'page is' : 'pages are'} not in this export: ${[...new Set(outside.map(item => item.title))].slice(0, 5).join(', ')}`); } }
+      if (type === 'relation') { const outside = cells.flatMap(cell => cell?.links || []).filter(item => !item.url.startsWith('localflow-note://')); if (outside.length) { spill(`${label} (not in export)`, cells.map(cell => (cell?.links || []).filter(item => !item.url.startsWith('localflow-note://')).map(item => item.title).join(', ') || null)); values.forEach(row => { row[id] = (row[id] || []).filter(value => !/^https?:/.test(value) && value); }); warn(`“${name}”: ${outside.length} linked ${outside.length === 1 ? 'page is' : 'pages are'} not in this export: ${[...new Set(outside.map(item => item.title))].slice(0, 5).join(', ')}`, true); } }
     }
-    properties.push(property);
+    properties.push(property, ...spilled.splice(0));
   });
   const stamp = (at, type) => { const property = properties.find(property => property.type === type), value = property && values[at][property.id]; return value?.start ? new Date(value.start).toISOString() : undefined; };
   const person = (at, type) => { const property = properties.find(property => property.type === type); return property && values[at][property.id]?.[0]?.name; };
