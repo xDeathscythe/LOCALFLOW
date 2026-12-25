@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 695 done, 98 partial, 30 missing, 37 needs, 86 not applicable, 30 open.
+976 abilities: 770 done, 50 partial, 9 missing, 43 needs, 78 not applicable, 26 open.
 
 ## Workspace and sidebar
 
@@ -22,69 +22,69 @@ The abilities and their sources are in `notion-features-raw.md`.
 | nav.sidebar-section-reorder | Reorder sections (drag, or Move up / Move down) | 2024-04 | local | done | drag a heading, or Move up / Move down in its menu |
 | nav.sidebar-section-sort | Sort a section Manual or by Last edited | 2024-06 | local | done | section menu: by hand, last edited, newest, title |
 | nav.sidebar-section-limit | Choose how many pages a section shows (5 up to all), with a More pane | 2024-06 | local | done | section menu: 5 to 50 or all, rest behind "n more" |
-| nav.sidebar-pane | Side pane listing a whole section: search, sort, keep open, new page | 2024-06 | local | partial | All pages (LibraryView.tsx) lists, searches and sorts everything; there is no pane that opens beside the sidebar for one section |
-| nav.sidebar-tabs | Sidebar made of up to six tabs (Home, Chats, Meetings and own tabs); add, delete, reset a tab | 2026-03 | local | missing | The sidebar has sections with their own name, icon and order instead of several tabs. Needs a second level in the stored sections and a tab bar |
-| nav.sidebar-tab-items | Per tab: show, hide, reorder up to 25 shortcuts and 25 sections | 2026 | local | partial | sections can be hidden, shown and ordered; the fixed entries (Home, Inbox …) cannot |
-| nav.sidebar-pin-view | Pin a database view into a sidebar tab (up to three per tab), keeps filter and sort | 2026 | local | done | star beside a view in the tree puts it into Favorites. ui-workspace.test step starter. Filter and sort come from the view |
-| nav.sidebar-page-shortcut | Add a shortcut to a page in one tab without making it a favourite | 2026 | local | missing | belongs to sidebar tabs; Favorites cover the use |
+| nav.sidebar-pane | Side pane listing a whole section: search, sort, keep open, new page | 2024-06 | local | done | Section menu, "Open beside the page" (SectionPane.tsx): search with sub-pages, sort, keep open, new page. ui-workspaces.test step pane |
+| nav.sidebar-tabs | Sidebar made of up to six tabs (Home, Chats, Meetings and own tabs); add, delete, reset a tab | 2026-03 | local | done | up to six tabs with name, icon and own sections; add, order, reset, delete with undo (Sidebar.tsx, workspace key tabs). ui-workspaces.test step side-tab, notes-activity.test |
+| nav.sidebar-tab-items | Per tab: show, hide, reorder up to 25 shortcuts and 25 sections | 2026 | local | done | "Choose sidebar entries": show, hide and order the entries of each tab, also by dragging; sections as before. ui-workspaces.test step entries |
+| nav.sidebar-pin-view | Pin a database view into a sidebar tab (up to three per tab), keeps filter and sort | 2026 | local | done | pin on a view in the page tree, at most three per tab. ui-workspaces.test step pin-view |
+| nav.sidebar-page-shortcut | Add a shortcut to a page in one tab without making it a favourite | 2026 | local | done | page menu "Add to the sidebar", by dragging, or a section of shortcuts. ui-workspaces.test step side-tab |
 | nav.favorites | Star a page to list it in Favorites; reorder; remove | pre-2020 | local | done | star in the page bar, menu, All pages; order by drag. ui-workspace.test step favorites |
 | nav.recents | Recents section and list of recently visited pages | pre-2020 | local | done | section Recent, Home, All pages > Recent, empty search |
-| nav.recents-sync | Recent pages follow you across devices | 2021-09 | account | missing | needs the account sync to carry workspace settings; the store is one JSON per key (notes_workspace), so it can be added there |
+| nav.recents-sync | Recent pages follow you across devices | 2021-09 | account | partial | Recent pages, favorites, sidebar sections, home and calendar settings are the same on all computers (`ws:*` in host/sync/shapes.mjs); `tests/sync-stores.test.mjs` · a server: the account sync would have to carry workspace settings to other devices |
 | nav.private-section | Private section: pages only you see | pre-2020 | local | done | section Private; without other people every page is private |
 | nav.shared-section | Shared section: pages shared with chosen people, pin/unpin | 2021-03 | people | not applicable | needs other people |
-| nav.library | Library: full-page browser with tabs Teamspaces, Recents, Favorites, Shared, Private, Notetaker, Agents (also Skills) | 2026-02 | local | partial | LibraryView.tsx: All, Recent, Favorites, Top level, Archived. No tabs for meetings and agents |
+| nav.library | Library: full-page browser with tabs Teamspaces, Recents, Favorites, Shared, Private, Notetaker, Agents (also Skills) | 2026-02 | local | done | LibraryView.tsx: All, Recent, Favorites, Top level, Meetings (recorded meeting notes), Agents, Skills (LibraryLists.tsx, open in Ask AI), Archived. Teamspaces, Shared and Private are one person here. ui-calendar-site.test |
 | nav.library-filter | In Library: search by name, filter, choose shown details | 2026-02 | local | done | title, kind, database rows, shown details, sort by every column. ui-workspace.test step library |
 | nav.library-bulk | In Library: select many pages and move, delete, unfavourite, or change icon at once | 2026-02 | local | done | move, favorite, icon, Trash with undo. ui-workspace.test step library |
 | nav.home | Home: greeting page/tab with recents, upcoming events, my tasks, a chosen database view, suggested pages | 2024-02 | local | done | HomeView.tsx with chosen widgets. ui-workspace.test step home |
 | nav.my-tasks | My tasks: every task assigned to you from all task databases in one list | 2024-02 | local | done | homeTasks over every database with a status or done checkbox. notes-workspace.test, ui-workspace.test step home |
 | nav.home-calendar | Today's calendar events shown in Home, with join link and related notes | 2024-06 | account | done | widget Today: databases, reminders and the connected Google calendar with a Join link. Google part not verified with a real account |
 | nav.home-db-widget | Put any database view on Home | 2024-06 | local | done | widget Database view |
-| nav.new-page-button | New page button in the sidebar, opens a draft whose location you choose later | 2024-04 | local | partial | opens an untitled page at once; the place is chosen afterwards with Move to, not asked in the draft |
-| nav.new-item-menu | New menu: page, AI chat, meeting note, database, agent | 2026-03 | local | partial | page, database, folder, template. Meeting note and AI chat start from their own sections |
+| nav.new-page-button | New page button in the sidebar, opens a draft whose location you choose later | 2024-04 | local | done | opens an untitled page at once and asks above it where it belongs (DraftPlace.tsx). ui-workspaces.test step new-page-place |
+| nav.new-item-menu | New menu: page, AI chat, meeting note, database, agent | 2026-03 | local | done | page, database, folder, template, meeting note, AI chat, AI agent; the last three open their own part of LocalFlow. ui-workspaces.test step new-menu |
 | nav.breadcrumb | Breadcrumb path at the top of a page; click an ancestor; click own title to scroll to top | pre-2020 | local | done | Breadcrumb.tsx in the header. ui-workspace.test step page |
 | nav.breadcrumb-siblings | Hover a breadcrumb item to list sibling pages, also inside databases | 2026-04 | local | done | the "/" before a page lists the pages beside it (click, not hover) |
 | nav.back-forward | Back and forward buttons and keys, also while previewing a page | pre-2020 | local | done | per tab, buttons and Cmd/Ctrl+[ ]. ui-workspace.test step history |
-| nav.open-on-start | Choose start page: last visited, top of sidebar, Home, or Notion AI | 2022-01 | local | partial | last pages, Home or Inbox; not "top of the sidebar" or AI |
-| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | open |  |
+| nav.open-on-start | Choose start page: last visited, top of sidebar, Home, or Notion AI | 2022-01 | local | done | last pages, Home, inbox, calendar, all pages, first page of the sidebar, AI chat, or any page. ui-workspaces.test step start-page (a page); the others share the same code |
+| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | done | HoverPreview.tsx: tabs, tree rows, the path, page blocks, mentions and page links in the text; title, icon, cover, path, first six blocks; delay and off switch in Notes settings > Tabs and previews; Escape, scroll, click or leaving close it. ui-tabs.test step preview |
 | nav.side-peek-links | Open any page link in side peek (alt/option+click†) | 2023-04 | local | done | Alt/Option+click on any page link, also in the text; menu "Open at the side" |
 | ws.name-icon | Set workspace name and icon | pre-2020 | local | done | Notes settings > You; the icon is stored, the sidebar shows the name |
-| ws.multiple | Create, switch, reorder, hide, leave and delete several workspaces | pre-2020 | local | missing | one profile has one workspace. Several would need one database file per workspace and a switch in the notes service |
-| ws.multi-account | Stay signed in to several accounts and switch between them | 2020-08 | account | not applicable | account area |
-| ws.auto-account-switch | Opening a link switches to the account that has access | 2021-12 | account | not applicable | account area |
+| ws.multiple | Create, switch, reorder, hide, leave and delete several workspaces | pre-2020 | local | done | host/notes/workspaces.mjs: one database file each, switch, create, rename, icon, order, delete with Trash. The first stays notes/workspace.sqlite, unchanged for earlier versions. Reminders and schedules of closed ones still run. notes-workspaces.test, notes-activity.test, ui-workspaces.test. Leaving a workspace needs other people |
+| ws.multi-account | Stay signed in to several accounts and switch between them | 2020-08 | account | partial | One profile belongs to one owner by design. Several accounts need separate profiles and a switch between them · account area |
+| ws.auto-account-switch | Opening a link switches to the account that has access | 2021-12 | account | not applicable | Follows from ws.multi-account; there are no links to notes of other accounts · account area |
 | ws.settings-search | Search inside Settings | 2025-02 | local | done | search field in Notes settings |
 | ws.quick-jump-settings | Type "home", "settings", "templates" in search to jump to that place | 2024-10 | local | done | commands "Go to …" in the search. ui-workspace.test step search |
 | ws.trash | Trash with search and filters (last edited by, in page, teamspace); open, restore, delete for good; auto-empty after 30 days | pre-2020 | local | done | TrashView.tsx: search, kind, preview, restore, delete for good, emptying after 7 to 365 days (off until chosen, so that nothing old is lost by an update). ui-workspace.test step trash, notes-workspace.test |
 | ws.trash-undo-toast | Undo pop-up after trashing or moving an item | 2022-04 | local | done | ui-workspace.test steps delete and drag |
-| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | open |  |
-| ws.usage-storage | See file storage used | 2026? | account | partial | Notes settings > Storage shows the size of the database, not of the attached files |
-| ws.reset-app | Reset app data / clear cache† | ? | local | missing | not built: deleting everything is only possible by restoring an empty backup or removing the profile |
+| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | done | Notes settings > Emoji and typing: name, picture (choose or drop), delete (host/notes/emoji-library.mjs). Shown in every icon picker under "Your emoji", after ":" and as :name: in the text. tabs-previews.test, ui-tabs.test steps emoji-and-quotes, settings. Not carried by device sync yet |
+| ws.usage-storage | See file storage used | 2026? | account | done | Notes settings, Storage: database, files and both together for the open workspace. notes-activity.test, ui-workspaces.test step storage |
+| ws.reset-app | Reset app data / clear cache† | ? | local | done | Notes settings, Delete all notes: typed confirmation, full backup first, settings and other workspaces stay. notes-activity.test, ui-workspaces.test step delete-all |
 | ws.custom-domain-handle | Choose workspace domain name for links | 2021-07 | hosted | not applicable | hosted |
 
 ## Settings and preferences
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| set.theme | Appearance: system, light, dark; toggle with cmd/ctrl+shift+L | 2021-01 | local | partial | four themes, Cmd/Ctrl+Shift+L switches light and dark; no "follow the system" |
+| set.theme | Appearance: system, light, dark; toggle with cmd/ctrl+shift+L | 2021-01 | local | done | Settings → Appearance: "Follow the system" and four themes for every window (native.rs follows macOS AppleInterfaceThemeChangedNotification and Windows ThemeChanged), Cmd/Ctrl+Shift+L switches light and dark; `tests/ui-native-shell.test.mjs` |
 | set.high-contrast | High contrast: system, standard, high (per device) | 2026-07 | local | done | Notes settings > Appearance: system, standard, high (themes.css data-contrast) |
 | set.language | Interface language: English, Arabic, Chinese (simplified, traditional), Danish, Dutch, Finnish, French, German, Hebrew, Indonesian, Italian, Japanese, Korean, Norwegian, Portuguese, Spanish, Swedish, Thai, Vietnamese (Arabic, Hebrew, Italian, Chinese inferred from the site's languages) | 2020-08 | local | not applicable | the interface of LocalFlow is English by rule of the project |
 | set.week-start | Start week on Monday or Sunday | pre-2020 | local | done | Notes settings > Start; used by the calendar page |
-| set.timezone | Time zone automatic or manual | 2023-09 | local | partial | the calendar can show times in another zone; everything else follows the system |
+| set.timezone | Time zone automatic or manual | 2023-09 | local | done | automatic or a chosen zone, used where a moment is shown (edited, inbox, versions, calendar once it uses src/lib/dates.ts). A local time without zone stays what it says. ui-workspaces.test step dates checks the formats |
 | set.open-links-app | Open page links in the desktop app, or in the browser | 2022-12 | local | partial | localflow-note links open the app; there is no browser version to choose |
 | set.startup | On startup: continue where you left off (tabs) or a default page | 2024-04 | local | done | tabs come back. ui-workspace.test step restart |
 | set.new-tab-search | New tab opens search (on/off) | 2024? | local | done | search, Home or a new page |
-| set.menu-bar | Show icon in menu bar / tray | 2023-11 | local | partial | the tray icon is always there, now with Search notes and New page; it cannot be hidden |
-| set.command-search-hotkey | Change the global hotkeys for Command Search and for AI | 2023-11 | local | missing | needs a new action in the shortcut watcher (host/shortcuts.cjs, backend) which another area owns; the shell already opens the search with "view:search" |
-| set.open-at-login | Open app at login | 2023-11 | local | missing | needs a login item on macOS and a Run entry on Windows with a switch in the app settings |
+| set.menu-bar | Show icon in menu bar / tray | 2023-11 | local | done | Settings → System: menu bar (macOS) or notification area (Windows) icon on or off (src-tauri/src/shell.rs); with it off, closing the window on Windows minimizes it; `tests/ui-native-shell.test.mjs`, cargo test |
+| set.command-search-hotkey | Change the global hotkeys for Command Search and for AI | 2023-11 | local | done | Shortcuts → Command search: change it or turn it off (host/shortcuts.cjs keeps `false`; hotkey_watcher.py and macos-input.swift skip it); `tests/shortcut-config.test.cjs`, `test:hotkeys` |
+| set.open-at-login | Open app at login | 2023-11 | local | done | Settings → System → Open LocalFlow at login: LaunchAgent in ~/Library/LaunchAgents that opens the bundle on macOS, HKCU Run entry on Windows; started at login the window waits for the Dock or tray icon (shell.rs, cargo test) |
 | set.zoom | Zoom in, out, reset to 100% | 2020-01 | local | done | Cmd/Ctrl + − 0 and Notes settings, stored. The shell sets the size of the web view: compiled for both systems, not run |
 | set.spellcheck | Spell check on/off, corrections by right click | pre-2020 | local | partial | on/off for the text; the corrections come from the menu of the system web view |
-| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | open |  |
-| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | open |  |
-| set.profile | Name, photo, drawn portrait (Notion Faces) | pre-2020 | local | partial | name; no photo or portrait |
+| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | done | switch in Notes settings > Emoji and typing (off until chosen); Backspace right after undoes it; code untouched (blocks/smart-quotes.ts). ui-tabs.test step emoji-and-quotes |
+| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | done | Notes settings > Emoji and typing: skin tone and default icon colour, used by the pickers. ui-tabs.test step settings |
+| set.profile | Name, photo, drawn portrait (Notion Faces) | pre-2020 | local | done | name, color with letters, or a picture cut from an uploaded image; shown on Home, in comments and at people. ui-workspaces.test step picture. No drawn portraits |
 | set.profile-discoverable | Hide or show profile to people who know your email | ? | people | not applicable | people |
-| set.view-history-privacy | Do not record my page views, for all or one page | 2023-02 | people | not applicable | views are counted only on this computer (page information) |
+| set.view-history-privacy | Do not record my page views, for all or one page | 2023-02 | people | done | switch "Count how often I open a page"; the counts never leave this computer |
 | set.beta-channel | Join the desktop beta | 2026? | local | missing | LocalFlow has no beta channel |
 | set.auto-update | Automatic updates and Check for updates | pre-2020 | hosted | not applicable | hosted; updates are not part of Notes |
-| set.developer-mode | Developer mode: bar with page/block/database/data source IDs, right-click copy ID | 2026-08 | local | partial | switch adds "Copy ID" to the page menu; no bar with IDs |
+| set.developer-mode | Developer mode: bar with page/block/database/data source IDs, right-click copy ID | 2026-08 | local | done | bar with the IDs of page or database, view, parent and revision, and of the block once it has one (the editor gives a block an ID with its first link or comment), and Copy ID in the menu. ui-workspaces.test step storage |
 
 ## Pages
 
@@ -97,32 +97,32 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.icon-bulk | Change icons of several database pages at once | 2023-03 | local | done | All pages > select > Icon (pagesLook) |
-| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | partial | Own colors, gradients and patterns, upload, link, drag to reposition. No museum pictures: their use needs a server or licence check |
+| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | done | Own colors, gradients, patterns and a drawn art set (covers.ts, `art:`), upload, link, drag to reposition; `ui-editor-finish covers`. Photos of museums or NASA are not bundled: they need licensed files |
 | page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | not applicable | Needs an Unsplash key and account · hosted |
 | page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu, was there before |
 | page.small-text | Small text per page | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu |
 | page.full-width | Full width per page | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu |
 | page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.lock | Lock page against edits; unlock | pre-2020 | local | done | page menu and command |
-| page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md |
-| page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | partial | whole page with sub-pages, databases and inner links; the copy is named "(copy)", not numbered |
+| page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md; into another workspace with "To another workspace…" (notes-activity.test) |
+| page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | done | copies are numbered (1), (2), also a copy of a copy. notes-activity.test, ui-workspaces.test step copies |
 | page.copy-link | Copy link to page (cmd/ctrl+L) | pre-2020 | local | done | Cmd/Ctrl+L |
 | page.undo-redo | Undo and redo | pre-2020 | local | done | usePageDraft / editor history · text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
 | page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
 | page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
-| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | partial | Preview, name, restore, copy the text. Inline databases are not restored with the page |
+| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | done | Preview, name, restore, copy the text; "Also restore the inline database" takes child databases back to the newest database version of that time (page-versions.mjs versionDatabases/versionRestore); editor-finish, `ui-editor-finish versions` |
 | page.version-link | Share a link to one version | 2026? | people | not applicable | people |
 | page.archive | Archive a page: banner with date, hidden from search, sidebar and views; sub-pages follow; unarchive | 2026-03 | local | done | banner with date, hidden from sidebar, search and exports of everything, with sub-pages. ui-workspace.test step archive, notes-workspace.test |
 | page.word-count | Word and character count of the page (••• menu) | ? | local | done | page menu and page information (words, characters) |
 | page.word-count-selection | Word and character count of the selected blocks | 2026? | local | done | block menu footer |
 | page.last-edited | Shows when and by whom the page was last edited and created | 2022-08 | local | partial | dates in the menu, page information and All pages; "by whom" needs people |
-| page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | partial | version history and page information; no list of single activities |
-| page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | partial | number of openings and last opening on this computer |
+| page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | done | page menu, Updates: written, renamed, moved, commented, values, restored and more, also for the pages inside; starts with this version. notes-activity.test, ui-workspaces.test step updates |
+| page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | partial | Page information > Views: views per day over 7, 30, 90 or 365 days, days with views, viewers by name with count and last view (host/notes/page-analytics.mjs). tabs-previews.test, ui-tabs.test. Views of other people need shared pages and a server |
 | page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
 | page.find-replace | Find and replace in page† | ? | local | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
 | page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
-| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | partial | BlockPresentation.tsx; `ui-editor` look · the full-screen page of before; slides: page body, see docs/parity/editor.md |
+| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | done | BlockPresentation.tsx; `ui-editor` look · Present (page menu, Cmd/Ctrl+Alt+P) shows the page as slides inside the window: title slide, a slide at every large heading or divider or at every heading (H), speaker notes from a toggle named "Notes" (N), arrows, Space, Home, End, key list (?), fit to the screen, live toggles; from a block in the block menu. ui-tabs.test step slides |
 | page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | done | Ask AI → Translate (U for the control) |
 | page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | done | tab, own window (notes_shell.rs), side, middle, full. ui-workspace.test steps peek, window. The native window is compiled for both systems, not run |
 | page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | done | export as PDF |
@@ -130,9 +130,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | done | Settings → Notes and Skills, chosen there and not from the page menu (A) |
 | page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | not applicable | people |
 | page.report | Report a public page | 2021-04 | people | not applicable | people |
-| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | PageMeta.tsx: owner, until a date or for ever; no test; the reminder on expiry belongs to the inbox · verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
+| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | PageMeta.tsx: owner, for a period, until a date or for ever, remove; `ui-editor-finish` verify; the reminder on expiry belongs to the inbox · verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
 | page.uid-url | Open page through its short ID address | 2023-05 | account | not applicable | account |
-| page.available-offline | Keep page available offline | 2025-08 | local | done | everything is stored locally |
+| page.available-offline | Keep page available offline | 2025-08 | local | done | Same as desk.offline. A computer that keeps no notes from others can read them while the other one is on: RemoteNotes.tsx, `tests/ui-sync.test.mjs` · everything is stored locally |
 
 ## Blocks
 
@@ -161,7 +161,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | block.simple-table-merge | Table: merge and unmerge cells | 2026-05 | local | done | blocks/tables.tsx; `ui-editor` tables |
 | block.simple-table-to-db | Turn simple table into database | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
 | block.columns | Columns: 2 to 5 through /columns (/col2…), Turn into, drag to the side, alt/option+click on +; more by drag | 2022-07 | local | done | columns by /col2–5, Turn into, dragging to the side (any count); `ui-editor` slash, dragging |
-| block.columns-resize | Resize columns, also beyond the page margin | 2022-09 | local | partial | ColumnResizer drags the space between columns; columns do not grow past the page margin, use Full width |
+| block.columns-resize | Resize columns, also beyond the page margin | 2022-09 | local | done | ColumnResizer drags the space between columns; the outer edges of top-level columns reach into the page margin (spreadLeft/Right); `ui-editor-finish columns` |
 | block.tabs | Tabs block: several titled tabs with own content | 2026-03 | local | done | blocks/structure.tsx; `ui-editor` slash, roundtrip |
 | block.synced | Synced block: same content in several places, edits show everywhere | 2021-06 | local | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
 | block.synced-manage | Synced block: list of places, jump to original, unsync one, unsync all | 2021-06 | local | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
@@ -177,7 +177,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | block.code-format | Code: format (tidy) code | 2023-09 | local | partial | Tidy code for JavaScript, JSX, TypeScript, TSX, Flow, JSON, CSS, Less, SCSS, HTML, Markdown, YAML and GraphQL (prettier). Other languages need their own formatter |
 | block.code-indent | Code: Enter keeps the indent | 2024-04 | local | done | blocks/code.tsx; `ui-editor` media, typing |
 | block.code-mermaid | Mermaid diagrams: show code, preview, or split | 2021-12 | local | done | blocks/code.tsx; `ui-editor` media, typing |
-| block.image | Image from file, paste, drag, link; types PNG, JPG, GIF, SVG, WEBP, HEIC, TIFF, ICO | pre-2020 | local | partial | File, paste, drop, link; PNG, JPG, GIF, SVG, WEBP, AVIF, ICO, BMP on both systems. HEIC and TIFF show only where the web view can (macOS); Windows needs a converter |
+| block.image | Image from file, paste, drag, link; types PNG, JPG, GIF, SVG, WEBP, HEIC, TIFF, ICO | pre-2020 | local | done | File, paste, drop, link; PNG, JPG, GIF, SVG, WEBP, AVIF, ICO, BMP shown as they are; HEIC/HEIF become JPEG and TIFF becomes PNG at upload (picture-convert.mjs: sips on macOS, WIC through Windows PowerShell on Windows, own TIFF decoder as fallback on both); editor-finish. Windows: not verified (needs the HEIF and HEVC extensions of Windows for HEIC) |
 | block.image-unsplash | Image from Unsplash search | pre-2020 | hosted | not applicable | Needs an Unsplash key and account |
 | block.image-ai | Make or change an image from a prompt, with styles | 2026-03 | hosted | not applicable | Needs an image model; the connected Codex account gives text only |
 | block.image-crop | Crop image | 2024-04 | local | done | blocks/image.tsx; `ui-editor` media |
@@ -193,7 +193,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | block.embed-named | Named embeds in the menu: Google Drive, Google Maps, Figma, Tweet, GitHub Gist, Loom, CodePen, Miro, Whimsical, Typeform, Framer, Invision, Abstract, Sketch, Excalidraw, Replit, Hex, Deepnote, Slideshare, Spotify, TikTok, Tableau, Canva, GIPHY… | pre-2020 | hosted | partial | 30 providers in a sandboxed frame (blocks/embeds.ts, tests/embeds.test.ts). Other sites forbid frames or are not on the list and become a bookmark |
 | block.media-align | Media: align left, centre, right | 2022-08 | local | done | blocks/image.tsx; `ui-editor` media |
 | block.media-resize | Media and embeds: drag edges to resize | pre-2020 | local | done | blocks/image.tsx; `ui-editor` media |
-| block.media-caption | Media: caption with styled text | pre-2020 | local | partial | Captions are plain text |
+| block.media-caption | Media: caption with styled text | pre-2020 | local | done | caption.tsx: bold, italic, underline, strike, code, links, stored as Markdown; `ui-editor-finish captions` |
 | block.media-alt | Image alt text | 2023? | local | done | blocks/image.tsx; `ui-editor` media |
 | block.media-replace | Media: replace, view original, full screen (space), download, comment | pre-2020 | local | done | replace, original, full screen (Space), download, comment; `ui-editor` media |
 | block.link-preview | Live link preview card (GitHub, Jira, Slack, Asana, Trello, Linear, Zoom, Figma, Zendesk, Dropbox, OneDrive/SharePoint, Pitch, Amplitude, Hex, GRID, GitLab, Box, Lucid, Whimsical, ClickUp) | 2021-11 | account | missing | Needs a sign-in at each service (GitHub, Jira, Slack …); a bookmark works without |
@@ -221,7 +221,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | edit.underline | Underline | 2020-06 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.strike | Strikethrough | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.inline-code | Inline code | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
-| edit.inline-equation | Inline equation (KaTeX) with editor that opens as the caret passes | 2020-06 | local | partial | Editor opens on click, not when the caret passes; `ui-editor` typing |
+| edit.inline-equation | Inline equation (KaTeX) with editor that opens as the caret passes | 2020-06 | local | done | The caret that reaches an inline equation opens its editor; arrows at its ends go on in the text; `ui-editor-finish equation` |
 | edit.text-color | Text colour: default, gray, brown, orange, yellow, green, blue, purple, pink, red | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.highlight-color | Background colour: same ten | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
 | edit.block-color | Colour a whole block, text or background | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
@@ -235,12 +235,12 @@ The abilities and their sources are in `notion-features-raw.md`.
 | edit.block-handle | ⋮⋮ handle: drag, click for menu; + button inserts below (alt/option: above†) | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.block-menu | Block menu with search: turn into, turn into page in…, colour, copy link to block, duplicate, move to, delete, comment, suggest edits, ask AI, present from here, last edited by | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.turn-into | Turn one or many blocks into: text, heading 1–4, toggle heading 1–4, page, to-do, bulleted, numbered, toggle, code, quote, callout, block equation, synced block, 2–5 columns | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
-| edit.turn-into-page-in | Turn blocks into pages in another page, a database, or a database template | 2020-09 | local | partial | Pages and databases work (`ui-editor` blocks); a database template is no destination yet |
+| edit.turn-into-page-in | Turn blocks into pages in another page, a database, or a database template | 2020-09 | local | done | Pages, databases and database templates (turn-into.tsx asks for the template); `ui-editor-finish turnInto` |
 | edit.drag-drop | Drag blocks to reorder, nest, make columns, or into a database (they become pages); blue guides | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.drag-duplicate | Alt/option+drag duplicates | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.indent | Tab and shift+tab nest and un-nest | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
 | edit.copy-block-link | Copy link to block; for many blocks at once | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
-| edit.paste-block-link | Paste a block link as inline mention, or paste copied blocks as synced | 2022-04 | local | partial | A page or block link becomes a mention; synced copies are made with Copy and sync in the synced block |
+| edit.paste-block-link | Paste a block link as inline mention, or paste copied blocks as synced | 2022-04 | local | done | A page or block link becomes a mention; for a block link the menu also offers "Synced copy of the block" (block-link-sync.ts); `ui-editor-finish blockLink` |
 | edit.paste-url-menu | Pasting a link offers: mention, bookmark, embed, plain link, preview (and import for Google Docs) | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-page-url | Pasting a page link offers mention or link to page; several links at once | 2020-11 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-over-selection | Paste a link over selected text to link it | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
@@ -248,9 +248,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 | edit.paste-columns | Copy and paste keeps columns | 2021-09 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.paste-copy-markdown | Copy goes out as Markdown/rich text for other apps | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
 | edit.drop-files | Drop files from the desktop: image, video, audio, PDF or file block | pre-2020 | local | done | handleDrop; quick-note window test (paste) |
-| edit.click-below | Click under the last block makes a new block | 2022-09 | local | done | keys.ts handleClick; no test |
+| edit.click-below | Click under the last block makes a new block | 2022-09 | local | done | keys.ts handleClick; `ui-editor-finish` clickBelow |
 | edit.recent-blocks | Menu shows most used and recently used blocks first | ? | local | done | catalog.ts Recent; `ui-editor` slash |
-| edit.word-spell | Right-click a misspelt word: suggestions, add word† | 2022-09 | local | partial | Select the word, then right click: the system menu with suggestions. A right click on a line opens the block menu |
+| edit.word-spell | Right-click a misspelt word: suggestions, add word† | 2022-09 | local | done | A right click on a word keeps the system menu with its spelling suggestions and "learn word"; beside the text it opens the block menu (with spelling off: always the block menu); `ui-editor-finish spelling` |
 | edit.scribble | Handwriting with Apple Pencil (iPadOS Scribble) | 2020-09 | local | not applicable | iPad |
 | inline.mention-page | Mention a page with @ or [[; title follows renames | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-create | Create a page from @, [[ or +: sub-page here, or in another place | 2020-09 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
@@ -258,15 +258,15 @@ The abilities and their sources are in `notion-features-raw.md`.
 | inline.reminder | Inline reminder (@remind tomorrow 9am), lead time choice, date format, turns red when due | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-person | Mention a person | pre-2020 | people | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-group | Mention a group, hover shows members | 2023-04 | people | not applicable | Other people |
-| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | missing | Belongs to the AI area |
+| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list |
 | inline.link-mention | Web link as short mention with site icon, title, hover preview | 2024-06 | local | done | mention kind link with icon and title; `ui-editor` roundtrip |
-| inline.shorten-url | Long pasted addresses shown short | 2024-02 | local | missing | Pasted addresses stay complete; Mention and Bookmark show the title instead |
+| inline.shorten-url | Long pasted addresses shown short | 2024-02 | local | done | Long pasted addresses show as host/…/last-part; the first undo brings back the whole address (paste.ts shortAddress); `ui-editor-finish addresses` |
 | inline.emoji | Emoji by typing :name, search in any interface language, skin tones | 2020-05 | local | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
-| inline.custom-emoji | Own emoji inline | 2024-10 | local | done | /emoji, Upload; no test |
+| inline.custom-emoji | Own emoji inline | 2024-10 | local | done | /emoji, Upload; `ui-editor-finish` ownEmoji |
 | inline.template-vars | In templates: @today, @now, @me become the values at use ("date when duplicated") | 2021-09 | local | done | fillTemplate in button-actions.ts; `ui-editor` button. The database templates must call it when a page is made |
-| inline.reaction | React with an emoji to a piece of text | 2025? | people | done | React in the toolbar; no test |
+| inline.reaction | React with an emoji to a piece of text | 2025? | people | done | React in the toolbar; `ui-editor-finish` reaction |
 | link.backlinks | Backlinks: list and count of pages that mention this page | 2020-09 | local | done | PageMeta.tsx over backlinks({id}) of the workspace area; not seen with real data here |
-| link.anchor | Link to a heading or block scrolls to it | pre-2020 | local | done | blockTarget and revealPosition; no test |
+| link.anchor | Link to a heading or block scrolls to it | pre-2020 | local | done | blockTarget and revealPosition; `ui-editor-finish` anchor |
 
 ## Markdown typing shortcuts
 
@@ -275,7 +275,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | md.bold | **text** → bold | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
 | md.italic | *text* → italic | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
 | md.code | `text` → inline code | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
-| md.strike | ~text~ → strikethrough | pre-2020 | local | partial | ~~text~~; a single ~ stays text |
+| md.strike | ~text~ → strikethrough | pre-2020 | local | done | ~~text~~ and ~text~; a lone ~ stays text; `ui-editor-finish marks` |
 | md.equation | $$formula$$ → inline equation | 2020-06 | local | done | keys.ts, extensions; `ui-editor` typing |
 | md.bullet | *, - or + then space → bulleted list | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
 | md.todo | [] → to-do | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
@@ -304,12 +304,12 @@ The abilities and their sources are in `notion-features-raw.md`.
 | slash.media | Media: /image /pdf /bookmark (/book) /video /audio /code /file /embed | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.embeds | Embeds by name: /drive /tweet /maps /figma /loom /miro /whimsical /codepen /gist /typeform /framer /sketch /excalidraw /repl /hex /deepnote … | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.database | Database: /database, /table view, /board, /gallery, /list, /calendar, /timeline, /feed, /map, /chart (vertical bar, horizontal bar, line, donut, number), /dash, /form, /linked view, custom view | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
-| slash.advanced | Advanced: /toc /button (/template) /bread /math (/latex) /synced /col2…/col5 /tabs /mermaid /meet /custom | pre-2020 | local | partial | All except /meet (meeting session) and /custom (hosted) |
+| slash.advanced | Advanced: /toc /button (/template) /bread /math (/latex) /synced /col2…/col5 /tabs /mermaid /meet /custom | pre-2020 | local | partial | All except /custom (hosted). /meet opens the Meetings section; `ui-editor-finish slash` |
 | slash.color | /red, /red background, /default … colours the block | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.turn | /turn… turns the block into another type | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.actions | Actions: /duplicate /moveto /delete /comment† | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
-| slash.import | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs start an import | pre-2020 | local | missing | The import is a part of the workspace area; a slash entry can call it after merging |
-| slash.ai | AI: /ai image, write, summarise, action items, translate, skills | 2023-02 | hosted | done | Ask AI, summary, action items, continue, AI block; needs the connected account, not run here |
+| slash.import | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs start an import | pre-2020 | local | done | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs open the import dialog for this page; /templates and each starter template too; `ui-editor-finish slash` |
+| slash.ai | AI: /ai image, write, summarise, action items, translate, skills | 2023-02 | hosted | done | Ask AI, summary, action items, continue, translate, give an agent work, AI block; needs the connected account, not run here |
 | slash.localized | English commands also work in other interface languages | 2020-08 | local | not applicable | The interface is English |
 
 ## Comments and suggestions
@@ -318,9 +318,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | comment.page | Comment on a page; each top-level comment is its own discussion | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.inline | Comment on selected text or a block | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
-| comment.property | Comment on a property value (not on name, formula, rollup, button, ID) | 2024-08 | local | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.property | Comment on a property value (not on name, formula, rollup, button, ID) | 2024-08 | local | done | database interface: row menu "Comment on property", RowPage property comments, a mark with the number in cells and on cards (RowComments.tsx, `rowComments`); `tests/ui-database-parity.test.mjs` |
 | comment.media | Comment on media | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
-| comment.db-row | Comment on a row or card from the view by right click | 2024-06 | local | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.db-row | Comment on a row or card from the view by right click | 2024-06 | local | done | database interface: row menu "Comment" opens the discussion of the row in place; the number is shown in the title cell and on cards; `tests/ui-database-parity.test.mjs` |
 | comment.reply | Replies in threads, one level | pre-2020 | people | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.resolve | Resolve and reopen a thread | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.edit-delete | Edit, delete comment; up-arrow edits the last one | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
@@ -332,7 +332,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | comment.mute | Mute replies in a discussion | 2026-04 | people | not applicable | Other people |
 | comment.unread | Mark comments unread, go to newest comments | 2025-11 | people | not applicable | Other people |
 | suggest.edits | Suggest edits mode: additions and removals shown, accept or reject, talk about each (text, to-do, headings, lists) | 2024-07 | people | done | suggest.ts; `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
-| suggest.by-agent | Agent suggests edits, you accept one by one | 2026-08 | hosted | missing | Belongs to the AI area; compareContent makes the needed marks from two versions |
+| suggest.by-agent | Agent suggests edits, you accept one by one | 2026-08 | hosted | done | Ask AI › Suggest edits: the answer comes as insertions and deletions by the assistant's name, one per change, accepted one by one (ai-suggest.ts); `ui-editor-finish aiSuggests` with a replaced model |
 
 ## Databases: structure
 
@@ -351,21 +351,21 @@ The abilities and their sources are in `notion-features-raw.md`.
 | db.data-sources | Several data sources in one database: add, link, move, unlink, trash | 2025? | local | done | settings.tsx SourcePane, ViewTabs.tsx OtherSource; `tests/ui-database-setup.test.mjs` · `databaseAddSource`, `databaseRemoveSource`, `sources`; `tests/database-views.test.mjs` |
 | db.linked | Linked database: own views, shared rows and properties | pre-2020 | local | done | Start.tsx, ViewTabs.tsx; views copied from the source; `tests/ui-database-setup.test.mjs` · `databaseLinked`, views with sourceId; `tests/database-views.test.mjs` |
 | db.convert-from-table | Make a database from a simple table | 2021-11 | local | partial | Action of the simple table in the editor area · `databaseFromTable`; `tests/database-transfer.test.mjs` |
-| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | done | settings.tsx "Turn into task database", with undo; store test of the engine · `databaseTasks`; `tests/database-automations.test.mjs` |
+| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | done | settings.tsx "Turn into task database", with undo; `tests/database-automations.test.mjs` · `databaseTasks`; `tests/database-automations.test.mjs` |
 | db.search | Search inside a database (title and property values) | pre-2020 | local | done | Surface.tsx Tools; `tests/ui-database-views.test.mjs` · titles, values, linked titles, formatted dates and results; `tests/database-views.test.mjs` |
 | db.load-limit | Load limit: 10, 25, 50, 100 rows, load more | 2020-11 | local | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` · view.limit, offset, group paging; `tests/database-views.test.mjs` |
-| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | partial | DatabasePage.tsx drop: one row per file, in the first files property. Needs `disable_drag_drop_handler()` on the main window (see below); dropping text blocks is not built · rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
+| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | done | drop.ts: dropped files make one row each (first files property); dropped text blocks (paragraphs, headings, list items, lines) make one row each, and blocks dragged out of a page move into the database. The main and page windows are built with `disable_drag_drop_handler()` so that drops reach the page on Windows and macOS; inside a page the editor does not take the drop; `tests/ui-database-parity.test.mjs` · rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
 | db.paste-rows | Paste cells or lists; paste one value in many cells | 2021-12 | local | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` · `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
 | db.csv-merge | Merge CSV into an existing database with column mapping | 2025-07 | local | done | CsvImport.tsx: mapping, new properties, update by key; `tests/ui-database-setup.test.mjs` · `databaseImportCsv` with preview, mapping, key; `tests/database-transfer.test.mjs` |
-| db.archived-view | View archived pages of the database | 2026-03 | local | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash; `tests/ui-database-details.test.mjs` · `databaseArchived` and `databaseRowsRestore`: archiving uses the trash, there is no archive apart from it; `tests/database-features.test.mjs` |
+| db.archived-view | View archived pages of the database | 2026-03 | local | done | Archive.tsx: row menu and selection bar "Archive", Database settings → Archive lists archived rows with search, open and restore (also all at once), undo; apart from "Deleted rows" (the trash); `tests/ui-database-parity.test.mjs` `tests/database-parity.test.mjs` · `databaseArchive`, `databaseArchiveList` (database-archive.mjs): archived rows keep their pages (presentation.archived, the archive of the workspace) and leave every view; `databasePage` with `archived: true` shows only them; deleted rows stay in the trash (`databaseArchived`); `tests/database-parity.test.mjs` |
 | db.deleted-props | List of deleted properties: restore or delete for good | 2023? | local | done | settings.tsx DeletedPane; `tests/ui-database-details.test.mjs` · DatabasePatch.restoreProperty / purgeProperty, `databaseSource().deletedProperties`; `tests/database-views.test.mjs` |
 | db.settings-menu | Settings panel: view settings and database settings in one place | 2022-03 | local | done | settings.tsx SettingsPanel; `tests/ui-database-setup.test.mjs` |
-| db.suggested-props | Suggested properties when adding one | 2024-07 | local | done | menus.tsx AddProperty |
+| db.suggested-props | Suggested properties when adding one | 2024-07 | local | done | menus.tsx AddProperty, "Suggested" names fitting the database; `tests/ui-database-parity.test.mjs` |
 | db.page-history | Version history and restore for databases (rows, properties, views) | pre-2020 | local | done | settings.tsx HistoryPane with preview and restore; `tests/ui-database-setup.test.mjs` · `databaseHistory`, `databaseVersion`, `databaseRestoreVersion` (2 000 steps or 30 MB per database); `tests/database-transfer.test.mjs` |
-| db.limits | Limits: 500 properties per database | 2026? | local | done | 500 properties, checked by the store · 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
+| db.limits | Limits: 500 properties per database | 2026? | local | done | 500 properties, checked by the store; `tests/database-parity.test.mjs` · 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
 | db.build-with-ai | Build database from a description with preview | 2025-02 | hosted | partial | AI area (BuildDialog) · belongs to the AI area (`aiRun`); the store takes the result as a normal patch |
 | db.gallery-templates | Ready setups on creation: tasks, projects, meeting notes, docs, brainstorm | 2025-02 | local | done | setups.ts: tasks, projects, meeting notes, documents, brainstorm, reading, contacts, expenses; `tests/ui-database-setup.test.mjs` |
-| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | partial | Owner and Verification exist as properties; the wiki page with its three views belongs to the page areas · wiki pages belong to the page areas; owner and verification exist as properties |
+| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | done | wiki.ts: setup "Wiki" and Database settings → "Turn into wiki" add Owner, Verification, Last edited and the views Home, All pages, Pages I own (owner is me); `tests/ui-database-parity.test.mjs` · the views are normal views; "Pages I own" is a person filter on {me:true}; `tests/database-parity.test.mjs` |
 
 ## Row pages and layouts
 
@@ -390,7 +390,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
 | prop.title | Name (title), cannot be deleted, can be renamed and hidden in gallery | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · page title and row value stay equal; `tests/database-transfer.test.mjs` |
-| prop.text | Text with styles, links, mentions | pre-2020 | local | partial | RichInput.tsx: bold, italic, underline, strike, code, colours, links. Mentions inside a cell are not built; `tests/ui-database-table.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.text | Text with styles, links, mentions | pre-2020 | local | done | RichInput.tsx: bold, italic, underline, strike, code, colours, links; Mentions.tsx: @ mentions of pages (open the page), people and dates, kept as RichText parts with `mention`; `tests/ui-database-table.test.mjs` `tests/ui-database-parity.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
 | prop.number | Number | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
 | prop.number-format | Number formats: number, with commas, percent, US/Australian/Canadian/Singapore/Hong Kong/New Zealand/New Taiwan dollar, euro, pound, yen, yuan, won, ruble, rupee, Pakistani rupee, real, lira, rupiah, franc, krona, Norwegian krone, Danish krone, zloty, forint, koruna, leu, baht, ringgit, Vietnamese dong, Philippine/Mexican/Chilean/Colombian/Argentine/Uruguayan peso, Peruvian sol, rand, naira, shekel, dirham, riyal, bitcoin | pre-2020 | local | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
 | prop.number-decimals | Decimal places (default, 0 and up) | 2023? | local | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
@@ -420,17 +420,17 @@ The abilities and their sources are in `notion-features-raw.md`.
 | prop.rollup-fns | Rollup functions: show original, show unique, count all, count values, count unique, count empty, count not empty, percent empty, percent not empty; checkbox: checked, unchecked, percent checked, percent unchecked; status/select: count and percent per group; number: sum, average, median, min, max, range; date: earliest, latest, range | pre-2020 | local | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine · all aggregations; `tests/database-views.test.mjs` |
 | prop.rollup-format | Rollup number format, decimals, bar or ring | 2026-04 | local | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine · `formatValue` for rollups; `tests/database-formulas.test.mjs` |
 | prop.formula | Formula property | pre-2020 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `tests/database-formulas.test.mjs` `tests/database-views.test.mjs` |
-| prop.created-time | Created time | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.created-by | Created by | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.edited-time | Last edited time | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.edited-by | Last edited by | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | done | values.tsx, editors.tsx; screenshots · numbers are never used twice; `tests/database-features.test.mjs` |
+| prop.created-time | Created time | pre-2020 | local | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.created-by | Created by | pre-2020 | local | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-time | Last edited time | pre-2020 | local | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-by | Last edited by | pre-2020 | local | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | done | values.tsx, editors.tsx: prefix and number; `tests/ui-database-parity.test.mjs` · numbers are never used twice; `tests/database-features.test.mjs` |
 | prop.button | Button property | 2024-02 | local | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `tests/database-features.test.mjs` |
 | prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` · stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
 | prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` · expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
 | prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | partial | Needs accounts at the other services · needs a sign-in at Google, Figma, Zendesk or GitHub |
 | prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | partial | `autofillRun`, on create, on update, now, undo (A); the setting in the property belongs to the database area · PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
-| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | partial | AI area / other people · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | partial | an agent with web, connectors and a schedule or "row added" fills properties with its tools (A for the parts); it is not a setting inside the property · AI area / other people · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
 | prop.rename | Rename property | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · formulas follow the new name; `tests/database-views.test.mjs` |
 | prop.icon | Property icon | 2022-11 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · stored with the property |
@@ -453,12 +453,12 @@ The abilities and their sources are in `notion-features-raw.md`.
 | view.copy-existing | Make a view from an existing view of any source | 2022-03 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
 | view.prop-visibility | Per view: show, hide, reorder properties; show/hide all | pre-2020 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
 | view.wrap | Wrap all content, or per property | 2022-04 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
-| view.page-icon | Show or hide page icon | 2024-02 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
-| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
+| view.page-icon | Show or hide page icon | 2024-02 | local | done | settings.tsx LayoutPane "Show page icon"; `tests/ui-database-parity.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | done | settings.tsx LayoutPane "Open pages in"; `tests/ui-database-parity.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
 | view.load-limit | Load limit per view | 2020-11 | local | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` · view.limit; `tests/database-views.test.mjs` |
 | view.conditional-color | Conditional colour: rules by select, multi-select, status, title, text, number, date, person, checkbox, formula, relation, rollup; whole row or only the property (table); in table, board, list, calendar, timeline, feed | 2025-11 | local | done | settings.tsx ColorsPane; row or one property; `tests/ui-database-setup.test.mjs` · colour rules use every filter operator, over computed values; `tests/database-views.test.mjs` |
 | view.personal-changes | Unsaved filter and sort changes stay yours: Save for everyone, Reset | 2022-03 | local | done | Filters.tsx FilterBar: Reset, Save for this view; kept on this computer until then; `tests/ui-database-views.test.mjs` · request.view previews unsaved changes; `tests/database-views.test.mjs` |
-| view.show-title | Show or hide database title above a linked view | 2022-03 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
+| view.show-title | Show or hide database title above a linked view | 2022-03 | local | done | settings.tsx LayoutPane "Show database title" for a database inside a page; `tests/ui-database-parity.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
 | view.drag-rows | Drag rows or cards by hand when no sort is set | pre-2020 | local | done | TableView.tsx, ListViews.tsx, BoardView.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` · DatabasePatch.reorder with beforeId or afterId; `tests/database-transfer.test.mjs` |
 
 ## Views: layouts
@@ -492,14 +492,14 @@ The abilities and their sources are in `notion-features-raw.md`.
 | view.calendar-drag | Calendar: drag to another day, stretch over days | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` |
 | view.calendar-nodate | Calendar: list of items without a date | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
 | view.calendar-nav | Calendar: previous, next, today, endless scroll | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
-| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | done | TimelineView.tsx, sub-items nested below their parent with toggles; `tests/ui-database-views.test.mjs` `tests/ui-database-parity.test.mjs` · `tests/database-views.test.mjs` |
 | view.timeline-zoom | Timeline zoom: hours, day, week, two weeks, month, quarter, year, five years | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
 | view.timeline-table | Timeline: table at the left with own properties and calculations, show/hide | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
 | view.timeline-drag | Timeline: drag to move, drag edges to change length, jump arrows to off-screen items, Today | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | view.timeline-deps | Timeline: dependency arrows, drag to connect | 2022-12 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · dependencies: `tests/database-features.test.mjs` |
-| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | partial | ListViews.tsx FeedView with comments of every post; reactions exist on comments, not on the post itself; `tests/ui-database-views.test.mjs` · rows[].page with cover, icon and text preview |
-| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | partial | MapView.tsx: list of places with "Open in maps". Pins on a map need picture tiles from a server · rows and places are delivered; the map picture needs a tile server |
-| view.custom | Custom view built with code | 2026-12 | hosted | partial | Needs hosted code · running own code as a view is not built |
+| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | done | ListViews.tsx FeedView with the page, its comments and reactions on the post itself (RowComments.tsx RowReactions); `tests/ui-database-views.test.mjs` `tests/ui-database-parity.test.mjs` · rows[].page with cover, icon and text preview |
+| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | done | MapView.tsx: pins on a built-in outline of the world (world-outline.ts, drawn for LocalFlow, CC0), zoom by wheel, buttons and keys, drag to move, numbered groups of close pins, a card per pin, list of places, height setting; nothing is loaded from a server; `tests/ui-database-parity.test.mjs` · rows and places are delivered, map views get sub-items too; the picture is drawn by the interface from a built-in outline; `tests/database-parity.test.mjs` |
+| view.custom | Custom view built with code | 2026-12 | hosted | done | CustomView.tsx: own HTML, CSS and script as a file of its own in a sandboxed frame with the rules of the HTML block (no network, no storage); it gets the rows and properties, may open rows and asks before each edit (or always, when allowed); a frame that tries to open another page is closed; `tests/ui-database-parity.test.mjs` · view type `custom` with `custom.code` (at most 200 000 characters), `height`, `edits`, checked by the store; `tests/database-parity.test.mjs` |
 | view.form | Form view | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · `databaseFormSubmit`; `tests/database-features.test.mjs` |
 | view.dashboard | Dashboard view: up to 12 widgets, 4 per row, from one or more sources | 2026-03 | local | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` · widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
 | view.dashboard-edit | Dashboard: edit and view modes, add, duplicate, delete, move, resize width and height | 2026-03 | local | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` |
@@ -514,22 +514,22 @@ The abilities and their sources are in `notion-features-raw.md`.
 | filter.text | Text, title, URL, email, phone: is, is not, contains, does not contain, starts with, ends with, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 | filter.number | Number, ID: =, ≠, >, <, ≥, ≤, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 | filter.select | Select: is, is not (one or several), is empty, is not empty | pre-2020 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 | filter.status | Status: is, is not, by option or by group, is empty, is not empty | 2022-06 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date-start-end | For ranges choose start or end date† | ? | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-start-end | For ranges choose start or end date† | ? | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 | filter.date-within | Is within: past week, month, year; this week; next week, month, year; custom number of days, weeks, months, years† | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.checkbox | Checkbox: is, is not | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.checkbox | Checkbox: is, is not | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 | filter.relation-self | In a template: filter a linked view by the page being made | 2020-05 | local | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.files | Files: is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.verification | Verification: verified, expired, none | 2025-03 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.place | Place: text in name or address | 2025-11 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
-| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | done | settings.tsx FilterPane · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.files | Files: is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.verification | Verification: verified, expired, none | 2025-03 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.place | Place: text in name or address | 2025-11 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | done | settings.tsx FilterPane "Filter applies to": parents, parents and sub-items, sub-items; `tests/ui-database-parity.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
 
 ## Sorts and groups
 
@@ -594,7 +594,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | formula.multiline | Line breaks, indents and comments /* */ in formulas† | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.preview | Live result preview for a chosen row, show result type | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.dot | Dot style calls: value.fn() besides fn(value) | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | done | values.tsx ComputedView · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | done | values.tsx ComputedView; `tests/ui-database-parity.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.relation-access | Reach into linked pages: relation.map(current.prop("X")) | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.current-index | Names current and index inside list functions | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.prop | prop("Name") reads any property type: title, text, number, select, status, multi-select (list), checkbox, date, person, relation (list of pages), rollup, email, URL, phone, ID, created and edited fields | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
@@ -604,7 +604,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | formula.op-ternary | condition ? a : b | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.const-bool | Constants true and false | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.lists | List values [1, 2, 3] | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | ActionsEditor.tsx · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | ActionsEditor.tsx; a button that sets a value by formula; `tests/ui-database-parity.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | partial | FormulaEditor.tsx asks aiBuild of the AI area; hidden when that is missing or off; not run here · belongs to the AI area; `formulaCheck` can check what a model writes |
 | formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
@@ -730,9 +730,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| btn.page | Button on a page: name, icon, colour | 2023-03 | local | done | Button block of the editor area with this ActionsEditor · buttonBlock: name, icon, color; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.page | Button on a page: name, icon, colour | 2023-03 | local | done | Button block of the editor area with this ActionsEditor; `tests/ui-editor.test.mjs` · buttonBlock: name, icon, color; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.db | Button as database property | 2024-02 | local | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | done | Button block of the editor area with this ActionsEditor · button-actions.ts; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | done | Button block of the editor area with this ActionsEditor; `tests/ui-editor.test.mjs` `tests/database-features.test.mjs` · button-actions.ts; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.action.add-page | Add page to a database with values and template | 2023-03 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.action.edit-pages | Edit pages in a database, with filter | 2023-03 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.action.edit-this | Edit properties of this page (database button) | 2024-02 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
@@ -800,7 +800,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. 20,000 pages: 8 to 50 ms (median, notes-workspace.test). ui-workspace.test step search |
 | search.sort | Sort: best match, last edited newest/oldest, created newest/oldest | 2020-01 | local | done | best, last edited, oldest edit, newest, oldest |
-| search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | partial | title only, kind, in page, created or edited in a range. Created by and teamspace need people |
+| search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | done | title only, kind, in page, created or edited in a range, people: made, changed, assigned, mentioned or commented (search-people.mjs; among the 200 best matches). tabs-previews.test. Teamspaces do not exist in LocalFlow |
 | search.archived | Filter content status: include archived | 2026-03 | local | done | filter "Archived too" |
 | search.exact | "Exact phrase" in quotes | 2022-08 | local | done | "words in quotes", notes-workspace.test |
 | search.preview | Preview of result, marks for popular and verified | 2023-12 | local | done | page beside the list in windows from 900 px, check mark for verified pages |
@@ -818,20 +818,20 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | import.markdown | Text and Markdown (.txt, .md), many files | pre-2020 | local | done | many files, folders, ZIP; Obsidian links, pictures and callouts, front matter. notes-import-job.test |
 | import.word | Word (.docx), many files | pre-2020 | local | done | headings, lists, tables, pictures, links, footnotes, comments. notes-import-job.test (small made-up file) |
-| import.html | HTML with images | pre-2020 | local | done | with pictures; Confluence HTML too. notes-import-job.test |
-| import.csv | CSV as new database or into an existing one, column to property mapping | pre-2020 | local | done | new database with guessed types; into an existing one with mapping: database area (databaseImportCsv). notes-import.test |
+| import.html | HTML with images | pre-2020 | local | done | with pictures; Confluence HTML too; files no page shows are added to the page beside them or to “Files without a page”. notes-import-job.test, checked with the Obsidian importer's HTML test files |
+| import.csv | CSV as new database or into an existing one, column to property mapping | pre-2020 | local | done | new database with guessed types; repeated columns become one, the Name column is the title when an ID comes first, a title line above the table is skipped; into an existing one with mapping: database area (databaseImportCsv). notes-import.test, notes-import-shapes.test |
 | import.pdf | PDF to page, many files | 2024-04 | local | done | text and the file itself; layout is not rebuilt. notes-import-job.test |
 | import.zip | ZIP: docx, csv, txt, md, html, xlsx/xls, tsv/dsv, ods, epub, opml, keeps folders | 2023-09 | local | done | docx, csv, tsv, txt, md, html, xlsx, ods, epub, opml with folders. Old .xls is not read (binary format; the message says to save it as .xlsx) |
-| import.gdocs | Google Docs | 2024-04 | account | partial | through a .docx or HTML download; no sign-in |
-| import.evernote | Evernote notebooks (by account) | pre-2020 | account | done | .enex files with notes, tags, to-dos, attachments. No sign-in needed |
-| import.trello | Trello boards | pre-2020 | account | done | JSON export of a board: cards, lists, labels, dates, checklists, comments |
-| import.asana | Asana projects | 2023-05 | account | partial | CSV export |
-| import.monday | Monday.com boards | 2024-02 | account | partial | Excel or CSV export |
+| import.gdocs | Google Docs | 2024-04 | account | partial | through a .docx or “Web page (.html, zipped)” download: bold, italic, colors from the CSS classes, nested lists and real link targets (notes-import-shapes.test). Direct import needs a Google sign-in (needs) |
+| import.evernote | Evernote notebooks (by account) | pre-2020 | account | done | .enex files with notes, tags, attachments, both kinds of checklists, Evernote 10 tasks with due dates in their groups, code blocks with language, links between notes (by title), image sizes; encrypted text and reminders are named in the report. Checked with the Obsidian importer's test exports; notes-import-shapes.test |
+| import.trello | Trello boards | pre-2020 | account | done | JSON export of a board: cards, lists, labels, dates, start dates, custom fields, checklists, comments; files uploaded to Trello stay there (their links need a Trello sign-in) and the report says so. notes-import-shapes.test |
+| import.asana | Asana projects | 2023-05 | account | partial | CSV export with Name as title, dates, sections, assignees, tags (notes-import-shapes.test); subtasks and dependencies stay text. Direct import needs an Asana sign-in (needs) |
+| import.monday | Monday.com boards | 2024-02 | account | partial | Excel or CSV export; the groups become a Group column (notes-import-shapes.test). Direct import needs a monday.com sign-in (needs) |
 | import.confluence | Confluence by ZIP (local), API, or link | 2020-12 | local | partial | HTML export as ZIP with the page tree. Made after the public format, not tested with a real export |
 | import.granola | Granola meeting notes | 2026? | account | partial | as Markdown or text files |
-| import.jira | Jira projects | 2023? | account | partial | CSV export |
-| import.others | Guides for Quip, Dropbox Paper, WorkFlowy, Hackpad, Excel through files | pre-2020 | local | partial | Google Keep (Takeout JSON) and everything that writes Markdown, HTML, OPML or CSV |
-| import.progress | Import progress and result list | 2025? | local | done | phase, count, cancel, report, list of earlier imports. ui-workspace.test step import |
+| import.jira | Jira projects | 2023? | account | partial | CSV export: repeated Labels and Comment columns become one, dates like 23/Feb/24 10:15 AM (notes-import-shapes.test). Direct import needs a Jira sign-in (needs) |
+| import.others | Guides for Quip, Dropbox Paper, WorkFlowy, Hackpad, Excel through files | pre-2020 | local | partial | Google Keep from Takeout (rich text, checklists, pictures, drawings, recordings, web links, pinned, archived, trashed, color; the HTML twin is skipped; checked with the Obsidian importer's Keep test notes) and everything that writes Markdown, HTML, OPML or CSV |
+| import.progress | Import progress and result list | 2025? | local | done | phase, count, cancel, report, list of earlier imports; the report lists first what could not be taken over (“Not taken over”: what a Notion export never contains, formulas, links to pages outside the export, encrypted Evernote text, reminders, missing files…). ui-workspace.test step import |
 | import.open-md | Open .md, .markdown, .mdown, .mkdn, .mkd, .rmd files from the system as read-only preview, up to ten; be the default app | 2026? | local | done | "Open with" LocalFlow shows up to ten files for reading, "Save as a page" keeps one. ui-workspace.test step open-file; the registration is compiled for both systems, not run |
 
 ## Export and backup
@@ -870,8 +870,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.close-tab | cmd/ctrl+W: close tab† | 2022-12 | local | done | ui-workspace.test |
 | key.reopen-tab | cmd/ctrl+shift+T: reopen closed tab | ? | local | done | ui-workspace.test |
 | key.switch-tab | ctrl+tab, ctrl+shift+tab: next and previous tab† | 2022-12 | local | done | Ctrl+Tab, Ctrl+Shift+Tab, Cmd/Ctrl+1–9 |
-| key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | not applicable | one workspace |
-| key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | not applicable | one workspace |
+| key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | done | Ctrl+Shift+number on a Mac, Alt+Shift+number on Windows. ui-workspaces.test step own-tabs, also with --windows |
+| key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | done | Ctrl+Shift+[ and ] on a Mac, Alt+Shift+[ and ] on Windows; same handler as the numbers, not pressed in a test |
 | key.os-emoji | ctrl+cmd+space (Mac), win+. or win+; : system emoji picker | pre-2020 | local | done | the system does it |
 | key.enter | Enter: new block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
@@ -920,7 +920,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | done | Cmd+Option+P, Ctrl+Alt+P |
 | key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) · keys.ts; `ui-editor` keys (Mac and Windows scheme) |
-| key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | missing | see set.command-search-hotkey |
+| key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | done | Cmd+Shift+K (macOS) / Ctrl+Shift+K (Windows), changeable: command.html window above any app with the Notes search palette and commands; pages open in the main window (command_search.rs, CommandSearch.tsx); `tests/ui-native-shell.test.mjs`, `test:hotkeys` |
 | key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) · NotesPage.tsx |
 | key.refresh | cmd/ctrl+R: reload app | pre-2020 | local | done | saves first |
@@ -933,10 +933,10 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | notif.inbox | Inbox grouped by page and thread, lock open | 2020-03 | local | done | InboxView.tsx, grouped by page. ui-workspace.test step reminder |
 | notif.inbox-filter | Filter: unread and read, unread, archived, all updates; by type (access, discussions, mentions, automations and runs, updates, workspace) | 2023-04 | local | done | all, unread, snoozed, archived; by kind |
-| notif.inbox-actions | Mark read/unread, archive one, all, or only read ones; reply in place | 2020-03 | local | partial | read, unread, archive one or all read, snooze, undo; no reply inside the inbox |
+| notif.inbox-actions | Mark read/unread, archive one, all, or only read ones; reply in place | 2020-03 | local | done | read, unread, archive one or all read, snooze, undo; tab Comments answers and resolves threads in place (InboxComments.tsx). ui-calendar-site.test, notes-calendar-site.test |
 | notif.reminders | Reminder notices in inbox, desktop and phone | pre-2020 | local | done | on pages, on dates in properties and text, repeating. notes-workspace.test, ui-workspace.test step reminder |
-| notif.desktop | Desktop notifications and app badge | pre-2020 | local | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Compiled for both systems, not run |
-| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | not applicable | account |
+| notif.desktop | Desktop notifications and app badge | pre-2020 | local | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Settings choose the kinds that also notify (quietKinds, notes-calendar-site.test). Compiled for both systems, not run |
+| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | partial | Needs the phone app and a push service · account |
 | notif.email | Mail notifications, always send option, digests | 2020-06 | hosted | not applicable | hosted |
 | notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | not applicable | people |
 | notif.slack | Notices in Slack | 2023-04 | account | not applicable | account |
@@ -948,41 +948,41 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | partial | `aiRun` supplies it (A); the empty-line menu belongs to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
+| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | done | AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
 | ai.selection | Ask AI on selected text: improve, fix spelling and grammar, shorter, longer, change tone, simpler, explain, translate, own instruction | 2023-02 | hosted | done | actions in `host/notes/ai/tasks.mjs` (A); "Selected text" in the chat (U); the menu over a selection belongs to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
 | ai.page-actions | On the page: summarise, find action items, brainstorm, outline, draft, table, diagram, flowchart | 2023-02 | hosted | done | Ask AI suggestions (U); tasks summarise, action items, brainstorm, outline, draft, table, diagram, flowchart (A) · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
 | ai.result-actions | Accept, insert below, replace, try again, discard, continue | 2023-02 | hosted | done | under an answer: copy, add to page, new page, download, try again (U); replace and insert at a selection belong to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
 | ai.saved-prompts | Favourite prompts | 2023-08 | hosted | done | Ask AI → Skills with favorites (A, U) |
 | ai.style | Write in own style by example | 2024-09 | hosted | done | Settings → Notes: own text or pages as samples (A for the instructions, U for the page) |
 | ai.chat | Chat in side panel, floating window or full page | 2023-11 | hosted | done | side panel, floating window, full page (U) |
-| ai.chat-context | Chat context: current page, selected blocks, @ pages, people, dates, databases, chosen sources, web on/off | 2024-06 | hosted | partial | open page, selection, @ pages and databases, files, web on/off (A, U). People and dates as context are missing: the words in the question do the same |
+| ai.chat-context | Chat context: current page, selected blocks, @ pages, people, dates, databases, chosen sources, web on/off | 2024-06 | hosted | done | open page, selection, @ pages, databases with their first rows, people (their rows, comments, mentions), days (dated rows, reminders, connected calendar, changed pages), files, web and connectors on or off (A, U) |
 | ai.chat-files | Attach files: PDF, images, CSV, XLSX, DOCX, PPTX, ZIP | 2024-09 | hosted | done | PDF, pictures, CSV, XLSX, DOCX, PPTX, ODS, ZIP and text (A); scanned PDF pages have to be attached as pictures |
-| ai.chat-files-out | Make files to download: XLSX, PPTX, DOCX, PDF | 2026-07 | hosted | partial | DOCX, XLSX, CSV, PDF, Markdown (A); PPTX needs a slide writer |
-| ai.chat-history | History with search, rename, icon, pin, delete, unread dot | 2024-06 | hosted | done | search, rename, pin, delete, unread dot (A, U); an icon can be stored, there is no picker for it |
-| ai.chat-share | Share chat as read-only link | 2026-04 | hosted | not applicable | a link for others needs a server |
+| ai.chat-files-out | Make files to download: XLSX, PPTX, DOCX, PDF | 2026-07 | hosted | done | DOCX, XLSX, CSV, PDF, Markdown (A); PowerPoint by the own slide writer `host/notes/export/pptx.mjs` (`npm run test:pptx`, read back with python-pptx and Quick Look on macOS) |
+| ai.chat-history | History with search, rename, icon, pin, delete, unread dot | 2024-06 | hosted | done | search, rename, icon, pin, delete, unread dot, save as a page (A, U) |
+| ai.chat-share | Share chat as read-only link | 2026-04 | hosted | needs | a link for others needs a server; the chat can be saved as a page and exported |
 | ai.citations | Sources under answers, click to the block | 2024-06 | hosted | done | links in the text and a source list that opens the page; block links when the search gives the block (A, U) |
-| ai.model-picker | Choose model or Auto, effort level, compare speed, intelligence, cost; pin models | 2025-05 | hosted | partial | model or Auto and effort from the account's own list (U); no comparison of speed and cost: Codex does not report them |
+| ai.model-picker | Choose model or Auto, effort level, compare speed, intelligence, cost; pin models | 2025-05 | hosted | partial | model or Auto, effort, pinned models, the description the account gives (U for the list); the account reports no numbers for speed or cost, so there is no comparison |
 | ai.own-subscription | Use own ChatGPT plan, or own key (Enterprise test) | 2026-10 | hosted | done | the user's own ChatGPT plan or OpenAI key |
 | ai.voice-input | Dictate prompts on desktop and phone | 2026-04 | local | done | the dictation shortcut types into the chat as into every field; not run here |
 | ai.research | Research mode: long report from workspace, apps, web | 2025-05 | hosted | done | mode "Research" with notes and, if on, the web (A for the mode, web not run) |
 | ai.plan-mode | Plan mode: questions and a plan before large changes | 2026-05 | hosted | done | mode "Plan first" gets no writing tools (A) |
 | ai.edit-pages | Agent makes and edits pages, also hundreds at once | 2025-09 | hosted | done | create, append, replace, rewrite, move, trash (A, U) |
-| ai.edit-databases | Agent makes and edits databases, properties, views, forms, charts, templates | 2025-09 | hosted | partial | databases, properties, views, rows, forms (A, U); charts and templates through words are missing: they need the database area's settings in `notes_change_database` |
+| ai.edit-databases | Agent makes and edits databases, properties, views, forms, charts, templates | 2025-09 | hosted | done | every setting by name: properties (also type change, rollup, button, AI fill), all view kinds with filters, sorts, groups, colours, charts, forms, dashboards, page layout, templates (also repeating), automations, sub-items, dependencies, sprints, two-way relations; preview in words and undo (A `ai-databases`, U). Automations that send data out stay off until the user turns them on |
 | ai.edit-inline | Agent edits selected text in place | 2026-04 | hosted | done | `notes_replace` keeps marks and other blocks (A) |
-| ai.query-db | Questions over databases, answers as tables and charts | 2025-07 | hosted | partial | rows with filter, sort and search, answers as tables (A); charts in answers are missing |
-| ai.comments-history | Agent reads comments and version history | 2025-11 | hosted | done | reads threads and versions, restores a version (host only; comments need the editor area's module) |
+| ai.query-db | Questions over databases, answers as tables and charts | 2025-07 | hosted | done | filters, sorts, groups and sums through the view preview, tables and charts in answers, a chart can be kept as a view (A, U) |
+| ai.comments-history | Agent reads comments and version history | 2025-11 | hosted | done | reads threads and versions, answers and resolves threads, restores a version (A) |
 | ai.undo | Undo what the agent did | 2025-09 | hosted | done | per answer, per agent run, per build and autofill (A, U) |
 | ai.instructions | Own instructions page, several, templates | 2025-09 | hosted | done | text and several pages in Settings → Notes (A, U) |
 | ai.memory | Memories: list, edit, delete, off switch; shared with MCP tools | 2026-10 | hosted | done | uses Niwa's memories, with an off switch (A); list and delete are in Niwa's chat settings |
 | ai.personalize | Name, face, accessories of the agent | 2025-09 | local | partial | a name; no face |
 | ai.skills | Skills: pages with reusable instructions; run from selection, / in chat, block menu, or by themselves; library; download to other agents | 2026-03 | hosted | done | "/" in the chat, own page as instruction, download as SKILL file (A, U) |
 | ai.routines | Routines: agent work on a schedule | 2026? | hosted | done | agents with a schedule (A) |
-| ai.browser | Agent uses web browser and own computer (code, files) | 2026-10 | hosted | partial | Niwa in Brainstorm → Chat uses the browser and the computer; the notes chat does not |
-| ai.image | Images from chat | 2026-03 | hosted | missing | needs an image model; the connected Codex account offers none through this program |
-| ai.connectors | Sources: Slack, Google Drive, GitHub, Jira, Confluence, Teams, SharePoint, OneDrive, Outlook, Gmail, Google Calendar, Linear, Asana, Salesforce, Box, Zendesk, Discord† | 2024-06 | hosted | missing | each service needs its own sign-in and a registered app |
-| ai.mcp-client | Connect outside tools by MCP (150+ ready, or own address) | 2026-09 | hosted | partial | Niwa's chat, now with a form, a switch and remove (`npm run test:ui-audit`); not in the notes chat |
-| ai.inbox-agent | Agent sorts and clears the inbox | 2026-09 | hosted | missing | the inbox belongs to the workspace area; it needs a tool for it |
-| ai.mail-calendar | Agent reads, drafts, sends mail; finds time, books, changes events | 2026-04 | hosted | missing | needs mail and calendar write access at Google or Microsoft |
+| ai.browser | Agent uses web browser and own computer (code, files) | 2026-10 | hosted | partial | a separate browser without the user's sign-ins in the notes chat and for agents, asks for every new site and the first action on it (A with a stand-in browser; the interface switch U). Own computer and code: Niwa in Brainstorm → Chat |
+| ai.image | Images from chat | 2026-03 | hosted | done | offered only when the connected account reports that it makes pictures (`modelProvider/capabilities/read`); saved as a file of the notes (A with a stand-in). Not tried with a real account |
+| ai.connectors | Sources: Slack, Google Drive, GitHub, Jira, Confluence, Teams, SharePoint, OneDrive, Outlook, Gmail, Google Calendar, Linear, Asana, Salesforce, Box, Zendesk, Discord† | 2024-06 | hosted | needs | each service needs its own sign-in and a registered app; a service with an MCP server works through the connectors |
+| ai.mcp-client | Connect outside tools by MCP (150+ ready, or own address) | 2026-09 | hosted | done | connectors from Settings → Connections, switched on per chat or agent, every tool asks first and can be allowed for good (A with a real MCP program over stdio, U) |
+| ai.inbox-agent | Agent sorts and clears the inbox | 2026-09 | hosted | done | list, mark, archive, bring back and snooze with approval and undo, in the chat and for agents with all pages (A) |
+| ai.mail-calendar | Agent reads, drafts, sends mail; finds time, books, changes events | 2026-04 | hosted | needs | mail and calendar write access at Google or Microsoft; events of the connected calendar can be read (A) |
 | ai.help | Asks about how the app works | 2024-09 | hosted | done | the chat reads `host/notes/ai/help.md` (A) |
 | ai.feedback | Thumbs up/down | 2023-11 | hosted | done | kept with the chat on this computer only (U for the control) |
 | ai.off | Turn AI off | 2023-02 | local | done | Settings → Notes; the host refuses every request (A, U) |
@@ -993,15 +993,15 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | agent.custom | Custom agents: name, instructions, sources, tools, model | 2026-02 | hosted | done | Ask AI → Agents (A, U) |
 | agent.trigger-schedule | Trigger: every day, week, month, year at a time | 2026-02 | hosted | done | day, week, month, year, also across clock changes (A) |
-| agent.trigger-app | Trigger: comment added, page added to database, property updated, page removed, meeting notes finished, agent mentioned; with filters | 2026-02 | hosted | partial | page or row added, removed, page changed, property changed or set to a value, comment added (A; comment trigger not run). Finished meeting notes: watch the Meetings folder. Mentioning an agent is missing |
-| agent.trigger-slack | Trigger: Slack message, reaction, mention, keywords | 2026-02 | hosted | missing | need accounts at those services and a server that receives their messages |
-| agent.trigger-mail-calendar | Trigger: mail and calendar events | 2026-02 | hosted | missing | need accounts at those services and a server that receives their messages |
-| agent.approval | Ask before acting, or run by itself, "Review for me" | 2026-10 | hosted | done | ask or by itself (A). "Review for me" is missing |
+| agent.trigger-app | Trigger: comment added, page added to database, property updated, page removed, meeting notes finished, agent mentioned; with filters | 2026-02 | hosted | done | page or row added, removed, page changed, property changed or set to a value, comment added, meeting summary written, agent mentioned with @ in a page or comment (A) |
+| agent.trigger-slack | Trigger: Slack message, reaction, mention, keywords | 2026-02 | hosted | needs | accounts at those services and a server that receives their messages |
+| agent.trigger-mail-calendar | Trigger: mail and calendar events | 2026-02 | hosted | needs | accounts at those services and a server that receives their messages |
+| agent.approval | Ask before acting, or run by itself, "Review for me" | 2026-10 | hosted | done | ask, by itself, or a check by AI that asks about doubtful changes (A) |
 | agent.log | Log of runs, undo by version history | 2026-02 | hosted | done | last 50 runs with steps, sources, changes, undo (A, U) |
 | agent.duplicate | Duplicate agent; templates; build by description | 2026-07 | hosted | done | duplicate (A), ideas to start from (U), fill in from a description (not run) |
-| agent.subagents | Agent hands work to other agents | 2026-09 | hosted | missing | an agent cannot start another; it needs a limit for chains |
-| agent.share | Share agents with levels; agent directory | 2026-05 | people | not applicable | other people |
-| agent.external | Outside agents (Claude, Cursor, Codex) get tasks from a board and mentions | 2026-07 | hosted | partial | "Claude (background task)" in the chat hands over pages when the add-on is set up (not run); no tasks from a board |
+| agent.subagents | Agent hands work to other agents | 2026-09 | hosted | done | an agent hands work to chosen agents, the chat to all of them; at most two times on, eight starts, no circle (A) |
+| agent.share | Share agents with levels; agent directory | 2026-05 | people | needs | other people |
+| agent.external | Outside agents (Claude, Cursor, Codex) get tasks from a board and mentions | 2026-07 | hosted | partial | tasks from a board: a row whose status, choice or person gets a value starts the agent, its status is set and the result is a comment (A, U). Claude can be the worker when the add-on is set up (A with a stand-in, no real task run). Cursor and others: only through the local MCP server |
 | agent.sdk | Use agents in other apps by SDK | 2026-09 | hosted | not applicable | hosted service; the account's own limits apply |
 | agent.credits | Credits, limits, usage view | 2026-05 | hosted | not applicable | hosted service; the account's own limits apply |
 
@@ -1034,21 +1034,21 @@ The abilities and their sources are in `notion-features-raw.md`.
 | --- | --- | --- | --- | --- | --- |
 | cal.accounts | Google, iCloud, Outlook/365 calendars together; several accounts | 2024-01 | account | partial | the Google calendars of the connected account; iCloud and Outlook need their own sign-in in the account service |
 | cal.db | Show up to 20 databases with dates as calendars, edit both ways, make and finish tasks | 2024-01 | local | done | up to 40 databases, moving and stretching writes the date, new entries, done entries. ui-workspace.test step calendar |
-| cal.views | Day, week, month, own number of days; weekends, declined events, week numbers, all-day row, density | 2024-01 | local | partial | month, week, day, 30-day agenda; weekends, week numbers, all-day row. No free number of days, declined events are not filtered |
+| cal.views | Day, week, month, own number of days; weekends, declined events, week numbers, all-day row, density | 2024-01 | local | done | month, week, 2 to 14 days (keys 2–9), day, 30-day agenda; weekends, week numbers, all-day row; declined Google events hidden unless chosen. ui-calendar-site.test, notes-calendar-site.test |
 | cal.agenda | Agenda and list views, day views 1–3 on phone | 2024-01 | local | done | agenda; it is the start view on narrow windows |
 | cal.events | Create, edit, move, stretch, delete, many at once; repeat; location; description; colour; reminders | 2024-01 | local | partial | entries of databases: create, move, stretch, open, undo. Google events are read only: the account service has no permission to write |
 | cal.event-types | Event, focus time, out of office, birthday | 2024-06 | account | not applicable | account |
 | cal.participants | Participants, optional, rooms, RSVP with note, mail participants | 2024-01 | people | not applicable | people |
 | cal.conferencing | Zoom, Google Meet, Teams and others, default per calendar | 2024-01 | account | not applicable | account |
 | cal.link-pages | Attach pages or notes to an event | 2024-01 | local | done | "Make a note about it" on an event |
-| cal.scheduling | Scheduling links: one-off, repeating, avoid conflicts, expiry, booking window, reschedule, cancel | 2024-01 | hosted | not applicable | hosted |
+| cal.scheduling | Scheduling links: one-off, repeating, avoid conflicts, expiry, booking window, reschedule, cancel | 2024-01 | hosted | partial | "Free times" writes the free stretches of the shown days within chosen hours as text to copy (calendar-free.ts, notes-calendar-site.test). Booking links need a server others can reach |
 | cal.blocking | Block time on another calendar, one event or all, with or without details | 2024-01 | account | not applicable | account |
-| cal.timezones | Several time zones with names, travel to a zone | 2024-01 | local | partial | one other time zone for the shown times |
-| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | missing | needs a changing tray title or menu fed by the calendar; the meetings area already offers calls |
-| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | partial | keys T, M, W, D, A and arrows, and the common search |
+| cal.timezones | Several time zones with names, travel to a zone | 2024-01 | local | done | times in another zone and a second hour column with its short name in week and day views. ui-calendar-site.test |
+| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | partial | the menu of the menu bar or tray icon lists the next six calendar events (Google calendar of the account) with a click that joins the video call or opens the event (host/tray-events.cjs, shell.rs; `tests/shell.test.cjs`). No changing title in the menu bar and no join hotkey |
+| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | partial | keys T, M, W, D, A, 2–9 and arrows, and the common search; no own command menu of the calendar |
 | cal.widgets | Phone home and lock screen widgets | 2024-01 | local | not applicable | phone |
-| cal.settings | Theme, language, time format, week start, start with system, notice time and sound | 2024-01 | local | partial | week start, theme and notices are common settings; time format follows the system |
-| cal.manage-colors | Hide, colour, order, default calendar | 2024-01 | local | done | panel "Calendars" |
+| cal.settings | Theme, language, time format, week start, start with system, notice time and sound | 2024-01 | local | done | week start, theme and notices are common settings; time format (system, 12 or 24 hours), days of the days view, hours for free times in the panel "Calendars" |
+| cal.manage-colors | Hide, colour, order, default calendar | 2024-01 | local | done | panel "Calendars": hide and color each database, each Google calendar and reminders. ui-calendar-site.test |
 
 ## Mail (Notion Mail app; search results say it closed on 22 September 2026)
 
@@ -1069,14 +1069,14 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| site.publish | Publish page and sub-pages to the web, unpublish | pre-2020 | hosted | partial | export as a website folder that opens without a server and can be put anywhere; publishing it needs a server or an account at a host. notes-export.test |
+| site.publish | Publish page and sub-pages to the web, unpublish | pre-2020 | hosted | partial | export as a website folder that opens without a server and can be put anywhere, with a 404 page, sitemap and robots.txt; publishing it needs a server or an account at a host. notes-export.test, notes-calendar-site.test |
 | site.link-access | Anyone with the link: view, comment, edit | 2020-05 | hosted | not applicable | hosted |
 | site.expire | End date for a public link | 2022-10 | hosted | not applicable | hosted |
 | site.domain | notion.site name, own domain, home page | 2021-07 | hosted | not applicable | hosted |
-| site.slug | Own page address | 2024-10 | hosted | partial | readable file names from the titles |
-| site.theme | Theme system, light, dark; favicon; share picture | 2024-06 | hosted | partial | system, light, dark; favicon from the icon of the page; no share picture |
-| site.header | Header: breadcrumb, search, watermark, navigation links | 2024-06 | hosted | partial | path, search, page menu; no own navigation links |
-| site.seo | Search engine indexing, title, description | 2023-12 | hosted | partial | title, description, "do not list" |
+| site.slug | Own page address | 2024-10 | hosted | done | short addresses (my-page.html) or titles, and an own address per page in the export dialog (site-extras.mjs). notes-calendar-site.test |
+| site.theme | Theme system, light, dark; favicon; share picture | 2024-06 | hosted | done | system, light, dark with a switch; favicon from the icon of the page; share picture: the page cover or a chosen picture (og:image). notes-calendar-site.test |
+| site.header | Header: breadcrumb, search, watermark, navigation links | 2024-06 | hosted | done | path, search, page menu and up to 12 own links (web, mail or a page) on every page and the 404 page. notes-calendar-site.test |
+| site.seo | Search engine indexing, title, description | 2023-12 | hosted | done | title, description, "do not list" (noindex and robots.txt), canonical address, link-preview tags and sitemap when the address of the site is given. notes-calendar-site.test |
 | site.analytics | Google Analytics | 2024-06 | hosted | not applicable | hosted |
 | site.duplicate | Allow duplicate as template | pre-2020 | hosted | not applicable | hosted |
 | site.embed | Embed code for other sites | 2025? | hosted | not applicable | hosted |
@@ -1103,14 +1103,14 @@ The abilities and their sources are in `notion-features-raw.md`.
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
 | desk.apps | Mac (Apple Silicon and Intel) and Windows apps (exe, MSIX, Arm); no Linux app, browser only | pre-2020 | local | done | macOS and Windows |
-| desk.tabs | Tabs: open, close, reorder, reopen, restore at start, hover preview | 2022-12 | local | partial | open, close, reorder, reopen, duplicate, restore at start, Cmd/Ctrl+1–9. ui-workspace.test step tabs. No preview on hover |
+| desk.tabs | Tabs: open, close, reorder, reopen, restore at start, hover preview | 2022-12 | local | done | open, close, reorder, reopen, duplicate, restore at start, Cmd/Ctrl+1–9, preview on hover, several chosen with Shift/Cmd/Ctrl-click to move or close together, split view (tab menu or drag a tab to the right of the page; swap, resize, kept over restarts). ui-workspace.test step tabs, ui-tabs.test steps choose-tabs, split, preview |
 | desk.tab-pin | Pin tab | 2024-06 | local | done | ui-workspace.test step tabs |
-| desk.tab-groups | Tab groups | 2026? | local | missing | tabs are a flat list; a group would be one more field of a tab |
+| desk.tab-groups | Tab groups | 2026? | local | done | tab menu "Add tab to new group": name, nine colours, collapse, move left or right, ungroup, close group, drag tabs in and out; kept over restarts (tab-groups.ts). tabs-previews.test, ui-tabs.test step group |
 | desk.windows | Several windows | pre-2020 | local | done | page windows with their own tabs, see page.open-new-window |
 | desk.tray | Tray / menu bar icon | 2023-11 | local | done | Show, Search notes, New page, Quit |
 | desk.deep-links | Links open the app at the page or block | pre-2020 | local | done | localflow-note:// opens page, view or block; strict check in notes_shell.rs with a unit test. ui-workspace.test (open-file uses the same way). Registration compiled for both systems, not run |
-| desk.offline | Offline: read, make and edit pages without network, list of downloaded pages in Settings, sync and text merge later | 2025-08 | local | done | everything is local |
-| desk.offline-auto | Recent and favourite pages kept offline by themselves | 2025-08 | local | done | everything is local |
+| desk.offline | Offline: read, make and edit pages without network, list of downloaded pages in Settings, sync and text merge later | 2025-08 | local | done | Every page is stored locally, changes merge later: blocks, table values and lists; both versions stay where both changed the same text (host/sync/merge.mjs); `tests/sync-merge.test.mjs`, `tests/sync-stores.test.mjs`, `tests/sync-hosts.test.mjs`. There is no list of downloaded pages because all are · everything is local |
+| desk.offline-auto | Recent and favourite pages kept offline by themselves | 2025-08 | local | done | With "Keep all notes on this computer" everything is kept, not only recent and favorite pages; `tests/sync-hosts.test.mjs` · everything is local |
 | desk.file-association | Open Markdown files with the app | 2026? | local | done | see import.open-md |
 
 ## Mobile and tablet
@@ -1145,12 +1145,12 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| int.api | Public API: pages, blocks, databases, data sources, views, comments, files, search, users, templates, custom emoji | 2021-05 | hosted | partial | `127.0.0.1`: pages, search, databases, rows, comments, history (L); files, users, templates and custom emoji are missing |
+| int.api | Public API: pages, blocks, databases, data sources, views, comments, files, search, users, templates, custom emoji | 2021-05 | hosted | done | `127.0.0.1`: pages, search with filters, databases, rows, views, page templates, files (read and add), local people, comments, history (L, `tests/local-api-tools.test.mjs`); pictures used as own emoji are files of their pages; the list of uploaded icon pictures is kept by the interface, not in the notes |
 | int.api-markdown | Read and write pages as Markdown by API | 2026-03 | hosted | done | (L) |
 | int.webhooks | Webhooks on page and database changes | 2025-03 | hosted | done | signed, retried twice, names the page and never its text (L) |
 | int.tokens | Internal connections, OAuth connections, personal access tokens, page access | 2021-05 | hosted | partial | tokens with read or write and a page list (L); OAuth needs a server |
 | int.mcp-server | MCP server for outside AI tools: search, read, write pages, databases, comments, meeting notes, memories | 2025-08 | hosted | done | HTTP and stdio, tested with the official client (L); meeting notes are pages; memories are not offered |
-| int.cli | Command line tool ntn | 2026-05 | hosted | partial | `curl` with the shown examples; no own program |
+| int.cli | Command line tool ntn | 2026-05 | hosted | done | `bin/localflow-notes` (macOS) and `bin/localflow-notes.cmd` (Windows) with the bundled Node, packaged by both package scripts; search, find, read, create, append, files, people, rows, views, templates, any tool, MCP over stdio (L; the Windows wrapper not run) |
 | int.workers | Workers: own code for sync, agent tools, webhook triggers | 2026-05 | hosted | not applicable | hosted code; webhooks and the API do it on this computer |
 | int.synced-db | Synced databases: GitHub, Jira, GitLab, Asana, Salesforce and others, own properties beside | 2022-06 | hosted | missing | sign-in at each service and a registered app |
 | int.slack | Slack: message to database, /notion create, /notion task, link previews | 2023-04 | account | missing | sign-in at each service and a registered app |

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { WorkspaceFeatures } from '../../../lib/features-workspace';
-import { bytes, errorText, pageLink } from './data';
+import { bytes, count, errorText, pageLink } from './data';
 import { Dialog } from './parts';
 import { PageViews } from './PageViews';
 import { dateKey, showDay, showMoment } from '../../../lib/dates';

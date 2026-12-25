@@ -88,7 +88,7 @@ they are not in the repository. What was learned from them is rebuilt with made-
 | set.view-history-privacy | done | switch "Count how often I open a page"; the counts never leave this computer |
 | set.beta-channel | missing | LocalFlow has no beta channel |
 | set.auto-update | not applicable | hosted; updates are not part of Notes |
-| set.developer-mode | done | bar with the IDs of page or database, view, block, parent and revision, and Copy ID in the menu. ui-workspaces.test step storage |
+| set.developer-mode | done | bar with the IDs of page or database, view, parent and revision, and of the block once it has one (the editor gives a block an ID with its first link or comment), and Copy ID in the menu. ui-workspaces.test step storage |
 
 ## Pages
 
