@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 329 done, 11 partial, 10 missing, 37 needs, 27 not applicable, 562 open.
+976 abilities: 364 done, 26 partial, 22 missing, 37 needs, 33 not applicable, 494 open.
 
 ## Workspace and sidebar
 
@@ -123,11 +123,11 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | open |  |
 | page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | open |  |
 | page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | open |  |
-| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | open |  |
+| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | done | Ask AI → Translate (U for the control) |
 | page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | open |  |
 | page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | open |  |
 | page.turn-into-wiki | Turn page into wiki and undo | 2023-04 | local | open |  |
-| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | open |  |
+| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | done | Settings → Notes and Skills, chosen there and not from the page menu (A) |
 | page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | open |  |
 | page.report | Report a public page | 2021-04 | people | open |  |
 | page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | open |  |
@@ -429,7 +429,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
 | prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
 | prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | missing | needs a sign-in at Google, Figma, Zendesk or GitHub |
-| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | partial | `autofillRun`, on create, on update, now, undo (A); the setting in the property belongs to the database area · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | open |  |
 | prop.rename | Rename property | pre-2020 | local | done | formulas follow the new name; `tests/database-views.test.mjs` |
@@ -919,7 +919,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | open |  |
 | key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | open |  |
 | key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | open |  |
-| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | open |  |
+| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) |
 | key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | open |  |
 | key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | open |  |
 | key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | open |  |
@@ -948,62 +948,62 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | open |  |
-| ai.selection | Ask AI on selected text: improve, fix spelling and grammar, shorter, longer, change tone, simpler, explain, translate, own instruction | 2023-02 | hosted | open |  |
-| ai.page-actions | On the page: summarise, find action items, brainstorm, outline, draft, table, diagram, flowchart | 2023-02 | hosted | open |  |
-| ai.result-actions | Accept, insert below, replace, try again, discard, continue | 2023-02 | hosted | open |  |
-| ai.saved-prompts | Favourite prompts | 2023-08 | hosted | open |  |
-| ai.style | Write in own style by example | 2024-09 | hosted | open |  |
-| ai.chat | Chat in side panel, floating window or full page | 2023-11 | hosted | open |  |
-| ai.chat-context | Chat context: current page, selected blocks, @ pages, people, dates, databases, chosen sources, web on/off | 2024-06 | hosted | open |  |
-| ai.chat-files | Attach files: PDF, images, CSV, XLSX, DOCX, PPTX, ZIP | 2024-09 | hosted | open |  |
-| ai.chat-files-out | Make files to download: XLSX, PPTX, DOCX, PDF | 2026-07 | hosted | open |  |
-| ai.chat-history | History with search, rename, icon, pin, delete, unread dot | 2024-06 | hosted | open |  |
-| ai.chat-share | Share chat as read-only link | 2026-04 | hosted | open |  |
-| ai.citations | Sources under answers, click to the block | 2024-06 | hosted | open |  |
-| ai.model-picker | Choose model or Auto, effort level, compare speed, intelligence, cost; pin models | 2025-05 | hosted | open |  |
-| ai.own-subscription | Use own ChatGPT plan, or own key (Enterprise test) | 2026-10 | hosted | open |  |
-| ai.voice-input | Dictate prompts on desktop and phone | 2026-04 | local | open |  |
-| ai.research | Research mode: long report from workspace, apps, web | 2025-05 | hosted | open |  |
-| ai.plan-mode | Plan mode: questions and a plan before large changes | 2026-05 | hosted | open |  |
-| ai.edit-pages | Agent makes and edits pages, also hundreds at once | 2025-09 | hosted | open |  |
-| ai.edit-databases | Agent makes and edits databases, properties, views, forms, charts, templates | 2025-09 | hosted | open |  |
-| ai.edit-inline | Agent edits selected text in place | 2026-04 | hosted | open |  |
-| ai.query-db | Questions over databases, answers as tables and charts | 2025-07 | hosted | open |  |
-| ai.comments-history | Agent reads comments and version history | 2025-11 | hosted | open |  |
-| ai.undo | Undo what the agent did | 2025-09 | hosted | open |  |
-| ai.instructions | Own instructions page, several, templates | 2025-09 | hosted | open |  |
-| ai.memory | Memories: list, edit, delete, off switch; shared with MCP tools | 2026-10 | hosted | open |  |
-| ai.personalize | Name, face, accessories of the agent | 2025-09 | local | open |  |
-| ai.skills | Skills: pages with reusable instructions; run from selection, / in chat, block menu, or by themselves; library; download to other agents | 2026-03 | hosted | open |  |
-| ai.routines | Routines: agent work on a schedule | 2026? | hosted | open |  |
-| ai.browser | Agent uses web browser and own computer (code, files) | 2026-10 | hosted | open |  |
-| ai.image | Images from chat | 2026-03 | hosted | open |  |
-| ai.connectors | Sources: Slack, Google Drive, GitHub, Jira, Confluence, Teams, SharePoint, OneDrive, Outlook, Gmail, Google Calendar, Linear, Asana, Salesforce, Box, Zendesk, Discord† | 2024-06 | hosted | open |  |
-| ai.mcp-client | Connect outside tools by MCP (150+ ready, or own address) | 2026-09 | hosted | open |  |
-| ai.inbox-agent | Agent sorts and clears the inbox | 2026-09 | hosted | open |  |
-| ai.mail-calendar | Agent reads, drafts, sends mail; finds time, books, changes events | 2026-04 | hosted | open |  |
-| ai.help | Asks about how the app works | 2024-09 | hosted | open |  |
-| ai.feedback | Thumbs up/down | 2023-11 | hosted | open |  |
-| ai.off | Turn AI off | 2023-02 | local | open |  |
+| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | partial | `aiRun` supplies it (A); the empty-line menu belongs to the editor area |
+| ai.selection | Ask AI on selected text: improve, fix spelling and grammar, shorter, longer, change tone, simpler, explain, translate, own instruction | 2023-02 | hosted | done | actions in `host/notes/ai/tasks.mjs` (A); "Selected text" in the chat (U); the menu over a selection belongs to the editor area |
+| ai.page-actions | On the page: summarise, find action items, brainstorm, outline, draft, table, diagram, flowchart | 2023-02 | hosted | done | Ask AI suggestions (U); tasks summarise, action items, brainstorm, outline, draft, table, diagram, flowchart (A) |
+| ai.result-actions | Accept, insert below, replace, try again, discard, continue | 2023-02 | hosted | done | under an answer: copy, add to page, new page, download, try again (U); replace and insert at a selection belong to the editor area |
+| ai.saved-prompts | Favourite prompts | 2023-08 | hosted | done | Ask AI → Skills with favorites (A, U) |
+| ai.style | Write in own style by example | 2024-09 | hosted | done | Settings → Notes: own text or pages as samples (A for the instructions, U for the page) |
+| ai.chat | Chat in side panel, floating window or full page | 2023-11 | hosted | done | side panel, floating window, full page (U) |
+| ai.chat-context | Chat context: current page, selected blocks, @ pages, people, dates, databases, chosen sources, web on/off | 2024-06 | hosted | partial | open page, selection, @ pages and databases, files, web on/off (A, U). People and dates as context are missing: the words in the question do the same |
+| ai.chat-files | Attach files: PDF, images, CSV, XLSX, DOCX, PPTX, ZIP | 2024-09 | hosted | done | PDF, pictures, CSV, XLSX, DOCX, PPTX, ODS, ZIP and text (A); scanned PDF pages have to be attached as pictures |
+| ai.chat-files-out | Make files to download: XLSX, PPTX, DOCX, PDF | 2026-07 | hosted | partial | DOCX, XLSX, CSV, PDF, Markdown (A); PPTX needs a slide writer |
+| ai.chat-history | History with search, rename, icon, pin, delete, unread dot | 2024-06 | hosted | done | search, rename, pin, delete, unread dot (A, U); an icon can be stored, there is no picker for it |
+| ai.chat-share | Share chat as read-only link | 2026-04 | hosted | not applicable | a link for others needs a server |
+| ai.citations | Sources under answers, click to the block | 2024-06 | hosted | done | links in the text and a source list that opens the page; block links when the search gives the block (A, U) |
+| ai.model-picker | Choose model or Auto, effort level, compare speed, intelligence, cost; pin models | 2025-05 | hosted | partial | model or Auto and effort from the account's own list (U); no comparison of speed and cost: Codex does not report them |
+| ai.own-subscription | Use own ChatGPT plan, or own key (Enterprise test) | 2026-10 | hosted | done | the user's own ChatGPT plan or OpenAI key |
+| ai.voice-input | Dictate prompts on desktop and phone | 2026-04 | local | done | the dictation shortcut types into the chat as into every field; not run here |
+| ai.research | Research mode: long report from workspace, apps, web | 2025-05 | hosted | done | mode "Research" with notes and, if on, the web (A for the mode, web not run) |
+| ai.plan-mode | Plan mode: questions and a plan before large changes | 2026-05 | hosted | done | mode "Plan first" gets no writing tools (A) |
+| ai.edit-pages | Agent makes and edits pages, also hundreds at once | 2025-09 | hosted | done | create, append, replace, rewrite, move, trash (A, U) |
+| ai.edit-databases | Agent makes and edits databases, properties, views, forms, charts, templates | 2025-09 | hosted | partial | databases, properties, views, rows, forms (A, U); charts and templates through words are missing: they need the database area's settings in `notes_change_database` |
+| ai.edit-inline | Agent edits selected text in place | 2026-04 | hosted | done | `notes_replace` keeps marks and other blocks (A) |
+| ai.query-db | Questions over databases, answers as tables and charts | 2025-07 | hosted | partial | rows with filter, sort and search, answers as tables (A); charts in answers are missing |
+| ai.comments-history | Agent reads comments and version history | 2025-11 | hosted | done | reads threads and versions, restores a version (host only; comments need the editor area's module) |
+| ai.undo | Undo what the agent did | 2025-09 | hosted | done | per answer, per agent run, per build and autofill (A, U) |
+| ai.instructions | Own instructions page, several, templates | 2025-09 | hosted | done | text and several pages in Settings → Notes (A, U) |
+| ai.memory | Memories: list, edit, delete, off switch; shared with MCP tools | 2026-10 | hosted | done | uses Niwa's memories, with an off switch (A); list and delete are in Niwa's chat settings |
+| ai.personalize | Name, face, accessories of the agent | 2025-09 | local | partial | a name; no face |
+| ai.skills | Skills: pages with reusable instructions; run from selection, / in chat, block menu, or by themselves; library; download to other agents | 2026-03 | hosted | done | "/" in the chat, own page as instruction, download as SKILL file (A, U) |
+| ai.routines | Routines: agent work on a schedule | 2026? | hosted | done | agents with a schedule (A) |
+| ai.browser | Agent uses web browser and own computer (code, files) | 2026-10 | hosted | partial | Niwa in Brainstorm → Chat uses the browser and the computer; the notes chat does not |
+| ai.image | Images from chat | 2026-03 | hosted | missing | needs an image model; the connected Codex account offers none through this program |
+| ai.connectors | Sources: Slack, Google Drive, GitHub, Jira, Confluence, Teams, SharePoint, OneDrive, Outlook, Gmail, Google Calendar, Linear, Asana, Salesforce, Box, Zendesk, Discord† | 2024-06 | hosted | missing | each service needs its own sign-in and a registered app |
+| ai.mcp-client | Connect outside tools by MCP (150+ ready, or own address) | 2026-09 | hosted | partial | Niwa's chat, now with a form, a switch and remove (`npm run test:ui-audit`); not in the notes chat |
+| ai.inbox-agent | Agent sorts and clears the inbox | 2026-09 | hosted | missing | the inbox belongs to the workspace area; it needs a tool for it |
+| ai.mail-calendar | Agent reads, drafts, sends mail; finds time, books, changes events | 2026-04 | hosted | missing | needs mail and calendar write access at Google or Microsoft |
+| ai.help | Asks about how the app works | 2024-09 | hosted | done | the chat reads `host/notes/ai/help.md` (A) |
+| ai.feedback | Thumbs up/down | 2023-11 | hosted | done | kept with the chat on this computer only (U for the control) |
+| ai.off | Turn AI off | 2023-02 | local | done | Settings → Notes; the host refuses every request (A, U) |
 
 ## Custom and external agents
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| agent.custom | Custom agents: name, instructions, sources, tools, model | 2026-02 | hosted | open |  |
-| agent.trigger-schedule | Trigger: every day, week, month, year at a time | 2026-02 | hosted | open |  |
-| agent.trigger-app | Trigger: comment added, page added to database, property updated, page removed, meeting notes finished, agent mentioned; with filters | 2026-02 | hosted | open |  |
-| agent.trigger-slack | Trigger: Slack message, reaction, mention, keywords | 2026-02 | hosted | open |  |
-| agent.trigger-mail-calendar | Trigger: mail and calendar events | 2026-02 | hosted | open |  |
-| agent.approval | Ask before acting, or run by itself, "Review for me" | 2026-10 | hosted | open |  |
-| agent.log | Log of runs, undo by version history | 2026-02 | hosted | open |  |
-| agent.duplicate | Duplicate agent; templates; build by description | 2026-07 | hosted | open |  |
-| agent.subagents | Agent hands work to other agents | 2026-09 | hosted | open |  |
-| agent.share | Share agents with levels; agent directory | 2026-05 | people | open |  |
-| agent.external | Outside agents (Claude, Cursor, Codex) get tasks from a board and mentions | 2026-07 | hosted | open |  |
-| agent.sdk | Use agents in other apps by SDK | 2026-09 | hosted | open |  |
-| agent.credits | Credits, limits, usage view | 2026-05 | hosted | open |  |
+| agent.custom | Custom agents: name, instructions, sources, tools, model | 2026-02 | hosted | done | Ask AI → Agents (A, U) |
+| agent.trigger-schedule | Trigger: every day, week, month, year at a time | 2026-02 | hosted | done | day, week, month, year, also across clock changes (A) |
+| agent.trigger-app | Trigger: comment added, page added to database, property updated, page removed, meeting notes finished, agent mentioned; with filters | 2026-02 | hosted | partial | page or row added, removed, page changed, property changed or set to a value, comment added (A; comment trigger not run). Finished meeting notes: watch the Meetings folder. Mentioning an agent is missing |
+| agent.trigger-slack | Trigger: Slack message, reaction, mention, keywords | 2026-02 | hosted | missing | need accounts at those services and a server that receives their messages |
+| agent.trigger-mail-calendar | Trigger: mail and calendar events | 2026-02 | hosted | missing | need accounts at those services and a server that receives their messages |
+| agent.approval | Ask before acting, or run by itself, "Review for me" | 2026-10 | hosted | done | ask or by itself (A). "Review for me" is missing |
+| agent.log | Log of runs, undo by version history | 2026-02 | hosted | done | last 50 runs with steps, sources, changes, undo (A, U) |
+| agent.duplicate | Duplicate agent; templates; build by description | 2026-07 | hosted | done | duplicate (A), ideas to start from (U), fill in from a description (not run) |
+| agent.subagents | Agent hands work to other agents | 2026-09 | hosted | missing | an agent cannot start another; it needs a limit for chains |
+| agent.share | Share agents with levels; agent directory | 2026-05 | people | not applicable | other people |
+| agent.external | Outside agents (Claude, Cursor, Codex) get tasks from a board and mentions | 2026-07 | hosted | partial | "Claude (background task)" in the chat hands over pages when the add-on is set up (not run); no tasks from a board |
+| agent.sdk | Use agents in other apps by SDK | 2026-09 | hosted | not applicable | hosted service; the account's own limits apply |
+| agent.credits | Credits, limits, usage view | 2026-05 | hosted | not applicable | hosted service; the account's own limits apply |
 
 ## Meeting notes
 
@@ -1145,20 +1145,20 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| int.api | Public API: pages, blocks, databases, data sources, views, comments, files, search, users, templates, custom emoji | 2021-05 | hosted | open |  |
-| int.api-markdown | Read and write pages as Markdown by API | 2026-03 | hosted | open |  |
-| int.webhooks | Webhooks on page and database changes | 2025-03 | hosted | open |  |
-| int.tokens | Internal connections, OAuth connections, personal access tokens, page access | 2021-05 | hosted | open |  |
-| int.mcp-server | MCP server for outside AI tools: search, read, write pages, databases, comments, meeting notes, memories | 2025-08 | hosted | open |  |
-| int.cli | Command line tool ntn | 2026-05 | hosted | open |  |
-| int.workers | Workers: own code for sync, agent tools, webhook triggers | 2026-05 | hosted | open |  |
-| int.synced-db | Synced databases: GitHub, Jira, GitLab, Asana, Salesforce and others, own properties beside | 2022-06 | hosted | open |  |
-| int.slack | Slack: message to database, /notion create, /notion task, link previews | 2023-04 | account | open |  |
-| int.github | GitHub: pull requests move tasks by ID, activity in comments | 2023-05 | account | open |  |
-| int.jira | Jira two-way sync | 2024-07 | account | open |  |
-| int.zapier | Zapier, Make, n8n, IFTTT and others | 2021-05 | hosted | open |  |
-| int.gallery | Gallery of integrations; manage connected apps | 2022-03 | hosted | open |  |
-| int.siri-ifttt | Voice assistants by IFTTT | 2021-06 | hosted | open |  |
+| int.api | Public API: pages, blocks, databases, data sources, views, comments, files, search, users, templates, custom emoji | 2021-05 | hosted | partial | `127.0.0.1`: pages, search, databases, rows, comments, history (L); files, users, templates and custom emoji are missing |
+| int.api-markdown | Read and write pages as Markdown by API | 2026-03 | hosted | done | (L) |
+| int.webhooks | Webhooks on page and database changes | 2025-03 | hosted | done | signed, retried twice, names the page and never its text (L) |
+| int.tokens | Internal connections, OAuth connections, personal access tokens, page access | 2021-05 | hosted | partial | tokens with read or write and a page list (L); OAuth needs a server |
+| int.mcp-server | MCP server for outside AI tools: search, read, write pages, databases, comments, meeting notes, memories | 2025-08 | hosted | done | HTTP and stdio, tested with the official client (L); meeting notes are pages; memories are not offered |
+| int.cli | Command line tool ntn | 2026-05 | hosted | partial | `curl` with the shown examples; no own program |
+| int.workers | Workers: own code for sync, agent tools, webhook triggers | 2026-05 | hosted | not applicable | hosted code; webhooks and the API do it on this computer |
+| int.synced-db | Synced databases: GitHub, Jira, GitLab, Asana, Salesforce and others, own properties beside | 2022-06 | hosted | missing | sign-in at each service and a registered app |
+| int.slack | Slack: message to database, /notion create, /notion task, link previews | 2023-04 | account | missing | sign-in at each service and a registered app |
+| int.github | GitHub: pull requests move tasks by ID, activity in comments | 2023-05 | account | missing | sign-in at each service and a registered app |
+| int.jira | Jira two-way sync | 2024-07 | account | missing | sign-in at each service and a registered app |
+| int.zapier | Zapier, Make, n8n, IFTTT and others | 2021-05 | hosted | missing | these services cannot reach a computer; needs a public server. Webhooks can call their addresses |
+| int.gallery | Gallery of integrations; manage connected apps | 2022-03 | hosted | not applicable | connections are listed under Settings → Connections |
+| int.siri-ifttt | Voice assistants by IFTTT | 2021-06 | hosted | missing | these services cannot reach a computer; needs a public server. Webhooks can call their addresses |
 
 ## Account and security
 

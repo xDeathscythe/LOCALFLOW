@@ -10,8 +10,8 @@ const cells = line => line.trim().replace(/^\|/, '').replace(/\|$/, '').split(/(
 const status = new Map(), problems = [], mixed = [];
 for (const file of readdirSync(docs + 'parity').filter(name => name.endsWith('.md')).sort((a, b) => (a === 'lead.md') - (b === 'lead.md') || a.localeCompare(b))) {
   for (const line of readFileSync(`${docs}parity/${file}`, 'utf8').split('\n')) {
-    if (!/^\|\s*`?[a-z][\w-]*\.[\w.-]+`?\s*\|/.test(line)) continue;
-    const [id, value, ...note] = cells(line), key = id.replaceAll('`', ''), state = value.toLowerCase().replace(/[*_]/g, '');
+    if (!/^\|\s*`?[a-z][\w-]*\.[\w.-]+`?\s*[|,]/.test(line)) continue;
+    const [ids, value, ...note] = cells(line); for (const key of ids.replaceAll('`', '').split(/[,\s]+/).filter(Boolean)) { const state = value.toLowerCase().replace(/[*_]/g, '');
     // The store side has nothing to do here; the interface area gives the status.
     if (state === 'interface only') continue;
     if (!statuses.includes(state)) problems.push(`${file}: ${key} has the unknown status "${value}"`);
@@ -20,6 +20,7 @@ for (const file of readdirSync(docs + 'parity').filter(name => name.endsWith('.m
     if (file === 'lead.md') status.set(key, { state, note: text });
     else if (!before) status.set(key, { state, note: text });
     else { if (before.state !== state) mixed.push(`${key} (${before.state}, ${file}: ${state})`); status.set(key, { state: before.state === state ? state : 'partial', note: before.note === text ? text : `${before.note} · ${text}` }); }
+    }
   }
 }
 const output = [], counts = Object.fromEntries([...statuses, 'open'].map(name => [name, 0])), known = new Set(), open = [];

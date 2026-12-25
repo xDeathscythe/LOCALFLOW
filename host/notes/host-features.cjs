@@ -1,8 +1,10 @@
 // Notes features that need files, dialogs, the network or a language model run here, outside the notes worker.
-// Each module exports (context) => ({ methodName: async value => … }). context = { directory, native, notify, runtime, report, getNotes, getAgent }.
-// A module may also have notesChanged({ids, tree}): it is called after every change of the notes.
-const { createDatabaseHost } = require('./database-host.cjs');
+// Each module exports (context) => ({ methodName: async value => … }). context = { directory, native, notify, runtime, report, getNotes, getAgent,
+// onNotesChanged(fn), onReady(fn), onClose(fn) }: changes of the notes ({ids, tree}), the end of the start and the end of the app.
 const modules = [
-  context => { const host = createDatabaseHost(context); return { databaseTickNow: () => host.tick(), notesChanged: () => host.changed() }; },
+  require('./database-host.cjs').createDatabaseModule,
+  require('./import/import-host.cjs').createImportHost,
+  require('./ai-host.cjs').createAiHost,
+  require('./local-api-host.cjs').createLocalApiHost,
 ];
-exports.createNotesHost = context => { const parts = modules.map(create => create(context)); return Object.assign({}, ...parts, { notesChanged(change) { for (const part of parts) part.notesChanged?.(change); } }); };
+exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));

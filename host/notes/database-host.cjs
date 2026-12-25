@@ -51,4 +51,6 @@ function createDatabaseHost({ getNotes, notify, report }, { interval = 30000, se
   if (interval) { timer = setInterval(() => void tick(), interval); timer.unref?.(); }
   let soon; return { tick, /** After a change effects may be waiting. */ changed() { if (stopped || soon) return; soon = setTimeout(() => { soon = null; void tick(); }, 50); soon.unref?.(); }, close() { stopped = true; clearInterval(timer); clearTimeout(soon); } };
 }
-module.exports = { createDatabaseHost, sendWebhook, privateAddress };
+/** The module for host-features.cjs. */
+function createDatabaseModule(context) { const host = createDatabaseHost(context); context.onNotesChanged(() => host.changed()); context.onClose(() => host.close()); return { databaseTickNow: () => host.tick() }; }
+module.exports = { createDatabaseHost, createDatabaseModule, sendWebhook, privateAddress };

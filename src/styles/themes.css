@@ -84,8 +84,10 @@
 :root[data-theme="light"], :root[data-theme="static-white"] {
   color-scheme: light;
   --niwa-color-error: #b42330;
-  --niwa-color-primary: #ffffff;
-  --niwa-color-primary-active: #f0f1ef;
+  /* White buttons disappeared on the white workspace. */
+  --niwa-color-primary: #26302a;
+  --niwa-color-primary-active: #3a463e;
+  --niwa-color-text-inverse: #ffffff;
   --niwa-color-primary-subtle: rgba(30,40,32,.12);
   --niwa-color-surface-base: #ffffff;
   --niwa-color-surface-raised: #f3f3f3;

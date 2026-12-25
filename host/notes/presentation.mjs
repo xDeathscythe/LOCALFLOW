@@ -15,6 +15,7 @@ export function validatePresentation(value) {
     if (typeof value.iconText !== 'string' || value.iconText.length > 32) throw new Error('Use a short page icon.');
     result.iconText = value.iconText;
   }
+  if (value.archived) { if (typeof value.archived !== 'string' || Number.isNaN(Date.parse(value.archived))) throw new Error('Invalid archive date.'); result.archived = value.archived; }
   if ('coverPosition' in value) {
     if (!Number.isFinite(value.coverPosition) || value.coverPosition < 0 || value.coverPosition > 100) throw new Error('Invalid cover position.');
     result.coverPosition = value.coverPosition;

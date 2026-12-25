@@ -8,11 +8,14 @@ export type ShortcutRow = {
   description: string;
 };
 
+const isMac = navigator.platform.startsWith("Mac");
+const metaLabel = isMac ? "Cmd" : "Win", altLabel = isMac ? "Option" : "Alt";
+
 function keyboardLabel(event: KeyboardEvent) {
   const labels: Record<string, string> = {
-    AltLeft: "Alt", AltRight: "Alt", Backspace: "Backspace", CapsLock: "Caps Lock",
+    AltLeft: altLabel, AltRight: altLabel, Backspace: "Backspace", CapsLock: "Caps Lock",
     ControlLeft: "Ctrl", ControlRight: "Ctrl", Delete: "Delete", Enter: "Enter",
-    Escape: "Esc", MetaLeft: "Win", MetaRight: "Win", ShiftLeft: "Shift",
+    Escape: "Esc", MetaLeft: metaLabel, MetaRight: metaLabel, ShiftLeft: "Shift",
     ShiftRight: "Shift", Space: "Space", Tab: "Tab",
   };
   if (labels[event.code]) return labels[event.code];
@@ -48,13 +51,15 @@ export function ShortcutEditor({
       if (!keyCode) return;
       event.preventDefault();
       event.stopPropagation();
+      // Escape alone leaves the editor, so the keyboard can always get out.
+      if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) { setEditingAction(null); setCandidate(null); return; }
       if (event.ctrlKey) heldKeys.current.set(0x11, "Ctrl");
       if (event.shiftKey) heldKeys.current.set(0x10, "Shift");
-      if (event.altKey) heldKeys.current.set(0x12, "Alt");
-      if (event.metaKey) heldKeys.current.set(0x5b, "Win");
+      if (event.altKey) heldKeys.current.set(0x12, altLabel);
+      if (event.metaKey) heldKeys.current.set(0x5b, metaLabel);
       heldKeys.current.set(keyCode, keyboardLabel(event));
       // Windows reports AltGr as Ctrl + Alt; the keyboard helper sees the difference and matches it as Alt.
-      if (!navigator.platform.startsWith("Mac") && event.getModifierState("AltGraph")) {
+      if (!isMac && event.getModifierState("AltGraph")) {
         heldKeys.current.delete(0x11);
         heldKeys.current.set(0x12, "AltGr");
       }
@@ -120,7 +125,7 @@ export function ShortcutEditor({
               <div className="shortcutSummary"><strong>{row.title}</strong><span>{row.description}</span></div>
               {editing ? (
                 <div className="shortcutCapture" aria-live="polite">
-                  {candidate ? <kbd>{candidate.label}</kbd> : <span>Press shortcut…</span>}
+                  {candidate ? <kbd>{candidate.label}</kbd> : <span>Press the shortcut · Esc cancels</span>}
                 </div>
               ) : (
                 <kbd className="shortcutBinding">{config ? config[row.action]?.label || "Not assigned" : "Loading…"}</kbd>
@@ -132,7 +137,7 @@ export function ShortcutEditor({
                     <button onClick={cancelEdit} disabled={saving} aria-label="Cancel shortcut edit" title="Cancel"><X size={15} /></button>
                   </>
                 ) : (
-                  <button onClick={() => beginEdit(row.action)} disabled={!config}><Pencil size={15} /> Edit</button>
+                  <button onClick={() => beginEdit(row.action)} disabled={!config} aria-label={`Edit ${row.title}`}><Pencil size={15} /> Edit</button>
                 )}
               </div>
             </article>
@@ -142,7 +147,7 @@ export function ShortcutEditor({
       {showHint ? (
         <div className="shortcutHint"><MousePointer2 size={16} /><span>Mouse Back and Mouse Forward are supported. Left, right, middle click and wheel input are ignored.</span></div>
       ) : null}
-      {error ? <div className="errorBox">{error}</div> : null}
+      {error ? <div className="errorBox" role="alert">{error}</div> : null}
     </>
   );
 }
