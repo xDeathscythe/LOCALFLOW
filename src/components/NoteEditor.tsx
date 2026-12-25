@@ -15,7 +15,7 @@ import '../styles/note-editor.css';
 
 type Position = { x: number; y: number };
 type Asset = { url: string; name: string; mime: string; size: number };
-export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, onChange, onOpenNote }: { content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
+export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { embedded?: boolean; content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
   const [source, setSource] = useState(false), [link, setLink] = useState<string | null>(null), [table, setTable] = useState(false), [database, setDatabase] = useState<null | 'database' | 'note'>(null);
   const [sourceText, setSourceText] = useState('');
   const loadedVersion = useRef(loadVersion);

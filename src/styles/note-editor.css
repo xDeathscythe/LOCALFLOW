@@ -1,3 +1,5 @@
+@import "../components/notes/blocks/pickers.css";
+@import "../components/notes/blocks/blocks.css";
 .contextualNoteEditor { position: relative; min-width: 0; }
 .noteQuickTools { display: flex; justify-content: flex-end; flex-shrink: 0; align-items: center; gap: 3px; padding: 0 24px; height: 28px; }
 .noteQuickTools button { display: flex; align-items: center; justify-content: center; background: transparent; color: var(--color-text-soft); border: 0; border-radius: 5px; padding: 5px; opacity: .65; }
