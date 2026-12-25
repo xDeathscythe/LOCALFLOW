@@ -1,8 +1,11 @@
 // Title, description and pictures of a web page for bookmarks and link mentions, and saving a note file elsewhere.
 // Only an address the user pasted or typed is fetched; pictures are stored with the notes, so a bookmark works offline.
 const { copyFile, stat } = require('node:fs/promises');
-const { lookup } = require('node:dns/promises');
+const dns = require('node:dns');
+const http = require('node:http');
+const https = require('node:https');
 const { isIP } = require('node:net');
+const { isPrivateAddress } = require('./network-address.cjs');
 const { basename, extname, join } = require('node:path');
 const { resolveAsset } = require('./asset-path.cjs');
 
@@ -10,30 +13,44 @@ const LIMIT = 2_000_000, IMAGE = 8_000_000, WAIT = 9000;
 const agent = 'Mozilla/5.0 (compatible; LinkPreview/1.0)';
 const images = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/avif': 'avif', 'image/svg+xml': 'svg', 'image/x-icon': 'ico', 'image/vnd.microsoft.icon': 'ico' };
 
-function localAddress(address) {
-  const ip = address.replace(/^::ffff:/i, '');
-  return /^(0|10|127)\.|^169\.254\.|^192\.168\.|^172\.(1[6-9]|2\d|3[01])\.|^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(ip) || /^(::1?$|f[cd]|fe[89ab])/i.test(ip);
-}
+const localAddress = isPrivateAddress;
 // A pasted link must not reach a router, a device or another program on this network.
 async function publicUrl(value) {
   const url = new URL(value);
   if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) throw new Error('Use a web address that starts with http or https.');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   if (process.env.LOCALFLOW_LINK_PREVIEW_TEST === '1') return url;
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
-  if (!addresses.length || addresses.some(({ address }) => localAddress(address))) throw new Error('Addresses inside this network have no preview.');
+  if (isIP(host) && localAddress(host)) throw new Error(PRIVATE);
   return url;
+}
+const PRIVATE = 'Addresses inside this network have no preview.';
+// Names are checked when the connection is made, so that a name cannot answer with a public address first and with a
+// private one for the request itself.
+function checkedLookup(host, options, callback) {
+  dns.lookup(host, { ...options, all: true }, (error, addresses) => {
+    if (error) return callback(error);
+    if (!addresses.length || (process.env.LOCALFLOW_LINK_PREVIEW_TEST !== '1' && addresses.some(({ address }) => localAddress(address)))) return callback(Object.assign(new Error(PRIVATE), { code: 'EPRIVATE' }));
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+function request(url, accept) {
+  return new Promise((resolve, reject) => {
+    const client = url.protocol === 'https:' ? https : http, call = client.get(url, { lookup: checkedLookup, signal: AbortSignal.timeout(WAIT), headers: { 'User-Agent': agent, Accept: accept, 'Accept-Language': 'en,*;q=0.5', 'Accept-Encoding': 'identity' } }, resolve);
+    call.on('error', error => reject(error.code === 'EPRIVATE' ? new Error(PRIVATE) : error));
+  });
 }
 async function get(value, accept, limit) {
   let url = await publicUrl(value);
   for (let hop = 0; hop < 6; hop++) {
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(WAIT), headers: { 'User-Agent': agent, Accept: accept, 'Accept-Language': 'en,*;q=0.5' } });
-    const next = response.status >= 300 && response.status < 400 && response.headers.get('location');
-    if (next) { await response.body?.cancel(); url = await publicUrl(new URL(next, url).href); continue; }
-    if (!response.ok) { await response.body?.cancel(); throw new Error(`The page answered with ${response.status}.`); }
+    const response = await request(url, accept), status = response.statusCode, kind = String(response.headers['content-type'] || '');
+    const next = status >= 300 && status < 400 && response.headers.location;
+    if (next) { response.destroy(); url = await publicUrl(new URL(next, url).href); continue; }
+    if (status < 200 || status >= 300) { response.destroy(); throw new Error(`The page answered with ${status}.`); }
     const chunks = []; let size = 0;
-    for await (const chunk of response.body) { chunks.push(chunk); size += chunk.length; if (size > limit) break; }
-    return { url, type: (response.headers.get('content-type') || '').split(';')[0].trim().toLowerCase(), charset: /charset=["']?([\w-]+)/i.exec(response.headers.get('content-type') || '')?.[1], data: Buffer.concat(chunks), complete: size <= limit };
+    for await (const chunk of response) { chunks.push(chunk); size += chunk.length; if (size > limit) break; }
+    response.destroy();
+    return { url, type: kind.split(';')[0].trim().toLowerCase(), charset: /charset=["']?([\w-]+)/i.exec(kind)?.[1], data: Buffer.concat(chunks), complete: size <= limit };
   }
   throw new Error('This address redirects too often.');
 }

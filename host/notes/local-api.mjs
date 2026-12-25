@@ -2,6 +2,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import http from 'node:http';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { Value } from 'typebox/value';
 import { createNotesAccess } from './ai/access.mjs';
@@ -14,7 +15,8 @@ export const DEFAULT_PORT = 47823;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], MAX_BODY = 5_000_000, LOG_SIZE = 100;
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fail = (status, message) => Object.assign(new Error(message), { status });
-const privateAddress = address => /^(127\.|10\.|192\.168\.|169\.254\.|0\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)/.test(address) || /^(::1?$|f[cd]|fe[89ab]|::ffff:(127|10|192\.168|169\.254)\.)/i.test(address);
+// The same check as for link previews: IPv4 written inside IPv6 counts as the IPv4 address it carries.
+const privateAddress = createRequire(import.meta.url)('./network-address.cjs').isPrivateAddress;
 
 export function createLocalApi({ directory, getNotes, notify, version, fetch: send = fetch, resolveHost = async host => (await lookup(host, { all: true })).map(item => item.address), delay = 2000, retries = [5000, 30_000] }) {
   const file = createJsonFile(join(directory, 'notes', 'connections.json'), { enabled: false, port: DEFAULT_PORT, tokens: [], webhooks: [] });
