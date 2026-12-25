@@ -9,6 +9,7 @@ import { foldText } from '../blocks/pages';
 import { keyLabel, modKey } from '../blocks/platform';
 import { ago, count, errorText, findNode, lookOf, pageLink, trailOf, useWorkspace } from './data';
 import { Marked, PagePicker } from './parts';
+import { PeopleFilter } from './PeopleFilter';
 
 export type PaletteCommand = { id: string; label: string; words?: string; icon: ReactNode; keys?: string; run: () => void };
 type Entry = { kind: 'page'; result: SearchResult } | { kind: 'command'; command: PaletteCommand } | { kind: 'create'; label: string };
@@ -56,7 +57,7 @@ export function Palette({ items, commands, within, close, open, create }: { item
       <select aria-label="Date" value={when.range} onChange={event => setWhen({ ...when, range: event.target.value })}><option value="">Any date</option>{Object.entries(dates).map(([id, [label]]) => <option key={id} value={id}>{label}</option>)}<option value="custom">Dates…</option></select>
       {when.range && <select aria-label="Date of" value={when.field} onChange={event => setWhen({ ...when, field: event.target.value as 'edited' | 'created' })}><option value="edited">Edited</option><option value="created">Created</option></select>}{when.range === 'custom' && <><input type="date" aria-label="From" value={when.from} onChange={event => setWhen({ ...when, from: event.target.value })}/><input type="date" aria-label="To" value={when.to} onChange={event => setWhen({ ...when, to: event.target.value })}/></>}
       <select aria-label="Sort results" value={sort} onChange={event => setSort(event.target.value as SearchSort)}><option value="best">Best match</option><option value="edited">Last edited first</option><option value="edited_old">Oldest edit first</option><option value="created">Newest first</option><option value="created_old">Oldest first</option></select>
-      <label><input type="checkbox" checked={Boolean(filters.archived)} onChange={event => setFilters({ ...filters, archived: event.target.checked || undefined })}/>Archived too</label>{narrowed && <button type="button" onClick={() => { setFilters({}); setSort('best'); setWhen({ field: 'edited', range: '', from: '', to: '' }); }}>Reset</button>}
+      <label><input type="checkbox" checked={Boolean(filters.archived)} onChange={event => setFilters({ ...filters, archived: event.target.checked || undefined })}/>Archived too</label><PeopleFilter value={filters.people} change={people => setFilters({ ...filters, people })}/>{narrowed && <button type="button" onClick={() => { setFilters({}); setSort('best'); setWhen({ field: 'edited', range: '', from: '', to: '' }); }}>Reset</button>}
     </div>}
     <div className="wsPaletteBody"><div ref={list} id="ws-palette-list" className="wsResults" role="listbox" aria-label="Results">
       {!query && !narrowed && !only && <p className="wsResultsLabel">Recent</p>}

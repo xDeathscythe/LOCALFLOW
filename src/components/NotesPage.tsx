@@ -6,7 +6,12 @@ import { RowProperties } from './notes/RowProperties';
 import { PageDesign } from './notes/PageDesign';
 import { PageMeta } from './notes/PageMeta';
 import { MeetingNoteView } from './notes/MeetingNoteView';
-import { PageTabs, refOf, type Tab, type TabAction } from './notes/PageTabs';
+import { PageTabs, refOf, tabType, type Tab, type TabAction } from './notes/PageTabs';
+import { changeGroups, loadTabLayout, saveTabLayout, withGroups, type GroupChange, type SplitView, type TabGroup } from './notes/tab-groups';
+import { HoverPreview } from './notes/HoverPreview';
+import { useSettingMirrors } from './notes/workspace/MoreSettings';
+import { SplitDrop } from './notes/SplitDrop';
+const SplitPane = lazy(() => import('./notes/SplitPane').then(module => ({ default: module.SplitPane })));
 import { WikiContents } from './notes/WikiContents';
 import { PageTools, type PageTool } from './notes/PageTools';
 import { PageMenu, type PageAction, type PageAppearance } from './notes/PageMenu';
@@ -43,9 +48,11 @@ function focusBody(tries = 60) { const body = document.querySelector<HTMLElement
 let keys = 0; const newTab = (ref: string, pinned?: boolean): Tab => ({ key: `t${Date.now().toString(36)}${keys++}`, stack: [ref], at: 0, ...(pinned ? { pinned } : {}) });
 
 export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpenRequestHandled, capture, onCaptureHandled, onStatus, recording, recordDisabled, onToggleRecording, standalone }: Props) {
-  const workspace = useWorkspace(), { settings } = workspace;
+  const workspace = useWorkspace(), { settings } = workspace; useSettingMirrors(settings);
   const [historyTarget, setHistoryTarget] = useState<HTMLSpanElement | null>(null), [items, setItems] = useState<NoteNode[]>([]);
   const [tabs, showTabs] = useState<Tab[]>([]), [activeKey, showActive] = useState(''), closed = useRef<{ tab: Tab; at: number }[]>([]), tabsRef = useRef<Tab[]>([]), activeRef = useRef('');
+  const [groups, showGroups] = useState<TabGroup[]>([]), groupsRef = useRef<TabGroup[]>([]), [split, setSplit] = useState<SplitView | null>(null);
+  const regroup = (change: GroupChange) => { const next = changeGroups(tabsRef.current, groupsRef.current, change); groupsRef.current = next.groups; showGroups(next.groups); setTabs(next.tabs); };
   // The references change at once: several steps of one action follow each other before the next drawing.
   const setTabs = (next: Tab[] | ((tabs: Tab[]) => Tab[])) => { tabsRef.current = typeof next === 'function' ? next(tabsRef.current) : next; showTabs(tabsRef.current); }, setActiveKey = (key: string) => { activeRef.current = key; showActive(key); };
   const [appearances, setAppearances] = useState<Record<string, PageAppearance>>({});
@@ -128,13 +135,14 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
     await flush(); const label = findNode(itemsRef.current, ids[0])?.label, before = { tabs: tabsRef.current, key: activeRef.current }, favorites = workspace.favorites, result = await window.localflow.notesCall('pagesRemove', { ids }); await list(); await settle();
     showToast({ text: `${result.ids.length > 1 ? `${result.ids.length} pages` : `“${label}”`} moved to Trash`, action: { label: 'Undo', run: async () => { await window.localflow.notesCall('pagesRestore', { ids: result.ids }); await list(); await saveWorkspace({ favorites }); setTabs(before.tabs); setActiveKey(before.key); const entry = refOf(before.tabs.find(item => item.key === before.key)); if (entry) await load(entry); } } });
   });
-  const tabAction = (key: string, action: TabAction) => void run(async () => {
+  const tabAction = (key: string, action: TabAction, keys?: string[]) => void run(async () => {
     const list = tabsRef.current, at = list.findIndex(item => item.key === key), target = list[at];
     if (action === 'reopen') { const entry = closed.current.pop(); if (!entry) return; await flush(); setTabs(current => [...current.slice(0, entry.at), entry.tab, ...current.slice(entry.at)]); setActiveKey(entry.tab.key); await load(refOf(entry.tab)); return; }
-    if (!target) return; if (action === 'pin') { const next = { ...target, pinned: !target.pinned }, rest = list.filter(item => item !== target), edge = rest.filter(item => item.pinned).length; setTabs([...rest.slice(0, edge), next, ...rest.slice(edge)]); return; }
+    if (!target) return; if (action === 'split') { if (parseRef(refOf(target)).view) return; setSplit(current => ({ ref: refOf(target), size: current?.size || .5 })); if (list.length > 1) action = 'close'; else return; }
+    if (action === 'pin') { const next = { ...target, pinned: !target.pinned }, rest = list.filter(item => item !== target), edge = rest.filter(item => item.pinned).length; setTabs([...rest.slice(0, edge), next, ...rest.slice(edge)]); return; }
     if (action === 'window') { openWindow(parseRef(refOf(target)).id); return; } if (action === 'copy') { await window.localflow.copyText(pageLink(refOf(target))); showToast({ text: 'Link copied' }); return; }
-    if (action === 'duplicate') { const copy = { ...newTab(''), stack: [...target.stack], at: target.at }; await flush(); setTabs([...list.slice(0, at + 1), copy, ...list.slice(at + 1)]); setActiveKey(copy.key); await load(refOf(copy)); return; }
-    const gone = action === 'close' ? [target] : list.filter((item, index) => item !== target && !item.pinned && (action === 'others' || index > at)); if (!gone.length) return; await flush(); for (const item of gone) closed.current.push({ tab: item, at: list.indexOf(item) }); closed.current = closed.current.slice(-30);
+    if (action === 'duplicate') { const copy = { ...newTab(''), stack: [...target.stack], at: target.at, ...(target.group ? { group: target.group } : {}) }; await flush(); setTabs([...list.slice(0, at + 1), copy, ...list.slice(at + 1)]); setActiveKey(copy.key); await load(refOf(copy)); return; }
+    const gone = action === 'close' ? keys?.length ? list.filter(item => keys.includes(item.key)) : [target] : list.filter((item, index) => item !== target && !item.pinned && (action === 'others' || index > at)); if (!gone.length) return; await flush(); for (const item of gone) closed.current.push({ tab: item, at: list.indexOf(item) }); closed.current = closed.current.slice(-30);
     const next = list.filter(item => !gone.includes(item)); if (!next.length) next.push(newTab(viewRef('home'))); setTabs(next); if (!next.some(item => item.key === activeRef.current)) { const beside = next[Math.min(at, next.length - 1)]; setActiveKey(beside.key); await load(refOf(beside)); }
   });
   const openTab = () => { if (settings.newTab === 'page') { void run(async () => { await flush(); const item = await window.localflow.notesCreate({ label: 'Untitled' }); await list(); focusTitle.current = item.id; await open(item.id, true); }); } else if (settings.newTab === 'home') select(viewRef('home'), true); else setPalette('tab'); };
@@ -147,6 +155,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
       let first: Tab[] = [], key = '';
       if (standalone) first = [newTab(standalone)]; else { const kept = loadTabs(window.localStorage); first = (kept?.tabs || session.tabs.map(id => ({ ...newTab(id), key: id }))).flatMap(item => { const stack = item.stack.filter(exists); return stack.length ? [{ ...item, stack, at: Math.min(item.at, stack.length - 1) }] : []; }); key = kept?.active || session.active;
         if (prefs.settings.startPage === 'home' || prefs.settings.startPage === 'inbox') { const start = viewRef(prefs.settings.startPage), known = first.find(item => refOf(item) === start) || newTab(start); if (!first.includes(known)) first = [known, ...first]; key = known.key; } if (!first.length) { const id = firstNote(value.items) || value.items[0]?.id; first = [newTab(id || viewRef('home'))]; } }
+      if (!standalone) { const layout = loadTabLayout(window.localStorage); first = withGroups(first, layout.member); groupsRef.current = layout.groups.filter(group => first.some(item => item.group === group.id)); showGroups(groupsRef.current); if (layout.split && exists(layout.split.ref)) setSplit(layout.split); }
       const active = first.find(item => item.key === key) || first[0]; setTabs(first); setActiveKey(active.key); tabsRef.current = first; activeRef.current = active.key; await load(refOf(active)); setReady(true);
       void window.localflow.notesCall('importState').then(job => { if (mounted) setImportJob(job); }); void window.localflow.notesCall('exportState').then(job => { if (mounted) setExportJob(job); });
     });
@@ -161,6 +170,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
     });
     return () => { mounted = false; off(); };
   }, []);
+  useEffect(() => { if (ready && !standalone) saveTabLayout(window.localStorage, tabs, groups, split); }, [tabs, groups, split, ready]);
   useEffect(() => { if (!ready || standalone) return; saveTabs(window.localStorage, { tabs, active: activeKey }); savePageSession(window.localStorage, { tabs: [...new Set(tabs.map(item => parseRef(refOf(item)).id).filter(Boolean))], active: selectedId, appearances }); }, [tabs, activeKey, appearances, ready]);
   useEffect(() => { if (ready && !standalone) window.dispatchEvent(new CustomEvent('localflow-active-page', { detail: { id: selectedId } })); }, [ready, selectedId]);
   useEffect(() => { if (!ready || !openRequest || handledOpen.current === openRequest.request) return; handledOpen.current = openRequest.request; if (['view:search', 'view:new', 'view:files'].includes(openRequest.id)) { onOpen(); if (openRequest.id === 'view:new') create(); else if (openRequest.id === 'view:files') void window.localflow.openedFiles().then(files => { if (files?.length) setFiles(files); }); else setPalette('open'); onOpenRequestHandled?.(); return; } void run(async () => { await list(); await open(openRequest.id, !tabsRef.current.some(item => refOf(item) === openRequest.id) && !parseRef(refOf(tabsRef.current.find(item => item.key === activeRef.current))).view); onOpenRequestHandled?.(); }); }, [ready, openRequest?.request]);
@@ -207,7 +217,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
       if (action === 'info') { setInfo(id); return; }
       const value = await window.localflow.notesRead(id);
       if (['history', 'ai', 'suggest', 'translate'].includes(action)) { setTool({ kind: action as PageTool, note: value }); return; }
-      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') setPresenting(true); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
+      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') requestAnimationFrame(() => { const event = new CustomEvent('localflow-present-page', { detail: { id }, cancelable: true }); if (window.dispatchEvent(event)) setPresenting(true); }); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
       if (action === 'copy') { await window.localflow.copyText(value.content); showToast({ text: 'Markdown copied' }); }
     });
   };
@@ -275,12 +285,12 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
     <section className="noteWorkspace" data-presenting={presenting} data-locked={locked} data-peek={peek?.mode} spellCheck={settings.spellcheck !== false} hidden={!visible} data-page-font={appearance.font || 'default'} data-page-small={Boolean(appearance.small)} data-page-wide={Boolean(appearance.wide)}>
       {presenting && <button className="noteExitPresentation" onClick={() => setPresenting(false)}>Exit presentation · Esc</button>}
       <div className="notePageTabBar">
-        <PageTabs tabs={tabs} active={activeKey} items={items} select={key => void run(() => activate(key))} action={tabAction} create={openTab} canReopen={closed.current.length > 0} go={go} move={(key, before) => setTabs(current => { const moved = current.find(item => item.key === key); if (!moved || key === before) return current; const next = current.filter(item => item !== moved); next.splice(before ? next.findIndex(item => item.key === before) : next.length, 0, moved); return [...next.filter(item => item.pinned), ...next.filter(item => !item.pinned)]; })}/>
+        <PageTabs tabs={tabs} active={activeKey} items={items} select={key => void run(() => activate(key))} action={tabAction} create={openTab} canReopen={closed.current.length > 0} go={go} groups={groups} changeGroups={regroup} move={(key, before) => setTabs(current => { const moved = current.find(item => item.key === key); if (!moved || key === before) return current; const next = current.filter(item => item !== moved); next.splice(before ? next.findIndex(item => item.key === before) : next.length, 0, moved); return [...next.filter(item => item.pinned), ...next.filter(item => !item.pinned)]; })}/>
         {selected && <div className="notePageCommands"><span className="noteHistory" ref={setHistoryTarget}/><button aria-label={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} title={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={workspace.favorites.includes(selectedId)} onClick={() => toggleFavorite(workspace.favorites, selectedId)}><Star size={16} fill={workspace.favorites.includes(selectedId) ? 'currentColor' : 'none'}/></button><button aria-label="Page actions" title="Page actions" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); showMenu(selectedId, rect.right - 250, rect.bottom); }}><MoreHorizontal size={18}/></button></div>}
       </div>
       {error && <div className="errorBox" role="alert">{error}<div>{note && dirty.current && <><button onClick={() => void run(async () => { choose(await window.localflow.notesRead(note.id)); })}>Reload saved note</button><button onClick={() => void run(async () => { materialize(); const current = draft.current!, item = await window.localflow.notesCreate({ label: `${current.label || 'Untitled'} (copy)`.slice(0, 300), content: current.content, document: current.document, html: current.html, parentId: owner?.kind === 'database' ? undefined : owner?.id }); await list(); choose(null); await open(item.id, true); })}>Save draft as copy</button></>}<button onClick={() => setError('')}>Dismiss</button></div></div>}
       {archived && <div className="wsArchived"><Archive size={14}/><span>{archived.id === selectedId ? 'Archived' : `“${archived.label}” is archived, with the pages inside it`} on {new Date(archived.presentation!.archived!).toLocaleDateString()}. It is hidden from the sidebar and search.</span><button type="button" onClick={() => command(archived.id, 'archive')}><ArchiveRestore size={13}/>Bring back</button></div>}
-      <div className="wsMain">{page}{peek && peek.mode === 'side' && <SidePeek refId={peek.ref} mode="side" items={items} close={() => setPeek(null)} open={next => { setPeek(null); select(next); }} peek={next => setPeek({ ...peek, ref: next })} setMode={mode => setPeek({ ...peek, mode })}/>}</div>
+      <div className="wsMain">{split ? <div className="noteSplit"><div className="noteSplitMain">{page}</div>{parseRef(split.ref).id === selectedId ? <section className="noteSplitPane" style={{ flex: `0 0 ${split.size * 100}%` }} aria-label="Split view"><p className="wsEmpty">This page is open on the left.</p><div className="wsInline"><button type="button" onClick={() => setSplit(null)}>Close split view</button></div></section> : <Suspense fallback={null}><SplitPane refId={split.ref} size={split.size} items={items} close={() => setSplit(null)} open={() => { const ref = split.ref; setSplit(null); select(ref, true); }} show={next => setSplit({ ...split, ref: next })} resize={size => setSplit({ ...split, size })} swap={() => { if (!ref || parseRef(ref).view) return; const other = split.ref; setSplit({ ...split, ref }); select(other); }}/></Suspense>}</div> : page}<SplitDrop split={tabsRef.current.length > 1 || Boolean(split)} drop={keys => { const first = tabsRef.current.find(item => item.key === keys[0]); if (first) tabAction(first.key, 'split'); }}/>{peek && peek.mode === 'side' && <SidePeek refId={peek.ref} mode="side" items={items} close={() => setPeek(null)} open={next => { setPeek(null); select(next); }} peek={next => setPeek({ ...peek, ref: next })} setMode={mode => setPeek({ ...peek, mode })}/>}</div>
       {peek && peek.mode === 'center' && <SidePeek refId={peek.ref} mode="center" items={items} close={() => setPeek(null)} open={next => { setPeek(null); select(next); }} peek={next => setPeek({ ...peek, ref: next })} setMode={mode => setPeek({ ...peek, mode })}/>}
     </section>
     {menu && menuNode && <PageMenu node={menu.id === note?.id ? note : menuNode} x={menu.x} y={menu.y} many={menu.ids.length} favorite={workspace.favorites.includes(menu.id)} developer={settings.developer} close={() => setMenu(null)} action={action => command(menu.id, action, menu.ids)} words={menu.id === note?.id ? words : undefined} appearance={{ ...appearances[menu.id], ...menuNode.presentation, ...(menu.id === note?.id ? appearance : {}) }} changeAppearance={patch => updateAppearance(menu.id, patch)}/>}
@@ -294,6 +304,7 @@ export function NotesPage({ sidebar, header, visible, onOpen, openRequest, onOpe
     {info && <InfoDialog id={info} close={() => setInfo('')} open={id => select(id)}/>}
     {importing && <ImportDialog items={items} parentId={importing.parentId} job={importJob} close={() => setImporting(null)} open={id => void run(async () => { await list(); await open(id); })}/>}
     {exporting && <ExportDialog node={exporting.ids?.length === 1 ? findNode(items, exporting.ids[0]) : undefined} ids={exporting.ids} format={exporting.format} job={exportJob} close={() => setExporting(null)}/>}
+    {!standalone && <HoverPreview items={items} enabled={settings.hoverPreview !== false} delay={settings.previewDelay} open={(id, inNewTab) => select(id, inNewTab)}/>}
     <Toasts/>
   </>;
 }

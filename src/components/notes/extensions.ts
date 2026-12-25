@@ -22,6 +22,7 @@ import { Mention } from './blocks/mention';
 import { AiBlock, Breadcrumb, ButtonBlock, PageLink, SyncedBlock, Tab, TableOfContents, Tabs } from './blocks/structure';
 import { Bookmark, EmbedBlock } from './blocks/web';
 import { assetUrl } from '../../lib/asset-url';
+import { SmartQuotes } from './blocks/smart-quotes';
 
 /** A small picture in the text: icons of imported pages and own emoji. */
 const PageIcon = Node.create({
@@ -34,7 +35,7 @@ const PageIcon = Node.create({
 export const noteExtensions = (openNote?: (id: string) => void, bridge: Bridge = { openNote }): Extensions => [
   StarterKit.configure({ link: false, codeBlock: false, blockquote: false, dropcursor: false }),
   NoteLink.configure({ openOnClick: false, protocols: ['localflow-note', 'localflow-asset', 'localflow-date', 'localflow-person'] }),
-  Markdown, NoteBridge.configure({ bridge: () => bridge }), NoteBoxes, Quote, NoteCode,
+  Markdown, NoteBridge.configure({ bridge: () => bridge }), NoteBoxes, Quote, NoteCode, SmartQuotes,
   TableKit.configure({ table: { resizable: true } }), TaskList, TaskItem.configure({ nested: true }),
   Toggle.configure({ persist: true }), ToggleSummary, ToggleContent, NoteImage.configure({ allowBase64: false }),
   TextAlign.configure({ types: ['heading', 'paragraph'] }), TextStyle, FontFamily, FontSize, LineHeight, TextColor, TextHighlight, NoteInlineMath, NoteBlockMath,

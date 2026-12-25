@@ -47,7 +47,7 @@ public descriptions of the format.
 | nav.breadcrumb-siblings | done | the "/" before a page lists the pages beside it (click, not hover) |
 | nav.back-forward | done | per tab, buttons and Cmd/Ctrl+[ ]. ui-workspace.test step history |
 | nav.open-on-start | partial | last pages, Home or Inbox; not "top of the sidebar" or AI |
-| nav.hover-preview | other area | page body, see docs/parity/editor.md |
+| nav.hover-preview | done | HoverPreview.tsx: tabs, tree rows, the path, page blocks, mentions and page links in the text; title, icon, cover, path, first six blocks; delay and off switch in Notes settings > Tabs and previews; Escape, scroll, click or leaving close it. ui-tabs.test step preview |
 | nav.side-peek-links | done | Alt/Option+click on any page link, also in the text; menu "Open at the side" |
 | ws.name-icon | done | Notes settings > You; the icon is stored, the sidebar shows the name |
 | ws.multiple | missing | one profile has one workspace. Several would need one database file per workspace and a switch in the notes service |
@@ -57,7 +57,7 @@ public descriptions of the format.
 | ws.quick-jump-settings | done | commands "Go to …" in the search. ui-workspace.test step search |
 | ws.trash | done | TrashView.tsx: search, kind, preview, restore, delete for good, emptying after 7 to 365 days (off until chosen, so that nothing old is lost by an update). ui-workspace.test step trash, notes-workspace.test |
 | ws.trash-undo-toast | done | ui-workspace.test steps delete and drag |
-| ws.emoji-library | other area | page body, see docs/parity/editor.md |
+| ws.emoji-library | done | Notes settings > Emoji and typing: name, picture (choose or drop), delete (host/notes/emoji-library.mjs). Shown in every icon picker under "Your emoji", after ":" and as :name: in the text. tabs-previews.test, ui-tabs.test steps emoji-and-quotes, settings. Not carried by device sync yet |
 | ws.usage-storage | partial | Notes settings > Storage shows the size of the database, not of the attached files |
 | ws.reset-app | missing | not built: deleting everything is only possible by restoring an empty backup or removing the profile |
 | ws.custom-domain-handle | not applicable | hosted |
@@ -79,8 +79,8 @@ public descriptions of the format.
 | set.open-at-login | missing | needs a login item on macOS and a Run entry on Windows with a switch in the app settings |
 | set.zoom | done | Cmd/Ctrl + − 0 and Notes settings, stored. The shell sets the size of the web view: compiled for both systems, not run |
 | set.spellcheck | partial | on/off for the text; the corrections come from the menu of the system web view |
-| set.smart-quotes | other area | page body, see docs/parity/editor.md |
-| set.default-skin-tone | other area | page body, see docs/parity/editor.md |
+| set.smart-quotes | done | switch in Notes settings > Emoji and typing (off until chosen); Backspace right after undoes it; code untouched (blocks/smart-quotes.ts). ui-tabs.test step emoji-and-quotes |
+| set.default-skin-tone | done | Notes settings > Emoji and typing: skin tone and default icon colour, used by the pickers. ui-tabs.test step settings |
 | set.profile | partial | name; no photo or portrait |
 | set.profile-discoverable | not applicable | people |
 | set.view-history-privacy | not applicable | views are counted only on this computer (page information) |
@@ -119,12 +119,12 @@ public descriptions of the format.
 | page.word-count-selection | other area | page body, see docs/parity/editor.md |
 | page.last-edited | partial | dates in the menu, page information and All pages; "by whom" needs people |
 | page.updates-log | partial | version history and page information; no list of single activities |
-| page.analytics | partial | number of openings and last opening on this computer |
+| page.analytics | partial | Page information > Views: views per day over 7, 30, 90 or 365 days, days with views, viewers by name with count and last view (host/notes/page-analytics.mjs). tabs-previews.test, ui-tabs.test. Views of other people need shared pages and a server |
 | page.find | other area | page body, see docs/parity/editor.md |
 | page.find-replace | other area | page body, see docs/parity/editor.md |
 | page.customize-backlinks | other area | page body, see docs/parity/editor.md; the list itself is the store method backlinks (notes-workspace.test) |
 | page.customize-comments | other area | page body, see docs/parity/editor.md |
-| page.present | partial | the full-screen page of before; slides: page body, see docs/parity/editor.md |
+| page.present | done | Present (page menu, Cmd/Ctrl+Alt+P) shows the page as slides inside the window: title slide, a slide at every large heading or divider or at every heading (H), speaker notes from a toggle named "Notes" (N), arrows, Space, Home, End, key list (?), fit to the screen, live toggles; from a block in the block menu. ui-tabs.test step slides |
 | page.translate | other area | AI area |
 | page.open-new-window | done | tab, own window (notes_shell.rs), side, middle, full. ui-workspace.test steps peek, window. The native window is compiled for both systems, not run |
 | page.print | done | export as PDF |
@@ -151,7 +151,7 @@ public descriptions of the format.
 | --- | --- | --- |
 | search.quick | done | Palette.tsx, Cmd/Ctrl+K and P. 20,000 pages: 8 to 50 ms (median, notes-workspace.test). ui-workspace.test step search |
 | search.sort | done | best, last edited, oldest edit, newest, oldest |
-| search.filter | partial | title only, kind, in page, created or edited in a range. Created by and teamspace need people |
+| search.filter | done | title only, kind, in page, created or edited in a range, people: made, changed, assigned, mentioned or commented (search-people.mjs; among the 200 best matches). tabs-previews.test. Teamspaces do not exist in LocalFlow |
 | search.archived | done | filter "Archived too" |
 | search.exact | done | "words in quotes", notes-workspace.test |
 | search.preview | done | page beside the list in windows from 900 px, check mark for verified pages |
@@ -339,9 +339,9 @@ public descriptions of the format.
 | id | status | where, proof or reason |
 | --- | --- | --- |
 | desk.apps | done | macOS and Windows |
-| desk.tabs | partial | open, close, reorder, reopen, duplicate, restore at start, Cmd/Ctrl+1–9. ui-workspace.test step tabs. No preview on hover |
+| desk.tabs | done | open, close, reorder, reopen, duplicate, restore at start, Cmd/Ctrl+1–9, preview on hover, several chosen with Shift/Cmd/Ctrl-click to move or close together, split view (tab menu or drag a tab to the right of the page; swap, resize, kept over restarts). ui-workspace.test step tabs, ui-tabs.test steps choose-tabs, split, preview |
 | desk.tab-pin | done | ui-workspace.test step tabs |
-| desk.tab-groups | missing | tabs are a flat list; a group would be one more field of a tab |
+| desk.tab-groups | done | tab menu "Add tab to new group": name, nine colours, collapse, move left or right, ungroup, close group, drag tabs in and out; kept over restarts (tab-groups.ts). tabs-previews.test, ui-tabs.test step group |
 | desk.windows | done | page windows with their own tabs, see page.open-new-window |
 | desk.tray | done | Show, Search notes, New page, Quit |
 | desk.deep-links | done | localflow-note:// opens page, view or block; strict check in notes_shell.rs with a unit test. ui-workspace.test (open-file uses the same way). Registration compiled for both systems, not run |
