@@ -11,7 +11,7 @@ exports.createWorkspaceHost = context => {
   const deliver = async (items, unread) => {
     if (unread !== shown) { shown = unread; void native('notes-badge', unread).catch(() => {}); }
     if (!items.length) return; notify('notes-inbox', { items, unread });
-    const notes = await getNotes(), { settings } = await notes.call('workspaceRead', {}); if (settings.notifications === false) return;
+    const notes = await getNotes(), { settings } = await notes.call('workspaceRead', {}); if (settings.notifications === false) return; items = items.filter(item => !settings.quietKinds?.includes(item.kind || 'update')); if (!items.length) return;
     for (const item of items.slice(0, 5)) await native('notes-notify', { title: item.title, body: item.text || '', pageId: item.pageId }).catch(() => {});
     if (items.length > 5) await native('notes-notify', { title: 'LocalFlow', body: `${items.length - 5} more in your inbox` }).catch(() => {});
   };
@@ -49,7 +49,7 @@ exports.createWorkspaceHost = context => {
         const start = timed(event.start), finish = timed(event.end); if (!start || event.status === 'cancelled') continue; const allDay = !event.start.dateTime, starts = Date.parse(allDay ? `${start}T00:00` : start), stops = finish ? Date.parse(allDay ? `${finish}T00:00` : finish) : starts; if (starts > end || stops < first) continue;
         // Google names the day after the last one as the end of an all-day event.
         const lastDay = allDay && finish ? new Date(stops - 43_200_000) : null, pad = value => String(value).padStart(2, '0');
-        entries.push({ kind: 'event', id: `${calendar.id}:${event.id}`, title: event.summary || 'Busy', start, end: lastDay ? `${lastDay.getFullYear()}-${pad(lastDay.getMonth() + 1)}-${pad(lastDay.getDate())}` : finish || null, allDay, color: calendar.color || 'gray', editable: false, location: event.location, link: event.hangoutLink || event.htmlLink, calendar: calendar.id });
+        entries.push({ kind: 'event', id: `${calendar.id}:${event.id}`, title: event.summary || 'Busy', start, end: lastDay ? `${lastDay.getFullYear()}-${pad(lastDay.getMonth() + 1)}-${pad(lastDay.getDate())}` : finish || null, allDay, color: calendar.color || 'gray', editable: false, location: event.location, link: event.hangoutLink || event.htmlLink, calendar: calendar.id, ...(event.attendees?.some(person => person.self && person.responseStatus === 'declined') ? { declined: true } : {}) });
       }
       return { connected: true, calendars, entries };
     },

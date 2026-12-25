@@ -34,7 +34,7 @@ public descriptions of the format.
 | nav.recents-sync | missing | needs the account sync to carry workspace settings; the store is one JSON per key (notes_workspace), so it can be added there |
 | nav.private-section | done | section Private; without other people every page is private |
 | nav.shared-section | not applicable | needs other people |
-| nav.library | partial | LibraryView.tsx: All, Recent, Favorites, Top level, Archived. No tabs for meetings and agents |
+| nav.library | done | LibraryView.tsx: All, Recent, Favorites, Top level, Meetings (recorded meeting notes), Agents, Skills (LibraryLists.tsx, open in Ask AI), Archived. Teamspaces, Shared and Private are one person here. ui-calendar-site.test |
 | nav.library-filter | done | title, kind, database rows, shown details, sort by every column. ui-workspace.test step library |
 | nav.library-bulk | done | move, favorite, icon, Trash with undo. ui-workspace.test step library |
 | nav.home | done | HomeView.tsx with chosen widgets. ui-workspace.test step home |
@@ -284,9 +284,9 @@ public descriptions of the format.
 | --- | --- | --- |
 | notif.inbox | done | InboxView.tsx, grouped by page. ui-workspace.test step reminder |
 | notif.inbox-filter | done | all, unread, snoozed, archived; by kind |
-| notif.inbox-actions | partial | read, unread, archive one or all read, snooze, undo; no reply inside the inbox |
+| notif.inbox-actions | done | read, unread, archive one or all read, snooze, undo; tab Comments answers and resolves threads in place (InboxComments.tsx). ui-calendar-site.test, notes-calendar-site.test |
 | notif.reminders | done | on pages, on dates in properties and text, repeating. notes-workspace.test, ui-workspace.test step reminder |
-| notif.desktop | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Compiled for both systems, not run |
+| notif.desktop | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Settings choose the kinds that also notify (quietKinds, notes-calendar-site.test). Compiled for both systems, not run |
 | notif.push | not applicable | account |
 | notif.email | not applicable | hosted |
 | notif.page-follow | not applicable | people |
@@ -301,34 +301,34 @@ public descriptions of the format.
 | --- | --- | --- |
 | cal.accounts | partial | the Google calendars of the connected account; iCloud and Outlook need their own sign-in in the account service |
 | cal.db | done | up to 40 databases, moving and stretching writes the date, new entries, done entries. ui-workspace.test step calendar |
-| cal.views | partial | month, week, day, 30-day agenda; weekends, week numbers, all-day row. No free number of days, declined events are not filtered |
+| cal.views | done | month, week, 2 to 14 days (keys 2–9), day, 30-day agenda; weekends, week numbers, all-day row; declined Google events hidden unless chosen. ui-calendar-site.test, notes-calendar-site.test |
 | cal.agenda | done | agenda; it is the start view on narrow windows |
 | cal.events | partial | entries of databases: create, move, stretch, open, undo. Google events are read only: the account service has no permission to write |
 | cal.event-types | not applicable | account |
 | cal.participants | not applicable | people |
 | cal.conferencing | not applicable | account |
 | cal.link-pages | done | "Make a note about it" on an event |
-| cal.scheduling | not applicable | hosted |
+| cal.scheduling | partial | "Free times" writes the free stretches of the shown days within chosen hours as text to copy (calendar-free.ts, notes-calendar-site.test). Booking links need a server others can reach |
 | cal.blocking | not applicable | account |
-| cal.timezones | partial | one other time zone for the shown times |
+| cal.timezones | done | times in another zone and a second hour column with its short name in week and day views. ui-calendar-site.test |
 | cal.menu-bar | missing | needs a changing tray title or menu fed by the calendar; the meetings area already offers calls |
-| cal.command-menu | partial | keys T, M, W, D, A and arrows, and the common search |
+| cal.command-menu | partial | keys T, M, W, D, A, 2–9 and arrows, and the common search; no own command menu of the calendar |
 | cal.widgets | not applicable | phone |
-| cal.settings | partial | week start, theme and notices are common settings; time format follows the system |
-| cal.manage-colors | done | panel "Calendars" |
+| cal.settings | done | week start, theme and notices are common settings; time format (system, 12 or 24 hours), days of the days view, hours for free times in the panel "Calendars" |
+| cal.manage-colors | done | panel "Calendars": hide and color each database, each Google calendar and reminders. ui-calendar-site.test |
 
 ## Sites and publishing
 
 | id | status | where, proof or reason |
 | --- | --- | --- |
-| site.publish | partial | export as a website folder that opens without a server and can be put anywhere; publishing it needs a server or an account at a host. notes-export.test |
+| site.publish | partial | export as a website folder that opens without a server and can be put anywhere, with a 404 page, sitemap and robots.txt; publishing it needs a server or an account at a host. notes-export.test, notes-calendar-site.test |
 | site.link-access | not applicable | hosted |
 | site.expire | not applicable | hosted |
 | site.domain | not applicable | hosted |
-| site.slug | partial | readable file names from the titles |
-| site.theme | partial | system, light, dark; favicon from the icon of the page; no share picture |
-| site.header | partial | path, search, page menu; no own navigation links |
-| site.seo | partial | title, description, "do not list" |
+| site.slug | done | short addresses (my-page.html) or titles, and an own address per page in the export dialog (site-extras.mjs). notes-calendar-site.test |
+| site.theme | done | system, light, dark with a switch; favicon from the icon of the page; share picture: the page cover or a chosen picture (og:image). notes-calendar-site.test |
+| site.header | done | path, search, page menu and up to 12 own links (web, mail or a page) on every page and the 404 page. notes-calendar-site.test |
+| site.seo | done | title, description, "do not list" (noindex and robots.txt), canonical address, link-preview tags and sitemap when the address of the site is given. notes-calendar-site.test |
 | site.analytics | not applicable | hosted |
 | site.duplicate | not applicable | hosted |
 | site.embed | not applicable | hosted |

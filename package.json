@@ -56,6 +56,7 @@
     "test:workspace-notes": "node tests/notes-workspace.test.mjs && node tests/notes-upgrade.test.mjs && node tests/notes-clipper.test.mjs",
     "test:import": "node tests/notes-import.test.mjs && node tests/notes-import-job.test.mjs",
     "test:export": "node tests/notes-export.test.mjs",
+    "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
     "test:native:quick-note": "npm run test:native -- --quick-note",
     "test:native:quick-note:mac": "node scripts/graphical-tests.mjs --run tests/native-quick-note-macos.cjs",
