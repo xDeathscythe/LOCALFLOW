@@ -1,7 +1,8 @@
 // A whole meeting in the built macOS shell: node tests/native-meetings-macos.cjs <speech.wav> [shell]. A stand-in app is in the
 // call, LocalFlow notices it, records it, transcribes it with the local model and writes the note. LocalFlow runs with its own
 // profile and a hidden main window, so only the notch is visible; the microphone is muted as soon as the recording starts.
-// macOS asks once for the microphone and for system audio, because the test app is another app than the installed LocalFlow.
+// With --states instead of a file it only shows every state of the notch; nothing is recorded and macOS asks nothing.
+// macOS asks for the microphone and for system audio, because the test app is another app than the installed LocalFlow.
 // LOCALFLOW_TEST_PYTHON and LOCALFLOW_TEST_MODELS name an existing environment and model folder; both are only read.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -9,6 +10,7 @@ const net = require('node:net');
 const os = require('node:os');
 const path = require('node:path');
 const { spawn, spawnSync, execFileSync } = require('node:child_process');
+const statesOnly = process.argv[2] === '--states';
 const [speech, shellPath = 'src-tauri/target/release/localflow-desktop'] = process.argv.slice(2);
 const root = path.resolve('.'), directory = fs.mkdtempSync(path.join(root, 'runtime/native-check-')), profile = path.join(directory, 'profile');
 const bundle = (name, id, binary) => {
@@ -65,6 +67,13 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
   await until(() => notch()?.onscreen, 'The notch is visible.');
   step('notch visible');
   report.rest = notch().bounds;
+  if (statesOnly) {
+    const show = async (name, focus, hover) => { await native('meeting-state', { active: null, focus: focus && { id: 'states', title: 'Dogovor o lansiranju', application: 'Fixture call', elapsedMs: 65_000, ...focus } }); await native('edge-hover', hover ? 1 : null); await wait(1100); shot(name); report[name] = notch().bounds; };
+    await show('controls', null, true); await show('offer', { kind: 'offer', offerKind: 'call' }); await show('recording-open', { kind: 'recording' }, true); await show('recording', { kind: 'recording' });
+    await show('paused', { kind: 'paused' }, true); await show('processing', { kind: 'processing', progress: .6, stage: 'transcribing' }, true); await show('working', { kind: 'processing', progress: .6, stage: 'transcribing' }); await show('ready', { kind: 'ready', noteId: 'x' });
+    assert.deepEqual([report.controls.Width, report.offer.Width, report.recording.Width, report.working.Width], [40, 244, 33, 5], 'The window follows the shape.');
+    console.log(JSON.stringify({ result: 'NATIVE_NOTCH_STATES_OK', directory, ...report })); return;
+  }
   let permissions = (await meeting('sources')).permissions; report.permissionsBefore = permissions;
   for (const [key, kind] of [['microphone', 'microphone'], ['systemAudio', 'system-audio']]) if (permissions[key] === 'undetermined') void meeting('request-permission', { kind }).catch(() => {});
   permissions = await until(async () => { const { permissions } = await meeting('sources'); return Object.values(permissions).every(value => value !== 'undetermined') && permissions; }, 'Both permission questions are answered.', 120_000);
