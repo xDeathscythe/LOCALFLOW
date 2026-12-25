@@ -78,11 +78,12 @@ const info={
   LSMinimumSystemVersion:'11.0',NSHighResolutionCapable:true,NSSupportsAutomaticGraphicsSwitching:true,...usage,
 };
 const escape=value=>String(value).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[c]);
+const plist=value=>typeof value==='boolean'?`<${value}/>`:Array.isArray(value)?`<array>${value.map(plist).join('')}</array>`:typeof value==='object'?`<dict>${Object.entries(value).map(([key,item])=>`<key>${escape(key)}</key>${plist(item)}`).join('')}</dict>`:`<string>${escape(value)}</string>`;
 fs.writeFileSync(path.join(contents,'Info.plist'),`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-${Object.entries(info).map(([key,value])=>`  <key>${escape(key)}</key>\n  ${typeof value==='boolean'?`<${value}/>`:`<string>${escape(value)}</string>`}`).join('\n')}
+${Object.entries(info).map(([key,value])=>`  <key>${escape(key)}</key>\n  ${plist(value)}`).join('\n')}
 </dict>
 </plist>
 `);

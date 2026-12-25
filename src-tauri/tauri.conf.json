@@ -25,7 +25,8 @@
             "text-menu",
             "text-capture",
             "text-toast",
-            "quick-note"
+            "quick-note",
+            "notes-*"
           ],
           "permissions": [
             "core:event:default",
