@@ -56,6 +56,8 @@ export async function runButton(editor: Editor, pos: number, size: number, actio
     effects = result.effects || [];
   } catch (failure) { if (!missingMethod(failure)) throw failure; effects = await runHere(actions, ask); }
   if (!effects) return;
+  // Slack messages and mails to send wait in the store; the host sends them now instead of at its next tick.
+  if (actions.some(action => action.type === 'slack' || (action.type === 'mail' && action.send))) void callNotes('databaseTickNow', {}).catch(() => {});
   let below = pos + size;
   for (const effect of effects) {
     if (effect.type === 'insert_blocks') {

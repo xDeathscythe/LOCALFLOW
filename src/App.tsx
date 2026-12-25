@@ -64,6 +64,7 @@ const MeetingsPage = lazy(() => import('./components/MeetingsPage').then(module 
 const AccountSettings = lazy(() => import('./components/AccountSettings').then(module => ({ default: module.AccountSettings })));
 const NotesSettings = lazy(() => import("./components/ai/NotesSettings").then(module => ({ default: module.NotesSettings })));
 const LocalAccess = lazy(() => import("./components/ai/LocalAccess").then(module => ({ default: module.LocalAccess })));
+const ServicesCard = lazy(() => import("./components/connect/ServicesCard").then(module => ({ default: module.ServicesCard })));
 const ScrubBoard = lazy(() => import('./components/ScrubBoard').then(module => ({default:module.ScrubBoard})));
 const CLEANUP_LEVEL_STORAGE_KEY = "localflow.cleanup-level.v1";
 const HOTKEY_MODE_STORAGE_KEY = "localflow.hotkey-mode.v1";
@@ -1078,6 +1079,7 @@ export function App() {
             {settingsTab === "connections" && <>
             <BrowserConnection disabled={isBusy || state === 'recording'} />
               <Suspense fallback={<p>Loading…</p>}><LocalAccess /></Suspense>
+              <Suspense fallback={<p>Loading…</p>}><ServicesCard /></Suspense>
             </>}
           </div>
         </section>
