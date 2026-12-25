@@ -208,6 +208,9 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   return { ...Object.fromEntries(Object.entries(methods).map(([name,method]) => [name, (...args) => {
     if (reads.has(name)) return storage.transaction(() => method.apply(methods,args),false);
     try { const value=storage.transaction(() => { const result=method.apply(methods,args);context.capture?.();return result; }); for(const event of events)changed(event);events=[];return value; }
-    catch(error) { events=[];state=storage.readState();indexTree();throw error; }
+    catch(error) { events=[];state=storage.readState();indexTree();
+      // Work that must outlast the refused change, such as keeping a draft that could not be saved.
+      if (typeof error?.afterRollback === 'function') { try { storage.transaction(error.afterRollback); } catch (kept) { console.error('notes: could not keep a refused change', kept); } }
+      throw error; }
   }])), close:storage.close };
 }

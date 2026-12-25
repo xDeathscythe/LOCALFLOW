@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 // Version history beyond the last 20 saves: while a page is edited, one snapshot is kept every ten minutes.
 // Named versions are never removed automatically.
 const EVERY = 10 * 60_000, KEEP = 200, BYTES = 60_000_000;
@@ -17,10 +18,21 @@ export function createPageVersions({ storage, methods, find, assertUnlocked }) {
   const save = methods.save;
   methods.save = function (value) {
     const last = db.prepare('SELECT created FROM page_checkpoints WHERE page_id=? ORDER BY created DESC LIMIT 1').get(value.id);
-    const before = !last || Date.now() - last.created > EVERY ? methods.read(value.id) : null, result = save.call(methods, value);
+    const before = !last || Date.now() - last.created > EVERY ? methods.read(value.id) : null;
+    let result; try { result = save.call(methods, value); } catch (error) { if (/changed elsewhere/.test(error?.message)) error.afterRollback = () => keepRefused(value); throw error; }
     // An empty new page is no version worth keeping.
     if (before && result.revision !== before.revision && (before.content.trim() || before.html)) keep(before);
     return result;
+  };
+  // A save that another editor overtook is refused; its text stays as a named version, one per page state it began
+  // from, so that closing the editor, reloading or quitting never loses it. Named versions are never removed automatically.
+  const keepRefused = value => {
+    const current = methods.read(value.id), document = value.document || null, html = value.html || null;
+    if (typeof value.content !== 'string' || (value.content === current.content && JSON.stringify(document) === JSON.stringify(current.document || null) && (document || html === (current.html || null)))) return;
+    const revision = `unsaved-${createHash('sha256').update(String(value.revision)).digest('hex').slice(0, 24)}`, now = new Date().toISOString();
+    const snapshot = JSON.stringify({ id: value.id, kind: 'note', label: typeof value.label === 'string' && value.label.trim() ? value.label.trim().slice(0, 300) : current.label, content: value.content.slice(0, 2_000_000), document, html, presentation: current.presentation, updatedAt: now, revision }), bytes = Buffer.byteLength(snapshot);
+    if (bytes > BYTES / 4) return;
+    db.prepare('INSERT INTO page_checkpoints(page_id,revision,created,name,bytes,snapshot) VALUES(?,?,?,?,?,?) ON CONFLICT(page_id,revision) DO UPDATE SET created=excluded.created,bytes=excluded.bytes,snapshot=excluded.snapshot').run(value.id, revision, Date.now(), `Unsaved draft, changed elsewhere ${now.slice(0, 16).replace('T', ' ')}`, bytes, snapshot);
   };
   const all = id => {
     const found = new Map();

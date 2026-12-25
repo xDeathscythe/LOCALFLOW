@@ -1,0 +1,87 @@
+// Nothing the user wrote may get lost: conflicting saves, files that other workspaces still use, backups that hold every
+// file a workspace names, and the map of linked file folders. Made-up data in temporary folders only.
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { createRequire } from 'node:module';
+import { createNotesStore } from '../host/notes-store.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url);
+const directory = mkdtempSync(join(tmpdir(), 'localflow-data-safety-'));
+const worker = data => new Promise((resolve, reject) => { const thread = new Worker(join(here, '..', 'host', 'notes', 'export', 'backup-worker.mjs'), { workerData: data }); thread.on('message', packet => { if (packet.error) reject(new Error(packet.error)); else if (!packet.progress) resolve(packet.value); }); thread.on('error', reject); });
+const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+try {
+  // 1. Two editors on one page (tab and side peek, a page window, a quick note, AI or sync): the later save is refused,
+  //    and its text is kept in the page history, so that closing the peek or reloading never throws it away.
+  {
+    const store = createNotesStore(join(directory, 'conflict'));
+    const page = store.create({ label: 'Shared page', content: 'Start', document: doc('Start') });
+    const peek = store.read(page.id), tab = store.read(page.id);
+    store.save({ ...tab, content: 'Written in the tab', document: doc('Written in the tab') });
+    assert.throws(() => store.save({ ...peek, content: 'Written in the peek', document: doc('Written in the peek') }), /changed elsewhere/);
+    // Retries while typing go on: the newest refused text is the one that is kept, once per page state it began from.
+    assert.throws(() => store.save({ ...peek, content: 'Written in the peek, longer', document: doc('Written in the peek, longer') }), /changed elsewhere/);
+    const kept = store.versionList({ id: page.id }).filter(version => version.name?.startsWith('Unsaved'));
+    assert.equal(kept.length, 1, 'the refused draft is in the page history');
+    const draft = store.versionRead({ id: page.id, revision: kept[0].revision });
+    assert.equal(draft.content, 'Written in the peek, longer'); assert.deepEqual(draft.document, doc('Written in the peek, longer'));
+    assert.equal(store.read(page.id).content, 'Written in the tab', 'the saved text stays');
+    // It can be restored like any version.
+    store.versionRestore({ id: page.id, revision: kept[0].revision }); assert.equal(store.read(page.id).content, 'Written in the peek, longer');
+    // A refused save that holds nothing new keeps nothing.
+    const stale = store.read(page.id); store.save({ ...stale, content: 'Newest' }); assert.throws(() => store.save({ ...stale, content: 'Newest' }), /changed elsewhere/);
+    assert.equal(store.versionList({ id: page.id }).filter(version => version.name?.startsWith('Unsaved')).length, 1);
+    store.close();
+  }
+
+  // 2. Two workspaces share the folder of files. A file that the other workspace still names, even only in a database
+  //    version, a deleted property, its emoji or the stored copy of a synced page, is neither deleted with this workspace
+  //    nor left out of the other workspace's backup.
+  {
+    const notesRoot = join(directory, 'shared', 'notes'), first = createNotesStore(join(directory, 'shared'), () => {}, notesRoot);
+    const secondRoot = join(notesRoot, 'workspaces', 'abcdef0123456789'), second = createNotesStore(join(directory, 'shared'), () => {}, secondRoot);
+    const ids = Array.from({ length: 5 }, (_, index) => String(index).repeat(32).slice(0, 32).replace(/\d/g, digit => 'abcde'[digit]));
+    for (const id of ids) { mkdirSync(join(notesRoot, 'imports', id), { recursive: true }); writeFileSync(join(notesRoot, 'imports', id, 'file.png'), `picture ${id}`); }
+    const url = id => `localflow-asset://${id}/file.png`;
+    // The first workspace names every file on a page.
+    first.create({ label: 'Uses all', content: ids.map(id => `![](${url(id)})`).join('\n') });
+    // The second names them only where history and libraries keep them.
+    const db = second.create({ kind: 'database', label: 'Files' }); let meta = second.databaseRead(db.id);
+    second.databasePatch({ id: db.id, revision: meta.revision, properties: [...meta.properties, { id: 'f', name: 'Files', type: 'files' }] });
+    const row = second.databaseAddRow({ id: db.id, label: 'Row' }); meta = second.databaseRead(db.id);
+    const rowId = meta.rows[0].id; void row;
+    second.databasePatch({ id: db.id, revision: meta.revision, rows: [{ id: rowId, values: { f: [{ name: 'a', url: url(ids[0]) }] } }] }); meta = second.databaseRead(db.id);
+    second.databasePatch({ id: db.id, revision: meta.revision, rows: [{ id: rowId, values: { f: [{ name: 'b', url: url(ids[1]) }] } }] }); meta = second.databaseRead(db.id);
+    // Deleting the property keeps its values for "restore property"; the earlier value lives on in the database history.
+    second.databasePatch({ id: db.id, revision: meta.revision, properties: meta.properties.filter(property => property.id !== 'f') });
+    second.emojiSave({ name: 'mine', icon: url(ids[2]) });
+    const raw = second.db || null; void raw;
+    first.close(); second.close();
+    const { DatabaseSync } = await import('node:sqlite'), direct = new DatabaseSync(join(secondRoot, 'workspace.sqlite'));
+    const emoji = direct.prepare("SELECT count(*) AS count FROM notes_emoji WHERE icon LIKE '%' || ? || '%'").get(ids[2]).count;
+    if (!emoji) direct.prepare('INSERT INTO notes_emoji VALUES(?,?,?)').run('mine', url(ids[2]), new Date().toISOString());
+    direct.exec('CREATE TABLE IF NOT EXISTS remote_sync_versions(id TEXT NOT NULL,hash TEXT NOT NULL,content TEXT NOT NULL,rich TEXT,PRIMARY KEY(id,hash))');
+    direct.prepare('INSERT INTO remote_sync_versions VALUES(?,?,?,?)').run('page', 'h', `![](${url(ids[3])})`, null); direct.close();
+    const firstDb = join(notesRoot, 'workspace.sqlite'), secondDb = join(secondRoot, 'workspace.sqlite');
+    const deletable = await worker({ task: 'mine', notesRoot, database: firstDb, others: [secondDb] });
+    assert.deepEqual(deletable.sort(), [ids[4]], 'only the file nobody else names may go with the first workspace');
+    const target = join(directory, 'second.localflow-backup');
+    const made = await worker({ task: 'write', notesRoot, path: target, database: secondDb, others: [firstDb], version: 'test' });
+    assert.equal(made.counts.files, 4, 'the backup of the second workspace holds the four files it names');
+  }
+
+  // 3. The map of linked file folders is written whole or not at all, and a damaged map does not hide every picture.
+  {
+    const notesRoot = join(directory, 'map', 'notes'), id = 'f'.repeat(32); mkdirSync(join(notesRoot, 'imports', id), { recursive: true }); writeFileSync(join(notesRoot, 'imports', id, 'a.png'), 'png');
+    writeFileSync(join(notesRoot, 'imports', 'locations.json'), '');
+    const { resolveAsset } = require('../host/notes/asset-path.cjs');
+    assert.equal(resolveAsset(notesRoot, `localflow-asset://${id}/a.png`), join(notesRoot, 'imports', id, 'a.png'));
+    const sources = ['host/notes/export/backup-worker.mjs', 'host/sync/files.mjs'].map(file => readFileSync(join(here, '..', file), 'utf8'));
+    for (const source of sources) assert.doesNotMatch(source, /writeFile(Sync)?\((locationsFile|map),/, 'locations.json is replaced in one step');
+  }
+  console.log('NOTES_DATA_SAFETY_OK: refused drafts stay in the history, shared files stay, backups are whole');
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+void existsSync; void readdirSync;
