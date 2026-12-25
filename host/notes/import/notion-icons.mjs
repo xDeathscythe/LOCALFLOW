@@ -2,11 +2,11 @@
 // LocalFlow ("i:<Name>:<color>", drawn from the icon set of the interface), so that they show without a network.
 const names = {
   'info': 'Info', 'information': 'Info', 'light-bulb': 'Lightbulb', 'lightbulb': 'Lightbulb', 'warning': 'TriangleAlert', 'alert': 'CircleAlert',
-  'exclamation-mark': 'CircleAlert', 'question-mark': 'CircleHelp', 'help': 'CircleHelp', 'checkmark': 'Check', 'checkmark-square': 'SquareCheck',
+  'exclamation-mark': 'CircleAlert', 'question-mark': 'CircleQuestionMark', 'help': 'CircleQuestionMark', 'checkmark': 'Check', 'checkmark-square': 'SquareCheck',
   'checkmark-circle': 'CircleCheck', 'check': 'Check', 'close': 'X', 'plus': 'Plus', 'minus': 'Minus', 'star': 'Star', 'heart': 'Heart',
   'bookmark': 'Bookmark', 'flag': 'Flag', 'pin': 'Pin', 'push-pin': 'Pin', 'map-pin': 'MapPin', 'home': 'House', 'house': 'House',
   'calendar': 'Calendar', 'calendar-day': 'Calendar', 'clock': 'Clock', 'alarm': 'AlarmClock', 'timer': 'Timer', 'hourglass': 'Hourglass',
-  'document': 'FileText', 'documents': 'Files', 'description': 'AlignLeft', 'drafts': 'FilePen', 'news': 'Newspaper', 'folder': 'Folder',
+  'document': 'FileText', 'documents': 'Files', 'description': 'TextAlignStart', 'drafts': 'FilePen', 'news': 'Newspaper', 'folder': 'Folder',
   'archive': 'Archive', 'inbox': 'Inbox', 'mail': 'Mail', 'send': 'Send', 'chat': 'MessageCircle', 'comment': 'MessageSquare', 'thought': 'MessageCircle',
   'user': 'User', 'user-circle': 'CircleUser', 'people': 'Users', 'group': 'Users', 'meeting': 'Users', 'gear': 'Settings', 'settings': 'Settings',
   'lock': 'Lock', 'key': 'Key', 'link': 'Link', 'attachment': 'Paperclip', 'paperclip': 'Paperclip', 'globe': 'Globe', 'camera': 'Camera',

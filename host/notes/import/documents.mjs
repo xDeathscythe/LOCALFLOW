@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { csvDelimiter, guessTable, optionsOf, parseCsv } from './guess.mjs';
 import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml } from './html.mjs';
 import { readBook, readExcel, readOpenSheet, readWord } from './office.mjs';
-import { safePath } from './files.mjs';
+import { safePath, storedPath } from './files.mjs';
 import { child, children, find, findAll, parseXml, textOf } from './xml.mjs';
 import { evernoteNote, titleKey } from './evernote.mjs';
 import { isKeepNote, keepNote } from './keep.mjs';
@@ -24,7 +24,7 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
   const names = new Set(files.names), pages = (list => { const others = attachPdf ? list.filter(name => extensionOf(name) !== 'pdf') : list; return others.length ? others : list; })(files.names.filter(readable)), converted = new Set(pages), byName = new Map(), byTitle = new Map(), items = new Map(), wait = [];
   const warn = (name, message) => { if (report.warnings.length < 2000) report.warnings.push(`${basename(name)}: ${message}`); };
   const id = value => `import-${hash(`${sourceId}\0${value}`)}`;
-  const store = (name, data) => { let path = `_embedded/${name}`; for (let count = 2; extra.has(path) && !extra.get(path).equals(data); count++) path = `_embedded/${count}-${name}`; extra.set(path, data); return `localflow-asset://${sourceId}/${path.split('/').map(encodeURIComponent).join('/')}`; };
+  const store = (raw, data) => { const name = storedPath(String(raw).replace(/[/\\]/g, '_'), 120); let path = `_embedded/${name}`; for (let count = 2; extra.has(path) && !extra.get(path).equals(data); count++) path = `_embedded/${count}-${name}`; extra.set(path, data); return `localflow-asset://${sourceId}/${path.split('/').map(encodeURIComponent).join('/')}`; };
   const address = name => { usedAssets.add(name); return `localflow-asset://${sourceId}/${assetPath(name).split('/').map(encodeURIComponent).join('/')}`; };
   // Google Takeout writes every Keep note twice, as .json and as .html; the JSON one is complete.
   for (const name of [...pages]) if (/\.html?$/i.test(name)) { const twin = name.replace(/\.html?$/i, '.json'); if (names.has(twin)) { try { if (isKeepNote(JSON.parse(decode(files.read(twin))))) { pages.splice(pages.indexOf(name), 1); } } catch {} } }

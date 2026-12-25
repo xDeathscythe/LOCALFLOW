@@ -69,6 +69,8 @@ export function normalizeHtml(root, link, report = { mediaLinks: 0 }) {
   const document = root.ownerDocument || root, all = selector => [...root.querySelectorAll(selector)];
   const box = (type, values, href, text) => { const node = document.createElement('div'), anchor = document.createElement('a'); node.setAttribute('data-type', type); for (const [name, value] of Object.entries(values)) if (value) node.setAttribute(`data-${name}`, value); anchor.setAttribute('href', href); anchor.textContent = text || href; node.append(anchor); return node; };
   const attachment = (href, title, extra = {}) => { const anchor = document.createElement('a'); anchor.setAttribute('data-type', 'attachment'); anchor.setAttribute('href', href); for (const [name, value] of Object.entries(extra)) if (value) anchor.setAttribute(name, value); anchor.textContent = title || href || 'File'; return anchor; };
+  // Notion (2025) wraps every block in a <div style="display:contents">, also rows of tables; it has no meaning.
+  for (const element of all('div[style*="display:contents"], div[style*="display: contents"]').reverse()) element.replaceWith(...element.childNodes);
   // Google Docs, Keep and other editors write bold, italic, underline and strike only as a style of a <span>.
   for (const element of all('span[style]')) {
     const style = element.getAttribute('style'), weight = style.match(/font-weight:\s*(bold|[6-9]00)/i), marks = [weight && 'strong', /font-style:\s*italic/i.test(style) && 'em', /text-decoration[^;]*underline/i.test(style) && 'u', /text-decoration[^;]*line-through/i.test(style) && 's'].filter(Boolean);
@@ -125,6 +127,7 @@ const frame = element.localName === 'iframe' || element.localName === 'embed', n
   for (const element of all('.to-do-list > li')) {
     const box = element.querySelector('.checkbox'); element.setAttribute('data-type', 'taskItem'); element.setAttribute('data-checked', String(Boolean(box?.classList.contains('checkbox-on')))); box?.remove();
     for (const label of element.querySelectorAll(':scope > .to-do-children-checked, :scope > .to-do-children-unchecked')) label.replaceWith(...label.childNodes);
+    const first = element.firstChild; if (first?.nodeType === 3) first.textContent = first.textContent.replace(/^\s+/, '');
   }
   for (const element of all('.collection-content')) {
     if (element.localName !== 'div') continue;
@@ -132,7 +135,7 @@ const frame = element.localName === 'iframe' || element.localName === 'embed', n
     const target = link(href) || element.getAttribute('data-local-database') || ''; if (!target.startsWith('localflow-note://')) continue;
     const node = document.createElement('div'); node.setAttribute('data-type', 'database-embed'); node.setAttribute('data-id', target.slice(17)); node.setAttribute('data-label', title?.textContent.trim() || 'Database'); element.replaceWith(node);
   }
-  for (const element of all('time')) { const text = document.createElement('span'), label = element.textContent.trim(), date = parseDate(label); text.textContent = label; if (date) { text.setAttribute('data-type', 'mention'); text.setAttribute('data-kind', 'date'); text.setAttribute('data-value', JSON.stringify(date)); } element.replaceWith(text); }
+  for (const element of all('time')) { const text = document.createElement('span'), label = element.textContent.trim(), date = parseDate(label); text.textContent = date ? label.replace(/^@/, '') : label; if (date) { text.setAttribute('data-type', 'mention'); text.setAttribute('data-kind', 'date'); text.setAttribute('data-value', JSON.stringify(date)); } element.replaceWith(text); }
   for (const element of all('.user')) { for (const part of element.querySelectorAll('img,.icon,.user-icon')) part.remove(); element.replaceWith(document.createTextNode(element.textContent.trim())); }
   for (const element of all('*')) {
     const tone = toneOf(element), styles = [];
