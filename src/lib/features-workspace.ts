@@ -10,13 +10,17 @@ export type SearchFilters = { title?: boolean; /** only inside this page */ in?:
 export type SearchSort = 'best' | 'edited' | 'edited_old' | 'created' | 'created_old';
 export type SearchResult = Look & { id: string; kind: Kind; title: string; titleMarks: [number, number][]; path: PathEntry[]; snippet: string; marks: [number, number][]; blockId?: string; updatedAt?: string; createdAt?: string; archived?: boolean; verified?: boolean; databaseId?: string };
 export type PageBacklink = Look & { id: string; title: string; blockId?: string; text: string; kind: 'link' | 'mention' | 'relation'; path: PathEntry[] };
-export type SidebarSection = Look & { id: string; kind: 'favorites' | 'recents' | 'private' | 'group'; name?: string; collapsed?: boolean; hidden?: boolean; sort?: 'edited' | 'title' | 'created'; limit?: 5 | 10 | 15 | 20 | 50; /** top-level pages of a group */ ids?: string[] };
+export type SidebarSection = Look & { id: string; kind: 'favorites' | 'recents' | 'private' | 'group' | 'links'; name?: string; collapsed?: boolean; hidden?: boolean; sort?: 'edited' | 'title' | 'created'; limit?: 5 | 10 | 15 | 20 | 50; /** top-level pages of a group, or the pages and views of a list of shortcuts */ ids?: string[] };
+export type SidebarTab = Look & { id: string; name?: string; /** entries at the top: "view:home", "view:search" …, a page or "id?view=x"; missing shows all */ nav?: string[]; /** the first tab uses Workspace.sections */ sections?: SidebarSection[] };
+export type NotesWorkspace = Look & { id: string; name: string; first: boolean; active: boolean; createdAt?: string; deletedAt?: string; pages?: number; databases?: number; bytes?: number };
+export type WorkspacesState = { active: string; items: NotesWorkspace[]; deleted: NotesWorkspace[] };
+export type PageUpdate = Look & { id: number; pageId: string; page?: string; exists: boolean; at: number; since: number; count: number; by: string; kind: 'created' | 'edited' | 'look' | 'renamed' | 'moved' | 'trashed' | 'returned' | 'duplicated' | 'restored' | 'merged' | 'archived' | 'unarchived' | 'locked' | 'unlocked' | 'commented' | 'replied' | 'resolved' | 'reopened' | 'uncommented' | 'values' | 'structure'; from?: string | null; to?: string | null; names?: string[]; text?: string; version?: string; name?: string; blockId?: string };
 export type HomeWidget = { id: string; kind: 'recents' | 'reminders' | 'tasks' | 'favorites' | 'calendar' | 'view' | 'page' | 'stats'; databaseId?: string; viewId?: string; pageId?: string; wide?: boolean };
 export type CalendarSource = { id: string; property: string; color: string; hidden?: boolean };
 export type CalendarSettings = { sources: CalendarSource[]; reminders: boolean; google: boolean; hiddenCalendars?: string[]; view?: 'month' | 'week' | 'day' | 'agenda'; weekends?: boolean; weekNumbers?: boolean; zone?: string };
-export type WorkspaceSettings = { user: { name: string; color: string; image?: string }; weekStart: 0 | 1 | 6; startPage: 'last' | 'home' | 'inbox' | string; newTab: 'search' | 'page' | 'home'; /** 0 keeps deleted pages until they are deleted by hand */ trashDays: number; notifications: boolean; zoom: number; /** missing follows the system */ contrast?: 'system' | 'standard' | 'high'; spellcheck?: boolean; name?: string; iconText?: string; developer?: boolean; backup: { enabled: boolean; folder: string; count: number; last?: string } };
-export type Workspace = { favorites: string[]; recents: { id: string; at: string }[]; sections: SidebarSection[]; home: { widgets: HomeWidget[]; greeting?: boolean; taskSources?: string[]; allTasks?: boolean }; calendar: CalendarSettings; settings: WorkspaceSettings; unread: number };
-export type WorkspacePatch = Partial<Pick<Workspace, 'favorites' | 'recents' | 'sections' | 'home' | 'calendar'>> & { settings?: Omit<Partial<WorkspaceSettings>, 'backup' | 'user'> & { backup?: Partial<WorkspaceSettings['backup']>; user?: Partial<WorkspaceSettings['user']> } };
+export type WorkspaceSettings = { user: { name: string; color: string; image?: string }; weekStart: 0 | 1 | 6; /** or the ID of a page */ startPage: 'last' | 'home' | 'inbox' | 'calendar' | 'library' | 'sidebar' | 'ai' | string; newTab: 'search' | 'page' | 'home'; /** 0 keeps deleted pages until they are deleted by hand */ trashDays: number; notifications: boolean; zoom: number; /** missing follows the system */ contrast?: 'system' | 'standard' | 'high'; spellcheck?: boolean; name?: string; iconText?: string; icon?: string; developer?: boolean; /** missing follows the system */ timeFormat?: '12' | '24'; dateFormat?: 'dmy' | 'mdy' | 'ymd' | 'long'; timeZone?: string; recordViews?: boolean; backup: { enabled: boolean; folder: string; count: number; last?: string } };
+export type Workspace = { favorites: string[]; recents: { id: string; at: string }[]; sections: SidebarSection[]; tabs: SidebarTab[]; home: { widgets: HomeWidget[]; greeting?: boolean; taskSources?: string[]; allTasks?: boolean }; calendar: CalendarSettings; settings: WorkspaceSettings; unread: number };
+export type WorkspacePatch = Partial<Pick<Workspace, 'favorites' | 'recents' | 'sections' | 'tabs' | 'home' | 'calendar'>> & { settings?: Omit<Partial<WorkspaceSettings>, 'backup' | 'user'> & { backup?: Partial<WorkspaceSettings['backup']>; user?: Partial<WorkspaceSettings['user']> } };
 export type ReminderRepeat = { every: number; unit: 'day' | 'week' | 'month' | 'year' };
 export type ReminderEntry = Look & { /** missing when the reminder belongs to a date */ id?: number; pageId: string; blockId?: string; property?: string; at: number; text: string; date?: string; title: string; repeat?: ReminderRepeat };
 export type InboxItem = Look & { id: number; at: number; kind: 'reminder' | 'mention' | 'comment' | 'automation' | 'import' | 'backup' | 'update' | 'verification'; pageId?: string; blockId?: string; title: string; text: string; url?: string; read: boolean; archived: boolean; snoozedUntil?: number; page?: string; path?: PathEntry[] };
@@ -30,7 +34,7 @@ export type ImportReport = { pages: number; databases: number; rows: number; ass
 export type JobProgress = { phase: string; done: number; total: number; label?: string };
 export type ImportJob = { id: string; status: 'running' | 'question' | 'saving' | 'done' | 'failed' | 'cancelled'; label: string; progress?: JobProgress; question?: { pages: number; databases: number; rows: number; assets: number; existing: number; edited: string[] }; report?: ImportReport; error?: string };
 export type ExportOptions = { format: 'html' | 'markdown' | 'pdf' | 'site'; title?: string; /** everything when missing */ ids?: string[]; subpages?: boolean; folders?: boolean; files?: boolean; content?: boolean; databases?: 'all' | 'view'; comments?: boolean; paper?: 'A4' | 'A3' | 'A5' | 'Letter' | 'Legal' | 'Tabloid'; landscape?: boolean; scale?: number; margin?: number; theme?: 'system' | 'light' | 'dark'; description?: string; index?: boolean };
-export type ExportJob = { id: string; kind: ExportOptions['format'] | 'backup' | 'restore'; status: 'running' | 'done' | 'failed' | 'cancelled'; progress?: JobProgress; result?: { path: string; pages?: number; files?: number; bytes?: number; warnings?: string[] }; error?: string };
+export type ExportJob = { id: string; kind: ExportOptions['format'] | 'backup' | 'restore' | 'reset'; status: 'running' | 'done' | 'failed' | 'cancelled'; progress?: JobProgress; result?: { path: string; pages?: number; files?: number; bytes?: number; warnings?: string[] }; error?: string };
 export type BackupInfo = { path: string; bytes: number; app: string; createdAt: string; counts: { pages: number; databases: number; rows: number; files: number } };
 export type NotesEvent = { type: 'import'; job: ImportJob } | { type: 'export'; job: ExportJob } | { type: 'clip'; id: string; title: string } | { type: 'open'; id: string } | { type: 'clipper' };
 export type InboxEvent = { unread: number; items: { id?: number; title: string; text: string; pageId?: string }[] };
@@ -68,7 +72,7 @@ export interface WorkspaceFeatures {
   pagesMerge(value: { id: string; from: string }): import('./workspace').MarkdownNote;
   pageArchive(value: { id: string; archived: boolean }): PagePresentation;
   pageLock(value: { id: string; locked: boolean }): boolean;
-  pageInfo(value: { id: string }): { id: string; label: string; kind: Kind; createdAt?: string; updatedAt?: string; sourceUrl?: string; subpages: number; versions: number; views: number; lastViewed?: string; characters?: number; bytes?: number; words?: number; rows?: number; backlinks: number; path: PathEntry[] };
+  pageInfo(value: { id: string }): { id: string; label: string; kind: Kind; createdAt?: string; updatedAt?: string; sourceUrl?: string; subpages: number; versions: number; views: number; lastViewed?: string; /** openings of the last four weeks */ days: { day: string; count: number }[]; characters?: number; bytes?: number; words?: number; rows?: number; backlinks: number; path: PathEntry[] };
 
   trashList(value?: { query?: string; limit?: number }): TrashEntry[];
   trashPreview(value: { id: string }): { id: string; label: string; kind: Kind; presentation?: PagePresentation; content: string; children: { id: string; label: string; kind: Kind }[] };
@@ -92,4 +96,20 @@ export interface WorkspaceFeatures {
   clipperPair(): { code: string; expiresAt: number };
   clipperDisconnect(): { listening: boolean; paired: boolean };
   pageWindow(value: { id: string }): boolean;
+  pageUpdates(value?: { id?: string; subpages?: boolean; before?: number; limit?: number }): { items: PageUpdate[]; more: boolean };
+  storageUse(): { files: number; fileBytes: number; databaseBytes: number };
+  /** Everything goes after a backup; `confirm` is "delete all notes". */
+  notesClear(value: { confirm: string }): ExportJob;
+
+  workspacesList(value?: { sizes?: boolean }): WorkspacesState;
+  workspaceSwitch(value: { id: string }): WorkspacesState;
+  workspaceCreate(value: Look & { name: string }): WorkspacesState;
+  workspaceRename(value: Look & { id: string; name: string }): WorkspacesState;
+  workspacesOrder(value: { ids: string[] }): WorkspacesState;
+  workspaceRemove(value: { id: string }): WorkspacesState;
+  workspaceReturn(value: { id: string }): WorkspacesState;
+  workspaceDelete(value: { id: string; name: string }): WorkspacesState;
+  /** The other workspace that holds this page. */
+  workspaceOf(value: { page: string }): { id: string; name: string } | null;
+  workspaceSend(value: { id: string; workspace: string; move?: boolean }): { id: string; workspace: string; name: string };
 }

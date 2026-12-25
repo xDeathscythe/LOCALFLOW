@@ -5,10 +5,11 @@ import { below, moveFocus, Popover, type Anchor } from '../blocks/Popover';
 import { PageIcon } from '../PageIcon';
 import { ago, errorText, showToast } from './data';
 import { ViewHeading } from './parts';
+import { showDay, showTime } from '../../../lib/dates';
 
 const icons = { reminder: Bell, mention: AtSign, comment: MessageSquare, automation: Zap, import: Download, backup: Database, update: CircleDot, verification: Check };
 export const snoozeTimes = () => { const at = (days: number, hour: number) => { const date = new Date(); date.setDate(date.getDate() + days); date.setHours(hour, 0, 0, 0); return date.getTime(); }, monday = (8 - new Date().getDay()) % 7 || 7; return [['In 1 hour', Date.now() + 3_600_000], ['This evening', at(0, 18)], ['Tomorrow morning', at(1, 9)], ['Next Monday', at(monday, 9)]].filter(([, time]) => (time as number) > Date.now()) as [string, number][]; };
-export const when = (time: number) => new Date(time).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+export const when = (time: number) => `${showDay(time, { length: 'short', weekday: 'short' })}, ${showTime(time)}`;
 
 export function InboxView({ open }: { open: (ref: string, newTab?: boolean) => void }) {
   const [filter, setFilter] = useState<InboxFilter>('open'), [kind, setKind] = useState(''), [items, setItems] = useState<InboxItem[] | null>(null), [upcoming, setUpcoming] = useState<ReminderEntry[]>([]), [error, setError] = useState(''), [snooze, setSnooze] = useState<{ id: number; anchor: Anchor } | null>(null), [custom, setCustom] = useState('');

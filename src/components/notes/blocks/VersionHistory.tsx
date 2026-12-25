@@ -7,9 +7,10 @@ import type { PageVersion } from '../../../lib/features-editor';
 import { compareContent, countChanges } from './compare';
 import { PagePreview } from './PagePreview';
 import { message } from './platform';
+import { showTime } from '../../../lib/dates';
 
 type Body = { label: string; content: string; document?: JSONContent; html?: string };
-const time = (value?: string) => value ? new Date(value).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '', day = (value?: string) => { if (!value) return 'Earlier'; const date = new Date(value), now = new Date(); return date.toDateString() === now.toDateString() ? 'Today' : date.toDateString() === new Date(now.getTime() - 86_400_000).toDateString() ? 'Yesterday' : date.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
+const time = (value?: string) => value ? showTime(value) : '', day = (value?: string) => { if (!value) return 'Earlier'; const date = new Date(value), now = new Date(); return date.toDateString() === now.toDateString() ? 'Today' : date.toDateString() === new Date(now.getTime() - 86_400_000).toDateString() ? 'Yesterday' : date.toLocaleDateString('en', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }); };
 const groups: Record<string, number> = { every: 0, 'ten minutes': 600_000, hour: 3_600_000, day: 86_400_000 };
 /** All kept states of a page: read them, see what changed, give one a name, take one back. */
 export function VersionHistory({ note, close, restored }: { note: MarkdownNote; close: () => void; restored: () => Promise<void> | void }) {

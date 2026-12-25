@@ -1,6 +1,7 @@
 // Property types, operators, colours and formats of the database interface. No React here.
 import type { Aggregation, Condition, DatabaseRow, DatabaseView, DateValue, Grouping, NotesDatabase, PlaceValue, Property, PropertyOption, PropertyType, PageValue, RichText, VerificationValue, ViewType } from '../../../lib/database';
 import { displayValue, isEmpty } from '../../../../host/notes/database-engine.mjs';
+import { moments } from '../../../lib/dates';
 
 export const isMac = navigator.platform.startsWith('Mac');
 export const modKey = (event: { metaKey: boolean; ctrlKey: boolean }) => isMac ? event.metaKey : event.ctrlKey;
@@ -156,8 +157,8 @@ type DateFormat = Pick<Property, 'dateFormat' | 'timeFormat'>;
 export function formatDay(value: string | null | undefined, format: DateFormat = {}) {
   const date = parseDay(value); if (!date) return '';
   const y = date.getFullYear(), m = pad(date.getMonth() + 1), d = pad(date.getDate());
-  let text: string;
-  switch (format.dateFormat) {
+  let text: string; const wanted = moments(), time = format.timeFormat || wanted.time;
+  switch (format.dateFormat || (wanted.date === 'long' ? 'full' : wanted.date)) {
     case 'full': text = date.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' }); break;
     case 'mdy': text = `${m}/${d}/${y}`; break; case 'dmy': text = `${d}/${m}/${y}`; break; case 'ymd': text = `${y}/${m}/${d}`; break;
     case 'relative': {
@@ -166,7 +167,7 @@ export function formatDay(value: string | null | undefined, format: DateFormat =
     }
     default: text = date.toLocaleDateString('en', { month: 'short', day: 'numeric', year: 'numeric' });
   }
-  if (hasTime(value) && format.timeFormat !== 'hidden') text += ' ' + date.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', ...(format.timeFormat ? { hour12: format.timeFormat === '12' } : {}) });
+  if (hasTime(value) && format.timeFormat !== 'hidden') text += ' ' + date.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', ...(time ? { hourCycle: time === '12' ? 'h12' : 'h23' } : {}) });
   return text;
 }
 export const formatDate = (value: unknown, format: DateFormat = {}) => { const { start, end } = dateValue(value); return start ? formatDay(start, format) + (end && end !== start ? ` → ${formatDay(end, format)}` : '') : ''; };
