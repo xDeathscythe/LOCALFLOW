@@ -45,7 +45,7 @@ export const createWorkspace = context => {
 
   return { methods: {
     workspaceRead() { return state(); },
-    workspaceSave(patch) { for (const [key, value] of Object.entries(patch || {})) { if (!check[key]) throw new Error('Unknown workspace setting.'); save(key, check[key](key === 'settings' ? { ...read('settings'), ...value, user: { ...read('settings').user, ...value.user }, backup: { ...read('settings').backup, ...value.backup } } : value)); } emit({ ids: ['workspace'], tree: false }); return state(); },
+    workspaceSave(patch) { for (const [key, value] of Object.entries(patch || {})) { if (!check[key]) throw new Error('Unknown workspace setting.'); save(key, check[key](key === 'settings' ? { ...read('settings'), ...value, user: { ...read('settings').user, ...value.user }, backup: { ...read('settings').backup, ...value.backup }, ...(value.page ? { page: { ...read('settings').page, ...value.page } } : {}) } : value)); } emit({ ids: ['workspace'], tree: false }); return state(); },
     pageVisit({ id }) { if (!find(id)) return false; const now = new Date().toISOString(); save('recents', [{ id, at: now }, ...read('recents').filter(entry => entry.id !== id)].slice(0, 100)); db.prepare('INSERT INTO visits VALUES(?,1,?) ON CONFLICT(page) DO UPDATE SET count=count+1,last=excluded.last').run(id, now); emit({ ids: ['workspace'], tree: false }); return true; },
     /** Moves in order and says where each page was, for undo. */
     pagesMove({ ids: list, parentId, beforeId }) { const moved = tops(ids(list)); if (moved.includes(beforeId)) beforeId = undefined; const undo = moved.map(id => ({ id, ...locate(id) })).sort((a, b) => a.index - b.index); for (const id of moved) methods.move({ id, parentId, beforeId }); return { undo }; },
