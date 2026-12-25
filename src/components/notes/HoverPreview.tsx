@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { JSONContent } from '@tiptap/core';
 import type { MarkdownNote, NoteNode } from '../../lib/workspace';
 import { PageIcon } from './PageIcon';
-import { Cover } from './PageDesign';
+import { PageCover } from './PageDesign';
 import { modKey } from './blocks/platform';
 import { findNode, lookOf, shownNodes, trailOf } from './workspace/data';
 import './tabs.css';
