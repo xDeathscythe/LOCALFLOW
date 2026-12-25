@@ -31,7 +31,7 @@ export function Palette({ items, commands, within, close, open, create }: { item
     const matching = words ? commands.filter(command => words.split(/\s+/).every(word => foldText(`${command.label} ${command.words || ''}`).includes(word))) : only ? commands : [];
     if (only) return matching.map(command => ({ kind: 'command', command }));
     const pages: Entry[] = (query.trim() || narrowed ? found?.results || [] : recent.length ? recent : found?.results || []).map(result => ({ kind: 'page', result })), title = query.trim();
-    return [...pages.slice(0, 6), ...matching.slice(0, 4).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : [])];
+    return [...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : [])];
   }, [found, recent, commands, words, only, narrowed, query]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
