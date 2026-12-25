@@ -7,7 +7,7 @@
   const cards = new Set(['offer', 'recording', 'paused', 'saving', 'processing', 'ready', 'error']);
   let focus = null, expanded = false, received = 0, timer = null, busy = false, failure = '';
 
-  const elapsed = () => Math.max(0, focus?.elapsedMs || 0) + (focus?.kind === 'recording' ? Date.now() - received : 0);
+  const elapsed = () => Math.max(0, focus?.elapsedMs || 0) + (focus?.kind === 'recording' && !focus.starting ? Date.now() - received : 0);
   function time(short) {
     const seconds = Math.floor(elapsed() / 1000), minutes = Math.floor(seconds / 60), hours = Math.floor(minutes / 60), two = value => String(value).padStart(2, '0');
     return hours ? short ? `${hours}h${two(minutes % 60)}` : `${hours}:${two(minutes % 60)}:${two(seconds % 60)}` : `${minutes}:${two(seconds % 60)}`;
@@ -30,7 +30,7 @@
   const percent = () => Math.round(100 * (focus.progress || 0));
   const words = {
     offer: () => [focus.offerKind === 'calendar' ? 'Scheduled now' : focus.offerKind === 'manual' ? 'New meeting' : `Call in ${focus.application || 'another app'}`, focus.title || (focus.offerKind === 'manual' ? 'Record and transcribe?' : 'Transcribe this call?')],
-    recording: () => [focus.callEnded ? 'The call has ended' : '', focus.title],
+    recording: () => [focus.starting ? 'Starting…' : focus.callEnded ? 'The call has ended' : '', focus.title],
     paused: () => ['Paused, nothing is recorded', focus.title],
     saving: () => ['Saving the recording', focus.title],
     processing: () => [focus.stage === 'summarizing' ? 'Writing the summary' : `Transcribing, ${percent()}%`, focus.title],
@@ -65,7 +65,7 @@
       window.edgeShape.clock(clock.offsetWidth);
       if (focus.kind === 'recording' && !timer) timer = setInterval(() => { if (tick()) window.edgePanel.refresh(); }, 500);
       if (focus.kind !== 'recording') { clearInterval(timer); timer = null; }
-      return mode() && { mode: mode(), progress: focus.stage === 'summarizing' ? 1 : focus.progress || 0, callEnded: focus.callEnded };
+      return mode() && { mode: mode(), progress: focus.stage === 'summarizing' ? 1 : focus.progress || 0, remark: Boolean(focus.starting || focus.callEnded) };
     },
   };
 

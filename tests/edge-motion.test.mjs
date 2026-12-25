@@ -81,6 +81,8 @@ try {
   await page.locator('[data-meeting=accept]').click();
   assert.deepEqual(await page.evaluate(() => window.calls.findLast(call => call.method === 'edge-meeting-action').value), { action: 'accept', processId: 0, loopbackMode: 'system' }, 'One click starts even without a known call.');
 
+  await move(page, { ...focus('recording', { elapsedMs: 0, starting: true }), meetingExpanded: true }, 1300);
+  assert.deepEqual(await page.evaluate(() => ['.clock', '.eyebrow'].map(name => document.querySelector(name).textContent)), ['0:00', 'Starting…'], 'The clock waits for the recorder.');
   const taken = await move(page, live);
   assert(taken.every(frame => Math.abs(frame.width - 244) < 1 && frame['accent.o'] > .99 && frame.title > .99), 'The title and the main button stay in place when the recording starts.');
   assert.equal(await under('[data-meeting=stop]'), 'stop'); assert.equal(await page.locator('.clock').textContent(), '1:05');
