@@ -86,6 +86,8 @@ export const BlockKeys = Extension.create({
       },
     };
   },
+  // The emoji list loads with the editor, so that the first :name: turns into its emoji at once.
+  onCreate() { emojiNow(); },
   addInputRules() {
     const { editor } = this, line = (find: RegExp, kind: string | ((match: RegExpMatchArray) => string)) => new InputRule({ find, handler: ({ state, range, match, chain }) => {
       const { $from } = state.selection; if ($from.parent.type.name === 'detailsSummary') { const name = typeof kind === 'string' ? kind : kind(match); if (!/^h[1-4]$/.test(name)) return null; chain().deleteRange(range).updateAttributes('detailsSummary', { level: Number(name[1]) }).run(); return; }
