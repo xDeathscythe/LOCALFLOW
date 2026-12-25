@@ -34,7 +34,7 @@
 .dbTitle:is(.dbTheme,.dbTheme *):focus { outline: none; }
 .dbLocked:is(.dbTheme,.dbTheme *) { display: inline-flex; align-items: center; gap: 5px; color: var(--color-text-soft); font-size: 12px; } .dbLocked svg:nth-child(2), .dbLocked:hover svg:first-child { display: none; } .dbLocked:hover svg:nth-child(2) { display: block; }
 .dbSprintButton:is(.dbTheme,.dbTheme *) { border: 1px solid var(--dbLine); }
-.dbDescription { padding: 0 var(--dbPad) 8px; color: var(--color-text-soft); white-space: pre-wrap; max-width: 90ch; }
+.dbDescription { padding: 0 var(--dbPad) 8px; } .databaseToolbar + .dbDescription { padding-top: 7px; } .dbDescription { color: var(--color-text-soft); white-space: pre-wrap; max-width: 90ch; }
 .databaseToolbar { display: flex; align-items: center; gap: 10px; padding: 0 var(--dbPad); border-bottom: 1px solid var(--dbLine); min-height: 38px; }
 .dbTabs { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; align-self: stretch; } .dbTabs::-webkit-scrollbar { display: none; }
 .dbTabs:is(.dbTheme,.dbTheme *) > button { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; color: var(--color-text-soft); position: relative; flex-shrink: 0; }
