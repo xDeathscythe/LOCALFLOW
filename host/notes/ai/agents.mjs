@@ -9,6 +9,8 @@ import { checkRepeat, nextRun } from './schedule.mjs';
 export const TRIGGERS = ['manual', 'schedule', 'page_added', 'page_removed', 'page_changed', 'property_changed', 'comment_added', 'task', 'meeting_finished'];
 const MAX_RUNS = 50, MAX_ACTIVE = 2, MAX_PER_HOUR = 30, SETTLE = 3000;
 
+/** The first words of an answer without Markdown signs and tables, for notices. */
+const plain = text => text.split('\n').filter(line => !/^\s*(\||```)/.test(line)).join(' ').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 300) || 'Finished.';
 // The user's own agents: instructions, granted pages, a trigger and a log. They run only while LocalFlow runs.
 export function createAgents({ directory, client, notes: getNotes, emit, settings, memory, calendar, saveImage, external, claude, inbox = async () => {}, now = Date.now, settle = SETTLE }) {
   const store = createFolderStore(join(directory, 'agents')), runs = createFolderStore(join(directory, 'agent-runs')), live = new Map(), queue = [], baselines = new Map(), mentions = { pages: new Map(), comments: new Set() };
@@ -133,7 +135,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
       });
       if (task) await task.state(agent.trigger.done);
       if (value.reply && result.text.trim()) await own.comment({ id: value.reply.pageId, text: result.text.slice(0, 20_000), ...(value.reply.threadId ? { threadId: value.reply.threadId } : {}) }).catch(() => own.comment({ id: value.reply.pageId, text: result.text.slice(0, 20_000) }));
-      if (value.reply) await inbox({ kind: 'comment', pageId: value.reply.pageId, title: agent.name, text: result.text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').slice(0, 300) });
+      if (value.reply) await inbox({ kind: 'comment', pageId: value.reply.pageId, title: agent.name, text: plain(result.text) });
       Object.assign(run, { status: 'done', text: result.text, sources: result.sources, charts: result.charts?.length ? result.charts : undefined, changes: journal }); agent.error = undefined;
     } catch (error) { const stopped = controller.signal.aborted; Object.assign(run, { status: stopped ? 'stopped' : 'failed', error: stopped ? undefined : error.message, changes: journal }); if (!stopped) agent.error = error.message; if (!stopped && value.reply) await inbox({ kind: 'comment', pageId: value.reply.pageId, title: `${agent.name} could not finish`, text: error.message }).catch(() => {}); }
     value.signal?.removeEventListener('abort', stopChild); run.endedAt = now(); if (agent.browser) void external?.closeSession(run.id).catch(() => {});

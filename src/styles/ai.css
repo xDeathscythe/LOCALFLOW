@@ -30,6 +30,7 @@
 .askHistoryRow input { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: transparent; color: var(--color-text); }
 .askHistoryOpen { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; padding: 9px 8px; background: transparent; text-align: left; font-size: 12px; }
 .askHistoryOpen span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askHistoryOpen .noteEmojiIcon { flex: none; overflow: visible; }
 .askHistoryOpen small { flex: none; color: var(--color-text-soft); font-size: 11px; }
 .askBody, .askView { display: flex; flex: 1; min-height: 0; flex-direction: column; }
 .askBody[hidden], .askView[hidden] { display: none; }
