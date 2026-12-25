@@ -73,9 +73,13 @@ jobs:
         run: npm run test:claude
       - name: Shared host checks
         run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
-      - name: Notch springs, note anywhere and shortcuts
+      - name: Notes and databases
         run: |
           npx playwright install chromium-headless-shell
+          npm run test:notes-editing
+          npm run test:notes-databases
+      - name: Notch springs, note anywhere and shortcuts
+        run: |
           npm run test:edge
           npm run test:quick-note
           node tests/shortcut-config.test.cjs
@@ -102,16 +106,27 @@ jobs:
       - name: Compile the desktop shell
         if: ${{ !cancelled() }}
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
-      - name: Keyboard and mouse hook on Windows
-        if: runner.os == 'Windows'
+      - name: Keyboard hook on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python tests/mouse-shortcut.test.py
-      - name: Native notch and note windows on Windows
+      # From here on real windows open: only after a graphical change.
+      - name: Prepare the native Windows tests
         if: runner.os == 'Windows' && needs.changes.outputs.graphical == 'true'
-        env: { LOCALFLOW_GRAPHICAL: '1' }
+        shell: powershell
         run: |
           npm run runtime:native
-          npm run test:native:edge
-          npm run test:native:quick-note
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+      - name: Native notch on Windows
+        if: runner.os == 'Windows' && needs.changes.outputs.graphical == 'true'
+        env: { LOCALFLOW_GRAPHICAL: '1' }
+        run: npm run test:native:edge
+      - name: Native note on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        env: { LOCALFLOW_GRAPHICAL: '1' }
+        run: npm run test:native:quick-note
       - name: Keep the pictures of the native Windows note
         if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         uses: actions/upload-artifact@v4
