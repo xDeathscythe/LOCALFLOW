@@ -237,6 +237,15 @@ export function App() {
     const away = (event: PointerEvent) => { const right = document.querySelector('.sidebar')?.getBoundingClientRect().right || 0; if (event.clientX > Math.max(40, right + 12) && !document.querySelector('[data-note-popover],.notesPageMenu')) setSidebarPeek(false); };
     window.addEventListener('pointermove', away); return () => window.removeEventListener('pointermove', away);
   }, [sidebarPeek]);
+  // In a narrow window the sidebar lies over the page: it folds away when the window becomes narrow and after a click beside it,
+  // and comes back when the window is wide again, if it was folded that way.
+  useEffect(() => {
+    let wide = innerWidth > 640, folded = false;
+    const resize = () => { const now = innerWidth > 640; if (wide && !now) setSidebarOpen(open => { folded = open; return false; }); if (!wide && now && folded) { folded = false; setSidebarOpen(true); } wide = now; };
+    const beside = (event: PointerEvent) => { if (innerWidth <= 640 && !(event.target as Element | null)?.closest?.('.sidebar, .sidebarShow, [data-note-popover], [role=menu], [role=dialog]')) setSidebarOpen(false); };
+    window.addEventListener('resize', resize); window.addEventListener('pointerdown', beside);
+    return () => { window.removeEventListener('resize', resize); window.removeEventListener('pointerdown', beside); };
+  }, []);
   useEffect(() => {
     const toggle = () => { setSidebarPeek(false); setSidebarOpen(open => !open); };
     window.addEventListener('localflow-toggle-sidebar', toggle);
