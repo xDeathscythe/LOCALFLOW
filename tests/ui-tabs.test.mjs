@@ -10,8 +10,10 @@ const app = await openApp({ platform, theme: platform === 'mac' ? 'dark' : 'ligh
 const notes = (method, value) => app.call('notes-call', method, value), tabs = page.getByRole('tablist', { name: 'Open pages' }).getByRole('tab'), title = page.getByLabel('Note title');
 const open = (id, detail = {}) => page.evaluate(detail => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail })), { id, ...detail });
 const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${platform}-${name}.png`) }); };
-const step = async (name, work) => { try { await work(); console.log(`ok ${name}`); } catch (error) { await page.screenshot({ path: join(app.profile, `fail-${name}.png`) }).catch(() => {}); console.error(`failed at ${name}; screenshot in ${app.profile}`); throw error; } };
+const step = async (name, work) => { try { await work(); console.log(`ok ${name}`); } catch (error) { await page.screenshot({ path: join(shots || app.profile, `fail-${platform}-${name}.png`) }).catch(() => {}); console.error(`failed at ${name}; screenshot in ${shots || app.profile}`); throw error; } };
 const restart = async () => { await page.reload(); await app.section('notes'); await page.locator('.notesTreePane').waitFor(); };
+// The hidden browser runs on macOS, where Ctrl+click is a right click; the Windows form sends the click itself.
+const modClick = locator => platform === 'mac' ? locator.click({ modifiers: [mod] }) : locator.evaluate(element => element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, button: 0 })));
 const titled = text => page.waitForFunction(value => document.querySelector('[aria-label="Note title"]')?.value === value, text);
 try {
   await app.section('notes'); await page.locator('.notesTreePane').waitFor();
@@ -46,7 +48,7 @@ try {
     await tabs.filter({ hasText: 'Alpha plan' }).click(); await titled('Alpha plan'); await tabs.filter({ hasText: 'Beta notes' }).click({ modifiers: ['Shift'] });
     await page.getByRole('status').filter({ hasText: '2 tabs chosen' }).waitFor(); await tabs.filter({ hasText: 'Beta notes' }).click({ button: 'right' });
     await page.getByRole('menuitem', { name: 'Move to the end' }).click(); const labels = await tabs.allTextContents(); assert.ok(labels.at(-1).includes('Beta notes') && labels.at(-2).includes('Alpha plan'), labels.join('|'));
-    await tabs.filter({ hasText: 'Alpha plan' }).click({ modifiers: [mod] }); await tabs.filter({ hasText: 'Beta notes' }).click({ modifiers: [mod] });
+    await modClick(tabs.filter({ hasText: 'Alpha plan' })); await modClick(tabs.filter({ hasText: 'Beta notes' }));
     await tabs.filter({ hasText: 'Alpha plan' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Close 2 tabs' }).click(); assert.equal(await tabs.count(), count - 2); assert.equal(await page.locator('.notePageTabGroup').count(), 0, 'an empty group goes');
     await page.keyboard.press(`${mod}+Shift+t`); await page.waitForFunction(n => document.querySelectorAll('[aria-label="Open pages"] [role=tab]').length === n, count - 1);
   });
