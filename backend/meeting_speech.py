@@ -23,7 +23,7 @@ FAMILIES = [set(names.split()) for names in (
     "tr az kk uz tt tk ba", "id ms jw su tl mg mi haw", "ar he mt am", "fa ps tg", "lt lv", "fi et hu", "ta te kn ml", "zh yue")]
 FAMILY_SHARE = 0.3
 # A stretch in one language is recognized with more certainty than this; below it probably holds two.
-CERTAIN = 0.95
+CERTAIN = 0.9
 # Whisper heard far less Serbian and Bosnian than Croatian in training and leans that way. Measured on FLEURS.
 LEAN = {"sr": 10.0, "bs": 3.0}
 UNSURE = 0.003
@@ -66,8 +66,13 @@ def probabilities(model: Any, audio, stretches: list[tuple[int, int]]) -> list[d
     return result
 
 
+def family(language: str) -> set[str]:
+    return next((names for names in FAMILIES if language in names), {language})
+
+
 def certainty(item: dict[str, float]) -> float:
-    return max(sum(item.get(language, 0) for language in relatives(name)) for name in list(item)[:3]) if item else 0.0
+    """Doubt between languages of one family is normal in clean speech; two families mean two languages."""
+    return max((sum(item.get(language, 0) for language in family(name)) for name in item), default=0.0)
 
 
 def halves(audio, start: int, end: int) -> list[tuple[int, int]]:
@@ -146,8 +151,8 @@ def decide(found: list[dict[str, float]], seconds: list[float], languages: list[
         # The longer the speech, the less a related language is a mistake for it. What was not chosen always is one.
         share = FAMILY_SHARE * (1 if chosen else max(0.0, 1 - length / 3))
         for state in states:
-            family = next((names for names in FAMILIES if state in names), {state})
-            others = sum(probability for language, probability in item.items() if language in family and member.get(language) not in (states if chosen else {state}))
+            names = family(state)
+            others = sum(probability for language, probability in item.items() if language in names and member.get(language) not in (states if chosen else {state}))
             belief[state] = belief.get(state, 0) + share * others
         weight = min(1.0, length / 1.2)
         best = max(states, key=lambda state: score[state])

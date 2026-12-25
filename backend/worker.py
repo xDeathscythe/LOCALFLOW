@@ -343,7 +343,9 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
         result = transcribe(model, decode_audio(str(path), sampling_rate=16_000), languages, familiar, heard,
                             env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
     for segment in result["segments"]:
-        segment["text"] = normalize_transcript_text(segment["text"], segment["language"])
+        # Parakeet names no language and writes some Serbian in Cyrillic; the other Cyrillic languages use letters Serbian lacks.
+        serbian = segment["language"] == "auto" and "sr" in (languages or familiar) and not set(segment["text"].lower()) & set("йщъыьэюяіїєґёѓќѕ")
+        segment["text"] = normalize_transcript_text(segment["text"], "sr" if serbian else segment["language"])
     result["text"] = " ".join(segment["text"] for segment in result["segments"])
     return result
 

@@ -108,6 +108,11 @@ assert result["segments"][0]["text"] == "de text" and len(codes) == len(onnx_stt
 parakeet = SimpleNamespace(recognize=lambda audio, sample_rate: " Zdravo ")
 result = onnx_stt.transcribe_meeting(parakeet, "nemo-parakeet-tdt-0.6b-v3", path, [], [], {}, lambda: None)
 assert result["segments"] == [{"start": 0.0, "end": 2.0, "text": "Zdravo", "language": "auto"}]
+onnx_stt.is_onnx_stt_model = worker.is_onnx_stt_model = lambda _model: True
+worker.load_onnx_model, os.environ["LOCALFLOW_WHISPER_MODEL"] = lambda *_args: parakeet, "nemo-parakeet-tdt-0.6b-v3"
+for written, familiar, expected in (("Онда смо се договорили.", ["en", "sr"], "Onda smo se dogovorili."), ("Мы договорились.", ["en", "sr"], "Мы договорились."), ("Онда смо се договорили.", ["en"], "Онда смо се договорили.")):
+    parakeet.recognize = lambda audio, sample_rate: written
+    assert real_meeting("latin", __file__, {"familiar": familiar})["text"] == expected
 meeting_speech.speech = original[0]
 assert math.isclose(sum(SERBIAN.values()), 0.96)
 print("MEETING_ASR_OK: language per stretch, related languages, chosen and usual languages, one decode per run, silence, Canary and Parakeet, no cleanup")
