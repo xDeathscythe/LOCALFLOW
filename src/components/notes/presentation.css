@@ -8,3 +8,6 @@
 .notePresentationHelp { position:absolute; right:16px; bottom:58px; z-index:2; padding:12px 16px; border:1px solid var(--color-border); border-radius:10px; background:var(--niwa-color-surface-base,var(--workspace-bg)); box-shadow:0 10px 30px #0004; font-size:12.5px; }
 .notePresentationHelp dl { display:grid; grid-template-columns:auto 1fr; gap:6px 16px; margin:0; max-width:340px; }.notePresentationHelp dt { color:var(--color-text-soft); font-family:ui-monospace,monospace; font-size:11.5px; }.notePresentationHelp dd { margin:0; }
 .notePresentation > footer button[aria-pressed=true] { color:var(--color-text); background:var(--niwa-control-hover)!important; }
+/* Headings grow with the text of the slide; the page styles give them fixed sizes. */
+.notePresentationStage .noteProse h1 { font-size:1.75em!important; }.notePresentationStage .noteProse h2 { font-size:1.4em!important; }.notePresentationStage .noteProse h3 { font-size:1.2em!important; }.notePresentationStage .noteProse :is(h4,h5,h6) { font-size:1.05em!important; }
+.notePresentationStage .noteProse :is(h1,h2,h3,h4,h5,h6):first-child { margin-top:0; }

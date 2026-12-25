@@ -11,6 +11,7 @@ const notes = (method, value) => app.call('notes-call', method, value), tabs = p
 const open = (id, detail = {}) => page.evaluate(detail => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail })), { id, ...detail });
 const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${platform}-${name}.png`) }); };
 const step = async (name, work) => { try { await work(); console.log(`ok ${name}`); } catch (error) { await page.screenshot({ path: join(app.profile, `fail-${name}.png`) }).catch(() => {}); console.error(`failed at ${name}; screenshot in ${app.profile}`); throw error; } };
+const restart = async () => { await page.reload(); await app.section('notes'); await page.locator('.notesTreePane').waitFor(); };
 const titled = text => page.waitForFunction(value => document.querySelector('[aria-label="Note title"]')?.value === value, text);
 try {
   await app.section('notes'); await page.locator('.notesTreePane').waitFor();
@@ -36,7 +37,7 @@ try {
     assert.equal(await page.locator('.notePageTabGroup').getAttribute('data-group-color'), 'green'); await shot('tab-group');
     // Collapsed, only the open tab of the group stays visible.
     await page.getByRole('button', { name: /^Tab group Work/ }).click(); assert.equal(await page.getByRole('button', { name: /^Tab group Work/ }).getAttribute('aria-expanded'), 'false'); assert.equal(await tabs.count(), count - 2);
-    await page.reload(); await page.locator('.notesTreePane').waitFor(); await page.getByRole('button', { name: /^Tab group Work, 2 tabs$/ }).waitFor();
+    await restart(); await page.getByRole('button', { name: /^Tab group Work, 2 tabs$/ }).waitFor();
     assert.equal(await page.getByRole('button', { name: /^Tab group Work/ }).getAttribute('aria-expanded'), 'false', 'kept over a restart');
     await page.getByRole('button', { name: /^Tab group Work/ }).click(); assert.equal(await tabs.count(), count);
   });
@@ -67,7 +68,7 @@ try {
     const pane = page.getByRole('region', { name: 'Split view: Quarterly review' }); await pane.waitFor(); await pane.getByText('Revenue grew').waitFor(); await shot('split');
     assert.ok(!(await tabs.allTextContents()).some(text => text.includes('Quarterly review')), 'the tab moved into the split view');
     await pane.getByRole('button', { name: 'Swap the two pages' }).click(); await titled('Quarterly review'); await page.getByRole('region', { name: 'Split view: Beta notes' }).waitFor();
-    await page.reload(); await page.locator('.notesTreePane').waitFor(); await page.getByRole('region', { name: 'Split view: Beta notes' }).waitFor();
+    await restart(); await page.getByRole('region', { name: 'Split view: Beta notes' }).waitFor();
     await page.getByRole('button', { name: 'Close split view' }).click(); assert.equal(await page.locator('.noteSplitPane').count(), 0);
     // Dragging a tab to the right side of the page opens it there.
     await open(alpha.id, { newTab: true }); await titled('Alpha plan'); const main = page.locator('.wsMain'), box = await main.boundingBox();
@@ -90,7 +91,7 @@ try {
     await open(alpha.id); await titled('Alpha plan'); await page.locator('.noteProse').getByText('Second paragraph.').click(); await page.keyboard.press('End');
     await page.keyboard.type(' "Done" it\'s :shipit: '); await page.locator('.noteProse img[data-type="page-icon"]').waitFor();
     assert.ok((await page.locator('.noteProse').textContent()).includes('“Done” it’s'), 'curly quotes');
-    await notes('workspaceSave', { settings: { smartQuotes: false } }); await page.keyboard.type('"x"'); assert.ok((await page.locator('.noteProse').textContent()).includes('"x"'), 'straight when off');
+    await notes('workspaceSave', { settings: { smartQuotes: false } }); await page.waitForTimeout(800); await page.keyboard.type('"x"'); assert.ok((await page.locator('.noteProse').textContent()).includes('"x"'), 'straight when off');
     await page.getByRole('button', { name: 'Page actions' }).click(); await page.getByRole('menuitem', { name: 'Page information' }).click();
     const views = page.getByRole('region', { name: 'Page views' }); await views.waitFor(); assert.match(await views.textContent(), /\d+ views? on \d+ days?/); await shot('page-views'); await page.keyboard.press('Escape');
   });

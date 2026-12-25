@@ -6,7 +6,7 @@ import { RowProperties } from './notes/RowProperties';
 import { PageDesign } from './notes/PageDesign';
 import { PageMeta } from './notes/PageMeta';
 import { MeetingNoteView } from './notes/MeetingNoteView';
-import { PageTabs, refOf, tabType, type Tab, type TabAction } from './notes/PageTabs';
+import { PageTabs, refOf, type Tab, type TabAction } from './notes/PageTabs';
 import { changeGroups, loadTabLayout, saveTabLayout, withGroups, type GroupChange, type SplitView, type TabGroup } from './notes/tab-groups';
 import { HoverPreview } from './notes/HoverPreview';
 import { useSettingMirrors } from './notes/workspace/MoreSettings';
