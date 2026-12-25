@@ -50,6 +50,7 @@
     "test:release": "node tests/release-components.test.cjs",
     "test:performance": "node tests/performance-data.test.mjs",
     "test:duplex": "node tests/duplex-cleanup.test.cjs && node tests/duplex-session.test.cjs",
+    "test:shell": "node tests/shell.test.cjs && node tests/ui-native-shell.test.mjs",
     "test:shortcuts": "node tests/shortcut-config.test.cjs && node scripts/run-python.cjs backend/hotkey_watcher.py --self-check && node scripts/run-python.cjs tests/mouse-shortcut.test.py",
     "test:hotkeys": "node scripts/run-python.cjs tests/hotkey-watcher.test.py && node scripts/run-python.cjs tests/hotkey-watcher.test.py --overlap && node tests/macos-input.test.cjs",
     "test:edge": "node tests/spring.test.cjs && node tests/edge-motion.test.mjs",

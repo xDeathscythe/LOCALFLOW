@@ -3,6 +3,7 @@ mod embeds;
 mod assets;
 mod bridge;
 mod capture;
+mod command_search;
 mod edge;
 mod edge_region;
 mod meeting;
@@ -13,6 +14,7 @@ mod paths;
 mod panel;
 mod pdf;
 mod quick_note;
+mod shell;
 mod uploads;
 mod text_tools;
 mod screen_text;
@@ -27,11 +29,7 @@ use std::{
         Arc, Mutex,
     },
 };
-use tauri::{
-    menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
-    Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
-};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 use paths::ProfileWebview;
 
@@ -50,7 +48,8 @@ async fn host_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
-    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) && !(notes_shell::is_window(window.label()) && notes_shell::allows_host(&method)) {
+    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) && !(notes_shell::is_window(window.label()) && notes_shell::allows_host(&method))
+        && !(window.label() == command_search::LABEL && command_search::allows_host(&method)) {
         return Err("This operation belongs to the main window.".into());
     }
     app.state::<Desktop>()
@@ -74,6 +73,7 @@ async fn native_call(
         && !(notes_shell::is_window(window.label()) && notes_shell::allows_native(&method))
         && !(text_tools::is_window(window.label()) && matches!(method.as_str(), "text-tools-close" | "text-tools-open" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize"))
         && !(window.label() == quick_note::LABEL && quick_note::allows_native(&method))
+        && !(window.label() == command_search::LABEL && command_search::allows_native(&method))
         && !(window.label() == "edge"
             && matches!(method.as_str(), "edge-hover" | "edge-action" | "edge-ready" | "edge-region" | "edge-meeting-action"))
         && !(window.label() == "recording"
@@ -141,9 +141,12 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     if window.label() != "main" {
         return Err("Invalid startup window.".into());
     }
-    window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())?;
-    window.as_ref().set_focus().map_err(|e| e.to_string())?;
+    // Opened at login: the window waits for the Dock or the tray icon.
+    if !shell::starts_hidden() {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        window.as_ref().set_focus().map_err(|e| e.to_string())?;
+    }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let result = handle
@@ -157,6 +160,7 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     });
     edge::create(&app)?;
     quick_note::prepare(&app);
+    command_search::prepare(&app);
     notes_shell::ready(&app);
     Ok(())
 }
@@ -205,11 +209,6 @@ fn show(app: &tauri::AppHandle) {
         let _ = window.as_ref().set_focus();
         let _ = window.emit("window-visibility", true);
     }
-}
-pub const TRAY: &str = "main";
-/// The menu of the tray icon; the window test uses the same entries.
-pub fn tray_action(app: &tauri::AppHandle, item: &str) {
-    match item { "show" => show(app), "notes-search" => notes_shell::open(app, "view:search"), "notes-new" => notes_shell::open(app, "view:new"), "quit" => quit(app.clone()), _ => {} }
 }
 fn quit(app: tauri::AppHandle) {
     if app
@@ -304,13 +303,7 @@ fn main() {
             text_context::install(&window)?;
             notes_shell::register();
             notes_shell::open_links(app.handle(), std::env::args().skip(1));
-            let show_item = MenuItem::with_id(app, "show", "Show LocalFlow", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let search_item = MenuItem::with_id(app, "notes-search", "Search notes", true, None::<&str>)?;
-            let note_item = MenuItem::with_id(app, "notes-new", "New page", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &search_item, &note_item, &quit_item])?;
-            TrayIconBuilder::with_id(TRAY).icon(tauri::image::Image::from_bytes(include_bytes!("../../assets/localflow-logo-32.png"))?).tooltip("LocalFlow")
-                .menu(&menu).on_menu_event(|app, event| tray_action(app, event.id.as_ref())).build(app)?;
+            shell::setup(app.handle())?;
             test_driver::start(app.handle());
             Ok(())
         })
@@ -324,6 +317,10 @@ fn main() {
                 #[cfg(windows)]
                 if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { quick_note::moved(window.app_handle()); }
             }
+            if window.label() == command_search::LABEL && matches!(event, tauri::WindowEvent::Focused(false)) { command_search::blurred(window); }
+            if window.label() == command_search::LABEL { if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); command_search::blurred(window); } }
+            // Windows reports the change between light and dark to every window that follows the system.
+            if matches!(event, tauri::WindowEvent::ThemeChanged(_)) { native::follow_system(window.app_handle()); }
             if notes_shell::is_window(window.label()) {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); notes_shell::close(window); }
             }
@@ -332,7 +329,9 @@ fn main() {
                     // An update on another thread waits for this one while it holds the edge state.
                     let app=window.app_handle().clone();tauri::async_runtime::spawn(async move{let _=edge::update(&app,json!({}));});
                 }
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event { if !window.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_close(); let _ = window.hide(); let _ = window.emit("window-visibility", false); } }
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event { if !window.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_close();
+                    // Without the tray icon a hidden window on Windows could only come back by starting LocalFlow again.
+                    if cfg!(windows) && !shell::tray_on() { let _ = window.minimize(); } else { let _ = window.hide(); let _ = window.emit("window-visibility", false); } } }
                 if let tauri::WindowEvent::Focused(true) = event { let _ = window.emit("window-visibility", true); }
                 if let tauri::WindowEvent::Focused(false) = event {
                     let app=window.app_handle().clone();tauri::async_runtime::spawn(async move{let _=app.state::<Desktop>().bridge.call(&app,"set-shortcut-capture",json!([false])).await;});

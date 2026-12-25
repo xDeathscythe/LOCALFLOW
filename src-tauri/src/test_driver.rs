@@ -45,8 +45,8 @@ pub fn start(app: &tauri::AppHandle) {
                     "label": label, "visible": window.is_visible().unwrap_or(false), "title": window.title().unwrap_or_default(),
                 })).collect::<Vec<_>>()))),
                 "tray" => {
-                    let present = app.tray_by_id(crate::TRAY).is_some();
-                    if let Some(item) = packet["item"].as_str() { crate::tray_action(&app, item); }
+                    let present = app.tray_by_id(crate::shell::TRAY).is_some();
+                    if let Some(item) = packet["item"].as_str() { crate::shell::chosen(&app, item); }
                     Ok(Some(json!(present)))
                 }
                 "dialog" => { DIALOGS.lock().unwrap().push(packet["answer"].clone()); Ok(Some(Value::Null)) }

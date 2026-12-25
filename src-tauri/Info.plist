@@ -6,6 +6,12 @@
   <string>LocalFlow uses the microphone for dictation and voice conversations.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>LocalFlow uses Apple Events for desktop actions you request.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>
@@ -15,6 +21,10 @@
       <string>Viewer</string>
       <key>LSHandlerRank</key>
       <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>net.daringfireball.markdown</string>
+      </array>
       <key>CFBundleTypeExtensions</key>
       <array>
         <string>md</string>

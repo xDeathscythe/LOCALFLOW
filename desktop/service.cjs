@@ -8,7 +8,7 @@ const { terminateProcess } = require('../host/child-process.cjs');
 const { createTranscriptionWorker } = require('../host/transcription-worker.cjs');
 const { createCleanupAuthManager } = require('../host/cleanup-auth.cjs');
 const { createPasteHandler } = require('../host/paste-text.cjs');
-const { readShortcuts, ensureShortcuts, saveShortcut } = require('../host/shortcuts.cjs');
+const { readShortcuts, ensureShortcuts, saveShortcut, watcherShortcuts } = require('../host/shortcuts.cjs');
 const { LIVE_MODEL } = require('../host/realtime-config.cjs');
 
 const directory = process.env.LOCALFLOW_USER_DATA;
@@ -93,6 +93,7 @@ async function getAccount() {
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);
+        void native('tray-events', require('../host/tray-events.cjs').trayEvents(value.upcoming)).catch(() => {});
       } });
     return account;
   })().catch(error => { accountReady = null; throw error; });
@@ -150,7 +151,7 @@ function startHotkey() {
   const prompt = process.platform === 'darwin' ? { LOCALFLOW_INPUT_PROMPT: inputAccess.prompted ? '0' : '1' } : {};
   inputAccess.prompted = true;
   const child = hotkey = spawn(command, args, {
-    cwd: runtime.resourcesRoot(), env: { ...process.env, ...prompt, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(readShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
+    cwd: runtime.resourcesRoot(), env: { ...process.env, ...prompt, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(watcherShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
     windowsHide: true, stdio: ['pipe','pipe','pipe'],
   });
   createInterface({ input: child.stdout }).on('line', line => {
@@ -160,6 +161,7 @@ function startHotkey() {
     else if (value.type === 'text-selection' && !capture) void native('text-tools-selection', value).catch(report);
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
     else if (value.type === 'hotkey' && value.action === 'quick-note' && !capture) { if (value.event === 'pressed') void native('quick-note-toggle').catch(report); }
+    else if (value.type === 'hotkey' && value.action === 'command-search' && !capture) { if (value.event === 'pressed') void native('command-search-toggle').catch(report); }
     else if (value.type === 'shortcut-captured' && capture) notify('shortcut-captured', value.binding);
     else if (value.type === 'hotkey' && !capture) notify('dictation-hotkey', value);
   });

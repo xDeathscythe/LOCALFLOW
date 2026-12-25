@@ -26,6 +26,7 @@
             "text-capture",
             "text-toast",
             "quick-note",
+            "command-search",
             "notes-*"
           ],
           "permissions": [

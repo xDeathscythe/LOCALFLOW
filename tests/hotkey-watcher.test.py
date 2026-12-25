@@ -40,7 +40,7 @@ if sys.platform != "win32":
     ctypes.get_last_error = lambda: 0
 ctypes.WinDLL = lambda name, **_options: user32 if name == "user32" else Library()
 
-CTRL, SHIFT, ALT, ALTGR, CAPS, N, F2, F3 = 0xA2, 0xA0, 0xA4, 0xA5, 0x14, 0x4E, 0x71, 0x72
+CTRL, SHIFT, ALT, ALTGR, CAPS, N, K, F2, F3 = 0xA2, 0xA0, 0xA4, 0xA5, 0x14, 0x4E, 0x4B, 0x71, 0x72
 config = {"niwa-agent": {"keys": [0x11, 0x12], "label": "Ctrl + Alt"}} if "--overlap" in sys.argv else {}
 os.environ["LOCALFLOW_SHORTCUTS_JSON"] = json.dumps(config)
 os.environ["LOCALFLOW_SHORTCUT_CAPTURE"] = "0"
@@ -110,10 +110,20 @@ else:
     key(CTRL, True, 0x1D); key(ALTGR, True, 0x138); assert not key(N, True); key(N, False); key(ALTGR, False); key(CTRL, False)
     assert events() == ["pressed quick-note", "released quick-note"]
     # The other shortcuts still start without a delay.
-    for action, first, second in (("dictation", CTRL, SHIFT), ("niwa-agent", CTRL, CAPS), ("select-copy", F2, F3)):
+    # Ctrl + Shift + K opens the command search; the window and the app below never get the K.
+    key(CTRL, True); key(SHIFT, True)
+    assert not key(K, True) and not key(K, False)
+    key(SHIFT, False); key(CTRL, False)
+    assert events() == ["pressed command-search", "released command-search"]
+    # Ctrl + Shift is the start of it, so dictation starts after the short wait for the K.
+    key(CTRL, True); key(SHIFT, True); time.sleep(0.25)
+    assert events() == ["pressed dictation"]
+    key(SHIFT, False); key(CTRL, False)
+    assert events() == ["released dictation"]
+    for action, first, second in (("niwa-agent", CTRL, CAPS), ("select-copy", F2, F3)):
         key(first, True); key(second, True)
         assert events() == [f"pressed {action}"], action
         key(second, False); key(first, False)
         assert events() == [f"released {action}"], action
-    print("Quick note chord, AltGr, letter swallowing and existing shortcuts passed")
+    print("Quick note and command search chords, AltGr, letter swallowing and existing shortcuts passed")
 finish.set()

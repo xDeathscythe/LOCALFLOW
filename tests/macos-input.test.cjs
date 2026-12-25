@@ -25,4 +25,8 @@ assert.deepEqual(replay([ctrl(), `flags 56 ${CTRL | SHIFT}`, `flags 56 ${CTRL}`,
 // Without a longer shortcut there is nothing to wait for.
 const { 'quick-note': _, ...short } = shortcuts;
 assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), option(CTRL), ctrl(0)], short).events, ['pressed niwa-agent', 'released niwa-agent']);
-console.log('MACOS_INPUT_OK quick note chord, Niwa prefix, tap, letter swallowing, dictation');
+// Cmd + Shift + K opens the command search; the app below never gets the K. Turned off, K types again.
+const CMD = 0x08, cmd = flags => `flags 55 ${flags}`;
+assert.deepEqual(replay([cmd(CMD), `flags 56 ${CMD | SHIFT}`, 'down 40', 'up 40', `flags 56 ${CMD}`, cmd(0)]), { events: ['pressed command-search', 'released command-search'], passed: [false, false] });
+assert.deepEqual(replay([cmd(CMD), `flags 56 ${CMD | SHIFT}`, 'down 40', 'up 40', `flags 56 ${CMD}`, cmd(0)], { ...shortcuts, 'command-search': false }), { events: [], passed: [true, true] });
+console.log('MACOS_INPUT_OK quick note and command search chords, Niwa prefix, tap, letter swallowing, dictation, shortcut off');

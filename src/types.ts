@@ -52,7 +52,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note';
+export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search';
 
 export type ShortcutBinding = {
   keys: number[];
@@ -62,6 +62,8 @@ export type ShortcutBinding = {
 export type ShortcutConfig = Partial<Record<ShortcutAction, ShortcutBinding>>;
 
 export type AppearanceTheme = "dark" | "light" | "static-black" | "static-white";
+/** A theme, or "system": the dark or light glass of the system's choice. */
+export type AppearanceChoice = AppearanceTheme | "system";
 
 export type VoiceOutputModel = "xtts" | "xvasynth" | "piper" | "omnivoice";
 
@@ -111,7 +113,7 @@ declare global {
     localflow: {
       getTranscriptionConfig: () => Promise<NonNullable<WorkerProgress["config"]> | null>;
       getAppearance: () => Promise<AppearanceTheme>;
-      setAppearance: (theme: AppearanceTheme) => Promise<AppearanceTheme>;
+      setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string }) => Promise<string>;
       transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
@@ -142,7 +144,7 @@ declare global {
       getShortcuts: () => Promise<ShortcutConfig>;
       setShortcutCapture: (active: boolean) => Promise<void>;
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
-      setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding }) => Promise<ShortcutConfig>;
+      setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding | null }) => Promise<ShortcutConfig>;
       openPath: (filePath: string) => Promise<string>;
       openUrl: (url: string) => Promise<void>;
       appInfo: () => Promise<{ data: string; models: string; system: string }>;

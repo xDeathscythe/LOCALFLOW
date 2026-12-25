@@ -3,9 +3,10 @@ import CoreGraphics
 
 let environment = ProcessInfo.processInfo.environment
 let shortcutData = Data((environment["LOCALFLOW_SHORTCUTS_JSON"] ?? "{}").utf8)
-let shortcuts = ((try? JSONSerialization.jsonObject(with: shortcutData)) as? [String: [String: Any]] ?? [:])
-    .compactMap { action, binding -> (String, String, [Int])? in
-        guard let label = binding["label"] as? String,
+// An action that is off has `false` instead of its keys (host/shortcuts.cjs).
+let shortcuts = ((try? JSONSerialization.jsonObject(with: shortcutData)) as? [String: Any] ?? [:])
+    .compactMap { action, value -> (String, String, [Int])? in
+        guard let binding = value as? [String: Any], let label = binding["label"] as? String,
               let keys = binding["keys"] as? [Int], !keys.isEmpty else { return nil }
         return (action, label, keys)
     }.sorted { $0.2.count == $1.2.count ? $0.0 < $1.0 : $0.2.count > $1.2.count }
@@ -145,7 +146,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     else { down.remove(key) }
     updateShortcut()
     // The note must not receive the letter that opened it, and neither must the app below.
-    if type == .keyDown, let index = active, shortcuts[index].0 == "quick-note", shortcuts[index].2.contains(key) { swallowed.insert(key) }
+    if type == .keyDown, let index = active, ["quick-note", "command-search"].contains(shortcuts[index].0), shortcuts[index].2.contains(key) { swallowed.insert(key) }
     if type != .flagsChanged && swallowed.contains(key) {
         if type == .keyUp { swallowed.remove(key) }
         return nil

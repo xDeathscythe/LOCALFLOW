@@ -1,4 +1,4 @@
-import { MousePointer2, Pencil, Save, X } from "lucide-react";
+import { MousePointer2, Pencil, Power, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ShortcutAction, ShortcutBinding, ShortcutConfig } from "@/types";
 
@@ -6,6 +6,8 @@ export type ShortcutRow = {
   action: ShortcutAction;
   title: string;
   description: string;
+  /** The shortcut can be turned off. */
+  optional?: boolean;
 };
 
 const isMac = navigator.platform.startsWith("Mac");
@@ -99,14 +101,14 @@ export function ShortcutEditor({
     setCandidate(null);
     setError("");
   };
-  const saveShortcut = async () => {
-    if (!editingAction || !candidate) return;
+  const saveShortcut = async (off = false) => {
+    if (!editingAction || (!candidate && !off)) return;
     setSaving(true);
     setError("");
     try {
-      const next = await window.localflow.setShortcut({ action: editingAction, binding: candidate });
+      const next = await window.localflow.setShortcut({ action: editingAction, binding: off ? null : candidate });
       onChange(next);
-      onStatus("Shortcut saved");
+      onStatus(off ? "Shortcut turned off" : "Shortcut saved");
       cancelEdit();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -128,12 +130,13 @@ export function ShortcutEditor({
                   {candidate ? <kbd>{candidate.label}</kbd> : <span>Press the shortcut · Esc cancels</span>}
                 </div>
               ) : (
-                <kbd className="shortcutBinding">{config ? config[row.action]?.label || "Not assigned" : "Loading…"}</kbd>
+                <kbd className="shortcutBinding">{config ? config[row.action]?.label || (row.optional ? "Off" : "Not assigned") : "Loading…"}</kbd>
               )}
               <div className="shortcutEditActions">
                 {editing ? (
                   <>
-                    <button onClick={saveShortcut} disabled={!candidate || saving} className="primary"><Save size={15} /> Save</button>
+                    <button onClick={() => void saveShortcut()} disabled={!candidate || saving} className="primary"><Save size={15} /> Save</button>
+                    {row.optional && config?.[row.action] && <button onClick={() => void saveShortcut(true)} disabled={saving} aria-label={`Turn off ${row.title}`} title="Turn off"><Power size={15} /></button>}
                     <button onClick={cancelEdit} disabled={saving} aria-label="Cancel shortcut edit" title="Cancel"><X size={15} /></button>
                   </>
                 ) : (

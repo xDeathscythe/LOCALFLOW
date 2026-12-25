@@ -209,9 +209,10 @@ async function run() {
 
   // The tray icon and its menu.
   assert.equal(await send({ command: 'tray' }), true, 'The tray icon is there');
-  await send({ command: 'tray', item: 'notes-search' });
-  await until('main', () => Boolean(document.querySelector('.wsPalette input')), null, 'The tray opens the search');
-  await evaluate('main', () => { document.querySelector('.wsPalette input').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); return true; });
+  const search = async () => (await send({ command: 'windows' })).some(window => window.label === 'command-search' && window.visible);
+  const settled = async (wanted, message) => { for (const end = Date.now() + 20_000; await search() !== wanted; await wait(150)) if (Date.now() > end) assert.fail(message); };
+  await send({ command: 'tray', item: 'command-search' }); await settled(true, 'The tray opens the search window');
+  await send({ command: 'tray', item: 'command-search' }); await settled(false, 'The same entry closes it');
   const count = await evaluate('main', async () => (await window.localflow.notesList()).items.length);
   await send({ command: 'tray', item: 'notes-new' });
   await until('main', count => window.localflow.notesList().then(list => list.items.length > count), count, 'The tray makes a new page');

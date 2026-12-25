@@ -5,14 +5,40 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_opener::OpenerExt;
 
-pub fn theme() -> Result<String, String> {
+const THEMES: [&str; 4] = ["dark", "light", "static-black", "static-white"];
+/// The saved choice: one of the four themes or "system".
+pub fn choice() -> Result<String, String> {
     let file = crate::paths::profile()?.join("appearance.json");
     Ok(std::fs::read(file)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|value| value["theme"].as_str().map(str::to_owned))
-        .filter(|theme| ["dark", "light", "static-black", "static-white"].contains(&theme.as_str()))
+        .filter(|theme| theme == "system" || THEMES.contains(&theme.as_str()))
         .unwrap_or("dark".into()))
+}
+/// The theme the windows show: "system" becomes the dark or light glass of the system's choice.
+pub fn theme() -> Result<String, String> {
+    let choice = choice()?;
+    Ok(if choice == "system" { if crate::shell::system::light() { "light".into() } else { "dark".into() } } else { choice })
+}
+static SHOWN: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Every window takes the theme at once.
+pub fn apply(app: &tauri::AppHandle, theme: &str) -> Result<(), String> {
+    *SHOWN.lock().unwrap() = theme.to_owned();
+    appearance(&app.get_webview_window("main").ok_or("Main window unavailable")?, theme)?;
+    let _ = tauri::Emitter::emit_to(app, "main", "appearance", theme);
+    crate::edge::update(app, json!({"theme":theme}))?;
+    crate::quick_note::appearance(app, theme);
+    crate::notes_shell::theme(app, theme);
+    crate::command_search::appearance(app, theme);
+    Ok(())
+}
+/// The system changed between light and dark.
+pub fn follow_system(app: &tauri::AppHandle) {
+    if choice().ok().as_deref() != Some("system") { return; }
+    let Ok(theme) = theme() else { return };
+    if *SHOWN.lock().unwrap() == theme { return; }
+    if let Err(error) = apply(app, &theme) { eprintln!("Theme: {error}"); }
 }
 pub fn appearance(window: &WebviewWindow, theme: &str) -> Result<(), String> {
     let glass = matches!(theme, "dark" | "light");
@@ -154,25 +180,20 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
     match method {
         "text-tools-selection" | "text-tools-open" | "text-tools-close" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize" => crate::text_tools::dispatch(app, method, first.clone()).await,
         "get-appearance" => Ok(json!(theme()?)),
+        "get-appearance-choice" => Ok(json!(choice()?)),
         "set-appearance" => {
-            let theme = text(first)?;
-            if !["dark", "light", "static-black", "static-white"].contains(&theme) {
+            let choice = text(first)?;
+            if choice != "system" && !THEMES.contains(&choice) {
                 return Err("Unknown appearance theme.".into());
             }
             let root = crate::paths::profile()?;
             std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
             let temporary = root.join("appearance.json.tmp");
-            std::fs::write(&temporary, json!({"theme":theme}).to_string())
+            std::fs::write(&temporary, json!({"theme":choice}).to_string())
                 .map_err(|e| e.to_string())?;
             std::fs::rename(temporary, root.join("appearance.json")).map_err(|e| e.to_string())?;
-            appearance(
-                &app.get_webview_window("main")
-                    .ok_or("Main window unavailable")?,
-                theme,
-            )?;
-            crate::edge::update(app, json!({"theme":theme}))?;
-            crate::quick_note::appearance(app, theme);
-            crate::notes_shell::theme(app, theme);
+            let theme = theme()?;
+            apply(app, &theme)?;
             Ok(json!(theme))
         }
         "window-minimize" => {
@@ -370,6 +391,8 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             if action == "open-note" { crate::show(app); }
             app.state::<crate::Desktop>().bridge.call(app, "meeting-call", json!([action, first])).await
         }
+        "command-search-toggle" | "command-search-ready" | "command-search-hide" | "command-search-open" | "command-search-main" => crate::command_search::dispatch(app, method, first),
+        "shell-settings" | "shell-tray" | "shell-login" | "tray-events" => crate::shell::dispatch(app, method, first),
         "quick-note-toggle" | "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" => crate::quick_note::dispatch(app, method, first),
         "get-edge-settings" | "set-edge-settings" | "edge-ready" | "edge-hover" | "edge-action"
         | "overlay-state" | "agent-state" | "meeting-state" | "edge-region" => crate::edge::dispatch(app, method, first),
