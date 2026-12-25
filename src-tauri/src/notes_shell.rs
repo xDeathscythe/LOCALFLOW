@@ -70,6 +70,8 @@ fn window(app: &tauri::AppHandle, value: &Value) -> Result<(), String> {
         .profile_webview()?
         .title(format!("{} – LocalFlow", value["title"].as_str().unwrap_or("Page"))).inner_size(940., 780.).min_inner_size(380., 420.)
         .visible(false).transparent(true)
+        // Files and text dragged onto a page reach the page itself (databases make rows of them), on Windows too.
+        .disable_drag_drop_handler()
         .initialization_script(script)
         .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0));

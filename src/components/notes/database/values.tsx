@@ -1,14 +1,15 @@
 // How values look: in cells, on cards, in lists and on the row page.
 import { memo } from 'react';
 import type { ReactNode } from 'react';
-import { AlignLeft, AtSign, BadgeCheck, Calendar, CalendarDays, ChartColumn, CircleChevronDown, CircleDashed, Clock, File as FileIcon, FileText, FormInput, Hash, Images, Kanban, LayoutDashboard, Link, List, ListChecks, MapPin, MousePointerClick, Newspaper, Paperclip, Phone, Rows3, ScanBarcode, Sigma, SquareCheck, SquareSigma, Table2, Type, User, UserRound, ChartGantt, ArrowUpRight } from 'lucide-react';
+import { AlignLeft, AtSign, CodeXml, BadgeCheck, Calendar, CalendarDays, ChartColumn, CircleChevronDown, CircleDashed, Clock, File as FileIcon, FileText, FormInput, Hash, Images, Kanban, LayoutDashboard, Link, List, ListChecks, MapPin, MousePointerClick, Newspaper, Paperclip, Phone, Rows3, ScanBarcode, Sigma, SquareCheck, SquareSigma, Table2, Type, User, UserRound, ChartGantt, ArrowUpRight } from 'lucide-react';
 import type { DatabaseRow, NotesDatabase, Property, PropertyType, ViewType } from '../../../lib/database';
 import { assetUrl } from '../../../lib/asset-url';
 import { PageIcon } from '../PageIcon';
 import { formatDate, formatNumber, isPage, isRich, list, optionOf, people, placeOf, plainText, relatedTitle, statusGroups, titleOf, uniqueIdText, valueText, verificationOf, type RichPart } from './model';
+import { MentionChip } from './Mentions';
 
 const typeIcons: Record<PropertyType, typeof Type> = { title: Type, text: AlignLeft, number: Hash, select: CircleChevronDown, multi_select: ListChecks, status: CircleDashed, date: Calendar, checkbox: SquareCheck, url: Link, email: AtSign, phone: Phone, person: User, files: Paperclip, relation: ArrowUpRight, formula: Sigma, rollup: SquareSigma, button: MousePointerClick, created_time: Clock, created_by: UserRound, last_edited_time: Clock, last_edited_by: UserRound, unique_id: ScanBarcode, place: MapPin, verification: BadgeCheck };
-const viewIcons: Record<ViewType, typeof Type> = { table: Table2, board: Kanban, list: List, gallery: Images, calendar: CalendarDays, timeline: ChartGantt, form: FormInput, chart: ChartColumn, feed: Newspaper, map: MapPin, dashboard: LayoutDashboard };
+const viewIcons: Record<ViewType, typeof Type> = { table: Table2, board: Kanban, list: List, gallery: Images, calendar: CalendarDays, timeline: ChartGantt, form: FormInput, chart: ChartColumn, feed: Newspaper, map: MapPin, dashboard: LayoutDashboard, custom: CodeXml };
 export const TypeIcon = ({ type, size = 14 }: { type: PropertyType; size?: number }) => { const Icon = typeIcons[type]; return <Icon size={size} aria-hidden/>; };
 export const ViewIcon = ({ type, icon, size = 14 }: { type: ViewType; icon?: string; size?: number }) => { const Icon = viewIcons[type] || Rows3; return icon ? <CustomIcon icon={icon} size={size}/> : <Icon size={size} aria-hidden/>; };
 /** An emoji or a picture chosen with the icon picker. */
@@ -21,7 +22,7 @@ export const Avatar = ({ name, size = 18 }: { name: string; size?: number }) => 
 export const Person = ({ name }: { name: string }) => <span className="dbPerson"><Avatar name={name}/><span>{name}</span></span>;
 
 const styleClass = (styles: string[] = []) => styles.map(style => `dbText-${style}`).join(' ');
-export const RichParts = ({ parts, openLink }: { parts: RichPart[]; openLink?: (url: string) => void }) => <>{parts.map((part, index) => part.href ? <a key={index} className={styleClass(part.styles)} href={part.href} onClick={event => { event.preventDefault(); event.stopPropagation(); openLink?.(part.href!); }}>{part.text}</a> : part.styles?.length ? <span key={index} className={styleClass(part.styles)}>{part.text}</span> : part.text)}</>;
+export const RichParts = ({ parts, openLink }: { parts: RichPart[]; openLink?: (url: string) => void }) => <>{parts.map((part, index) => part.mention ? <MentionChip key={index} part={part} open={Boolean(openLink)}/> : part.href ? <a key={index} className={styleClass(part.styles)} href={part.href} onClick={event => { event.preventDefault(); event.stopPropagation(); openLink?.(part.href!); }}>{part.text}</a> : part.styles?.length ? <span key={index} className={styleClass(part.styles)}>{part.text}</span> : part.text)}</>;
 const address = /(https?:\/\/[^\s<>"']+[^\s<>"'.,;:!?)])/g;
 /** Plain text with clickable web addresses. */
 export const LinkedText = ({ text, openLink }: { text: string; openLink?: (url: string) => void }) => !openLink || !text.includes('://') ? <>{text}</> : <>{text.split(address).map((part, index) => index % 2 ? <a key={index} href={part} onClick={event => { event.preventDefault(); event.stopPropagation(); openLink(part); }}>{part}</a> : part)}</>;

@@ -9,6 +9,7 @@ import { openPage } from './api';
 import { EditableValue } from './EditableValue';
 import { colorOf, contextOf } from './engine';
 import { useMenus } from './menus';
+import { CommentMark, commentable } from './RowComments';
 import { plainText, titleOf, valueText } from './model';
 import { tint } from './TableView';
 import { anchorAt, anchorOf } from './ui';
@@ -18,7 +19,7 @@ import { useDb } from './useDatabase';
 /** A value of a row with its editor, saved to the database. */
 export function RowValue({ row, property, placeholder }: { row: DatabaseRow; property: Property; placeholder?: string }) {
   const db = useDb();
-  return <EditableValue property={property} value={row.values[property.id]} related={db.related} persons={db.people} error={row.errors?.[property.id]} placeholder={placeholder} run={() => db.runButton(row, property)} openPage={id => openPage(id, 'side')} save={value => void db.edit([{ rowId: row.id, values: { [property.id]: value } }], `Edit ${property.name}`)} saveOptions={db.locked ? undefined : (options, renamed) => void db.saveOptions(property.id, options, renamed)}/>;
+  return <><EditableValue property={property} value={row.values[property.id]} related={db.related} persons={db.people} error={row.errors?.[property.id]} placeholder={placeholder} run={() => db.runButton(row, property)} openPage={id => openPage(id, 'side')} save={value => void db.edit([{ rowId: row.id, values: { [property.id]: value } }], `Edit ${property.name}`)} saveOptions={db.locked ? undefined : (options, renamed) => void db.saveOptions(property.id, options, renamed)}/>{row.pageId && commentable(property) && <CommentMark pageId={row.pageId} property={property}/>}</>;
 }
 export function useRowColor() { const db = useDb(), context = useMemo(() => contextOf(db.database, db.pageId, db.me), [db.database.properties, db.pageId]); return (row: DatabaseRow) => colorOf(row, db.view, context); }
 export function CardPicture({ row, cover, fit }: { row: DatabaseRow; cover: string; fit?: boolean }) {
@@ -33,7 +34,7 @@ export const Card = memo(function Card({ row, cardKey, drag, drop, compact, pict
     onClick={event => { if (event.shiftKey || event.metaKey || event.ctrlKey) { event.preventDefault(); db.setChecked(checked ? db.checked.filter(id => id !== row.id) : [...db.checked, row.id]); } else db.openRow(row); }} onKeyDown={event => { if (event.target !== event.currentTarget) return; if (event.key === 'Enter') { event.preventDefault(); db.openRow(row); } else if (event.key === ' ') { event.preventDefault(); db.setChecked(checked ? db.checked.filter(id => id !== row.id) : [...db.checked, row.id]); } else if (event.key === 'Backspace' || event.key === 'Delete') { event.preventDefault(); void db.removeRows(checked ? db.checked : [row.id]); } else if (event.key.startsWith('Arrow')) { const cards = [...document.querySelectorAll<HTMLElement>('.databaseCard')], at = cards.indexOf(event.currentTarget), next = cards[at + (event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : -1)]; if (next) { event.preventDefault(); next.focus(); } } }}>
     {picture && !compact && <CardPicture row={row} cover={cover} fit={card.fit}/>}
     <button type="button" className="databaseCardMenu" aria-label="Row actions" onClick={event => { event.stopPropagation(); menus.row(row, anchorOf(event)); }}><MoreHorizontal size={14}/></button>
-    <div className="dbCardBody">{!(view.type === 'gallery' && view.hideTitle) && <div className="databaseRowTitle" data-wrap={view.wrap || undefined}>{view.showIcon !== false && <RowIcon row={row}/>}<span>{name}</span>{db.database.subitems && view.subitems?.display !== 'flat' && row.children ? <small className="dbSubCount" title="Sub-items">{row.children}</small> : null}</div>}
+    <div className="dbCardBody">{!(view.type === 'gallery' && view.hideTitle) && <div className="databaseRowTitle" data-wrap={view.wrap || undefined}>{view.showIcon !== false && <RowIcon row={row}/>}<span>{name}</span><CommentMark pageId={row.pageId} label={name}/>{db.database.subitems && view.subitems?.display !== 'flat' && row.children ? <small className="dbSubCount" title="Sub-items">{row.children}</small> : null}</div>}
       {(compact ? values.slice(0, 3) : values).map(property => <div key={property.id} className="dbCardValue" data-inline={card.layout === 'compact' || card.inline?.includes(property.id) || undefined} title={property.name}>{['checkbox', 'number', 'button'].includes(property.type) && property.type !== 'button' && <small><PropertyIcon property={property} size={11}/>{property.name}</small>}<RowValue row={row} property={property}/></div>)}</div>
   </article>;
 });

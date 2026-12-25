@@ -24,7 +24,7 @@ async function loadPeople() {
 }
 
 /** One page of the settings panel. */
-export type SettingsPane = { pane: 'view' | 'layout' | 'visibility' | 'filter' | 'sort' | 'group' | 'subitems' | 'colors' | 'automations' | 'templates' | 'source' | 'properties' | 'property' | 'database' | 'sprints' | 'deleted' | 'history' | 'archived' | 'form' | 'chart' | 'rowlayout'; id?: string };
+export type SettingsPane = { pane: 'view' | 'layout' | 'visibility' | 'filter' | 'sort' | 'group' | 'subitems' | 'colors' | 'automations' | 'templates' | 'source' | 'properties' | 'property' | 'database' | 'sprints' | 'deleted' | 'history' | 'archived' | 'archive' | 'form' | 'chart' | 'rowlayout'; id?: string };
 export type DatabaseProps = { id: string; open: (id: string) => void; embedded?: boolean; pageId?: string; viewIds?: string[]; /** a dashboard widget or a page tab shows exactly this view */ fixedView?: string; /** filter of the dashboard around it */ extraFilter?: Condition; viewId?: string };
 export function useDatabase({ id, open: openProp, embedded = false, pageId, viewIds, fixedView, extraFilter, viewId: startView }: DatabaseProps) {
   const [viewId, chooseView] = useState(() => fixedView || startView || requestedView(id) || readStore<string>(LAST)[id] || ''), [search, setSearch] = useState(''), [range, setRange] = useState<{ from: string; to: string } | null>(null);

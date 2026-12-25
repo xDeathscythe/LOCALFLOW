@@ -283,6 +283,8 @@ fn main() {
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .profile_webview()?
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
+                // Files and text dragged onto a page reach the page itself (databases make rows of them), on Windows too.
+                .disable_drag_drop_handler()
                 .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
                 .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||embeds::allowed(url)||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
                 .background_color(tauri::window::Color(0, 0, 0, 0));

@@ -8,7 +8,7 @@ export type StatusGroup = 'todo' | 'in_progress' | 'complete';
 /** Row values store the option name; use DatabasePatch.renameOption to rename one everywhere. */
 export type PropertyOption = { name: string; color?: string; description?: string; group?: StatusGroup };
 /** Styled text: formula results and text values. displayValue() gives the plain text. Styles: b i u s c, a colour name (gray brown orange yellow green blue purple pink red) or the same with _background. */
-export type RichText = { rich: { text: string; styles?: string[]; href?: string }[] };
+export type RichText = { rich: { text: string; styles?: string[]; href?: string; /** a mention of a page (href is its link too), a person or a date (local "2026-12-25"); `text` is what older versions show */ mention?: { page?: string; person?: string; personId?: string; date?: string } }[] };
 /** A page as a formula result. */
 export type PageValue = { page: string; name: string };
 /** `id` is 'me' for the person using this computer. */
@@ -69,7 +69,7 @@ export type FormQuestion = { id: string; property: string; title?: string; descr
 export type FormSettings = { title?: string; description?: string; icon?: string; cover?: string; questions?: FormQuestion[]; submitLabel?: string; submitColor?: string; doneTitle?: string; doneText?: string; again?: boolean; closed?: boolean; anonymous?: boolean };
 /** A widget shows a view of the dashboard's own `views` list by id. */
 export type DashboardSettings = { widgets: { id: string; viewId: string; title?: string; width: 1 | 2 | 3 | 4; height?: number }[]; filter?: Condition };
-export type ViewType = 'table' | 'board' | 'list' | 'gallery' | 'calendar' | 'timeline' | 'form' | 'chart' | 'feed' | 'map' | 'dashboard';
+export type ViewType = 'table' | 'board' | 'list' | 'gallery' | 'calendar' | 'timeline' | 'form' | 'chart' | 'feed' | 'map' | 'dashboard' | 'custom';
 export type DatabaseView = {
   id: string; name: string; type: ViewType; icon?: string; /** what the tab shows; default both */ tab?: 'icon' | 'text' | 'both'; description?: string; /** hidden views are only shown inside a dashboard */ hidden?: boolean;
   /** The database whose rows and properties this view shows. Omitted: the database that holds the view. Linked databases and several sources use it. */
@@ -83,6 +83,8 @@ export type DatabaseView = {
   card?: { cover?: 'none' | 'page_cover' | 'content' | string; size?: 'small' | 'medium' | 'large'; fit?: boolean; layout?: 'list' | 'compact'; inline?: string[] };
   calendar?: { range?: 'month' | 'week'; weekends?: boolean }; timeline?: { zoom?: 'hours' | 'day' | 'week' | 'biweek' | 'month' | 'quarter' | 'year' | 'five_years'; table?: boolean; tableProperties?: string[]; dependencies?: boolean };
   chart?: ChartSettings; form?: FormSettings; dashboard?: DashboardSettings; map?: { property?: string; height?: number; zoom?: number };
+  /** HTML and script of a custom view; it runs without network in a sandbox, gets the rows and may ask to edit them. */
+  custom?: { code: string; height?: number; /** edits are applied without asking each time */ edits?: boolean };
   subitems?: { display?: 'nested' | 'parents' | 'flat'; scope?: 'parents' | 'all' | 'children'; column?: string }; defaultTemplate?: string; source?: unknown;
 };
 export type DatabaseRow = { id: string; pageId?: string; values: Record<string, unknown>; errors?: Record<string, string>; createdAt?: string; createdBy?: string; editedAt?: string; editedBy?: string; /** computed: page picture and icon for cards */ page?: Pick<PagePresentation, 'cover' | 'icon' | 'iconText' | 'coverPosition'> & { preview?: string }; /** computed when sub-items are on */ children?: number };
@@ -127,7 +129,7 @@ export type NotesDatabase = {
   sprints?: { databaseId: string; /** relation to the sprint, in this database */ property: string; weeks: number; startDay: number; unfinished: 'next' | 'backlog' | 'stay'; automatic?: boolean };
 };
 /** A grouped view returns the first `limit` rows of every visible, not collapsed group (offset counts inside the group); ask for one with `group` (and `subgroup`). `limit` defaults to the load limit of the view, else 100 (grouped: 50), at most 1000. */
-export type DatabasePageRequest = { id: string; viewId?: string; search?: string; offset?: number; limit?: number; metadataOnly?: boolean; month?: string; /** calendar and timeline window, wins over month: first day, and the day after the last */ from?: string; to?: string; /** page that shows the view, for {thisPage:true} */ pageId?: string; /** unsaved view changes to preview */ view?: Partial<DatabaseView>; /** only this group, for loading more of one column */ group?: string; subgroup?: string; /** rows below this parent row */ parentRow?: string };
+export type DatabasePageRequest = { id: string; viewId?: string; search?: string; offset?: number; limit?: number; metadataOnly?: boolean; month?: string; /** calendar and timeline window, wins over month: first day, and the day after the last */ from?: string; to?: string; /** page that shows the view, for {thisPage:true} */ pageId?: string; /** unsaved view changes to preview */ view?: Partial<DatabaseView>; /** only this group, for loading more of one column */ group?: string; subgroup?: string; /** rows below this parent row */ parentRow?: string; /** only the archived rows instead of the others */ archived?: boolean };
 export type GroupSummary = { key: string; label: string; color?: string; count: number; calculation?: unknown; /** column calculations of this group */ calculations?: Record<string, unknown>; hidden?: boolean; /** loaded rows of this group (or subgroup) in order; empty for hidden and collapsed groups until asked for with `group` */ rowIds?: string[]; subgroups?: GroupSummary[] };
 /** `database` describes the source of the active view, `container` the opened database when it differs. Row order follows the groups. */
 export type DatabasePageResult = { database: NotesDatabase; container?: Pick<NotesDatabase, 'id' | 'revision' | 'views' | 'description' | 'locked'>; sources?: { id: string; label: string }[]; rows: DatabaseRow[]; related: NotesDatabase[]; dependencies?: string[]; total: number; offset: number; viewId?: string; earliestDate?: string; queryError?: string; neighbors?: Record<string, { before?: string; after?: string }>;

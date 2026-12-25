@@ -23,7 +23,7 @@ export function ValueEditor(props: EditorProps) {
     case 'date': return <Popover label={property.name} anchor={anchor} close={() => close('none')} className="dbDatePopover"><DatePicker value={dateValue(value).start ? dateValue(value) : null} onChange={(next: DateValue | null) => save(next?.start ? next : null)} close={() => close('none')} options={{ range: true, time: true, reminder: true, timeZone: true }}/></Popover>;
     case 'place': return <PlaceEditor {...props}/>;
     case 'verification': return <VerificationEditor {...props}/>;
-    case 'text': return <Popover label={property.name} anchor={anchor} close={() => close('none')} over width={width} className="dbTextPopover"><RichInput label={property.name} value={value} initial={props.initial} save={save} done={close}/></Popover>;
+    case 'text': return <Popover label={property.name} anchor={anchor} close={() => close('none')} over width={width} className="dbTextPopover"><RichInput label={property.name} value={value} initial={props.initial} save={save} done={close} persons={props.persons}/></Popover>;
     default: return <TextEditor {...props}/>;
   }
 }
