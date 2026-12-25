@@ -53,7 +53,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   /** The one thing the pill shows. */
   function focus() {
     const now = active(), about = session => ({ id: session.id, title: session.title, application: session.application });
-    if (now) return { kind: now.state === 'paused' ? 'paused' : now.state === 'stopping' ? 'saving' : 'recording', ...about(now), elapsedMs: now.elapsedMs, muted: now.muted === true, callEnded: now.callEnded === true, sources: now.sources || [] };
+    if (now) return { kind: now.state === 'paused' ? 'paused' : now.state === 'stopping' ? 'saving' : 'recording', ...about(now), elapsedMs: now.elapsedMs, muted: now.muted === true, callEnded: now.callEnded === true, starting: now.state === 'starting', sources: now.sources || [] };
     if (offer) return { kind: 'offer', ...about(offer), offerKind: offer.kind, processId: offer.processId || 0 };
     const recent = [...recordedNow].map(id => store.sessions.get(id)).filter(session => session && !dismissed.has(session.id)).sort((a, b) => b.startedAt - a.startedAt);
     for (const session of recent) if (!finished.has(session.id)) {
@@ -280,9 +280,10 @@ export async function createMeetingService({ directory, notes, transcription, na
     suppress(session);
     publish();
     try {
-      await writer.ensure(session); await syncNote(session);
+      // The recorder comes first: the note can be written a moment later, a spoken word cannot be recorded again.
       const capture = await native('meeting-call', { action: 'start', sessionId: id, directory: store.audioDirectory(id), processId: session.processId, microphoneDeviceId: session.microphoneDeviceId, loopbackMode });
-      session.state = capture.state || 'recording'; session.sources = capture.sources || []; store.save(session);
+      session.state = capture.state || 'recording'; session.sources = capture.sources || []; store.save(session); publish();
+      await syncNote(session);
     } catch (error) {
       await native('meeting-call', { action: 'stop', sessionId: id }).catch(() => {});
       session.state = 'error'; session.captureFailed = true; session.endedAt = Date.now(); session.summaryState = 'pending'; activeId = null; recordError(session, error); await syncNote(session); wake(); throw error;

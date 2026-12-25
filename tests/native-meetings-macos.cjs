@@ -81,7 +81,8 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
   report.offered = { afterMs: Date.now() - called, application: offer.application, kind: offer.offerKind }; assert.equal(offer.application, 'Fixture Call');
   step('offer');
   await wait(700); assert.equal(notch().bounds.Width, 312); shot('offer');
-  const { active } = await meeting('accept'); await meeting('mute', { muted: true });
+  const accepted = Date.now();
+  const { active } = await meeting('accept'); report.startedMs = Date.now() - accepted; await meeting('mute', { muted: true });
   report.sources = active.sources?.map(source => ({ source: source.source, available: source.available, error: source.error }));
   await native('edge-hover', 1); await wait(900); shot('recording-open');
   await native('edge-hover', null); await wait(900); assert.equal(notch().bounds.Width, 33); shot('recording');
@@ -96,6 +97,10 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
   report.transcribedMs = Date.now() - stopped;
   // Without a Codex connection the note has the transcript and says why the summary is missing.
   const detail = await meeting('read', { id });
+  const audio = path.join(profile, 'meetings', id, 'audio');
+  report.chunks = fs.readFileSync(path.join(audio, 'manifest.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line)).filter(item => item.source === 'remote').map(({ startMs, endMs }) => [Math.round(startMs), Math.round(endMs)]);
+  report.errors = session.errors;
+  if (process.env.KEEP_AUDIO) fs.cpSync(audio, process.env.KEEP_AUDIO, { recursive: true });
   Object.assign(report, { spoken: session.spoken, elapsedMs: session.elapsedMs, summaryState: session.summaryState, summaryError: session.summaryError, transcript: detail.transcript.map(({ source, startMs, language, text }) => ({ source, startMs, language, text })) });
   assert(detail.transcript.some(segment => segment.source === 'remote' && segment.text));
   const note = await ask(false, 'notes-read', session.noteId); assert(note.content.includes(detail.transcript[0].text.slice(0, 12).replace(/[.,]/g, '').split(' ')[0]), 'The note holds the transcript.');
