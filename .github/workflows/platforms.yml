@@ -1,4 +1,6 @@
 # LocalFlow is one app on Windows and macOS: every change is built and checked on both.
+# The test groups run side by side; the shell job compiles, packages and checks the package, and opens real windows
+# only after a graphical change.
 name: Windows and macOS
 on:
   push:
@@ -16,6 +18,9 @@ permissions:
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # Browsers for the interface tests and for the package live in the checkout and are cached between runs.
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/browsers
 jobs:
   # The window tests run only after a graphical change since the last green run of this branch. Rule: AGENTS.md.
   changes:
@@ -41,11 +46,101 @@ jobs:
           # After a force push the green commit may be gone; the start of the branch is compared then.
           git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null || green=$(git merge-base "$FIRST" HEAD 2>/dev/null || true)
           node scripts/graphical-tests.mjs --check ${green:+--base "$green"}
-  check:
-    needs: changes
-    name: ${{ matrix.name }}
+
+  tests:
+    name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # macOS runs at most five jobs at once: five groups and the shell job.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+        group: [host, store, pages, databases, input]
+        include:
+          - { os: windows-latest, name: Windows }
+          - { os: macos-latest, name: macOS }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - name: Keep the test browsers
+        uses: actions/cache@v4
+        with:
+          path: runtime/browsers
+          key: browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Browser and interface for the tests
+        run: |
+          npx playwright install chromium-headless-shell
+          if [ "${{ matrix.group }}" = pages ] || [ "${{ matrix.group }}" = databases ] || [ "${{ matrix.group }}" = host ]; then npm run build:release; fi
+      - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security
+        if: matrix.group == 'host'
+        run: |
+          npm run test:claude
+          npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
+          npm run test:history
+          npm run test:ai
+          npm run test:local-api
+          npm run test:security
+          npm run test:ui-ai
+          npm run test:ui-audit
+      - name: Notes store, editor store, import, export and backup
+        if: matrix.group == 'store'
+        run: |
+          npm run test:notes-editing
+          npm run test:editor
+          npm run test:import
+          npm run test:export
+          npm run test:workspace-notes
+      - name: Page editor and workspace in the interface
+        if: matrix.group == 'pages'
+        run: |
+          node tests/ui-editor.test.mjs
+          node tests/ui-editor.test.mjs --windows --light
+          npm run test:ui:workspace
+      - name: Databases in the store and in the interface
+        if: matrix.group == 'databases'
+        run: |
+          npm run test:notes-databases
+          npm run test:database-ui
+      - name: Notch springs, note anywhere and shortcuts
+        if: matrix.group == 'input'
+        run: |
+          npm run test:edge
+          npm run test:quick-note
+          node tests/shortcut-config.test.cjs
+          python tests/hotkey-watcher.test.py
+          python tests/hotkey-watcher.test.py --overlap
+          if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
+      - name: Install the Claude add-on on Windows
+        if: matrix.group == 'input' && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
+          & scripts\install-claude-agent-windows.ps1
+          "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
+      - name: Install the Claude add-on on macOS
+        if: matrix.group == 'input' && runner.os == 'macOS'
+        run: |
+          export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
+          scripts/install-claude-agent-macos.sh
+          echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
+      - name: Find the installed Claude Code and run a task without a sign-in
+        if: matrix.group == 'input'
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          node tests/claude-installed.mjs
+
+  shell:
+    needs: changes
+    name: ${{ matrix.name }} · shell and package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -60,93 +155,64 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Keep the package browsers
+        uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry
-            src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          path: runtime/browsers
+          key: package-browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Build the interface
         run: npm run build:release
-      - name: Claude background tasks
-        run: npm run test:claude
-      - name: Shared host checks
-        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
-      - name: Notes and databases
-        run: |
-          npx playwright install chromium-headless-shell
-          npm run test:notes-editing
-          npm run test:notes-databases
-      - name: Notch springs, note anywhere and shortcuts
-        run: |
-          npm run test:edge
-          npm run test:quick-note
-          node tests/shortcut-config.test.cjs
-          python tests/hotkey-watcher.test.py
-          python tests/hotkey-watcher.test.py --overlap
-          if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
-      - name: History, AI for notes, local connections and the interface outside Notes
-        run: |
-          npm run test:history
-          npm run test:ai
-          npm run test:local-api
-          npm run test:security
-          npm run test:ui-ai
-          npm run test:ui-audit
-      - name: Notes workspace, import, export and backup
-        run: |
-          npm run test:import
-          npm run test:export
-          npm run test:workspace-notes
-          npm run test:ui:workspace
-      - name: Install the Claude add-on on Windows
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
-          & scripts\install-claude-agent-windows.ps1
-          "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
-      - name: Install the Claude add-on on macOS
-        if: runner.os == 'macOS'
-        run: |
-          export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
-          scripts/install-claude-agent-macos.sh
-          echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
-      - name: Install Claude Code with npm
-        run: npm install -g @anthropic-ai/claude-code
-      - name: Find the installed Claude Code and run a task without a sign-in
-        run: node tests/claude-installed.mjs
       - name: Compile the desktop shell
-        if: ${{ !cancelled() }}
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Rules of the shell
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
       - name: Keyboard hook on Windows
         if: ${{ !cancelled() && runner.os == 'Windows' }}
         run: python tests/mouse-shortcut.test.py
-      # From here on real windows open: only after a graphical change.
-      - name: Prepare the native Windows tests
-        if: runner.os == 'Windows' && needs.changes.outputs.graphical == 'true'
-        shell: powershell
+      # The package without the large models: the files the installed app needs must all be in it.
+      - name: Build the package
         run: |
           npm run runtime:native
-          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; node scripts/package-macos.cjs; fi
+      - name: Check that nothing is missing in the package
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then package=$(ls -d release/LocalFlow-*-Windows-x64 | grep -v -- '-update$' | head -n1); root="$package"; else package=$(ls -d release/LocalFlow-*-macOS-*/LocalFlow.app | head -n1); root="$package/Contents/Resources"; fi
+          node scripts/check-package.cjs "$root"
+          echo "LOCALFLOW_PACKAGE=$PWD/$package" >> "$GITHUB_ENV"
+      # From here on real windows open: only after a graphical change.
+      - name: Notes in the packaged app
+        if: needs.changes.outputs.graphical == 'true'
+        env: { LOCALFLOW_GRAPHICAL: '1' }
+        run: node scripts/graphical-tests.mjs --run tests/native-notes.cjs "$LOCALFLOW_PACKAGE"
+      - name: Prepare the native Windows tests
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        shell: powershell
+        run: |
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well. Port 0 picks a
+          # free one, named in DevToolsActivePort: see tests/native-desktop.test.cjs.
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
       - name: Native notch on Windows
-        if: runner.os == 'Windows' && needs.changes.outputs.graphical == 'true'
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:edge
       - name: Native note on Windows
         if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:quick-note
-      - name: Keep the pictures of the native Windows note
-        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+      - name: Keep the pictures and logs of the window tests
+        if: ${{ !cancelled() && needs.changes.outputs.graphical == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: windows-native
+          name: native-${{ runner.os }}
           path: |
             runtime/native-check-*/*.png
             runtime/native-check-*/host.log
+            runtime/native-notes-*/*.png
+            runtime/native-notes-*/*.pdf
+            runtime/native-notes-*/host.log
           if-no-files-found: ignore

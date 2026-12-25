@@ -202,6 +202,10 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             crate::quit(app.clone());
             Ok(Value::Null)
         }
+        "open-dialog" | "save-dialog" if crate::test_driver::enabled() => {
+            // The window test answers dialogs itself; nothing opens on the screen.
+            crate::test_driver::dialog().ok_or_else(|| "The test gave no answer for this dialog.".into())
+        }
         "open-dialog" => {
             let app = app.clone();
             let value = first.clone();
