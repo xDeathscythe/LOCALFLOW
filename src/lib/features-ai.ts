@@ -4,7 +4,7 @@ import type { Repeat } from './database';
 export type AiTask = 'improve' | 'proofread' | 'shorter' | 'longer' | 'tone' | 'simplify' | 'explain' | 'summarise' | 'translate' | 'action_items' | 'continue' | 'reformat' | 'suggest' | 'title' | 'ask'
   | 'draft' | 'outline' | 'brainstorm' | 'pros_cons' | 'email' | 'agenda' | 'blog' | 'social' | 'story' | 'poem' | 'table' | 'diagram' | 'flowchart';
 export type AiModel = { model: string; label: string; isDefault: boolean; efforts: string[]; defaultEffort?: string; images: boolean };
-export type AiStatus = { enabled: boolean; connected: boolean; models: AiModel[]; error?: string };
+export type AiStatus = { enabled: boolean; /** the Claude add-on is set up: aiHandOver starts one of its background tasks */ claude?: boolean; connected: boolean; models: AiModel[]; error?: string };
 export type AiSettings = { enabled: boolean; name: string; icon: string; model: string; effort: string; pinnedModels: string[]; approval: 'ask' | 'auto'; web: boolean; memory: boolean; instructions: string; instructionPages: string[]; style: string; stylePages: string[] };
 export type AiPrompt = { id: string; name: string; prompt: string; pageId?: string; icon?: string; favorite?: boolean; updatedAt: number };
 export type AiStep = { id: string; name: string; title: string; status: 'running' | 'completed' | 'failed'; error?: string };

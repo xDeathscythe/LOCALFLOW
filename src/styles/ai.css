@@ -4,11 +4,11 @@
 .workspace { position: relative; }
 .askPanel { position: absolute; z-index: 20; display: flex; flex-direction: column; min-width: 0; background: var(--workspace-bg); color: var(--color-text); font-size: 13px; }
 .askPanel[hidden] { display: none; }
-.askPanel[data-layout="side"] { top: 44px; right: 0; bottom: 0; width: min(400px, 100%); border-left: 1px solid var(--color-border); }
+.askPanel[data-layout="side"] { top: 44px; right: 0; bottom: 0; width: 100%; border-left: 1px solid var(--color-border); }
 .askPanel[data-layout="float"] { right: 18px; bottom: 18px; width: min(420px, calc(100% - 36px)); height: min(620px, calc(100% - 80px)); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 14px 44px #0005; overflow: hidden; }
 .askPanel[data-layout="full"] { inset: 44px 0 0; }
 .askPanel[data-layout="full"] > *, .askPanel[data-layout="full"] .askView > * { width: 100%; max-width: 820px; margin-inline: auto; }
-@container (min-width: 820px) { .workspace[data-ask="side"] > .noteWorkspace, .noteWorkspace:has(~ .askPanel[data-layout="side"]:not([hidden])) { margin-right: 400px; } }
+@container (min-width: 640px) { .askPanel[data-layout="side"] { width: min(400px, 48cqw); } .noteWorkspace:has(~ .askPanel[data-layout="side"]:not([hidden])) { margin-right: min(400px, 48cqw); } }
 .askHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--color-border); }
 .askTabs, .askWindow { display: flex; gap: 2px; min-width: 0; }
 .askPanel button { color: inherit; }

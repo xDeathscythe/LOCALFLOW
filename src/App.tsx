@@ -249,6 +249,7 @@ export function App() {
   const [error, setError] = useState("");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [askOpen, setAskOpen] = useState(false);
+  const [agentNotice, setAgentNotice] = useState('');
   const [askLayout, setAskLayout] = useState<"side" | "float" | "full" | "">("");
   const [askRequest, setAskRequest] = useState<{ id: number; value: AskRequest } | null>(null);
   const [switchingModel, setSwitchingModel] = useState(false);
@@ -304,6 +305,7 @@ export function App() {
     window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
     return () => { window.removeEventListener('localflow-open-page', openNote); window.removeEventListener('localflow-ask', ask); window.removeEventListener('keydown', key); };
   }, []);
+  useEffect(() => window.localflow.onNotesAi(event => { if (event.type === 'agent-attention') setAgentNotice(event.name); if (event.type === 'agent-run' && event.run.status !== 'waiting') setAgentNotice(''); }), []);
   useEffect(() => { void (window.localflow.notesCall as unknown as (method: string) => Promise<{ settings?: { spellcheck?: boolean } }>)('workspaceRead').then(value => { document.documentElement.spellcheck = value.settings?.spellcheck !== false; }).catch(() => {}); }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {
     if (event.type === 'approval') setActiveSection('niwa');
@@ -1088,6 +1090,7 @@ export function App() {
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
       {!isMac && <WindowControls />}
       {error && activeSection !== "transcribe" && <div className="appNotice" role="alert"><p>{error}</p><button aria-label="Dismiss message" title="Dismiss" onClick={() => setError("")}><X size={14} /></button></div>}
+      {agentNotice && !error && <div className="appNotice" role="status"><p>The agent “{agentNotice}” needs your answer.</p><button className="appNoticeAction" onClick={() => { setAgentNotice(''); window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { view: 'agents' } })); }}>Open</button><button aria-label="Dismiss message" title="Dismiss" onClick={() => setAgentNotice('')}><X size={14} /></button></div>}
       <aside className="sidebar">
         {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation"
           onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button')) void windowControl('maximize'); }}>

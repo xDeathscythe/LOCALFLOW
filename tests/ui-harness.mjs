@@ -91,7 +91,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
   return { page, profile, call, emit, natives, events, errors, answers, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
-    async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); },
+    async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {
       await browser.close(); server.closeAllConnections(); server.close();
       await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); child.kill();

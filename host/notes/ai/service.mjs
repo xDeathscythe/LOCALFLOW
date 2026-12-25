@@ -73,7 +73,7 @@ export function createAiService({ directory, binary, getNotes, getAgentSettings 
   const own = methods => Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, async value => method(value ?? {})]));
   const capital = name => name[0].toUpperCase() + name.slice(1);
   const methods = {
-    async aiStatus({ refresh } = {}) { const value = file.get(); return value.enabled ? { enabled: true, ...await client.status({ refresh }) } : { enabled: false, connected: false, models: [] }; },
+    async aiStatus({ refresh } = {}) { const value = file.get(); return value.enabled ? { enabled: true, claude: Boolean(startClaude), ...await client.status({ refresh }) } : { enabled: false, connected: false, models: [] }; },
     aiSettings: () => file.get(),
     aiSettingsSave(patch) {
       const next = { ...file.get() };
