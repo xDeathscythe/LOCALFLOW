@@ -63,10 +63,10 @@ module.exports = async function checkTreeMotion(page, directory) {
   await folder.press('ArrowLeft');
   await page.waitForTimeout(250);
   assert.equal(await nested.isVisible(), false, 'Closed descendants are hidden');
-  await page.locator('[aria-label="Search notes"]').fill('子ページ');
-  await page.waitForTimeout(250);
-  assert(await page.locator('.notesPageTreeRow').filter({ hasText: '子ページ' }).isVisible(), 'Search reveals nested matches');
-  await page.locator('[aria-label="Search notes"]').fill('');
+  await page.locator('.wsNavRow').filter({ hasText: 'Search' }).click();
+  await page.locator('[aria-label="Search pages and commands"]').fill('子ページ');
+  await page.locator('.wsResults [role=option]').filter({ hasText: '子ページ' }).first().waitFor();
+  await page.keyboard.press('Escape');
   await folder.locator('.notesTreeExpand').click();
   await page.waitForTimeout(250);
   await page.screenshot({ path: path.join(directory, 'notes-tree.png') });

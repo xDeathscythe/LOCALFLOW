@@ -71,3 +71,8 @@ export function cellHtml(value, property, { address, title = id => id }) {
   }
   return escapeHtml(text).replace(/\n/g, '<br>');
 }
+/** Open discussions of a page as a section at its end. */
+export function commentsHtml(threads = []) {
+  const open = threads.filter(thread => !thread.resolved); if (!open.length) return '';
+  return `<section class="comments"><h3>Comments</h3>${open.map(thread => `<div class="thread">${thread.quote ? `<blockquote>${escapeHtml(thread.quote)}</blockquote>` : ''}${thread.comments.map(comment => `<p><strong>${escapeHtml(comment.by)}</strong> <small>${escapeHtml(new Date(comment.createdAt).toLocaleString())}</small><br>${escapeHtml(comment.text).replace(/\n/g, '<br>')}</p>`).join('')}</div>`).join('')}</section>`;
+}

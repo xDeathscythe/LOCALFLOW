@@ -14,7 +14,7 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
     use windows::core::{Interface, HSTRING};
     let html = value["html"]
         .as_str()
-        .filter(|html| html.len() <= 10_000_000)
+        .filter(|html| html.len() <= 200_000_000)
         .ok_or("Invalid PDF content")?
         .to_owned();
     let path = value["path"].as_str().ok_or("Invalid PDF path")?.to_owned();
@@ -30,6 +30,13 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
     .visible(false)
     .build()
     .map_err(|e| e.to_string())?;
+    // WebView2 takes at most 2 MB as text; a longer page is read from a file that is removed again.
+    let file = (html.len() > 1_500_000).then(|| std::env::temp_dir().join(format!("localflow-print-{}.html", std::process::id())));
+    if let Some(file) = &file { std::fs::write(file, &html).map_err(|e| e.to_string())?; }
+    let address = file.as_ref().map(|file| tauri::Url::from_file_path(file).map_err(|_| "Invalid temporary folder")).transpose()?;
+    // Inches; the page itself may ask for the same size, but the print settings decide.
+    let paper = match value["paper"].as_str() { Some("A3") => Some((11.69, 16.54)), Some("A4") => Some((8.27, 11.69)), Some("A5") => Some((5.83, 8.27)), Some("Letter") => Some((8.5, 11.)), Some("Legal") => Some((8.5, 14.)), Some("Tabloid") => Some((11., 17.)), _ => None };
+    let scale = value["scale"].as_f64().map(|scale| scale.clamp(0.1, 2.));
     let (send, receive) = tokio::sync::oneshot::channel();
     let target = path.clone();
     window
@@ -60,6 +67,8 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
                                     settings
                                         .SetOrientation(COREWEBVIEW2_PRINT_ORIENTATION_LANDSCAPE)?;
                                 }
+                                if let Some((width, height)) = paper { settings.SetPageWidth(width)?; settings.SetPageHeight(height)?; }
+                                if let Some(scale) = scale { settings.SetScaleFactor(scale)?; }
                                 settings.SetShouldPrintBackgrounds(true)?;
                                 let reply = reply.clone();
                                 let callback = PrintToPdfCompletedHandler::create(Box::new(
@@ -94,7 +103,7 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
                         }));
                     let mut token = 0;
                     view.add_NavigationCompleted(&completion, &mut token)?;
-                    view.NavigateToString(&HSTRING::from(html))?;
+                    match address { Some(address) => view.Navigate(&HSTRING::from(address.as_str()))?, None => view.NavigateToString(&HSTRING::from(html))? }
                     Ok(())
                 }
             };
@@ -105,8 +114,9 @@ pub async fn export(app: &tauri::AppHandle, value: Value) -> Result<Value, Strin
             }
         })
         .map_err(|e| e.to_string())?;
-    let result = tokio::time::timeout(std::time::Duration::from_secs(30), receive).await;
+    let result = tokio::time::timeout(std::time::Duration::from_secs(170), receive).await;
     let _ = window.close();
+    if let Some(file) = &file { let _ = std::fs::remove_file(file); }
     result
         .map_err(|_| "PDF export timed out")?
         .map_err(|e| e.to_string())??;

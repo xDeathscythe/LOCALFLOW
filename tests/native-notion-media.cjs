@@ -14,7 +14,7 @@ module.exports = async function checkNotionMedia(page, directory) {
   fs.writeFileSync(path.join(root, 'Media aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.html'), `<article><header><img class="page-cover-image" src="${cover}"><div class="page-header-icon"><img src="${icon}"></div><h1 class="page-title">Notion media 日本語</h1></header><div class="page-body"><p><a href="Emoji bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.html"><img class="icon" src="${inline}"> ${emoji} العربية 日本語</a></p><figure><img src="${cover}"></figure></div></article>`);
   fs.writeFileSync(path.join(root, 'Emoji bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.html'), `<article><header><div class="page-header-icon">${emoji}</div><h1 class="page-title">Notion emoji العربية</h1></header><div class="page-body"><p>${emoji}</p></div></article>`);
   const bundle = readNotionDirectory(root, 'media-regression');
-  const imported = bundle.items[0].children.flatMap(folder => folder.children);
+  const imported = bundle.items[0].children;
   const notes = [];
   for (const item of imported) {
     notes.push(await page.evaluate(async item => {
