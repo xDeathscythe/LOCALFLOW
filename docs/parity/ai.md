@@ -19,7 +19,7 @@ Statuses: done, partial, missing, needs (a server, paid service, foreign sign-in
 | ai.chat-history | done | search, rename, icon, pin, delete, unread dot, save as a page (A, U) |
 | ai.chat-share | needs | a link for others needs a server; the chat can be saved as a page and exported |
 | ai.citations | done | links in the text and a source list that opens the page; block links when the search gives the block (A, U) |
-| ai.model-picker | partial | model or Auto and effort, with the description the account gives; it reports no numbers for speed or cost. `pinnedModels` is stored but has no control |
+| ai.model-picker | partial | model or Auto, effort, pinned models, the description the account gives (U for the list); the account reports no numbers for speed or cost, so there is no comparison |
 | ai.own-subscription | done | the user's own ChatGPT plan or OpenAI key |
 | ai.voice-input | done | the dictation shortcut types into the chat as into every field; not run here |
 | ai.research | done | mode "Research" with notes and, if on, the web (A for the mode, web not run) |
