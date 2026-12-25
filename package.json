@@ -32,6 +32,7 @@
     "test:ui-audit": "node tests/ui-audit.test.mjs && node tests/ui-settings.test.mjs",
     "test:ui-ai": "node tests/ui-ai.test.mjs",
     "test:account": "node tests/account-remote.test.mjs",
+    "test:connect": "node tests/connect.test.mjs",
     "test:sync:ui": "node tests/ui-sync.test.mjs",
     "test:sync": "node tests/sync-merge.test.mjs && node tests/sync-stores.test.mjs && node tests/sync-join.test.mjs && node tests/sync-hosts.test.mjs && node tests/sync-workspaces.test.mjs && node tests/sync-package.test.mjs",
     "test:native:inference": "node tests/native-desktop.test.cjs src-tauri/target/release/localflow-desktop.exe --inference",

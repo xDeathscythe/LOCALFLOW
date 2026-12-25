@@ -12,7 +12,11 @@ const modules = [
   require('./file-save.cjs').createFileSave,
   require('./ai-host.cjs').createAiHost,
   require('./local-api-host.cjs').createLocalApiHost,
+<<<<<<< HEAD
   require('./drafts.cjs').createDrafts,
+=======
+  require('./connect/connect-host.cjs').createConnectHost,
+>>>>>>> t3/own-key-connections
 ];
 // context.host: the methods of all modules, for one that needs another.
 exports.createNotesHost = context => context.host = Object.assign({}, ...modules.map(create => create(context)));

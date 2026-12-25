@@ -99,7 +99,14 @@ export function createDatabaseActions(context, writer, rows) {
         case 'mail': {
           const address = text => { const list = fill(state, action, text).split(/[,;\s]+/).filter(Boolean); if (list.some(item => !/^[^\s@<>"?&]+@[^\s@<>"?&]+$/.test(item))) throw new Error('Enter a valid mail address.'); return list.map(item => encodeURIComponent(item).replace(/%40/g, '@')).join(','); };
           const to = address(action.to), query = [['cc', action.cc && address(action.cc)], ['bcc', action.bcc && address(action.bcc)], ['subject', action.subject && encodeURIComponent(fill(state, action, action.subject))], ['body', action.message && encodeURIComponent(fill(state, action, action.message).replace(/\r?\n/g, '\r\n'))]].filter(([, value]) => value).map(([key, value]) => `${key}=${value}`).join('&');
-          effects.push({ type: 'mail', url: `mailto:${to}${query ? `?${query}` : ''}` }); break;
+          const draft = `mailto:${to}${query ? `?${query}` : ''}`;
+          // Sent by the host through the own mail server (Settings → Connections → Mail); without one the draft opens.
+          if (action.send) { const plain = text => text ? fill(state, action, text) : ''; queue({ type: 'mail-send', draft, name, ...(trigger.databaseId && automationId ? { databaseId: trigger.databaseId, automationId } : {}), mail: { to: plain(action.to), cc: plain(action.cc), bcc: plain(action.bcc), replyTo: plain(action.replyTo), senderName: plain(action.senderName), subject: plain(action.subject), message: plain(action.message) } }); break; }
+          effects.push({ type: 'mail', url: draft }); break;
+        }
+        case 'slack': {
+          const message = fill(state, action, action.message || '').slice(0, 39000); if (!message.trim()) throw new Error('Write the Slack message.');
+          queue({ type: 'slack', text: message, channel: fill(state, action, action.channel || '').trim(), name, ...(trigger.databaseId && automationId ? { databaseId: trigger.databaseId, automationId } : {}) }); break;
         }
         case 'webhook': {
           const url = fill(state, action, action.url, encodeURIComponent).trim(); let target; try { target = new URL(url); } catch { throw new Error('Enter the full web address of the webhook.'); } if (!['http:', 'https:'].includes(target.protocol)) throw new Error('A webhook needs an http or https address.');
