@@ -20,6 +20,8 @@ type Cell = { key: string; property: string };
 type Column = { property: Property; width: number; frozen?: number };
 /** Rich values of the last copy, so that a paste inside LocalFlow keeps options, dates and links. */
 let copied: { text: string; cells: { property: Property; value: unknown }[][] } | null = null;
+/** Keys typed while a new row is still being made: its name, then maybe Enter, Tab or Escape and what follows. */
+type Carry = { text: string; then?: { key: 'Enter' | 'Tab' | 'Escape'; rest: Carry } };
 const GUTTER = 58, heights = { small: 30, medium: 34, large: 56 };
 
 export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
@@ -99,11 +101,19 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
   };
 
   // A new row starts with its name being written.
-  useEffect(() => { if (!db.fresh) return; const item = rowItems.find(item => item.row.id === db.fresh); if (!item) return; const cell = { key: item.key, property: titleOf(database).id }; select(cell); setTyping(valueOfRow(item.row, properties) + (carry.current?.text ?? '')); carry.current = null; setTimeout(focusInput, 0); freshRow.current = db.fresh; db.setFresh(null); }, [db.fresh, rowItems]);
+  useEffect(() => {
+    if (!db.fresh) return; const item = rowItems.find(item => item.row.id === db.fresh); if (!item) return; const title = titleOf(database), cell = { key: item.key, property: title.id }, pending = carry.current, name = valueOfRow(item.row, properties) + (pending?.text ?? '');
+    carry.current = null; db.setFresh(null); select(cell); setTimeout(focusInput, 0);
+    // Enter, Tab or Escape pressed before the row was there are carried out now, in the order they came.
+    if (pending?.then) { freshRow.current = null; const { key, rest } = pending.then; if (key === 'Escape') { if (!valueOfRow(item.row, properties)) void db.removeRows([item.row.id], true); return; } if (name.trim()) change(item.row, title, fromInput(title, name)); if (key === 'Enter' && name.trim()) addFresh({ group: item.group, subgroup: item.subgroup, afterId: item.row.id, parentRow: item.level ? list(item.row.values[database.subitems?.parent || ''])[0] : undefined }, rest); else if (key === 'Enter') step(1, 0); else select({ key: item.key, property: columns[Math.min(1, columns.length - 1)].property.id }); return; }
+    setTyping(name); freshRow.current = item.row.id;
+  }, [db.fresh, rowItems]);
   const freshRow = useRef<string | null>(null);
   /** What is typed after Enter while the next row is still being made: it becomes the start of its name. */
-  const carry = useRef<{ text: string } | null>(null);
-  const addFresh = (options: Parameters<typeof db.addRow>[0]) => { const waiting = carry.current = { text: '' }; focusInput(); void db.addRow(options).then(made => { if (!made) carry.current = null; else setTimeout(() => { if (carry.current === waiting) carry.current = null; }, 1500); }, () => { carry.current = null; }); };
+  const carry = useRef<Carry | null>(null), carryTail = () => { let tail = carry.current!; while (tail.then) tail = tail.then.rest; return tail; };
+  const addFresh = (options: Parameters<typeof db.addRow>[0], start: Carry = { text: '' }) => { const waiting = carry.current = start; focusInput(); void db.addRow(options).then(made => { if (!made) carry.current = null; else setTimeout(() => { if (carry.current === waiting) carry.current = null; }, 5000); }, () => { carry.current = null; }); };
+  const freshRef = useRef(addFresh); freshRef.current = addFresh;
+  useEffect(() => { const element = grid.current; if (!element) return; const asked = (event: Event) => { event.preventDefault(); freshRef.current({}); }; element.addEventListener('localflow-table-new-row', asked); return () => element.removeEventListener('localflow-table-new-row', asked); }, []);
   const onKey = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.nativeEvent.isComposing) return; const mod = modKey(event), key = event.key, handled = () => { event.preventDefault(); event.stopPropagation(); };
     if (typing !== null) {
@@ -113,9 +123,9 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
       else if (key === 'Tab') { handled(); freshRow.current = null; if (commit()) tab(event.shiftKey); }
       return;
     }
-    if (carry.current !== null) { if (key === 'Backspace') { handled(); carry.current.text = carry.current.text.slice(0, -1); } else if (key.length > 1 || mod) handled(); return; }
+    if (carry.current !== null) { const tail = carryTail(); if (key === 'Backspace') { handled(); tail.text = tail.text.slice(0, -1); } else if ((key === 'Enter' || key === 'Tab' || key === 'Escape') && !mod) { handled(); tail.then = { key, rest: { text: '' } }; } else if (key.length > 1 || mod) handled(); return; }
     if (mod && key.toLowerCase() === 'z') { handled(); void (event.shiftKey ? db.redo() : db.undo()); return; } if (mod && !isMac && key.toLowerCase() === 'y') { handled(); void db.redo(); return; }
-    if (!active) return; const item = itemOf(active), property = propertyOf(active);
+    if (!active) { if (key.startsWith('Arrow') || key === 'Tab' || key === 'Home') { handled(); step(0, 0); } return; } const item = itemOf(active), property = propertyOf(active);
     if (key.startsWith('Arrow')) { handled(); if (event.altKey && item && (key === 'ArrowUp' || key === 'ArrowDown')) { const other = rowItems[(position.get(active.key) ?? 0) + (key === 'ArrowUp' ? -1 : 1)]; if (other) placeRow(item, other, key === 'ArrowUp' ? 'before' : 'after'); return; } step(key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0, key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0, event.shiftKey, mod); }
     else if (key === 'Home' || key === 'End') { handled(); step(mod ? key === 'Home' ? -1 : 1 : 0, key === 'Home' ? -1 : 1, event.shiftKey, true); }
     else if (key === 'PageDown' || key === 'PageUp') { handled(); step(key === 'PageDown' ? 15 : -15, 0, event.shiftKey); }
@@ -180,7 +190,7 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
       } })}
       <div style={{ height: virtual.bottom }}/></div>
     <div className="dbGridFoot" role="row"><div className="dbGutter"/>{columns.map(({ property, frozen }) => { const kind = view.calculations?.[property.id], value = db.data.calculations?.[property.id]; return <div key={property.id} className={frozen !== undefined ? 'dbFrozen' : undefined} style={frozen !== undefined ? { left: frozen } : undefined}><button type="button" className="dbCalc" data-empty={!kind || kind === 'none' || undefined} disabled={db.locked && (!kind || kind === 'none')} aria-label={`Calculate ${property.name}`} onClick={event => { if (!db.locked) setCalc({ property, anchor: anchorOf(event) }); }}>{kind && kind !== 'none' ? <><small>{aggregationShort[kind] || aggregationLabels[kind]}</small>{calculationText(kind, value, property)}</> : <>Calculate<ChevronDown size={12}/></>}</button></div>; })}<div/></div>
-    <textarea ref={input} className="dbGridInput" data-typing={typing !== null || undefined} aria-label={active ? `${propertyOf(active)?.name || 'Cell'}: ${typing ?? (itemOf(active) ? valueText(propertyOf(active)!, itemOf(active)!.row.values[active.property], db.related) : '')}` : 'Table cells'} rows={1} spellCheck={typing !== null} value={typing ?? ''} onChange={event => { const property = propertyOf(active); if (typing === null && carry.current !== null) { carry.current.text += event.target.value; return; } if (typing !== null) setTyping(event.target.value); else if (active && property && event.target.value) { if (inline(property)) setTyping(event.target.value); else openEditor(active, event.target.value); } }}
+    <textarea ref={input} className="dbGridInput" data-typing={typing !== null || undefined} aria-label={active ? `${propertyOf(active)?.name || 'Cell'}: ${typing ?? (itemOf(active) ? valueText(propertyOf(active)!, itemOf(active)!.row.values[active.property], db.related) : '')}` : 'Table cells'} rows={1} spellCheck={typing !== null} value={typing ?? ''} onChange={event => { const property = propertyOf(active); if (typing === null && carry.current !== null) { carryTail().text += event.target.value; return; } if (typing !== null) setTyping(event.target.value); else if (active && property && event.target.value) { if (inline(property)) setTyping(event.target.value); else openEditor(active, event.target.value); } }}
       onFocus={() => { if (!ours.current && !active && rowItems[0] && !db.checked.length) step(0, 0); }} onKeyDown={onKey} onBlur={() => { if (typing !== null) { commit(); setTyping(null); freshRow.current = null; } }}
       onCopy={event => { if (typing === null && active) { event.preventDefault(); event.stopPropagation(); event.clipboardData.setData('text/plain', copy()); } }} onCut={event => { if (typing === null && active) { event.preventDefault(); event.stopPropagation(); event.clipboardData.setData('text/plain', copy()); clear(); } }} onPaste={event => { if (typing === null && active) { event.preventDefault(); event.stopPropagation(); const text = event.clipboardData.getData('text/plain'); if (text) void paste(text); } }}/>
     {editor && itemOf(editor.cell) && propertyOf(editor.cell) && <ValueEditor property={propertyOf(editor.cell)!} value={itemOf(editor.cell)!.row.values[editor.cell.property]} anchor={editor.anchor} initial={editor.initial} related={db.related} persons={db.people} save={value => change(itemOf(editor.cell)!.row, propertyOf(editor.cell)!, value)} saveOptions={db.locked ? undefined : (options, renamed) => db.saveOptions(propertyOf(editor.cell)!.id, options, renamed)} openPage={id => openPage(id, 'full', db.open)} close={finish}/>}
