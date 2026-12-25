@@ -140,7 +140,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | inline.reminder | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-person | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-group | not applicable | Other people |
-| inline.mention-agent | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list |
+| inline.mention-agent | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list; the agent run itself needs the connected account, not run here |
 | inline.link-mention | done | mention kind link with icon and title; `ui-editor` roundtrip |
 | inline.shorten-url | done | Long pasted addresses show as host/…/last-part; the first undo brings back the whole address (paste.ts shortAddress); `ui-editor-finish addresses` |
 | inline.emoji | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
