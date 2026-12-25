@@ -25,10 +25,12 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
   };
   const calendar = createCalendarCache({ directory, request, changed: () => emit() });
   // The sync of the notes (host/sync) uses the same connection as Remote Notes, whether or not other access is allowed.
-  const sync = createSyncManager({ directory, notes, fetchImpl, allowLoopback, timing: syncTiming, changed: () => { if (sync.on() !== syncOn || sync.lan() !== syncLan) void applySync(); emit(); }, account: {
+  const sync = createSyncManager({ directory, notes, fetchImpl, allowLoopback, timing: syncTiming, changed: () => { if (sync.on() !== syncOn || sync.lan() !== syncLan) void applySync(); showSync(); }, account: {
     signedIn: () => Boolean(credentials) && phase !== 'sign-in-required', self: () => ({ hostId: settings.hostId, name: settings.name, deviceId: credentials?.deviceId }), hosts: () => hosts, token: () => credentials?.token, origin: () => settings.serviceUrl,
     direct: { read: () => credentials?.direct || {}, save: async value => { if (!credentials) return; credentials.direct = value; await vault.write(credentials); } } } });
-  let syncOn = false, syncLan = false;
+  let syncOn = false, syncLan = false, syncShown = '', showing = null;
+  // Typing changes the state of the sync all the time; the page hears of it at most twice a second and only of differences.
+  const showSync = () => { showing ||= setTimeout(() => { showing = null; const next = JSON.stringify([sync.state(), remoteStatus]); if (next !== syncShown) { syncShown = next; emit(); } }, 500); showing.unref?.(); };
   const remoteWanted = () => settings.remoteEnabled || syncOn;
   async function applySync() {
     syncOn = sync.on(); syncLan = sync.lan(); if (remoteWanted()) await startRemote(); else if (remoteServer) { await stopRemote(); if (credentials) await request('/v1/hosts/disable', hostBody()).catch(() => {}); }
@@ -179,6 +181,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
       else if (action === 'remoteEnable') { if (!credentials) throw new Error('Sign in before enabling remote Notes.'); if (!configuration) await checkConnection(); if (!configuration.managedTunnels && !configuration.quickTunnels) throw new Error('Remote Notes is not configured on the LocalFlow account service yet.'); settings.remoteEnabled = true; save(); await startRemote(); }
       else if (action === 'remoteDisable' && syncOn) { settings.remoteEnabled = false; save(); emit(); }
       else if (action === 'remoteDisable') { settings.remoteEnabled = false; save(); await stopRemote(); if (credentials) await request('/v1/hosts/disable', hostBody()); emit(); }
+      else if (action === 'revokeOthers') { for (const device of devices.filter(entry => !entry.revoked && entry.id !== credentials?.deviceId)) await request('/v1/devices/revoke', { deviceId: device.id }); await refresh(); }
       else if (action === 'revokeDevice') { if (value.deviceId === credentials?.deviceId) return this.call('logout'); await request('/v1/devices/revoke', { deviceId: value.deviceId }); await refresh(); }
       else if (action.startsWith('sync')) { if (action === 'syncSet' && value.on && !credentials) throw new Error('Sign in on this computer first.'); const result = await sync.call(action, value); if (action === 'syncSet') await applySync(); if (result) return result; }
       else throw new Error('Unknown account action.');

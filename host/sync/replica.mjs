@@ -32,8 +32,11 @@ export function createReplica(context) {
     CREATE TABLE IF NOT EXISTS remote_sync_ids(kind TEXT NOT NULL,uid TEXT NOT NULL,local INTEGER NOT NULL,PRIMARY KEY(kind,uid)) WITHOUT ROWID; CREATE UNIQUE INDEX IF NOT EXISTS remote_sync_ids_local ON remote_sync_ids(kind,local);
     CREATE TABLE IF NOT EXISTS remote_sync_assets(url TEXT PRIMARY KEY,tries INTEGER NOT NULL DEFAULT 0,next INTEGER NOT NULL DEFAULT 0,error TEXT) WITHOUT ROWID;`);
   const on = "(SELECT value FROM remote_sync_meta WHERE key='on')='1'";
-  const trigger = (name, event, keys, when = '', before = '') => db.exec(`CREATE TRIGGER IF NOT EXISTS remote_sync_note_${name} AFTER ${event} WHEN ${on}${when ? ` AND ${when}` : ''} BEGIN ${before}${keys.map(key => `INSERT INTO remote_sync_dirty SELECT ${key} WHERE NOT EXISTS(SELECT 1 FROM remote_sync_dirty WHERE key=${key});`).join(' ')} END;`);
+  // Made once, in one transaction; raise the number when one of them changes, so that older files get the new form.
+  const TRIGGERS = '1', current = db.prepare("SELECT value FROM remote_sync_meta WHERE key='triggers'").get()?.value === TRIGGERS, trigger = (name, event, keys, when = '', before = '') => current || db.exec(`CREATE TRIGGER remote_sync_note_${name} AFTER ${event} WHEN ${on}${when ? ` AND ${when}` : ''} BEGIN ${before}${keys.map(key => `INSERT INTO remote_sync_dirty SELECT ${key} WHERE NOT EXISTS(SELECT 1 FROM remote_sync_dirty WHERE key=${key});`).join(' ')} END;`);
   const both = (table, column, prefix) => { trigger(`${table}_insert`, `INSERT ON ${table}`, [`'${prefix}:'||new.${column}`]); trigger(`${table}_update`, `UPDATE ON ${table}`, [`'${prefix}:'||new.${column}`]); trigger(`${table}_delete`, `DELETE ON ${table}`, [`'${prefix}:'||old.${column}`]); };
+  storage.transaction(() => {
+  if (!current) for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND name LIKE 'remote_sync_note_%'").all()) db.exec(`DROP TRIGGER "${name}"`);
   trigger('pages_insert', 'INSERT ON pages', ["'page:'||new.id", "'order:'||coalesce(new.parent_id,'')"]); trigger('pages_delete', 'DELETE ON pages', ["'page:'||old.id"]);
   trigger('pages_update', 'UPDATE ON pages', ["'page:'||new.id"], 'old.metadata IS NOT new.metadata OR old.parent_id IS NOT new.parent_id'); trigger('pages_order', 'UPDATE ON pages', ["'order:'||coalesce(new.parent_id,'')"], 'old.position IS NOT new.position OR old.parent_id IS NOT new.parent_id');
   // A version another computer has stays here until both have a newer one: changes are sent and merged against it.
@@ -43,6 +46,8 @@ export function createReplica(context) {
   trigger('deleted_insert', 'INSERT ON database_deleted', ["'row:'||new.database_id||'/'||new.id"], "new.kind='row'"); trigger('deleted_delete', 'DELETE ON database_deleted', ["'row:'||old.database_id||'/'||old.id"], "old.kind='row'");
   for (const event of ['INSERT', 'UPDATE']) trigger(`workspace_meta_${event}`, `${event} ON workspace_meta`, ["new.key||':'"], "new.key IN ('trash','imports')");
   both('comment_threads', 'id', 'comment'); both('reminders', 'id', '#reminder'); both('inbox', 'id', '#inbox'); both('notes_workspace', 'key', 'ws');
+  if (!current) db.prepare("INSERT OR REPLACE INTO remote_sync_meta VALUES('triggers',?)").run(TRIGGERS);
+  });
 
   // ---------- one operation ----------
   const metaRead = db.prepare('SELECT value FROM remote_sync_meta WHERE key=?'), metaWrite = db.prepare('INSERT INTO remote_sync_meta VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
