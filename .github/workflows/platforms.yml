@@ -77,7 +77,8 @@ jobs:
       - name: Browser and interface for the tests
         run: |
           npx playwright install chromium-headless-shell
-          if [ "${{ matrix.group }}" = pages ] || [ "${{ matrix.group }}" = databases ] || [ "${{ matrix.group }}" = host ]; then npm run build:release; fi
+          # The store group needs no interface.
+          if [ "${{ matrix.group }}" != store ]; then npm run build:release; fi
       - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security
         if: matrix.group == 'host'
         run: |

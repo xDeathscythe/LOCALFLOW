@@ -53,6 +53,6 @@ try {
   const limited = createNotesAccess({ notes, pages: [open.id], write: true });
   await assert.rejects(limited.addRow({ id: open.id, title: 'Task', properties: { Linked: ['Secret row'] } }), /No page “Secret row”/);
   const made = await all.addRow({ id: open.id, title: 'Task 2', properties: { Linked: ['Secret row'] } }); assert(made.pageId);
-  notes.close?.();
+  await notes.close?.();
   console.log('SECURITY_REVIEW_OK: private addresses, connect-time checks, ZIP sizes, exported links, relation scope');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 }); } // Windows frees the files of the closed store a moment later.

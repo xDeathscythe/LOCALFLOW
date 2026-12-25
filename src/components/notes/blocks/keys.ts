@@ -59,6 +59,8 @@ const hint = (node: ProseNode, parent: ProseNode | null) => node.type.name === '
 
 export const BlockKeys = Extension.create({
   name: 'blockKeys', priority: 1000,
+  // The emoji list loads with the first page, so that :smile: turns into the emoji as it is typed.
+  onCreate() { emojiNow(); },
   addKeyboardShortcuts() {
     const { editor } = this, bridge = () => bridgeOf(editor), command = (name: Parameters<NonNullable<ReturnType<typeof bridgeOf>['command']>>[0]) => () => { const { command: run } = bridge(); if (!run) return false; run(name); return true; };
     const kinds = ['paragraph', 'h1', 'h2', 'h3', 'taskList', 'bulletList', 'orderedList', 'details', 'codeBlock'], turn = isMac ? 'Mod-Alt-' : 'Mod-Shift-';

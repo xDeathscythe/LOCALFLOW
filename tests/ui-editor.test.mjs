@@ -52,7 +52,7 @@ const parts = {
     await open(); await page.click('.noteProse'); await type('> '); await type('# Folded'); await wait(20); assert.match(await md(), /<summary># Folded<\/summary>/, '# in an empty toggle makes a toggle heading.');
     await open(); await page.click('.noteProse'); await type('**b** *i* `c` ~~s~~ $$x^2$$ a -> b'); const styled = await md(); for (const part of ['**b**', '*i*', '`c`', '~~s~~', '$x^2$', '→']) assert(styled.includes(part), `${part} in ${styled}`);
     await open(); await page.click('.noteProse'); await type('```js '); await type('if (a) {'); await key('Enter'); await type('b();'); assert.equal((await doc())[0][1], 'if (a) {\n  b();', 'The next code line keeps its indent.');
-    await open(); await page.click('.noteProse'); await type('word :smile: 5/3 a/b me@site.com 10:30'); assert.match(await text(), /^word 😄 5\/3 a\/b me@site\.com 10:30$/u); assert.equal(await page.locator('.noteTriggerMenu').count(), 0);
+    await open(); await page.click('.noteProse'); await type('word :smile: 5/3 a/b me@site.com 10:30'); for (let i = 0; i < 40 && !/😄/u.test(await text()); i++) await wait(50); assert.match(await text(), /^word 😄 5\/3 a\/b me@site\.com 10:30$/u); assert.equal(await page.locator('.noteTriggerMenu').count(), 0);
   },
   async slash() {
     await open(); await page.click('.noteProse'); await type('Words /call'); await page.waitForSelector('.noteTriggerMenu'); await shot('slash'); await key('Enter'); await type('Note'); assert.deepEqual(await doc(), [['paragraph', 'Words '], ['callout{"icon":"💡"}', ['paragraph', 'Note']]]);
