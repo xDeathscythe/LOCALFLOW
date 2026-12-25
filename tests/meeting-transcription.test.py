@@ -45,6 +45,7 @@ assert spoken([CROATIAN], familiar=["en", "sr"]) == ["sr"], "The user's own lang
 assert spoken([{"hr": 0.85, "en": 0.07, "sr": 0.03}], languages=["sr", "en"]) == ["sr"]
 assert spoken([GERMAN, ENGLISH], familiar=["en", "sr"], heard={"sr": 300.0}) == ["de", "en"], "A clear new language is accepted late in a meeting"
 assert spoken([MUMBLE], 0.6, heard={"sr": 100.0, "hr": 150.0}) == ["sr"], "A short sound follows the meeting"
+assert spoken([SERBIAN, {"it": 0.6, "hr": 0.1, "en": 0.05}, SERBIAN], [8.0, 1.4, 8.0], heard={"sr": 40.0, "en": 20.0}) == ["sr"] * 3, "One unclear moment does not bring a new language"
 assert spoken([SERBIAN, MUMBLE, SERBIAN], [8.0, 0.7, 8.0]) == ["sr", "sr", "sr"]
 assert spoken([{"ru": 0.98, "uk": 0.01}, {"en": 0.99}], 0.6, familiar=["en", "sr"], heard={"sr": 20.0}) == ["sr", "en"], "A lone word belongs to the language of its family that is spoken here"
 assert spoken([{"ru": 0.98, "uk": 0.01}], 0.6, languages=["sr", "en"]) == ["sr"]

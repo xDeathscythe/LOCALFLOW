@@ -28,7 +28,7 @@ CERTAIN = 0.95
 LEAN = {"sr": 10.0, "bs": 3.0}
 UNSURE = 0.003
 SWITCH = math.log(0.3)
-NEW_LANGUAGE = 0.02
+NEW_LANGUAGE = 0.002
 
 
 def relatives(language: str) -> set[str]:
