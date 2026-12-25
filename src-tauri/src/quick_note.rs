@@ -9,6 +9,7 @@ use crate::panel;
 pub const LABEL: &str = "quick-note";
 // Transparent space around the note for its shadow and the overshoot of the opening spring (src/styles/quick-note.css).
 const MARGIN: f64 = 10.;
+#[cfg(target_os = "macos")]
 const RADIUS: f64 = 14.;
 const SIZE: (f64, f64) = (440. + 2. * MARGIN, 380. + 2. * MARGIN);
 const MIN_SIZE: (f64, f64) = (320. + 2. * MARGIN, 220. + 2. * MARGIN);
@@ -32,6 +33,10 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
     if let Some(window) = app.get_webview_window(LABEL) { return Ok(window); }
     let theme = crate::native::theme()?;
     let script = serde_json::to_string(&theme).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    let platform = if app.get_webview_window("main").is_some_and(|main| glass::rounds(&main)) { "windows" } else { "windows-square" };
+    #[cfg(not(windows))]
+    let platform = std::env::consts::OS;
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("note.html".into()))
         .profile_webview()?
         .title("LocalFlow note")
@@ -39,7 +44,7 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .visible(false).transparent(true).decorations(false).shadow(false).resizable(true)
         .always_on_top(true).skip_taskbar(true).focused(false).accept_first_mouse(true)
-        .initialization_script(format!("window.__LOCALFLOW_THEME={script};"))
+        .initialization_script(format!("window.__LOCALFLOW_THEME={script};window.__LOCALFLOW_PLATFORM=\"{platform}\";"))
         .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .build().map_err(|e| e.to_string())?;
@@ -150,10 +155,18 @@ fn set_glass(window: &WebviewWindow, theme: &str) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     window.with_webview(|webview| glass::install(webview.inner(), GLASS.load(Ordering::Relaxed))).map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    if !GLASS.load(Ordering::Relaxed) { glass::clear(window)?; }
+    {
+        let (target, light) = (window.clone(), GLASS.load(Ordering::Relaxed).then_some(theme == "light"));
+        window.run_on_main_thread(move || { if let Err(error) = glass::theme(&target, light) { eprintln!("Quick note glass: {error}"); } }).map_err(|e| e.to_string())?;
+    }
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = window;
     Ok(())
+}
+// Windows: the glass is a separate window, so it moves along when the note is dragged or resized.
+#[cfg(windows)]
+pub fn moved(app: &tauri::AppHandle) {
+    if let Some(window) = app.get_webview_window(LABEL) { if let Err(error) = glass::follow(&window) { eprintln!("Quick note glass: {error}"); } }
 }
 pub fn appearance(app: &tauri::AppHandle, theme: &str) {
     let Some(window) = app.get_webview_window(LABEL) else { return };
@@ -166,7 +179,10 @@ fn shape(window: &WebviewWindow, scale: f64, opacity: f64) -> Result<(), String>
     #[cfg(target_os = "macos")]
     window.run_on_main_thread(move || glass::shape(scale, opacity)).map_err(|e| e.to_string())?;
     #[cfg(windows)]
-    glass::shape(window, scale, opacity)?;
+    {
+        let target = window.clone();
+        window.run_on_main_thread(move || { if let Err(error) = glass::shape(&target, scale, opacity) { eprintln!("Quick note glass: {error}"); } }).map_err(|e| e.to_string())?;
+    }
     #[cfg(not(any(windows, target_os = "macos")))]
     let _ = (window, scale, opacity);
     Ok(())
@@ -258,37 +274,66 @@ mod glass {
         });
     }
 }
-// Windows has no blurred view inside a window: the window blurs what is behind it and its region cuts out the note.
-// The blur cannot fade, so it is there while the note is more than half visible.
+// Windows blurs only whole windows and ignores their region, so the glass is a window of its own under the note.
+// It never takes input or focus.
 #[cfg(windows)]
 mod glass {
-    use super::{MARGIN, RADIUS};
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use windows::Win32::Graphics::Gdi::{CreateRoundRectRgn, DeleteObject, SetWindowRgn};
-    static BLURRED: AtomicBool = AtomicBool::new(false);
-    fn blur(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
-        if BLURRED.swap(visible, Ordering::Relaxed) == visible { return Ok(()); }
-        unsafe { crate::native::acrylic(window.hwnd().map_err(|e| e.to_string())?, visible) }
+    use super::MARGIN;
+    use std::sync::Mutex;
+    use windows::{core::w, Win32::{Foundation::*, Graphics::Dwm::*, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*}};
+
+    struct Glass { window: isize, light: Option<bool>, scale: f64, opacity: f64 }
+    static GLASS: Mutex<Glass> = Mutex::new(Glass { window: 0, light: None, scale: 1., opacity: 0. });
+
+    // Windows 10 cannot round the glass, so the page keeps square corners there.
+    pub fn rounds(window: &tauri::WebviewWindow) -> bool {
+        window.hwnd().is_ok_and(|hwnd| unsafe { round(hwnd) })
     }
-    pub fn clear(window: &tauri::WebviewWindow) -> Result<(), String> {
-        blur(window, false)?;
-        unsafe { SetWindowRgn(window.hwnd().map_err(|e| e.to_string())?, None, true); }
-        Ok(())
+    unsafe fn round(hwnd: HWND) -> bool {
+        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4).is_ok()
+    }
+    unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wide: WPARAM, long: LPARAM) -> LRESULT {
+        DefWindowProcW(hwnd, message, wide, long)
+    }
+    unsafe fn create() -> windows::core::Result<HWND> {
+        let instance = GetModuleHandleW(None)?.into();
+        let class = WNDCLASSW { lpfnWndProc: Some(procedure), hInstance: instance, lpszClassName: w!("LocalFlowNoteGlass"), ..Default::default() };
+        RegisterClassW(&class);
+        let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOPMOST,
+            w!("LocalFlowNoteGlass"), w!("LocalFlow note glass"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)?;
+        round(hwnd);
+        Ok(hwnd)
+    }
+    // `None` has no glass. Everything here runs on the main thread, which owns the window.
+    pub fn theme(window: &tauri::WebviewWindow, light: Option<bool>) -> Result<(), String> {
+        {
+            let mut glass = GLASS.lock().unwrap();
+            if light.is_some() && glass.window == 0 { glass.window = unsafe { create() }.map_err(|e| e.to_string())?.0 as isize; }
+            glass.light = light;
+            // Without transparency effects Windows fills the glass with this color.
+            if let Some(light) = light { unsafe { crate::native::acrylic(HWND(glass.window as _), true, if light { 0x01FAF6F4 } else { 0x01000000 })?; } }
+        }
+        follow(window)
     }
     pub fn shape(window: &tauri::WebviewWindow, scale: f64, opacity: f64) -> Result<(), String> {
-        let size = window.inner_size().map_err(|e| e.to_string())?;
-        let pixels = window.scale_factor().map_err(|e| e.to_string())?;
-        let (margin, corner) = (MARGIN * pixels, (2. * RADIUS * scale * pixels).round() as i32);
-        let (right, width, height) = (size.width as f64 - margin, (size.width as f64 - 2. * margin) * scale, (size.height as f64 - 2. * margin) * scale);
+        { let mut glass = GLASS.lock().unwrap(); (glass.scale, glass.opacity) = (scale, opacity); }
+        follow(window)
+    }
+    // The note scales from its top right corner, see src/styles/quick-note.css.
+    pub fn follow(window: &tauri::WebviewWindow) -> Result<(), String> {
+        let (handle, light, scale, opacity) = { let glass = GLASS.lock().unwrap(); (glass.window, glass.light, glass.scale, glass.opacity) };
+        if handle == 0 { return Ok(()); }
+        let handle = HWND(handle as _);
+        let visible = light.is_some() && opacity > 0. && window.is_visible().map_err(|e| e.to_string())?;
+        let (position, size) = (window.outer_position().map_err(|e| e.to_string())?, window.inner_size().map_err(|e| e.to_string())?);
+        let margin = MARGIN * window.scale_factor().map_err(|e| e.to_string())?;
+        let (width, height) = ((size.width as f64 - 2. * margin) * scale, (size.height as f64 - 2. * margin) * scale);
+        let (right, top) = (position.x as f64 + size.width as f64 - margin, position.y as f64 + margin);
         unsafe {
-            let region = CreateRoundRectRgn((right - width).round() as i32, margin.round() as i32, right.round() as i32 + 1, (margin + height).round() as i32 + 1, corner, corner);
-            if region.is_invalid() { return Err("Could not shape the note".into()); }
-            // Windows owns the region once it is set.
-            if SetWindowRgn(window.hwnd().map_err(|e| e.to_string())?, Some(region), true) == 0 {
-                let _ = DeleteObject(region.into());
-                return Err("Could not shape the note".into());
-            }
+            if !visible { let _ = ShowWindow(handle, SW_HIDE); return Ok(()); }
+            SetLayeredWindowAttributes(handle, COLORREF(0), (opacity * 255.).round() as u8, LWA_ALPHA).map_err(|e| e.to_string())?;
+            let note = window.hwnd().map_err(|e| e.to_string())?;
+            SetWindowPos(handle, Some(note), (right - width).round() as i32, top.round() as i32, width.round() as i32, height.round() as i32, SWP_NOACTIVATE | SWP_SHOWWINDOW).map_err(|e| e.to_string())
         }
-        blur(window, opacity > 0.5)
     }
 }

@@ -298,6 +298,8 @@ fn main() {
             }
             if window.label() == quick_note::LABEL {
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.emit("quick-note-close", ()); }
+                #[cfg(windows)]
+                if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { quick_note::moved(window.app_handle()); }
             }
             if window.label() == "main" {
                 if matches!(event,tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
