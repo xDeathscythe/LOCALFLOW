@@ -31,6 +31,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   // Only for the pill: meetings of this app run, when their processing ended and which ones were waved away.
   const recordedNow = new Set(), finished = new Map(), dismissed = new Set(), digests = new Map();
   const active = () => activeId ? store.get(activeId) : null;
+  const chosenLanguages = session => session.languages || settings.languages;
   const digest = session => {
     if (!digests.has(session.id)) {
       const summary = store.readSummary(session.id), first = shortText(summary?.overview?.[0]?.text, 1000);
@@ -128,7 +129,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     session.summaryState = 'running'; store.save(session); publish();
     const { controller } = working = { id: session.id, controller: new AbortController() };
     try {
-      const summary = await summarize({ directory, binary, settings: await getSettings(), session, segments, summaryLanguage: settings.summaryLanguage, signal: controller.signal });
+      const summary = await summarize({ directory, binary, settings: await getSettings(), session, segments, summaryLanguage: settings.summaryLanguage, usualLanguages: chosenLanguages(session).length ? chosenLanguages(session) : await familiar, signal: controller.signal });
       if (closing || session.deleted || session.summaryState !== 'running') return;
       store.saveSummary(session.id, summary); digests.delete(session.id);
       session.summaryError = null; session.nextSummaryRetryAt = null;
@@ -173,7 +174,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       chunk.status = 'processing'; store.save(session);
       const id = currentJob = `meeting:${session.id}:${chunk.id}`;
       try {
-        const options = { transcriptOnly: true, cleanupLevel: 'none', languages: session.languages || settings.languages, familiar: await familiar, heard: store.heard(session) };
+        const options = { transcriptOnly: true, cleanupLevel: 'none', languages: chosenLanguages(session), familiar: await familiar, heard: store.heard(session) };
         const result = await transcription.send('transcribe', { path: chunk.path, options }, id, { owner: 'meeting' });
         if (session.deleted) continue;
         store.completeChunk(session, chunk, result);

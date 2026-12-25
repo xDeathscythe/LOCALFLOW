@@ -10,6 +10,7 @@ ONNX_STT_MODELS = {
     "nemo-canary-1b-v2": "Canary 1B V2",
 }
 CANARY_LANGUAGE_CODES = {"sr": "hr", "en": "en", "auto": "en"}
+CANARY_LANGUAGES = ["bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt", "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk"]
 
 
 def is_onnx_stt_model(model_name: str) -> bool:
@@ -29,12 +30,13 @@ def model_cache_root() -> str:
 
 
 def load_model(model_name: str):
-    import onnx_asr
+    # The public load_model() of 0.12 cannot be told to stay offline.
+    from onnx_asr.loader import Manager
 
     if model_name not in ONNX_STT_MODELS:
         raise ValueError(f"Unsupported ONNX STT model: {model_name}")
     quantization = os.environ.get("LOCALFLOW_ONNX_STT_QUANTIZATION", "int8").strip() or "int8"
-    return onnx_asr.load_model(model_name, quantization=quantization, offline=True)
+    return Manager().create_asr(model_name, quantization=quantization, offline=True)
 
 
 def decode_audio(audio_path: Path) -> tuple[np.ndarray, float]:
@@ -70,9 +72,9 @@ def transcribe(model: Any, model_name: str, audio_path: Path, language: str, spe
         text = model.recognize(waveform, sample_rate=16_000, **options).strip()
         segments = [{"start": 0.0, "end": duration, "text": text}] if text else []
     else:
-        import onnx_asr
+        from onnx_asr.loader import Manager
 
-        vad = onnx_asr.load_vad("silero", offline=True)
+        vad = Manager().create_vad("silero", offline=True)
         results = model.with_vad(vad, batch_size=1, max_speech_duration_s=20, speech_pad_ms=speech_pad_ms).recognize(
             waveform,
             sample_rate=16_000,
@@ -86,3 +88,57 @@ def transcribe(model: Any, model_name: str, audio_path: Path, language: str, spe
         text = " ".join(segment["text"] for segment in segments).strip()
 
     return {"text": text, "language": detected_language, "duration": duration, "segments": segments}
+
+
+def canary_candidates(languages: list[str], familiar: list[str], heard: dict[str, float]) -> dict[str, str]:
+    """Languages worth trying and the Canary code of each. Serbian is not among them, its closest relative is."""
+    from meeting_speech import relatives
+    def codes(wanted):
+        found = {}
+        for language in wanted:
+            code = language if language in CANARY_LANGUAGES else next((item for item in sorted(relatives(language), reverse=True) if item in CANARY_LANGUAGES), None)
+            # Croatian and Serbian share one code; the first name wins, and a choice comes first.
+            if code and code not in found.values():
+                found[language] = code
+        return found
+    if languages:
+        return codes(languages) or {"en": "en"}
+    total = sum(heard.values())
+    # Trying everything is slow, so only a meeting's first seconds do.
+    return codes([*familiar, *(CANARY_LANGUAGES if total < 15 else ["en", *(code for code, amount in heard.items() if amount > 0.05 * total)])])
+
+
+def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages: list[str], familiar: list[str], heard: dict[str, float], check: Any) -> dict[str, Any]:
+    """Canary translates speech into whatever language it is asked for, but is surest of itself in the
+    spoken one. Parakeet writes the spoken language by itself and does not say which one that was."""
+    import math
+    from meeting_speech import decide, speech
+    waveform, duration = decode_audio(audio_path)
+    stretches = speech(waveform)
+    seconds = [(end - start) / 16_000 for start, end in stretches]
+    texts, found = [], []
+    candidates = canary_candidates(languages, familiar, heard) if model_name == "nemo-canary-1b-v2" else {}
+    for start, end in stretches:
+        check()
+        part = waveform[start:end]
+        if not candidates:
+            texts.append({"": model.recognize(part, sample_rate=16_000).strip()})
+            continue
+        tried, sure = {}, {}
+        for language, code in candidates.items():
+            answer = model.with_timestamps().recognize(part, sample_rate=16_000, language=code, target_language=code, pnc=True)
+            tried[language] = answer.text.strip()
+            sure[language] = math.exp(20 * sum(answer.logprobs) / len(answer.logprobs)) if answer.logprobs else 1e-9
+        total = sum(sure.values())
+        found.append({language: value / total for language, value in sure.items()})
+        texts.append(tried)
+    if candidates:
+        spoken = decide(found, seconds, list(candidates), familiar, heard)
+    else:
+        spoken = [languages[0] if len(languages) == 1 else "auto"] * len(stretches)
+    segments = [{"start": start / 16_000, "end": end / 16_000, "text": tried[language if candidates else ""], "language": language}
+                for (start, end), tried, language in zip(stretches, texts, spoken) if tried[language if candidates else ""]]
+    evidence: dict[str, float] = {}
+    for item, language, length in zip(found, spoken, seconds):
+        evidence[language] = round(evidence.get(language, 0) + item[language] * length, 3)
+    return {"text": " ".join(segment["text"] for segment in segments), "language": max(set(spoken), key=spoken.count) if spoken else "auto", "duration": duration, "segments": segments, "heard": evidence}

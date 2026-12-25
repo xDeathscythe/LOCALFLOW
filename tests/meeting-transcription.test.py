@@ -1,23 +1,98 @@
-"""Meeting ASR keeps its own language and never enters dictation cleanup context."""
+"""Meeting ASR decides the language of every stretch and never enters dictation cleanup."""
+import math
 import os
 import sys
+import tempfile
+import wave
 from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+import meeting_speech
+import onnx_stt
 import worker
+from meeting_speech import decide
 
 os.environ["LOCALFLOW_WHISPER_LANGUAGE"] = "sr"
-calls = []
-events = []
-worker.transcribe_audio = lambda request, path, language=None: calls.append((request, path, language)) or {
-    "text": "日本語 العربية", "language": "ja", "duration": 1,
-    "segments": [{"start": 0, "end": 1, "text": "日本語 العربية"}],
+asked, events = [], []
+real_meeting = worker.transcribe_meeting
+worker.transcribe_audio = lambda *_args: (_ for _ in ()).throw(AssertionError("Meeting used the dictation path"))
+worker.transcribe_meeting = lambda request, path, options: asked.append((request, path, options["languages"])) or {
+    "text": "日本語 العربية", "language": "ja", "duration": 1, "heard": {"ja": 1},
+    "segments": [{"start": 0, "end": 1, "text": "日本語 العربية", "language": "ja"}],
 }
 worker.polish_transcript = lambda *_args: (_ for _ in ()).throw(AssertionError("Meeting reached dictation cleanup"))
 worker.emit = events.append
-worker.handle_transcribe({"id": "meeting", "params": {"path": "fixture.wav", "options": {"transcriptOnly": True}}})
-assert calls == [("meeting", "fixture.wav", "auto")]
+worker.handle_transcribe({"id": "meeting", "params": {"path": "fixture.wav", "options": {"transcriptOnly": True, "languages": ["ja"]}}})
+assert asked == [("meeting", "fixture.wav", ["ja"])]
 assert events[-1]["data"]["rawText"] == "日本語 العربية"
-assert events[-1]["data"]["polishedText"] == ""
+assert events[-1]["data"]["polishedText"] == "" and events[-1]["data"]["heard"] == {"ja": 1}
 assert worker.configured_language() == "sr", "A meeting must not change the user's dictation language"
-print("MEETING_ASR_ISOLATION_OK: auto language, raw Unicode, no cleanup/context mutation")
+
+# What Whisper typically says about 8 s of speech (measured on FLEURS).
+SERBIAN = {"hr": 0.55, "sr": 0.25, "bs": 0.14, "en": 0.02}
+CROATIAN = {"hr": 0.90, "sr": 0.012, "bs": 0.06}
+ENGLISH = {"en": 0.98, "de": 0.01}
+GERMAN = {"de": 0.99}
+MUMBLE = {"en": 0.35, "hr": 0.25, "nn": 0.2, "sr": 0.05}
+def spoken(found, seconds=8.0, languages=(), familiar=(), heard=None):
+    return decide(found, [seconds] * len(found) if isinstance(seconds, float) else seconds, list(languages), list(familiar), heard or {})
+
+assert spoken([SERBIAN, ENGLISH, SERBIAN, SERBIAN]) == ["sr", "en", "sr", "sr"], "Serbian is Serbian without any help, and a change of language is followed"
+assert spoken([CROATIAN, ENGLISH, CROATIAN]) == ["hr", "en", "hr"], "Croatian stays Croatian"
+assert spoken([CROATIAN], languages=["sr", "en"]) == ["sr"], "Of the chosen languages, the closest relative counts"
+assert spoken([CROATIAN], familiar=["en", "sr"]) == ["sr"], "The user's own languages settle what sound cannot"
+assert spoken([{"hr": 0.85, "en": 0.07, "sr": 0.03}], languages=["sr", "en"]) == ["sr"]
+assert spoken([GERMAN, ENGLISH], familiar=["en", "sr"], heard={"sr": 300.0}) == ["de", "en"], "A clear new language is accepted late in a meeting"
+assert spoken([MUMBLE], 0.6, heard={"sr": 100.0, "hr": 150.0}) == ["sr"], "A short sound follows the meeting"
+assert spoken([SERBIAN, MUMBLE, SERBIAN], [8.0, 0.7, 8.0]) == ["sr", "sr", "sr"]
+assert spoken([GERMAN], languages=["sr"]) == ["sr"] and spoken([]) == []
+
+# Every run of one language is decoded once, in that language, at its own time.
+class FakeWhisper:
+    pass
+stretches = [(0, 16000), (20000, 60000), (70000, 120000)]
+decoded = []
+found = iter([SERBIAN, ENGLISH, ENGLISH])
+original = (meeting_speech.speech, meeting_speech.probabilities, meeting_speech.decode)
+meeting_speech.speech = lambda audio: stretches
+meeting_speech.probabilities = lambda model, audio, parts: list(found)
+meeting_speech.decode = lambda model, audio, language, beam: decoded.append((language, len(audio))) or [{"start": 0.0, "end": 0.5, "text": f"{language} text"}]
+result = meeting_speech.transcribe(FakeWhisper(), np.zeros(160000, np.float32), [], [], {}, 1, lambda: None)
+assert decoded == [("sr", 16000), ("en", 100000)], decoded
+assert [(item["language"], item["start"]) for item in result["segments"]] == [("sr", 0.0), ("en", 1.25)]
+assert result["language"] == "en" and result["heard"]["hr"] == round(0.55, 3)
+decoded.clear()
+meeting_speech.probabilities = lambda *_args: (_ for _ in ()).throw(AssertionError("One chosen language needs no detection"))
+assert {item["language"] for item in meeting_speech.transcribe(FakeWhisper(), np.zeros(160000, np.float32), ["sr"], [], {}, 1, lambda: None)["segments"]} == {"sr"}
+meeting_speech.speech = lambda audio: []
+assert meeting_speech.transcribe(FakeWhisper(), np.zeros(16000, np.float32), ["sr"], [], {}, 1, lambda: None)["segments"] == [], "Silence is never decoded"
+meeting_speech.speech, meeting_speech.probabilities, meeting_speech.decode = original
+
+# Canary: surest in the spoken language, and Serbian goes through its Croatian code.
+class Canary:
+    def with_timestamps(self):
+        return self
+    def recognize(self, _audio, sample_rate, language, target_language, pnc):
+        assert language == target_language, "A meeting is never translated by the recognizer"
+        codes.append(language)
+        return SimpleNamespace(text=f"{language} text", logprobs=[-0.03 if language == "hr" else -0.2] * 5)
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder) / "chunk.wav"
+    with wave.open(str(path), "wb") as output:
+        output.setnchannels(1); output.setsampwidth(2); output.setframerate(16_000); output.writeframes(np.zeros(64_000, np.int16).tobytes())
+    meeting_speech.speech = lambda audio: [(0, 32_000)]
+    codes = []
+    result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, ["sr", "en"], [], {}, lambda: None)
+    assert codes == ["hr", "en"] and result["segments"][0]["language"] == "sr" and result["segments"][0]["text"] == "hr text"
+    codes = []
+    result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, [], ["en", "sr"], {"sr": 100.0}, lambda: None)
+    assert sorted(codes) == ["en", "hr"] and result["language"] == "sr", "auto is not English"
+    parakeet = SimpleNamespace(recognize=lambda audio, sample_rate: " Zdravo ")
+    result = onnx_stt.transcribe_meeting(parakeet, "nemo-parakeet-tdt-0.6b-v3", path, [], [], {}, lambda: None)
+    assert result["segments"] == [{"start": 0.0, "end": 2.0, "text": "Zdravo", "language": "auto"}]
+    meeting_speech.speech = original[0]
+assert math.isclose(sum(SERBIAN.values()), 0.96)
+print("MEETING_ASR_OK: language per stretch, related languages, chosen and usual languages, one decode per run, silence, Canary and Parakeet, no cleanup")
