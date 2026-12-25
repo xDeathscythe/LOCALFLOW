@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { DateValue } from '../../lib/database';
-import { dateKey, formatDate, hasTime, parseDateWords, reminderChoices, toDate } from '../../lib/dates';
+import { dateKey, moments, formatDate, hasTime, parseDateWords, reminderChoices, toDate } from '../../lib/dates';
 import './blocks/pickers.css';
 
 export type DatePickerOptions = { range?: boolean; time?: boolean; timeZone?: boolean; reminder?: boolean; clear?: boolean; /** Monday unless the system says otherwise */ weekStart?: 0 | 1 };
@@ -12,7 +12,7 @@ export function DatePicker({ value, onChange, close, options = {} }: { value?: D
   const allow = { range: true, time: true, timeZone: true, reminder: true, clear: true, ...options };
   const now = new Date(), today = dateKey(now), [month, setMonth] = useState(() => { const date = value?.start ? toDate(value.start) : now; return new Date(date.getFullYear(), date.getMonth(), 1); });
   const [text, setText] = useState<string | null>(null), [invalid, setInvalid] = useState(false), [ranged, setRanged] = useState(Boolean(value?.end)), [side, setSide] = useState<'start' | 'end'>('start'), [hover, setHover] = useState('');
-  const start = value?.start || '', end = value?.end || '', timed = hasTime(start), weekStart = options.weekStart ?? locale();
+  const start = value?.start || '', end = value?.end || '', timed = hasTime(start), weekStart = options.weekStart ?? moments().weekStart ?? locale();
   const days = useMemo(() => { const first = new Date(month.getFullYear(), month.getMonth(), 1 - (month.getDay() - weekStart + 7) % 7); return Array.from({ length: 42 }, (_, index) => dateKey(new Date(first.getFullYear(), first.getMonth(), first.getDate() + index))); }, [month, weekStart]);
   const change = (next: Partial<DateValue>) => { const merged: DateValue = { ...value, ...next }; if (!merged.end) delete merged.end; if (!merged.timeZone) delete merged.timeZone; if (!merged.reminder) delete merged.reminder; if (merged.end && merged.start && merged.end < merged.start) [merged.start, merged.end] = [merged.end, merged.start]; onChange(merged); };
   const time = (moment: string) => hasTime(moment) ? moment.slice(10, 16) : '';

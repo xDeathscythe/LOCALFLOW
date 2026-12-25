@@ -89,7 +89,7 @@ export function parseDateWords(text: string, now = new Date()): DateValue | null
 }
 
 /** How the user wants dates to look (Notes settings). A format chosen on a date or a property goes first. */
-export type Moments = { time?: '12' | '24'; date?: 'dmy' | 'mdy' | 'ymd' | 'long'; zone?: string };
+export type Moments = { time?: '12' | '24'; date?: 'dmy' | 'mdy' | 'ymd' | 'long'; zone?: string; /** first day of the week */ weekStart?: number };
 let wanted: Moments = {}; export const setMoments = (value: Moments) => { wanted = value; }, moments = () => wanted;
 type Moment = Date | number | string;
 const moment = (value: Moment) => typeof value === 'string' ? toDate(value) : new Date(value);

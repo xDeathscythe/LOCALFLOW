@@ -23,7 +23,7 @@ export const pageLink = (ref: string) => `localflow-note://${ref}`;
 
 const empty: Workspace = { favorites: [], recents: [], sections: [{ id: 'favorites', kind: 'favorites' }, { id: 'recents', kind: 'recents' }, { id: 'private', kind: 'private' }], tabs: [{ id: 'main' }], home: { widgets: [] }, calendar: { sources: [], reminders: true, google: true }, settings: { user: { name: '', color: 'blue' }, weekStart: 1, startPage: 'last', newTab: 'search', trashDays: 0, notifications: true, zoom: 1, backup: { enabled: false, folder: '', count: 7 } }, unread: 0 };
 let current = empty, loaded = false, stop: (() => void) | null = null; const listeners = new Set<() => void>();
-const publish = (value: Workspace) => { current = value; loaded = true; const { timeFormat: time, dateFormat: date, timeZone: zone } = value.settings; setMoments({ time, date, zone }); for (const listener of [...listeners]) listener(); };
+const publish = (value: Workspace) => { current = value; loaded = true; const { timeFormat: time, dateFormat: date, timeZone: zone } = value.settings; setMoments({ time, date, zone, weekStart: value.settings.weekStart }); for (const listener of [...listeners]) listener(); };
 export const loadWorkspace = async () => { publish(await window.localflow.notesCall('workspaceRead')); return current; };
 export const saveWorkspace = async (patch: WorkspacePatch) => {
   // Shown at once; the stored form follows.
