@@ -69,13 +69,13 @@ export function CustomView() {
   const payload = useMemo(() => ({ localflowView: true, type: 'rows', view: { id: db.view.id, name: db.view.name }, properties: db.properties.map(({ id, name, type, options }) => ({ id, name, type, ...(options ? { options: options.map(option => ({ name: option.name, color: option.color })) } : {}) })),
     rows: db.rows.map(row => ({ id: row.id, values: Object.fromEntries(db.properties.map(property => [property.name, row.values[property.id] ?? null])), text: Object.fromEntries(db.properties.map(property => [property.name, property.type === 'title' ? plainText(row.values[property.id]) : valueText(property, row.values[property.id], db.related)])) })) }), [db.rows, db.properties, db.related, db.view.id]);
   const post = () => { const target = frame.current?.contentWindow; if (target && box.current) target.postMessage({ ...payload, colors: colorsOf(box.current) }, '*'); };
-  useEffect(post, [payload]);
+  useEffect(post, [payload]); const latest = useRef(post); latest.current = post;
   const reply = (id: number, ok: boolean, message?: string) => frame.current?.contentWindow?.postMessage({ localflowView: true, type: 'edited', id, ok, ...(message ? { error: message } : {}) }, '*');
   const apply = (request: Ask) => { void live.current.edit([{ rowId: request.row.id, values: Object.fromEntries(request.changes.map(change => [change.property.id, change.value])) }], 'Edit from the custom view').then(() => reply(request.id, true), failure => reply(request.id, false, errorText(failure))); };
   useEffect(() => {
     const receive = (event: MessageEvent) => {
       if (!frame.current || event.source !== frame.current.contentWindow || !event.data?.localflowView) return; const message = event.data, now = live.current;
-      if (message.type === 'ready') post();
+      if (message.type === 'ready') latest.current();
       else if (message.type === 'open') { const row = now.rows.find(item => item.id === message.rowId); if (row) now.openRow(row); }
       else if (message.type === 'resize' && Number.isFinite(message.height)) setOwnHeight(Math.max(120, Math.min(4000, message.height)));
       else if (message.type === 'edit' && Number.isInteger(message.id)) {
