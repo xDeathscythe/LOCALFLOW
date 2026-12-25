@@ -40,8 +40,17 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
   };
   const setHtml = (item, html, from, convert = value => link(value, from)) => { const document = documentOf(html); normalizeHtml(document.body, convert, report); for (const anchor of [...document.querySelectorAll('a:not([href])')]) anchor.replaceWith(...anchor.childNodes); item.html = document.body.innerHTML.trim(); item.content = markdownOf(document.body); };
   const table = (item, rows, name) => {
-    const filled = rows.filter(row => row.some(value => String(value).trim())), [headers = ['Name'], ...entries] = filled; if (entries.length > 50_000) throw new Error('A table may have at most 50,000 rows.');
-    const { properties, rows: list, unclear } = guessTable(headers, entries); if (unclear.length) warn(name, `day and month in ${unclear.map(value => `“${value}”`).join(', ')} cannot be told apart; month first was assumed.`);
+    let filled = rows.filter(row => row.some(value => String(value).trim()));
+    // monday.com and similar: a title line, then per group its name, the column names again and its items.
+    const width = row => row.filter(value => String(value ?? '').trim()).length, line = row => row.map(value => String(value ?? '').trim()).join('\u0001'), start = filled.findIndex(row => width(row) > 1); let groups = false;
+    if (start > 0 || (start >= 0 && filled.some((row, at) => at > start && line(row) === line(filled[start])))) {
+      const header = filled[start], list = [header]; let group = start >= 2 && width(filled[start - 1]) === 1 ? String(filled[start - 1].find(value => String(value ?? '').trim())).trim() : '', grouped = Boolean(group);
+      for (let at = start + 1; at < filled.length; at++) { const row = filled[at]; if (line(row) === line(header)) continue; if (width(row) === 1 && line(filled[at + 1] || []) === line(header)) { group = String(row.find(value => String(value ?? '').trim())).trim(); grouped = true; continue; } list.push([...row, ...Array(Math.max(0, header.length - row.length)).fill(''), group]); }
+      groups = grouped; filled = grouped ? [[...header, 'Group'], ...list.slice(1)] : [header, ...list.slice(1).map(row => row.slice(0, -1))];
+    }
+    const [headers = ['Name'], ...entries] = filled; if (entries.length > 50_000) throw new Error('A table may have at most 50,000 rows.');
+    const { properties, rows: list, unclear } = guessTable(headers, entries);
+    if (groups) { const property = properties.at(-1), values = list.map(row => row.values[property.id]); Object.assign(property, { type: 'select', options: optionsOf(values.filter(Boolean)) }); delete property.numberFormat; list.forEach((row, at) => { row.values[property.id] = values[at] ? String(values[at]) : null; }); } if (unclear.length) warn(name, `day and month in ${unclear.map(value => `“${value}”`).join(', ')} cannot be told apart; month first was assumed.`);
     item.kind = 'database'; delete item.content; delete item.html; item.children = list.map((row, at) => make(`${name}\0row${at}`, row.values.p0));
     item.database = { id: item.id, properties, views: [{ id: 'all', name: 'All', type: 'table', sorts: [], colors: [] }], rows: list.map((row, at) => ({ id: item.children[at].id, pageId: item.children[at].id, values: { ...row.values, p0: String(row.values.p0 || '').trim() || 'Untitled' } })), source: { format: 'table' } };
     return item;

@@ -63,5 +63,16 @@ try {
   assert.equal(market.label, 'Market list'); assert.match(market.html, /#garden Pinned Keep color: green/); assert.match(market.html, /<strong>Tomatoes<\/strong> and <em>basil<\/em>/);
   assert.match(market.html, /<img src="localflow-asset:\/\/e{32}\/Takeout\/Keep\/1690514441523\.1361766539\.jpg"/); assert.match(market.html, /data-type="bookmark"/); assert.match(market.html, /data-checked="true"/);
   assert(keep.report.lost.some(text => /\.3gp is missing/.test(text)), JSON.stringify(keep.report));
-  console.log('NOTES_IMPORT_SHAPES_OK: Notion HTML 2025 and Markdown, Evernote 10, Google Keep in the shapes of real exports');
+  // Tables of task tools: Jira repeats columns and writes 23/Feb/24, Asana puts the ID first, monday.com has groups.
+  const tables = new Map([
+    ['jira.csv', 'Summary,Issue key,Issue id,Status,Created,Labels,Labels,Comment,Comment\nFix login,WEB-12,10012,In Progress,23/Feb/24 10:15 AM,frontend,urgent,"01/Mar/24 9:00 AM;5f1a;Looks good","02/Mar/24;5f1a;Second"\nAdd export,WEB-13,10013,To Do,24/Feb/24 11:00 AM,backend,,,\n'],
+    ['asana.csv', 'Task ID,Created At,Name,Section/Column,Assignee\n1201,2024-02-23,Write brief,To do,Mira Example\n1202,2024-02-23,Review,Doing,\n'],
+    ['monday.csv', 'Garden board\n\nSpring\nName,Owner,Status\nSow peas,Mira Example,Done\nBuild frame,,Working on it\n\nSummer\nName,Owner,Status\nHarvest,Jon Sample,\n'],
+  ]), sheets = await readDocuments(memory(tables), 'f'.repeat(32), {}), base = name => flatten(sheets.items).find(item => item.kind === 'database' && item.label === name)?.database;
+  const columns = database => database.properties.map(property => `${property.name}:${property.type}`).join(',');
+  const jira = base('jira'); assert.equal(columns(jira), 'Summary:title,Issue key:text,Issue id:number,Status:status,Created:date,Labels:multi_select,Comment:text');
+  assert.deepEqual(jira.rows[0].values.p5, ['frontend', 'urgent']); assert.deepEqual(jira.rows[0].values.p4, { start: '2024-02-23T10:15', end: null }); assert.match(jira.rows[0].values.p6, /Looks good\n\n.*Second/);
+  const asana = base('asana'); assert.equal(asana.properties[0].name, 'Name'); assert.equal(asana.rows[0].values.p0, 'Write brief');
+  const monday = base('monday'); assert.equal(columns(monday), 'Name:title,Owner:person,Status:status,Group:select', columns(monday)); assert.equal(monday.rows.length, 3); assert.deepEqual(monday.rows.map(row => row.values.p3), ['Spring', 'Spring', 'Summer']);
+  console.log('NOTES_IMPORT_SHAPES_OK: Notion HTML 2025 and Markdown, Evernote 10, Google Keep, Jira, Asana and monday.com tables in the shapes of real exports');
 } finally { rmSync(directory, { recursive: true, force: true }); }
