@@ -22,11 +22,7 @@ import { createActivity } from './workspace/activity.mjs';
 import { createReplica } from '../sync/replica.mjs';
 import { createConnectSync } from './connect/synced-store.mjs';
 export const features = [
-<<<<<<< HEAD
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer, createActivity,
-=======
   createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer, createConnectSync,
->>>>>>> t3/own-key-connections
-  // Last: page versions wrap the final save, and the sync watches the tables of all the others.
-  createComments, createDatabaseComments, createPageVersions, createPageBlocks, createPeople, createReplica,
+  // The order matters: page versions wrap the final save, activity sees comments, and the sync watches the tables of all the others.
+  createComments, createDatabaseComments, createPageVersions, createPageBlocks, createActivity, createPeople, createReplica,
 ];

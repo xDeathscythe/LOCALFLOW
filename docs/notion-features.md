@@ -258,7 +258,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | inline.reminder | Inline reminder (@remind tomorrow 9am), lead time choice, date format, turns red when due | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-person | Mention a person | pre-2020 | people | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
 | inline.mention-group | Mention a group, hover shows members | 2023-04 | people | not applicable | Other people |
-| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list |
+| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | done | @ lists the agents of the AI area; choosing one mentions it and gives it the work written in the line (agents.tsx, agentRun); /agent does the same; `ui-editor-finish agents` with a replaced agent list; the agent run itself needs the connected account, not run here |
 | inline.link-mention | Web link as short mention with site icon, title, hover preview | 2024-06 | local | done | mention kind link with icon and title; `ui-editor` roundtrip |
 | inline.shorten-url | Long pasted addresses shown short | 2024-02 | local | done | Long pasted addresses show as host/…/last-part; the first undo brings back the whole address (paste.ts shortAddress); `ui-editor-finish addresses` |
 | inline.emoji | Emoji by typing :name, search in any interface language, skin tones | 2020-05 | local | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
