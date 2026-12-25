@@ -16,7 +16,7 @@ public descriptions of the format.
 | id | status | where, proof or reason |
 | --- | --- | --- |
 | nav.sidebar-tree | done | NotesTree.tsx; open branches are remembered. ui-workspace.test (pages, organize), tree-motion |
-| nav.sidebar-db-views | done | views below a database in the tree, a click opens that view. ui-workspace.test step starter. The page opens at the view once the DatabasePage of the database interface (prop viewId) is merged |
+| nav.sidebar-db-views | done | views below a database in the tree, a click opens that view. ui-workspace.test step starter. |
 | nav.sidebar-drag | done | before, after, inside, between sections, several pages with Shift, undo. ui-workspace.test step drag |
 | nav.sidebar-toggle | done | Cmd/Ctrl+\\, button, shows itself at the left edge. ui-workspace.test step sidebar |
 | nav.sidebar-resize | done | was there before (PanelResize.tsx) |

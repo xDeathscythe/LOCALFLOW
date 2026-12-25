@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { notionExport, writeNotionZip } from './fixtures/notion-export.mjs';
 import { createNotesService } from '../host/notes-service.mjs';
 import { openZip } from '../host/notes/zip.mjs';
@@ -11,7 +12,7 @@ import { documentOf } from '../host/notes/import/html.mjs';
 const require = createRequire(import.meta.url), { createImportHost } = require('../host/notes/import/import-host.cjs'), { createExportHost } = require('../host/notes/export/export-host.cjs');
 
 const directory = mkdtempSync(join(tmpdir(), 'localflow-export-')), profile = join(directory, 'profile'); mkdirSync(profile); const notes = createNotesService(profile, () => {}), flatten = items => items.flatMap(item => [item, ...flatten(item.children || [])]);
-let answers = [], wake; const native = async (method, value) => method === 'print-pdf' ? null : value.directory || method === 'open-dialog' ? [answers.shift()] : answers.shift(), notify = (_, event) => { if (['done', 'failed', 'cancelled'].includes(event.job.status)) wake(event.job); }, next = () => new Promise(resolve => { wake = resolve; }), context = { directory: profile, native, notify, getNotes: async () => notes, runtime: { resourcesRoot: () => new URL('..', import.meta.url).pathname } };
+let answers = [], wake; const native = async (method, value) => method === 'print-pdf' ? null : value.directory || method === 'open-dialog' ? [answers.shift()] : answers.shift(), notify = (_, event) => { if (['done', 'failed', 'cancelled'].includes(event.job.status)) wake(event.job); }, next = () => new Promise(resolve => { wake = resolve; }), context = { directory: profile, native, notify, getNotes: async () => notes, runtime: { resourcesRoot: () => fileURLToPath(new URL('..', import.meta.url)) } };
 const imports = createImportHost(context), exports = createExportHost(context), run = async (name, value, target) => { answers = [target]; const ended = next(); assert(await exports[name](value)); const job = await ended; assert.equal(job.status, 'done', job.error); return job.result; };
 const zipText = path => { const zip = openZip(path), files = new Map(zip.entries.map(entry => [entry.name, zip.read(entry)])); zip.close(); return files; };
 try {
@@ -37,6 +38,6 @@ try {
   answers = [backup.path]; const info = await exports.backupPick(); assert.equal(info.counts.pages, backup.counts.pages); const restored = await run('backupApply', { path: info.path }); assert(existsSync(restored.path)); assert.equal(flatten((await notes.list()).items).length, before); assert.equal((await notes.read(edited.id)).document.content[0].content[0].text, 'Head & tail'); assert.equal((await notes.databaseRead(sample.ids('projects'))).rows.length, 4); assert.equal((await notes.call('search', { query: 'hidden text' })).results.length > 0, true); const url = (await notes.read(sample.ids('home'))).html.match(/localflow-asset:[^"]+/)[0]; assert(existsSync(require('../host/notes/asset-path.cjs').resolveAsset(join(profile, 'notes'), url)), 'files come back');
   writeFileSync(join(directory, 'bad.localflow-backup'), 'nonsense'); answers = [join(directory, 'bad.localflow-backup')]; await assert.rejects(exports.backupPick(), /not a ZIP/);
   // Daily backup keeps the chosen number and touches nothing else in the folder.
-  const daily = join(directory, 'daily'); mkdirSync(daily); for (const day of ['01', '02', '03']) writeFileSync(join(daily, `LocalFlow backup 2026-01-${day} 0900.localflow-backup`), 'x'); writeFileSync(join(daily, 'other.txt'), 'x'); answers = [daily]; await exports.backupFolder(); await notes.call('workspaceSave', { settings: { backup: { count: 2 } } }); wake = () => {}; const made = await context.dailyBackup(); assert(existsSync(made.path)); assert.equal(await context.dailyBackup(), null, 'once a day'); assert.deepEqual(readdirSync(daily).filter(name => name !== made.path.split('/').at(-1)).sort(), ['LocalFlow backup 2026-01-03 0900.localflow-backup', 'other.txt']);
+  const daily = join(directory, 'daily'); mkdirSync(daily); for (const day of ['01', '02', '03']) writeFileSync(join(daily, `LocalFlow backup 2026-01-${day} 0900.localflow-backup`), 'x'); writeFileSync(join(daily, 'other.txt'), 'x'); answers = [daily]; await exports.backupFolder(); await notes.call('workspaceSave', { settings: { backup: { count: 2 } } }); wake = () => {}; const made = await context.dailyBackup(); assert(existsSync(made.path)); assert.equal(await context.dailyBackup(), null, 'once a day'); assert.deepEqual(readdirSync(daily).filter(name => name !== basename(made.path)).sort(), ['LocalFlow backup 2026-01-03 0900.localflow-backup', 'other.txt']);
   console.log('NOTES_EXPORT_OK: HTML, Markdown & CSV, website, PDF, links of every page, import of an export, backup, restore, daily backup');
 } finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }
