@@ -16,6 +16,8 @@
 - If the audio of the call is unavailable, the microphone is still recorded and the notch says so.
 - Note anywhere: Control + Option + N (macOS) or Ctrl + Alt + N (Windows) opens a small note above
   any app, including full-screen apps. It is saved in the normal Notes store. See `docs/note-anywhere.md`.
+- The notch has a new shape: meetings open a nearly square card, and its edge meets the screen in one long curve.
+  Niwa, dictation and meetings have new icons and stay in the same place in every open state.
 - The notch moves with springs instead of fixed easing. An interrupted movement keeps its speed.
 - macOS: hovering opens the notch. WebKit follows the pointer only in the key window, which the
   notch never is.
