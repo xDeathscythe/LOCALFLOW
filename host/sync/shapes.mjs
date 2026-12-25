@@ -18,7 +18,7 @@ export const localWorkspace = new Set(['version']);
 /** Notices about this computer stay on it. */
 export const sharedInbox = new Set(['reminder', 'mention', 'comment', 'verification']);
 /** A record without this field is known only in part. */
-export const essential = { page: 'kind', row: '~', db: 'properties', comment: 'kind', reminder: 'page', inbox: 'kind' };
+export const essential = { page: 'kind', row: 'pageId', db: 'properties', comment: 'kind', reminder: 'page', inbox: 'kind' };
 /** Fields that say how something looks or when it ran: the later one wins and nobody has to know. */
 const quiet = new Set(['~', 'widths', 'wrap', 'wrapped', 'order', 'visible', 'frozen', 'collapsed', 'rowHeight', 'lastRun', 'last', 'error', 'repeat', 'optionSort', 'nextUniqueId', 'source', 'color', 'limit']);
 export function worthShowing(kind, path) {

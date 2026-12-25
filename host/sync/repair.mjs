@@ -27,16 +27,19 @@ export function createRepair({ revive, load, value, put, write, wipe, touch, pla
   /** Everything of a record again under a stamp of its own, for computers that already threw it away. */
   const renew = entity => { if (!entity) return; if (isGone(entity)) revive(entity); else for (const [path, field] of [...entity.fields]) if (path !== 'gone' && field.value !== undefined) write(entity, path, field.value); for (const path of entity.fields.keys()) changedPath(entity, path); };
 
+  /** Deletes for good. What the deletion had not seen, such as a new place in a list, is covered by a deletion of our own: this computer says it knows those changes, so somebody has to say what became of them. */
+  const close = entity => { const gone = entity.fields.get('gone'); if ([...entity.fields].every(([path, field]) => path === 'gone' || covers(gone.value.k, field.stamp))) wipe(entity, gone); else wipe(entity); if (entity.kind !== 'page') return; const id = idOf(entity.key), own = database(id); if (own && !isGone(own) && own.fields.size) wipe(own); for (const key of rowsOfPage(id)) if (!isGone(load(key))) wipe(load(key)); };
   function deletions(list) {
+    for (const key of [...list]) if (key.startsWith('doc:') && isGone(page(idOf(key)))) list.push(`page:${idOf(key)}`);
     for (const key of list) {
-      const entity = load(key), gone = value(entity, 'gone'); if (!isGone(entity)) continue; if (entity.fields.size === 1) { place(entity, GONE); continue; } if (entity.kind === 'db' || (entity.kind === 'row' && value(entity, 'pageId') && page(value(entity, 'pageId')))) continue;
+      const entity = load(key), gone = value(entity, 'gone'); if (!isGone(entity)) continue; if (entity.fields.size === 1) { const doc = entity.kind === 'page' && load(`doc:${idOf(key)}`); if (doc && seen(doc, gone.k)) close(entity); else place(entity, GONE); continue; } if (entity.kind === 'db' || (entity.kind === 'row' && value(entity, 'pageId') && page(value(entity, 'pageId')))) continue;
       if (entity.kind === 'page') {
-        if (!complete(entity)) { if (seen(entity, gone.k) && seen(load(`doc:${idOf(key)}`), gone.k)) wipe(entity, entity.fields.get('gone')); continue; }
-        if (branchSeen(idOf(key), gone.k)) wipe(entity, entity.fields.get('gone')); else { renew(entity); renew(load(`doc:${idOf(key)}`)); renew(database(idOf(key))); for (const row of rowsOfPage(idOf(key))) renew(load(row)); }
-      } else if (seen(entity, gone.k)) wipe(entity, entity.fields.get('gone')); else if (!essential[entity.kind] || complete(entity)) renew(entity);
+        if (!complete(entity)) { if (seen(entity, gone.k) && seen(load(`doc:${idOf(key)}`), gone.k)) close(entity); continue; }
+        if (branchSeen(idOf(key), gone.k)) close(entity); else { renew(entity); renew(load(`doc:${idOf(key)}`)); renew(database(idOf(key))); for (const row of rowsOfPage(idOf(key))) renew(load(row)); }
+      } else if (seen(entity, gone.k)) close(entity); else if (!essential[entity.kind] || complete(entity)) renew(entity);
     }
     // A database and a row follow their page.
-    for (const key of list) { const entity = load(key), gone = value(entity, 'gone'); if (!isGone(entity) || entity.fields.size <= 1) continue; if (entity.kind === 'db') { if (there(page(idOf(key)))) renew(entity); else if (seen(entity, gone.k)) wipe(entity, entity.fields.get('gone')); } else if (entity.kind === 'row') { const own = page(value(entity, 'pageId')), home = value(own, 'parent') === rowParts(key)[0]; if (there(own) && home && complete(entity)) renew(entity); else if (seen(entity, gone.k)) wipe(entity, entity.fields.get('gone')); else if (complete(entity) && (there(own) ? !home : own?.place === GONE)) wipe(entity); } }
+    for (const key of list) { const entity = load(key), gone = value(entity, 'gone'); if (!isGone(entity) || entity.fields.size <= 1) continue; if (entity.kind === 'db') { if (there(page(idOf(key)))) { if (complete(entity)) renew(entity); } else if (seen(entity, gone.k) || page(idOf(key))?.place === GONE) close(entity); } else if (entity.kind === 'row') { const own = page(value(entity, 'pageId')), home = value(own, 'parent') === rowParts(key)[0]; if (there(own) && home && complete(entity)) renew(entity); else if (seen(entity, gone.k) || own?.place === GONE || (there(own) && !home && complete(entity))) close(entity); } }
   }
   function trash(list) {
     const tops = new Set(); for (const key of list) { const entity = load(key); let id = entity?.kind === 'page' || entity?.kind === 'doc' ? idOf(key) : entity?.kind === 'row' ? value(entity, 'pageId') : null; for (let count = 0; id && count < 1000; count++) { const own = page(id); if (!there(own)) break; if (value(own, 'trash')) tops.add(id); id = value(own, 'parent'); } if (entity?.kind === 'row' && value(entity, 'trash') && !seen(entity, value(entity, 'trash').k)) put(entity, 'trash', undefined); }
@@ -115,10 +118,12 @@ export function createRepair({ revive, load, value, put, write, wipe, touch, pla
 
   return () => {
     for (let round = 0; round < 12; round++) {
+      // A record that came back counts as there from now on.
+      for (const key of touched()) { const entity = load(key); if (entity && entity.place === GONE && !isGone(entity) && entity.fields.size) place(entity, 0); }
       const list = [...touched()], before = [...paths().values()].reduce((sum, set) => sum + set.size, 0) + list.length;
       deletions(list); trash([...touched()]); tree([...touched()]); databases([...touched()]); rowsAndPages([...touched()]);
       const rows = new Set(), ids = new Set(); for (const key of touched()) { const entity = load(key); if (entity?.kind === 'row') { rows.add(key); if (database(rowParts(key)[0])) ids.add(rowParts(key)[0]); } if (entity?.kind === 'page') for (const row of rowsOfPage(idOf(key))) rows.add(row); if (entity?.kind === 'db' && there(entity)) ids.add(idOf(key)); }
-      numbers([...ids].filter(id => there(database(id)))); relations(rows); for (const key of touched()) { const entity = load(key); if (entity && entity.place === GONE && !isGone(entity)) { place(entity, 0); touch(entity); } }
+      numbers([...ids].filter(id => there(database(id)))); relations(rows);
       if ([...paths().values()].reduce((sum, set) => sum + set.size, 0) + touched().size === before) return;
     }
   };

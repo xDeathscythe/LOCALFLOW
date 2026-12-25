@@ -1,5 +1,7 @@
 // Notes stores in temporary folders that sync without a network, step by step, so that tests can stop anywhere.
+import crypto from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createNotesStore } from '../host/notes-store.mjs';
@@ -7,6 +9,12 @@ import { createNotesStore } from '../host/notes-store.mjs';
 process.env.LOCALFLOW_TEST_SYNC = '1';
 export const PROTOCOL = 1;
 export const createRandom = seed => { let state = seed >>> 0 || 1; const next = () => { state = (state + 0x6d2b79f5) >>> 0; let value = Math.imul(state ^ state >>> 15, 1 | state); value = value + Math.imul(value ^ value >>> 7, 61 | value) ^ value; return ((value ^ value >>> 14) >>> 0) / 4294967296; }; return { next, int: count => Math.floor(next() * count), pick: list => list[Math.floor(next() * list.length)], chance: value => next() < value }; };
+/** The same seed gives the same ids and times, so that a failed run can be repeated. */
+export function repeatable(seed) {
+  const random = createRandom(seed * 7919 + 1), Real = globalThis.RealDate ||= Date; let now = Real.parse('2026-12-25T08:00:00Z'); const hex = count => Array.from({ length: count }, () => random.int(16).toString(16)).join('');
+  crypto.randomUUID = () => `${hex(8)}-${hex(4)}-4${hex(3)}-a${hex(3)}-${hex(12)}`; syncBuiltinESMExports(); const tick = () => { now += random.int(3); return now; };
+  globalThis.Date = class extends Real { constructor(...values) { if (values.length) super(...values); else super(tick()); } static now() { return tick(); } };
+}
 export function openStore(name, { on = true, directory = mkdtempSync(join(tmpdir(), `localflow-sync-${name}-`)) } = {}) {
   let store = createNotesStore(directory, () => {}); if (on) store.syncConfigure({ on: true });
   return { name, directory, get store() { return store; }, reopen() { store.close(); store = createNotesStore(directory, () => {}); }, close() { store.close(); rmSync(directory, { recursive: true, force: true }); } };

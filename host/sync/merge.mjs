@@ -57,12 +57,19 @@ export function mergeLists(base, winner, loser) {
   }
   return { list, conflict };
 }
+const plain = node => node.text ?? (node.type === 'hardBreak' ? '\n' : (node.content || []).map(plain).join(node.content?.some(child => child.type !== 'text' && child.content) ? '\n' : ''));
+const written = (node, depth = 0) => ['bulletList', 'orderedList', 'taskList'].includes(node.type) ? (node.content || []).map((item, index) => `${'  '.repeat(depth)}${node.type === 'orderedList' ? `${index + 1}.` : node.type === 'taskList' ? `- [${item.attrs?.checked ? 'x' : ' '}]` : '-'} ${(item.content || []).map(child => written(child, depth + 1)).join('\n')}`).join('\n') : node.type === 'heading' ? `${'#'.repeat(node.attrs?.level || 1)} ${plain(node)}` : plain(node);
+/** The Markdown of merged blocks: each block as the side that has it wrote it. The editor writes the exact form with the next edit. */
+function textOfBlocks(blocks, sides) {
+  const known = new Map(); for (const [rich, page] of sides) { const list = rich.document.content || [], parts = page.content.split('\n\n'); if (list.length === parts.length) list.forEach((block, index) => { const key = keyOf(block); if (!known.has(key)) known.set(key, parts[index]); }); }
+  return blocks.map(block => known.get(keyOf(block)) ?? written(block)).join('\n\n');
+}
 const parse = rich => { try { return rich ? JSON.parse(rich) : {}; } catch { return {}; } };
 /** Pages as {content, rich}. Without a common version, or with older HTML pages, the later page stays and it is a conflict. */
 export function mergeDocuments(base, winner, loser) {
   if (!base) return { ...winner, conflict: true }; const b = parse(base.rich), w = parse(winner.rich), l = parse(loser.rich), lines = () => mergeLists(base.content.split('\n'), winner.content.split('\n'), loser.content.split('\n'));
   const same = (x, y) => x.content === y.content && x.rich === y.rich; if (same(base, winner)) return { ...loser, conflict: false }; if (same(base, loser)) return { ...winner, conflict: false };
-  if (b.document && w.document && l.document) { const { list, conflict } = mergeLists(b.document.content || [], w.document.content || [], l.document.content || []); return { content: lines().list.join('\n'), rich: JSON.stringify({ document: { ...w.document, content: list }, html: null }), conflict }; }
+  if (b.document && w.document && l.document) { const { list, conflict } = mergeLists(b.document.content || [], w.document.content || [], l.document.content || []); const text = lines(); return { content: text.conflict ? textOfBlocks(list, [[w, winner], [l, loser], [b, base]]) : text.list.join('\n'), rich: JSON.stringify({ document: { ...w.document, content: list }, html: null }), conflict }; }
   if ([b, w, l].every(value => !value.document && !value.html)) { const { list, conflict } = lines(); return { content: list.join('\n'), rich: winner.rich, conflict }; }
   return { ...winner, conflict: true };
 }
