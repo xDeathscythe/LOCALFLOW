@@ -7,6 +7,8 @@ import { PageIcon } from '../PageIcon';
 import { rememberItem, searchItems, type InsertApi, type Item } from './catalog';
 import { loadEmoji, rememberEmoji, searchEmoji, withTone, type Emoji } from './emoji';
 import type { MentionAttrs } from './mention';
+import { customEmojiNow, emojiNode, searchCustom } from './custom-emoji';
+import { assetUrl } from '../../../lib/asset-url';
 import { allPages, findPages, knownPeople, localUser, pageInfo, rememberPerson, type PageInfo } from './pages';
 import { closeTrigger, triggerOf, type Trigger, type TriggerKind } from './triggers';
 import type { Bridge } from './bridge';
@@ -55,7 +57,7 @@ export function TriggerMenu({ editor, bridge, api }: { editor: Editor; bridge: B
   const rows = useMemo<Row[]>(() => {
     if (!kind) return [];
     if (kind === 'slash') return itemRows(searchItems(query, api), item => take(() => { void item.run(editor, api); }));
-    if (kind === 'emoji') return query.length < 1 ? [] : searchEmoji(emojis, query, 12).map(emoji => ({ id: emoji.char, group: 'Emoji', label: emoji.name, icon: withTone(emoji), run: () => take(() => { const char = withTone(emoji); rememberEmoji(char); editor.chain().focus().insertContent(char).run(); }) }));
+    if (kind === 'emoji') return query.length < 1 ? [] : [...searchCustom(customEmojiNow() || [], query, 6).map(emoji => ({ id: `own-${emoji.name}`, group: 'Emoji', label: `:${emoji.name}:`, icon: <img src={assetUrl(emoji.icon)} alt="" width={18} height={18}/>, run: () => take(() => { editor.chain().focus().insertContent([emojiNode(emoji)]).run(); }) })), ...searchEmoji(emojis, query, 12).map(emoji => ({ id: emoji.char, group: 'Emoji', label: emoji.name, icon: withTone(emoji), run: () => take(() => { const char = withTone(emoji); rememberEmoji(char); editor.chain().focus().insertContent(char).run(); }) }))];
     const template = pageInfo(api.noteId || '')?.presentation?.template; return mentionRows(kind, query, pages, insert, { ...api, createPage: (title, choose) => take(() => api.createPage(title, choose)), date: reminder => take(() => api.date(reminder)) }, Boolean(template && template !== 'synced'));
   }, [kind, query, pages, emojis, trigger?.from, api.aiAvailable, api.hasPage]);
   const [active, setActive] = useActive(rows, `${kind}-${query}`);

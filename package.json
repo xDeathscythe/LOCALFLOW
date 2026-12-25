@@ -60,6 +60,8 @@
     "test:export": "node tests/notes-export.test.mjs",
     "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
+    "test:tabs": "node --experimental-strip-types --no-warnings tests/tabs-previews.test.mjs",
+    "test:ui:tabs": "node tests/ui-tabs.test.mjs && node tests/ui-tabs.test.mjs --windows",
     "test:native:quick-note": "npm run test:native -- --quick-note",
     "test:native:notes": "node scripts/graphical-tests.mjs --run tests/native-notes.cjs",
     "test:package": "node scripts/check-package.cjs",

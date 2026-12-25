@@ -13,8 +13,11 @@ import { createDatabaseFeatures } from './database-features.mjs';
 import { createDatabaseLook } from './database-look.mjs';
 import { createDatabaseArchive } from './database-archive.mjs';
 import { createDatabaseComments } from './database-comments.mjs';
+import { createEmojiLibrary } from './emoji-library.mjs';
+import { createPageAnalytics } from './page-analytics.mjs';
+import { createSearchPeople } from './search-people.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople,
   // Last: page versions wrap the final save.
   createComments, createDatabaseComments, createPageVersions, createPageBlocks,
 ];

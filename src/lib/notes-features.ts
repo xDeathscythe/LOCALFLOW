@@ -4,5 +4,6 @@ import type { AiFeatures } from './features-ai';
 import type { DatabaseFeatures } from './features-database';
 import type { EditorFeatures } from './features-editor';
 import type { WorkspaceFeatures } from './features-workspace';
-export interface NotesFeatures extends AiFeatures, DatabaseFeatures, EditorFeatures, WorkspaceFeatures {
+import type { TabsFeatures } from './features-tabs';
+export interface NotesFeatures extends AiFeatures, DatabaseFeatures, EditorFeatures, WorkspaceFeatures, TabsFeatures {
 }

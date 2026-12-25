@@ -58,7 +58,7 @@ export const Breadcrumb = Node.create({
 
 function PageLinkView({ editor, node }: NodeViewProps) {
   const id = node.attrs.id as string, page = usePage(id?.split('#')[0]), loaded = usePages().size > 0;
-  return <NodeViewWrapper className="notePageLink" contentEditable={false}><button type="button" data-drag-handle data-missing={loaded && !page} aria-label={`Open ${page?.label || node.attrs.label}`} onClick={event => { if (event.metaKey || event.ctrlKey) window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id, newTab: true } })); else openPage(editor, id); }}><PageIcon value={page?.presentation} kind={page?.kind || 'note'} size={17}/><span>{page?.label || node.attrs.label || 'Untitled'}</span>{loaded && !page && <small>deleted</small>}</button></NodeViewWrapper>;
+  return <NodeViewWrapper className="notePageLink" contentEditable={false}><button type="button" data-drag-handle data-page-id={id} data-missing={loaded && !page} aria-label={`Open ${page?.label || node.attrs.label}`} onClick={event => { if (event.metaKey || event.ctrlKey) window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id, newTab: true } })); else openPage(editor, id); }}><PageIcon value={page?.presentation} kind={page?.kind || 'note'} size={17}/><span>{page?.label || node.attrs.label || 'Untitled'}</span>{loaded && !page && <small>deleted</small>}</button></NodeViewWrapper>;
 }
 registerBox('page-link', { node: 'pageLink', atom: true, attributes: ['id', 'label', 'blockId'] });
 export const PageLink = Node.create({

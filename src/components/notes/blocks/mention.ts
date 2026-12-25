@@ -48,7 +48,7 @@ export const Mention = Node.create({
     dom.className = 'noteMention'; dom.contentEditable = 'false'; icon.className = 'noteMentionIcon'; dom.append(icon, label);
     const paint = () => {
       const attrs = current.attrs as MentionAttrs; dom.dataset.kind = attrs.kind; dom.dataset.type = 'mention'; let text = mentionText(attrs); icon.hidden = attrs.kind === 'date' || attrs.kind === 'person';
-      if (attrs.kind === 'page') { const [id] = (attrs.id || '').split('#'), page = pageInfo(id); dom.dataset.missing = String(pagesLoaded() && !page); text = page?.label || attrs.label || 'Untitled'; drawIcon(icon, page?.presentation || {}, 15, page?.kind || 'note'); dom.title = page ? [...page.path.map(step => step.label), page.label].join(' / ') : 'This page was deleted'; }
+      if (attrs.kind === 'page') { const [id] = (attrs.id || '').split('#'), page = pageInfo(id); dom.dataset.pageId = id; dom.dataset.missing = String(pagesLoaded() && !page); text = page?.label || attrs.label || 'Untitled'; drawIcon(icon, page?.presentation || {}, 15, page?.kind || 'note'); dom.title = page ? [...page.path.map(step => step.label), page.label].join(' / ') : 'This page was deleted'; }
       if (attrs.kind === 'link') { dom.title = attrs.url || ''; icon.replaceChildren(); if (attrs.icon) { const image = document.createElement('img'); image.src = assetUrl(attrs.icon)!; image.alt = ''; icon.append(image); } else icon.textContent = '↗'; }
       if (attrs.kind === 'date') { const at = attrs.value && reminderAt(attrs.value); dom.dataset.reminder = at ? Date.parse(at) <= Date.now() ? 'due' : 'set' : ''; dom.title = formatDate(attrs.value) + (at ? ` · reminder ${new Date(at).toLocaleString()}` : ''); }
       label.textContent = text;
