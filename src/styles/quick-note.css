@@ -5,6 +5,7 @@
 body { background: transparent; }
 .quickNote { position: absolute; inset: 10px; overflow: hidden; opacity: 0; transform: scale(.9); transform-origin: top right; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); box-shadow: 0 2px 9px #0005; }
 :root:is([data-theme=dark], [data-theme=light]) .quickNote { background: var(--note-tint, var(--sidebar-tint)); }
+:root[data-platform=windows] .quickNote { border-radius: 8px; }
 /* Windows blurs without tinting, so the text needs more of its own background there. */
 :root[data-platform=windows][data-theme=dark] { --note-tint: rgba(0,0,0,.62); }
 :root[data-platform=windows][data-theme=light] { --note-tint: rgba(244,246,250,.62); }
