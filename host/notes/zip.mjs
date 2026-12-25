@@ -80,8 +80,9 @@ export function openZip(source) {
 export function createZip(target) {
   mkdirSync(dirname(target), { recursive: true });
   const output = createWriteStream(target), entries = [], names = new Set(); let position = 0, failure;
-  output.on('error', error => { failure = error; });
-  const write = bytes => { if (failure) throw failure; position += bytes.length; return output.write(bytes) ? undefined : new Promise((resolve, reject) => { output.once('drain', resolve); output.once('error', reject); }); };
+  let waiting; const settle = error => { const current = waiting; waiting = null; if (error) current?.reject(error); else current?.resolve(); };
+  output.on('error', error => { failure = error; settle(error); }); output.on('drain', () => settle());
+  const write = bytes => { if (failure) throw failure; position += bytes.length; return output.write(bytes) ? undefined : new Promise((resolve, reject) => { waiting = { resolve, reject }; }); };
   const now = new Date(), time = now.getHours() << 11 | now.getMinutes() << 5 | now.getSeconds() >> 1, date = (now.getFullYear() - 1980) << 9 | (now.getMonth() + 1) << 5 | now.getDate();
   const head = (name, method, crc, compressed, size) => {
     const value = Buffer.alloc(30); value.writeUInt32LE(0x04034b50, 0); value.writeUInt16LE(20, 4); value.writeUInt16LE(0x800, 6); value.writeUInt16LE(method, 8);
