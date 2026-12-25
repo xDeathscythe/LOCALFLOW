@@ -41,6 +41,12 @@ try {
   await app.call('notes-create', { label: 'עמוד בעברית', content: 'שלום' }); await page.reload(); await app.section('notes');
   const label = page.locator('.notesPageTreeRow span[dir=auto]', { hasText: 'עמוד בעברית' }); await label.waitFor();
   assert.equal(await label.evaluate(element => getComputedStyle(element).textAlign), 'left');
+  // A Hebrew paragraph runs from the right edge of the page; Ask AI stays on one line in a narrow window.
+  const mixed = await app.call('notes-create', { label: 'Mixed', content: '', document: { type: 'doc', content: [p('English line'), p('שלום עולם, זה טקסט')] } }); await open(page, mixed.id);
+  const hebrew = page.locator('.noteProse p', { hasText: 'שלום' }); await hebrew.waitFor();
+  const line = await hebrew.evaluate(element => { const range = document.createRange(); range.selectNodeContents(element); return [range.getBoundingClientRect().right, element.getBoundingClientRect().right, element.getBoundingClientRect().width]; });
+  assert(line[1] - line[0] < 4 && line[2] > 300, `The Hebrew line ends at the right edge: ${line}`);
+  await page.setViewportSize({ width: 420, height: 800 }); const ask = page.locator('.askToggle'); assert((await ask.boundingBox()).height < 34, 'Ask AI is one line.'); await page.setViewportSize({ width: 1280, height: 820 });
 
   // Killed in the middle of typing: what was typed is back after the restart, and saved.
   const note = await app.call('notes-create', { label: 'Typing', content: 'First line' }); await open(page, note.id); await title(page).waitFor();
@@ -59,5 +65,5 @@ try {
 
   const errors = app.errors.filter(text => !/meeting recorder state|Failed to load resource|ERR_/.test(text)); assert.deepEqual(errors, []);
   await app.close();
-  console.log(`UI_QUALITY_OK (${platform}): starter, slash menu on resize, narrow sidebar, right-to-left titles, typing kept after a kill`);
+  console.log(`UI_QUALITY_OK (${platform}): starter, slash menu on resize, narrow sidebar, Windows title strip, right-to-left titles and paragraphs, typing kept after a kill`);
 } finally { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
