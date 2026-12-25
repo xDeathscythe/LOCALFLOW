@@ -2,7 +2,7 @@
 // tables, EPUB, OPML, Evernote .enex, Trello and Google Keep JSON. Folders stay folders.
 import { createHash } from 'node:crypto';
 import { csvDelimiter, guessTable, optionsOf, parseCsv } from './guess.mjs';
-import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml } from './html.mjs';
+import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml, picture } from './html.mjs';
 import { readBook, readExcel, readOpenSheet, readWord } from './office.mjs';
 import { safePath, storedPath } from './files.mjs';
 import { child, children, find, findAll, parseXml, textOf } from './xml.mjs';
@@ -35,6 +35,7 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
   const link = (value, from) => {
     if (!value) return ''; if (/^wiki:/.test(value)) { const target = decodeURIComponentSafe(value.slice(5)), name = byName.get(`${target.toLowerCase()}.md`) || byTitle.get(basename(target).toLowerCase()); if (name) { report.links++; return `localflow-note://${items.get(name).id}`; } const file = files.names.find(entry => basename(entry).toLowerCase() === basename(target).toLowerCase()); if (file) return address(file); report.missingLinks.push({ page: from, target }); return ''; }
     if (/^data:image\/([\w+.-]+);base64,/i.test(value)) { const type = value.slice(5, value.indexOf(';')); return store(`${hash(value).slice(0, 12)}.${mimeExtension[type] || 'png'}`, Buffer.from(value.slice(value.indexOf(',') + 1), 'base64')); }
+    if (value.startsWith('//')) return `https:${value}`;
     if (/^(https?:|mailto:|tel:|localflow-asset:|localflow-note:)/i.test(value)) return value; if (/^[a-z][a-z\d+.-]*:/i.test(value) || value.startsWith('#')) return '';
     for (const candidate of [decodeURIComponentSafe(value), decodeURIComponentSafe(value.split(/[?#]/)[0]), value]) { const target = resolve(from, candidate), page = byName.get(target.toLowerCase()) || byName.get(`${target.toLowerCase()}.md`); if (page) { report.links++; return `localflow-note://${items.get(page).id}`; } if (names.has(target)) return address(target); const near = files.names.find(name => basename(name) === basename(target)); if (near && !converted.has(near)) return address(near); }
     report.missingLinks.push({ page: from, target: value }); return '';
@@ -93,7 +94,7 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
       findAll(parseXml(decode(files.read(name))), 'note').forEach((note, at) => {
         const title = textOf(child(note, 'title')), page = make(`${name}\0${at}\0${title}`, title), value = evernoteNote(note, store);
         setHtml(page, value.html, name); page.createdAt = value.createdAt; page.updatedAt = value.updatedAt || page.createdAt; item.children.push(page);
-        if (!noteTitles.has(titleKey(title))) noteTitles.set(titleKey(title), page.id); for (const what of value.lost) lose(`${basename(name)}: “${page.label}”: ${what} could not be taken over.`);
+        if (!noteTitles.has(titleKey(title))) noteTitles.set(titleKey(title), page.id); for (const what of value.lost) lose(`${basename(name)}: “${page.label}”: ${what}.`);
       });
     },
     json(item, name) {
@@ -160,6 +161,15 @@ export async function readDocuments(files, sourceId, { label = 'Import', assetPa
   for (const name of pages) if (!failed.has(name) && !placed.has(name)) { const above = tree.get(name), target = above && !failed.has(above) ? items.get(above) : group(dirname(name)); if (target !== items.get(name)) target.children.push(items.get(name)); else root.children.push(items.get(name)); }
   const count = list => list.forEach(item => { if (item.kind === 'note') report.pages++; if (item.kind === 'database') { report.databases++; report.rows += item.database.rows.length; } count(item.children || []); }); count(root.children);
   const assets = files.names.filter(name => !converted.has(name) || extensionOf(name) === 'pdf'); report.assets = assets.length + extra.size;
+  // A file that no page shows is added to the page beside it, or to a page of its own; files of a site's look are left out.
+  const unused = assets.filter(name => !usedAssets.has(name) && !converted.has(name) && !/\.(css|js|mjs|map|woff2?|ttf|otf|eot)$/i.test(name) && !/(^|\/)(styles|images\/icons|_resources\/icons)\//i.test(name)); let spare = null;
+  for (const name of unused) {
+    const beside = pages.filter(other => !failed.has(other) && dirname(other) === dirname(name) && items.get(other).kind === 'note'); let owner = beside.length === 1 ? items.get(beside[0]) : null;
+    if (!owner) { if (!spare) { spare = make('\0files', 'Files without a page'); spare.html = '<p>These files were in the import but no page showed them.</p>'; spare.content = 'These files were in the import but no page showed them.'; root.children.push(spare); report.pages++; } owner = spare; }
+    const href = address(name), label = escapeHtml(basename(name)), kind = picture.test(name) ? 'image' : /\.(mp4|mov|webm|m4v)$/i.test(name) ? 'video' : /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(name) ? 'audio' : /\.pdf$/i.test(name) ? 'pdf' : 'file';
+    owner.html += kind === 'image' ? `<img src="${href}" alt="${label}">` : `<a data-type="attachment" data-kind="${kind}" href="${href}">${label}</a>`; owner.content += `\n\n${kind === 'image' ? '!' : ''}[${basename(name).replace(/([\\[\]])/g, '\\$1')}](${href})`;
+  }
+  if (unused.length) report.warnings.push(`${unused.length} ${unused.length === 1 ? 'file was' : 'files were'} not shown on any page; ${unused.length === 1 ? 'it was' : 'they were'} added at the end of the page beside ${unused.length === 1 ? 'it' : 'them'}${spare ? ' or to “Files without a page”' : ''}: ${unused.slice(0, 5).map(basename).join(', ')}`);
   if (report.missingLinks.length) lose(`${report.missingLinks.length} ${report.missingLinks.length === 1 ? 'link points' : 'links point'} to pages or files that are not part of this import; ${report.missingLinks.length === 1 ? 'its' : 'their'} text was kept without the link.`);
   let list = [root]; if (root.children.length === 1 && pages.length === 1) list = root.children; else if (root.children.length === 1 && root.children[0].kind === 'folder') list = root.children;
   return { sourceId, items: list, report, assets, extra };

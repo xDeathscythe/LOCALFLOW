@@ -52,7 +52,7 @@ export function evernoteNote(note, store) {
   }
   for (const element of all('[style*="-evernote-highlight"]')) element.setAttribute('style', 'background-color: #cb912f33');
   // Encrypted text can only be opened with its password in Evernote.
-  for (const secret of all('en-crypt')) { const box = document.createElement('aside'); box.setAttribute('data-type', 'callout'); box.setAttribute('data-icon', '🔒'); box.innerHTML = `<p>Encrypted text${secret.getAttribute('hint') ? ` (hint: ${escapeHtml(secret.getAttribute('hint'))})` : ''}. Decrypt it in Evernote and export again to bring it over.</p>`; secret.replaceWith(box); lost.push('encrypted text, which only Evernote can open'); }
+  for (const secret of all('en-crypt')) { const box = document.createElement('aside'); box.setAttribute('data-type', 'callout'); box.setAttribute('data-icon', '🔒'); box.innerHTML = `<p>Encrypted text${secret.getAttribute('hint') ? ` (hint: ${escapeHtml(secret.getAttribute('hint'))})` : ''}. Decrypt it in Evernote and export again to bring it over.</p>`; secret.replaceWith(box); lost.push('encrypted text could not be taken over; only Evernote can open it'); }
   for (const anchor of all('a[href]')) if (noteLink.test(anchor.getAttribute('href'))) { anchor.setAttribute('data-evernote', anchor.getAttribute('href')); anchor.setAttribute('href', `localflow-note://${titleKey(anchor.textContent)}`); }
   // Tasks of Evernote 10 are stored beside the note; their group marks where they stand.
   const tasks = children(note, 'task').map(task => ({ title: textOf(child(task, 'title')).trim() || 'Untitled task', done: textOf(child(task, 'taskStatus')).trim() === 'completed', flag: textOf(child(task, 'taskFlag')).trim() === 'true', weight: textOf(child(task, 'sortWeight')).trim(), group: textOf(child(task, 'taskGroupNoteLevelID')).trim(), due: evernoteTime(textOf(child(task, 'dueDate'))), zone: textOf(child(task, 'timeZone')).trim(), reminder: Boolean(child(task, 'reminder')) }));
@@ -63,9 +63,9 @@ export function evernoteNote(note, store) {
     if (list) { holder.outerHTML = render(list); groups.delete(id); } else holder.remove();
   }
   const rest = [...groups.values()].flat(); if (rest.length) document.body.insertAdjacentHTML('beforeend', `<h3>Tasks</h3>${render(rest)}`);
-  if (tasks.some(task => task.reminder)) lost.push('reminders of tasks');
+  if (tasks.some(task => task.reminder)) lost.push('reminders of its tasks could not be taken over');
   const attributes = child(note, 'note-attributes');
-  if (textOf(child(attributes, 'reminder-time')).trim()) lost.push('its reminder');
+  if (textOf(child(attributes, 'reminder-time')).trim()) lost.push('its reminder could not be taken over');
   const tags = children(note, 'tag').map(tag => textOf(tag).trim()).filter(Boolean), url = textOf(child(attributes, 'source-url')).trim(), extra = [...resources].filter(([key]) => !used.has(key));
   const html = `${tags.length ? `<p>${tags.map(tag => `#${escapeHtml(tag)}`).join(' ')}</p>` : ''}${url ? `<p><a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>` : ''}${document.body.innerHTML}${extra.map(([, file]) => file.type.startsWith('image/') ? `<img src="${file.url}" alt="${escapeHtml(file.name)}">` : `<a data-type="attachment" href="${file.url}">${escapeHtml(file.name)}</a>`).join('')}`;
   return { html, lost, createdAt: evernoteTime(textOf(child(note, 'created'))), updatedAt: evernoteTime(textOf(child(note, 'updated'))) };
