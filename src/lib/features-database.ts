@@ -31,14 +31,15 @@ export interface DatabaseFeatures {
   databaseRowsRestore(value: { id: string; rowIds: string[] }): Written;
 
   databaseCopyRows(value: { id: string; rowIds: string[]; properties?: string[] }): RowClipboard;
-  /** Paste cells or tab separated text at a row and property; rows that do not exist are added. One single value fills the whole selection. */
-  databasePasteRows(value: { id: string; revision: string; clipboard?: RowClipboard; text?: string; /** first cell; omitted: new rows */ rowId?: string; property?: string; /** the selected range in view order */ rowIds?: string[]; properties?: string[]; createOptions?: boolean }): Written & { rowIds: string[]; added: string[] };
+  /** Paste cells or tab separated text. rowIds and properties are the target cells in view order, from the first one on: a single value fills all of them,
+   *  lines beyond the last row become new rows. Without properties whole rows go to the properties of the same name. createOptions false drops unknown options. */
+  databasePasteRows(value: { id: string; revision: string; clipboard?: RowClipboard; text?: string; rowIds?: string[]; properties?: string[]; /** short for one first cell */ rowId?: string; property?: string; createOptions?: boolean }): Written & { rowIds: string[]; added: string[] };
   /** Copy the first cell (or the first rows) of a range over the rest of it. */
   databaseFill(value: { id: string; revision: string; rowIds: string[]; properties: string[]; direction: 'down' | 'right' }): Written;
 
   /** Makes the mirror relation in the target database and fills it from the existing values. */
   databaseTwoWay(value: { id: string; revision: string; property: string; name?: string; /** false: one-way again, the mirror is deleted */ enabled?: boolean }): Written & { inverse?: string };
-  databaseConvertProperty(value: { id: string; revision: string; property: string; type: PropertyType; /** only count what would be lost */ preview?: boolean }): Written & { converted: number; lost: number };
+  databaseConvertProperty(value: { id: string; revision: string; property: string; type: PropertyType; /** database to link to, for type relation; texts are matched with page titles */ target?: string; /** only count what would be lost */ preview?: boolean }): Written & { converted: number; lost: number };
   databaseSubitems(value: { id: string; revision: string; enabled: boolean; /** use this existing relation to the same database as the parent */ parent?: string }): Written;
   databaseDependencies(value: { id: string; revision: string; enabled: boolean; blockedBy?: string; shift?: 'overlap' | 'keep' | 'none'; avoidWeekends?: boolean; dateProperty?: string }): Written;
   databaseSprints(value: { id: string; revision: string; enabled: boolean; weeks?: number; startDay?: number; unfinished?: 'next' | 'backlog' | 'stay'; automatic?: boolean; label?: string }): Written & { databaseId?: string };
@@ -69,5 +70,5 @@ export interface DatabaseFeatures {
   /** How many rows an action would touch. */
   databaseCount(value: { id: string; filter?: Condition; pageId?: string }): { count: number };
   /** Repeating templates, scheduled automations and sprints that are due. The host calls it every 30 seconds. */
-  databaseTick(value?: { now?: string }): { effects: { databaseId?: string; effect: ActionEffect }[]; nextAt?: string };
+  databaseTick(value?: { now?: string }): { effects: { databaseId?: string; automation?: string; effect: ActionEffect }[]; nextAt?: string };
 }
