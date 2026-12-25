@@ -1,0 +1,48 @@
+.syncSettings { display: flex; flex-direction: column; gap: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); color: var(--color-text); }
+.syncSettings small, .syncHint { font-size: 12px; line-height: 1.5; color: var(--color-text-soft); }
+.accountSettings .syncSettings p, .remoteNotes p { margin: 0; font-size: 12px; opacity: 1; }
+.syncHeading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.syncHeading h5 { margin: 0; font-size: 12px; font-weight: 600; }
+.syncActions { display: flex; flex-wrap: wrap; gap: 6px; }
+.accountSettings .syncSettings button { border-color: var(--color-border); background: transparent; }
+.accountSettings .syncSettings button:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.syncToggle { display: flex; align-items: flex-start; gap: 10px; }
+.syncToggle input { flex: none; margin: 3px 0 0; accent-color: var(--color-text); }
+.syncToggle span, .syncDevices li > div, .syncConflicts li > div:first-child { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.syncToggle strong, .syncDevices strong, .syncConflicts strong { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.syncDevices, .syncConflicts ul { display: flex; flex-direction: column; list-style: none; margin: 0; padding: 0; }
+.syncDevices li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+.syncDevices li:first-child { border-top: 0; }
+.syncDevices li > div { flex: 1; }
+.syncDot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--color-text-soft); opacity: .5; }
+.syncDevices li:is([data-status=online], [data-status=syncing]) .syncDot { background: var(--niwa-color-success); opacity: 1; }
+.syncDevices li[data-status=error] .syncDot { background: var(--niwa-color-error); opacity: 1; }
+.accountSettings .syncSettings .syncProblem, .remoteNotes .syncProblem { color: var(--niwa-color-error); }
+.syncNotice { padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; line-height: 1.5; }
+.syncConflicts { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: 10px; }
+.syncConflicts li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; padding: 8px 0; border-top: 1px solid var(--color-border); }
+.syncConflicts li > div:first-child { flex: 1 1 240px; }
+.syncConflicts b { font-weight: 600; color: var(--color-text); overflow-wrap: anywhere; }
+.remoteNotesBackdrop { position: fixed; inset: 0; z-index: 180; display: flex; align-items: center; justify-content: center; padding: 24px; background: #0007; }
+.remoteNotes { display: flex; flex-direction: column; width: min(980px, 100%); height: min(720px, 100%); overflow: hidden; border: 1px solid var(--color-border); border-radius: 12px; background: var(--niwa-color-surface-base); color: var(--color-text); box-shadow: 0 15px 60px #0006; }
+.remoteNotes header { display: flex; align-items: baseline; gap: 10px; padding: 12px 14px 12px 18px; border-bottom: 1px solid var(--color-border); }
+.remoteNotes header small { color: var(--color-text-soft); }
+.remoteNotes header button { margin-left: auto; align-self: center; display: flex; padding: 5px; border-radius: 6px; background: transparent; color: var(--color-text-soft); }
+.remoteNotes button:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.remoteNotesBody { flex: 1; min-height: 0; display: grid; grid-template-columns: 260px 1fr; }
+.remoteNotes nav { display: flex; flex-direction: column; gap: 8px; min-height: 0; padding: 12px 8px; border-right: 1px solid var(--color-border); }
+.remoteNotes nav input { margin: 0 4px; padding: 7px 9px; border: 1px solid var(--color-border); border-radius: 6px; background: transparent; color: inherit; }
+.remoteNotes nav p { padding: 4px 8px; color: var(--color-text-soft); }
+.remoteNotes nav ul { flex: 1; min-height: 0; overflow: auto; list-style: none; margin: 0; padding: 0; }
+.remoteNotes nav li button { display: flex; align-items: center; gap: 7px; width: 100%; padding: 6px 8px; border-radius: 6px; background: transparent; color: inherit; text-align: left; }
+.remoteNotes nav li button:disabled { cursor: default; opacity: 1; color: var(--color-text-soft); }
+.remoteNotes nav li button[aria-current] { background: var(--niwa-control-hover); }
+.remoteNotes nav li svg, .remoteNotes nav li i { flex: none; width: 14px; font-style: normal; color: var(--color-text-soft); }
+.remoteNotes nav li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remoteNotes article { min-width: 0; overflow: auto; padding: 24px 32px 48px; line-height: 1.6; }
+.remoteNotes article[aria-busy=true] { opacity: .6; }
+.remoteNotes article h2 { margin: 0 0 16px; font-size: 22px; }
+.remoteNotesTable { overflow-x: auto; }
+.remoteNotesTable table { border-collapse: collapse; min-width: 100%; }
+.remoteNotesTable :is(th, td) { max-width: 260px; padding: 7px 10px; border: 1px solid var(--color-border); text-align: left; font-size: 12px; overflow-wrap: anywhere; vertical-align: top; }
+@media (max-width: 640px) { .remoteNotesBody { grid-template-columns: 1fr; grid-template-rows: 40% 1fr; } .remoteNotes nav { border-right: 0; border-bottom: 1px solid var(--color-border); } .remoteNotes article { padding: 18px; } .syncDevices li { flex-wrap: wrap; } }

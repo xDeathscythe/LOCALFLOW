@@ -19,8 +19,9 @@ import { createSearchPeople } from './search-people.mjs';
 import { createPeople } from './people.mjs';
 import { createTransfer } from './workspace/transfer.mjs';
 import { createActivity } from './workspace/activity.mjs';
+import { createReplica } from '../sync/replica.mjs';
 export const features = [
   createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createDatabaseFeatures, createDatabaseLook, createDatabaseArchive, createEmojiLibrary, createPageAnalytics, createSearchPeople, createTransfer, createActivity,
-  // Last: page versions wrap the final save.
-  createComments, createDatabaseComments, createPageVersions, createPageBlocks, createPeople,
+  // Last: page versions wrap the final save, and the sync watches the tables of all the others.
+  createComments, createDatabaseComments, createPageVersions, createPageBlocks, createPeople, createReplica,
 ];

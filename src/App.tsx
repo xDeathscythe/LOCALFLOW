@@ -849,7 +849,7 @@ export function App() {
 
   const renderUtilityView = () => {
     if (activeSection === 'niwa') return null;
-    if (activeSection === 'account') return <section className="utilityPanel"><Suspense fallback={<p>Loading account…</p>}><AccountSettings call={window.localflow.accountCall} onState={window.localflow.onAccountState} /></Suspense></section>;
+    if (activeSection === 'account') return <section className="utilityPanel"><Suspense fallback={<p>Loading account…</p>}><AccountSettings call={window.localflow.accountCall} onState={window.localflow.onAccountState} onOpenNote={id => { setOpenMeetingNote({id,request:Date.now()}); setNotesOpened(true); setActiveSection('notes'); }} /></Suspense></section>;
 
     if (activeSection === "files") return <FilesPage disabled={isBusy || state === "recording"} exportedPath={exportedPath} onImport={() => { setActiveSection("transcribe"); void chooseFile(); }} onRecorder={() => setActiveSection("transcribe")}
       onTranscribe={item => { setActiveSection("transcribe"); void transcribePath(item.path, item.name, item.kind); }} />;

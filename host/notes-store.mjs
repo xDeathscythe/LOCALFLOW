@@ -207,7 +207,7 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   const reads = new Set(['list','read','trash','history','databaseRead','databasePage','databaseRow','databaseOptions','databaseExport','databaseQuery','syncSnapshot','syncChanges','syncRead',...featureReads]);
   return { ...Object.fromEntries(Object.entries(methods).map(([name,method]) => [name, (...args) => {
     if (reads.has(name)) return storage.transaction(() => method.apply(methods,args),false);
-    try { const value=storage.transaction(() => method.apply(methods,args)); for(const event of events)changed(event);events=[];return value; }
+    try { const value=storage.transaction(() => { const result=method.apply(methods,args);context.capture?.();return result; }); for(const event of events)changed(event);events=[];return value; }
     catch(error) { events=[];state=storage.readState();indexTree();throw error; }
   }])), close:storage.close };
 }

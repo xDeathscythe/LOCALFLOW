@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { CalendarDays, Check, Cloud, LogOut, Monitor, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { AccountSettingsProps, AccountState } from './AccountSettings.types';
+import { SyncSettings } from './SyncSettings';
 import './AccountSettings.css';
 export type { AccountState, AccountSettingsProps } from './AccountSettings.types';
 
-export function AccountSettings({ call, onState }: AccountSettingsProps) {
+export function AccountSettings({ call, onState, onOpenNote }: AccountSettingsProps) {
   const [state, setState] = useState<AccountState | null>(null), [busy, setBusy] = useState(''), [error, setError] = useState('');
   const [service, setService] = useState(''), [executable, setExecutable] = useState(''), [name, setName] = useState('');
   useEffect(() => {
@@ -36,15 +37,16 @@ export function AccountSettings({ call, onState }: AccountSettingsProps) {
       {state.calendar.status === 'permission-required' && <p>Calendar permission needs to be renewed. <button disabled={disabled} onClick={() => void run('login')}>Reconnect Google</button></p>}
       {state.calendar.error && <p className="accountError" role="status">{state.calendar.error}</p>}
       {!!state.upcoming.length && <ul className="accountUpcoming">{state.upcoming.slice(0, 4).map(event => <li key={`${event.calendarId}:${event.id}`}><span>{event.summary || 'Scheduled meeting'}</span><time dateTime={event.start.dateTime}>{new Date(event.start.dateTime).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</time></li>)}</ul>}
+      <SyncSettings state={state.sync} busy={disabled} run={run} call={call} onOpenNote={onOpenNote} />
       <div className="accountSectionHeading"><h4><Cloud size={17} /> Remote Notes</h4><span className={state.remote.status === 'online' ? 'accountOnline' : ''}>{state.remote.status === 'online' && <Check size={13} />}{state.remote.status}</span></div>
       <label className="accountToggle"><input type="checkbox" checked={state.remote.enabled} disabled={disabled || (!state.remote.enabled && !state.remote.available)} onChange={event => void run(event.target.checked ? 'remoteEnable' : 'remoteDisable')} /> Allow my signed-in devices to access Notes on this computer</label>
       {!state.remote.available && <p className="accountHint">Remote access needs to be activated on the LocalFlow account service.</p>}
       <p className="accountHint">Your computer must be awake and LocalFlow running. Devices are checked on every request. Mobile apps will connect to this same workspace.</p>
       {state.remote.error && <p className="accountError" role="alert">{state.remote.error}</p>}
-      <div className="accountSectionHeading"><h4><Monitor size={17} /> Computers & devices</h4><button disabled={disabled} onClick={() => void run('refresh')} aria-label="Refresh devices"><RefreshCw size={15} /></button></div>
+      <div className="accountSectionHeading"><h4><Monitor size={17} /> Computers & devices</h4>{state.devices.some(device => !device.revoked && !device.current) && <button disabled={disabled} onClick={() => void run('revokeOthers')}>Sign out all others</button>}<button disabled={disabled} onClick={() => void run('refresh')} aria-label="Refresh devices"><RefreshCw size={15} /></button></div>
       <ul className="accountDevices">{state.computers.map(computer => <li key={computer.id}><span>{computer.name}{computer.id === state.hostId ? ' · This computer' : ''}</span><span>{computer.online ? 'Online' : 'Offline'}</span></li>)}{state.devices.filter(device => !device.revoked && !device.current).map(device => <li key={device.id}><span>{device.name}</span><button disabled={disabled} onClick={() => void run('revokeDevice', { deviceId: device.id })}>Revoke access</button></li>)}</ul>
     </>}
-    <details className="accountSetup" open={!state.configured}><summary>Connection setup</summary><label>Computer name<input value={name} maxLength={150} disabled={disabled} onChange={event => setName(event.target.value)} /></label><label>Account service<input type="url" value={service} placeholder="https://accounts.example.com" disabled={disabled || signedIn} onChange={event => setService(event.target.value)} /></label><label>cloudflared executable <span>(optional)</span><input value={executable} placeholder="Use installed cloudflared" disabled={disabled} onChange={event => setExecutable(event.target.value)} /></label><div className="accountSetupActions"><button disabled={disabled || !name.trim()} onClick={() => void run('configure', { serviceUrl: service.trim(), cloudflaredPath: executable.trim(), name: name.trim() })}>Save connection settings</button><button disabled={disabled || !state.configured || service.trim() !== state.serviceUrl} onClick={() => void run('checkConnection')}>Check connection</button></div>{state.serviceVerified && <p role="status">LocalFlow account service is available.</p>}</details>
+    <details className="accountSetup" open={!state.configured}><summary>Connection setup</summary><label>Computer name<input value={name} maxLength={150} disabled={disabled} onChange={event => setName(event.target.value)} /></label><label>Account service<input type="url" value={service} placeholder="https://accounts.example.com" disabled={disabled || signedIn} onChange={event => setService(event.target.value)} /></label><label>cloudflared executable <span>(optional)</span><input value={executable} placeholder="Use the one that comes with LocalFlow" disabled={disabled} onChange={event => setExecutable(event.target.value)} /></label><div className="accountSetupActions"><button disabled={disabled || !name.trim()} onClick={() => void run('configure', { serviceUrl: service.trim(), cloudflaredPath: executable.trim(), name: name.trim() })}>Save connection settings</button><button disabled={disabled || !state.configured || service.trim() !== state.serviceUrl} onClick={() => void run('checkConnection')}>Check connection</button></div>{state.serviceVerified && <p role="status">LocalFlow account service is available.</p>}</details>
     {(error || state.error) && <p className="accountError" role="alert">{error || state.error}</p>}
   </section>;
 }

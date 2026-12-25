@@ -10,8 +10,9 @@ import { startTunnel } from '../remote/tunnel.mjs';
 import { createRemoteKey, publicEncryptionKey } from '../remote/envelope.mjs';
 import { readJsonFile, writeJsonFile } from '../niwa/host/niwa-store.mjs';
 import { startNativeLogin, completeNativeLogin } from './native-login.mjs';
+import { createSyncManager } from '../sync/manager.mjs';
 
-export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '' }) {
+export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', tunnelStarter = startTunnel, syncTiming, bundledTunnel = '' }) {
   const file = join(directory, 'account', 'config.json');
   let settings = readJsonFile(file, { serviceUrl: '', hostId: randomUUID(), workspaceId: randomUUID(), name: hostname(), remoteEnabled: false });
   if (!settings.serviceUrl && !settings.ownerId) settings.serviceUrl = defaultServiceUrl;
@@ -23,8 +24,21 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
     return jsonRequest(settings.serviceUrl + path, { body, token, fetchImpl });
   };
   const calendar = createCalendarCache({ directory, request, changed: () => emit() });
+  // The sync of the notes (host/sync) uses the same connection as Remote Notes, whether or not other access is allowed.
+  const sync = createSyncManager({ directory, notes, fetchImpl, allowLoopback, timing: syncTiming, changed: () => { if (sync.on() !== syncOn || sync.lan() !== syncLan) void applySync(); showSync(); }, account: {
+    signedIn: () => Boolean(credentials) && phase !== 'sign-in-required', self: () => ({ hostId: settings.hostId, name: settings.name, deviceId: credentials?.deviceId }), hosts: () => hosts, token: () => credentials?.token, origin: () => settings.serviceUrl,
+    direct: { read: () => credentials?.direct || {}, save: async value => { if (!credentials) return; credentials.direct = value; await vault.write(credentials); } } } });
+  let syncOn = false, syncLan = false, syncShown = '', showing = null;
+  // Typing changes the state of the sync all the time; the page hears of it at most twice a second and only of differences.
+  const showSync = () => { showing ||= setTimeout(() => { showing = null; const next = JSON.stringify([sync.state(), remoteStatus]); if (next !== syncShown) { syncShown = next; emit(); } }, 500); showing.unref?.(); };
+  const remoteWanted = () => settings.remoteEnabled || syncOn;
+  async function applySync() {
+    syncOn = sync.on(); syncLan = sync.lan(); if (remoteWanted()) await startRemote(); else if (remoteServer) { await stopRemote(); if (credentials) await request('/v1/hosts/disable', hostBody()).catch(() => {}); }
+    await applyNetwork(); emit();
+  }
+  const applyNetwork = async () => { if (!remoteServer) { sync.networkOpened(0); return; } if (!syncLan) { await remoteServer.closeNetwork(); sync.networkOpened(0); return; } try { const port = await remoteServer.openNetwork(settings.networkPort || 0); if (port !== settings.networkPort) { settings.networkPort = port; save(); } sync.networkOpened(port); } catch (failure) { sync.networkOpened(0); remoteError = `The home network cannot reach this computer: ${failure.message}`; } };
   function state() {
-    return { status: phase, error, serviceUrl: settings.serviceUrl, configured: Boolean(settings.serviceUrl), serviceVerified: Boolean(configuration), canReopenLogin: Boolean(login?.attempt), user: credentials?.user || null, deviceId: credentials?.deviceId || null, hostId: settings.hostId, workspaceId: settings.workspaceId, name: settings.name, devices, computers: hosts, calendar: { ...calendar.state(), available: configuration?.calendarAvailable !== false }, upcoming: configuration?.calendarAvailable === false ? [] : calendar.events(), remote: { enabled: settings.remoteEnabled, status: remoteStatus, error: remoteError, endpoint: hosts.find(host => host.id === settings.hostId)?.endpoint || '', available: Boolean(configuration?.managedTunnels || configuration?.quickTunnels), cloudflaredPath: settings.cloudflaredPath || '' } };
+    return { status: phase, error, serviceUrl: settings.serviceUrl, configured: Boolean(settings.serviceUrl), serviceVerified: Boolean(configuration), canReopenLogin: Boolean(login?.attempt), user: credentials?.user || null, deviceId: credentials?.deviceId || null, hostId: settings.hostId, workspaceId: settings.workspaceId, name: settings.name, devices, computers: hosts, sync: { ...sync.state(), connection: remoteStatus, connectionError: remoteError }, calendar: { ...calendar.state(), available: configuration?.calendarAvailable !== false }, upcoming: configuration?.calendarAvailable === false ? [] : calendar.events(), remote: { enabled: settings.remoteEnabled, status: settings.remoteEnabled ? remoteStatus : 'disabled', error: settings.remoteEnabled ? remoteError : '', endpoint: hosts.find(host => host.id === settings.hostId)?.endpoint || '', available: Boolean(configuration?.managedTunnels || configuration?.quickTunnels), cloudflaredPath: settings.cloudflaredPath || '' } };
   }
   function emit() { if (!closed) notify(state()); }
   async function checkConnection() {
@@ -32,27 +46,27 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
     const result = await request('/v1/config');
     if (origin !== settings.serviceUrl) throw new Error('Connection settings changed. Try again.');
     if (result.protocol !== 1 || result.issuer !== origin || !Array.isArray(result.jwks?.keys) || !result.jwks.keys.length) throw new Error('This address is not a compatible LocalFlow account service.');
-    configuration = result;
+    configuration = result; if (JSON.stringify(settings.configuration?.jwks) !== JSON.stringify(result.jwks)) { settings.configuration = result; save(); }
     return result;
   }
   const hostBody = () => ({ hostId: settings.hostId, workspaceId: settings.workspaceId });
   const cancelLogin = () => { if (login) { clearTimeout(login.timer); login.server.close(); login.server.closeIdleConnections(); login = null; } };
-  const stopRemote = async () => { await tunnel?.close(); tunnel = null; await remoteServer?.close(); remoteServer = null; remoteStatus = 'disabled'; };
+  const stopRemote = async () => { sync.networkOpened(0); await tunnel?.close(); tunnel = null; await remoteServer?.close(); remoteServer = null; remoteStatus = 'disabled'; };
   const startRemote = () => {
     if (remotePending) return remotePending;
     remotePending = (async () => {
-      if (!credentials || !settings.remoteEnabled || closed) return;
+      if (!credentials || !remoteWanted() || closed) return;
       const active = credentials;
       if (remoteServer && tunnel) return;
       remoteStatus = 'starting'; remoteError = ''; emit();
       try {
-        if (!configuration) await checkConnection();
-        if (closed || credentials !== active || !settings.remoteEnabled) return;
+        if (!configuration) await checkConnection().catch(failure => { if (!settings.configuration || !syncLan) throw failure; configuration = settings.configuration; });
+        if (closed || credentials !== active || !remoteWanted()) return;
         if (!configuration.managedTunnels && !configuration.quickTunnels) throw new Error('Remote Notes is unavailable on this account service.');
-        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey });
+        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey, allows: () => ({ notes: settings.remoteEnabled, sync: syncOn }), replica: sync.serve, direct: sync.direct }); await applyNetwork();
         const provisioned = configuration.managedTunnels ? await request('/v1/hosts/tunnel', { ...hostBody(), port: remoteServer.port }) : {};
-        if (closed || credentials !== active || !settings.remoteEnabled) { await stopRemote(); return; }
-        tunnel = await startTunnel({ token: provisioned.token, localPort: remoteServer.port, command: settings.cloudflaredPath, publishEndpoint: endpoint => request('/v1/hosts/endpoint', { ...hostBody(), endpoint }), changed: update => { remoteStatus = update.status; remoteError = update.error; emit(); if (update.status === 'online') void refresh(); } });
+        if (closed || credentials !== active || !remoteWanted()) { await stopRemote(); return; }
+        tunnel = await tunnelStarter({ token: provisioned.token, localPort: remoteServer.port, command: settings.cloudflaredPath, bundled: bundledTunnel, publishEndpoint: endpoint => request('/v1/hosts/endpoint', { ...hostBody(), endpoint }), changed: update => { remoteStatus = update.status; remoteError = update.error; emit(); if (update.status === 'online') void refresh(); } });
         remoteStatus = 'connecting';
       } catch (failure) { await stopRemote(); remoteStatus = 'error'; remoteError = failure.message; }
       emit();
@@ -68,11 +82,11 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
         await checkConnection();
         const [deviceList, hostList] = await Promise.all([request('/v1/devices'), request('/v1/hosts')]);
         if (closed || credentials !== active || epoch !== generation) return;
-        devices = deviceList.devices; hosts = hostList.hosts; phase = 'connected'; error = '';
+        devices = deviceList.devices; hosts = hostList.hosts; phase = 'connected'; error = ''; sync.update();
         if (credentials.expiresAt < Date.now() + 7 * 86_400_000) { const renewed = await request('/v1/device/renew', {}); credentials.expiresAt = renewed.expiresAt; await vault.write(credentials); }
         await request('/v1/hosts/heartbeat', { ...hostBody(), online: Boolean(tunnel?.online()) });
         if (closed || credentials !== active || epoch !== generation) return;
-        if (settings.remoteEnabled && !tunnel) await startRemote();
+        if (remoteWanted() && !tunnel) await startRemote();
         if (configuration.calendarAvailable !== false && (!calendar.state().lastSync || Date.now() - Date.parse(calendar.state().lastSync) > 120_000)) await calendar.sync();
       } catch (failure) {
         if (closed || credentials !== active || epoch !== generation) return;
@@ -119,7 +133,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
         credentials = result; await vault.write(credentials);
         if (closed || login !== attempt || generation !== epoch) { if (credentials === result) { credentials = null; await vault.write(null); } throw new Error('Sign-in was cancelled.'); }
         settings = { ...settings, ownerId: result.user.id, ownerIssuer: settings.serviceUrl }; save();
-        calendar.bind(result.user.id); phase = 'connected'; error = '';
+        calendar.bind(result.user.id); phase = 'connected'; error = ''; if (remoteWanted()) void startRemote();
         response.writeHead(303, { location: settings.serviceUrl + '/connected', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' }); response.end();
         cancelLogin(); emit(); void refresh();
       } catch (failure) { if (!closed && generation === epoch) { phase = 'error'; error = failure.message; cancelLogin(); emit(); } if (!response.destroyed) { response.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' }); response.end('LocalFlow could not complete sign-in. Return to the app for details.'); } }
@@ -139,7 +153,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
   return {
     state, ready,
     calendarEvents: () => calendar.events(),
-    notesChanged() { /* SQLite triggers persist the sync cursor in the same Notes transaction. */ },
+    notesChanged() { sync.changed(); },
     async call(action, value = {}) {
       await ready;
       if (action === 'status') return state();
@@ -156,8 +170,8 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
       else if (action === 'cancelLogin') { ++generation; cancelLogin(); phase = credentials ? 'connected' : 'signed-out'; error = ''; emit(); }
       else if (action === 'logout') {
         ++generation;
-        cancelLogin(); settings.remoteEnabled = false; save(); await stopRemote();
-        const previous = credentials; credentials = null; devices = []; hosts = []; calendar.clear(); await vault.write(null);
+        cancelLogin(); settings.remoteEnabled = false; save(); if (sync.on()) await sync.call('syncSet', { on: false }); syncOn = false; await stopRemote();
+        const previous = credentials; credentials = null; devices = []; hosts = []; sync.update(); calendar.clear(); await vault.write(null);
         error = ''; if (previous) try { await request('/v1/devices/revoke', { deviceId: previous.deviceId }, previous.token); } catch { error = 'Signed out locally. The service was unreachable; revoke this device from another connected device when online.'; }
         phase = settings.serviceUrl ? 'signed-out' : 'unconfigured'; emit();
       } else if (action === 'refresh') await refresh();
@@ -165,11 +179,14 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
       else if (action === 'calendarSelect') await calendar.select(value.ids);
       else if (action === 'calendarEnable') await calendar.enable(value.enabled);
       else if (action === 'remoteEnable') { if (!credentials) throw new Error('Sign in before enabling remote Notes.'); if (!configuration) await checkConnection(); if (!configuration.managedTunnels && !configuration.quickTunnels) throw new Error('Remote Notes is not configured on the LocalFlow account service yet.'); settings.remoteEnabled = true; save(); await startRemote(); }
+      else if (action === 'remoteDisable' && syncOn) { settings.remoteEnabled = false; save(); emit(); }
       else if (action === 'remoteDisable') { settings.remoteEnabled = false; save(); await stopRemote(); if (credentials) await request('/v1/hosts/disable', hostBody()); emit(); }
+      else if (action === 'revokeOthers') { for (const device of devices.filter(entry => !entry.revoked && entry.id !== credentials?.deviceId)) await request('/v1/devices/revoke', { deviceId: device.id }); await refresh(); }
       else if (action === 'revokeDevice') { if (value.deviceId === credentials?.deviceId) return this.call('logout'); await request('/v1/devices/revoke', { deviceId: value.deviceId }); await refresh(); }
+      else if (action.startsWith('sync')) { if (action === 'syncSet' && value.on && !credentials) throw new Error('Sign in on this computer first.'); if (action === 'syncNow') await refresh(); const result = await sync.call(action, value); if (action === 'syncSet') await applySync(); if (result) return result; }
       else throw new Error('Unknown account action.');
       return state();
     },
-    async close() { closed = true; ++generation; clearInterval(timer); cancelLogin(); await Promise.allSettled([refreshing, remotePending]); await stopRemote(); },
+    async close() { closed = true; ++generation; clearInterval(timer); await sync.close(); cancelLogin(); await Promise.allSettled([refreshing, remotePending]); await stopRemote(); },
   };
 }

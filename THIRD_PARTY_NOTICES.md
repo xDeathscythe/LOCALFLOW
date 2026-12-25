@@ -25,6 +25,15 @@ revision `846d9a32dfa0167da57b59ecd236b13457ae5195`, copyright 2026 Lucas Marque
 Its SVG geometry and animation core retain the [MIT license](licenses/hairline.txt).
 LocalFlow adds real folder entries, captions, navigation and multiple trays.
 
+## cloudflared
+
+The packages for Windows and macOS include
+[cloudflared](https://github.com/cloudflare/cloudflared) 2026.11.1 under the
+[Apache License 2.0](licenses/cloudflared-Apache-2.0.txt), copyright Cloudflare, Inc.
+It is used unmodified for the tunnel of Remote Notes and the sync between your own
+computers, and runs only while one of them is on. Version and SHA-256 are pinned in
+`scripts/stage-cloudflared.cjs`; the program itself is not part of this repository.
+
 ## Manrope
 
 The Manrope fonts in `src/assets/fonts` and the design prototype retain the

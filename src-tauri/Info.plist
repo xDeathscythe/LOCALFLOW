@@ -4,6 +4,8 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>LocalFlow uses the microphone for dictation and voice conversations.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>LocalFlow connects to your other computers in your home network when you allow it in the sync settings.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>LocalFlow uses Apple Events for desktop actions you request.</string>
   <key>NSDesktopFolderUsageDescription</key>

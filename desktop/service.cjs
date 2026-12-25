@@ -36,7 +36,7 @@ async function getNotes() {
     const { createNotesWorkspaces } = await import('../host/notes/workspaces.mjs');
     notes = createNotesWorkspaces(directory, change => {
       for (const listen of notesListeners.changed) try { listen(change); } catch (error) { report(error); }
-      notify('niwa-event', { type: 'notes-changed', ...change });
+      notify('niwa-event', { type: 'notes-changed', ...change }); account?.notesChanged(change);
     });
     return notes;
   })().catch(error => { notesReady = null; throw error; });
@@ -89,7 +89,7 @@ async function getAccount() {
     const { createAccountService } = await import('../host/account/service.mjs');
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
-    account = await createAccountService({ directory, allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, openBrowser:url => native('open-url', url),
+    account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, openBrowser:url => native('open-url', url),
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);
@@ -99,11 +99,14 @@ async function getAccount() {
   })().catch(error => { accountReady = null; throw error; });
   return accountReady;
 }
+// The account state also changes with every sync of the notes; the meetings only want to know about other events.
+let calendarShown = '';
 async function updateMeetingCalendar(events) {
-  if (closing) return;
+  const next = JSON.stringify(events || []); if (closing || next === calendarShown) return;
   const { meetingCalendarEvents } = await import('../host/meetings/calendar-events.mjs');
   const service = await getMeetings();
   if (!closing) await service.call('calendar-events', { events:meetingCalendarEvents(events) });
+  calendarShown = next;
 }
 const auth = createCleanupAuthManager({ codexBin: runtime.resolveCodexBinary, userDataPath: directory,
   notify: value => notify('cleanup-auth-event', value), openBrowser: url => native('open-url', url) });
