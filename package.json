@@ -63,6 +63,7 @@
     "test:workspace-notes": "node tests/notes-workspaces.test.mjs && node tests/notes-activity.test.mjs && node tests/notes-workspace.test.mjs && node tests/notes-upgrade.test.mjs && node tests/notes-clipper.test.mjs",
     "test:import": "node tests/notes-import.test.mjs && node tests/notes-import-shapes.test.mjs && node tests/notes-import-job.test.mjs",
     "test:export": "node tests/notes-export.test.mjs",
+    "test:data-safety": "node tests/notes-data-safety.test.mjs && node tests/notes-crash.test.mjs && node tests/notes-versions-back.test.mjs",
     "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
     "test:tabs": "node --experimental-strip-types --no-warnings tests/tabs-previews.test.mjs",
