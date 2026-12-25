@@ -4,7 +4,7 @@ import type { Condition, DatabasePageRequest, DatabasePageResult, DatabasePatch,
 import { call, conflict, openPage, errorText, requestedView, runEffects, store, toast, type OpenMode } from './api';
 import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
 
-export type RowGroup = GroupSummary & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
+export type RowGroup = Omit<GroupSummary, 'subgroups'> & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
 type Draft = { filter?: Condition | null; sorts?: Sort[] };
 type Patch = Omit<DatabasePatch, 'id' | 'revision'>;
 type Undo = { label: string; undo: () => Promise<unknown>; redo: () => Promise<unknown> };
