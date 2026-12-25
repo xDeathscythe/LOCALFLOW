@@ -77,6 +77,8 @@ export function createNotesStore(directory, changed = () => {}) {
       if (parentId && !parent) throw new Error('Choose a notes folder or page.');
       if (parent?.kind === 'database' && kind !== 'note') throw new Error('Database children must be pages.');
       const item = { id: randomUUID(), kind, label: label(title), children: [], updatedAt: new Date().toISOString(), createdAt: new Date().toISOString() };
+      // New pages take the look chosen in Settings → Notes.
+      const look = kind === 'note' && context.workspace?.read('settings').page; if (look && Object.values(look).some(value => value && value !== 'default')) item.presentation = validatePresentation(look);
       if (kind === 'note') { write(item.id, content); writeRich(item.id, content, { document, html }); }
       if (kind === 'database') databases.create(item.id);
       (parent ? (parent.children ||= []) : state.items).push(item);

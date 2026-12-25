@@ -17,8 +17,9 @@ exports.createAiHost = context => {
   context.onNotesChanged?.(change => service ? service.notesChanged(change) : undefined);
   context.onReady?.(() => { if (existsSync(join(context.directory, 'notes', 'workspace.sqlite'))) setTimeout(() => void load().catch(context.report), 5000).unref?.(); });
   context.onClose?.(() => service?.close());
-  const names = ['aiStatus', 'aiSettings', 'aiSettingsSave', 'aiRun', 'aiCancel', 'aiBuild', 'aiBuildApply', 'aiUndo', 'autofillRun', 'aiPrompts', 'aiPromptSave', 'aiPromptRemove', 'aiPromptText', 'aiPickFiles', 'aiExport', 'aiHandOver',
+  const names = ['aiStatus', 'aiSettings', 'aiSettingsSave', 'aiRun', 'aiCancel', 'aiBuild', 'aiBuildApply', 'aiUndo', 'aiInsert', 'autofillRun', 'aiPrompts', 'aiPromptSave', 'aiPromptRemove', 'aiPromptText', 'aiPickFiles', 'aiExport', 'aiHandOver',
     'aiChatList', 'aiChatRead', 'aiChatSend', 'aiChatRetry', 'aiChatStop', 'aiChatApprove', 'aiChatUndo', 'aiChatFeedback', 'aiChatChange', 'aiChatRemove',
     'agentList', 'agentSave', 'agentPause', 'agentDuplicate', 'agentRemove', 'agentRun', 'agentRuns', 'agentStop', 'agentApprove', 'agentUndo'];
-  return Object.fromEntries(names.map(name => [name, async value => (await load()).methods[name](value)]));
+  return { ...Object.fromEntries(names.map(name => [name, async value => (await load()).methods[name](value)])),
+    pickFolder: async ({ title = 'Choose a folder' }) => (await context.native('open-dialog', { title, directory: true }))?.[0] || null };
 };

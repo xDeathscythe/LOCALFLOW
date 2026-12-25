@@ -83,6 +83,8 @@ export function createAiService({ directory, binary, getNotes, getAgentSettings 
     aiRun, aiBuild, aiBuildApply,
     aiCancel: ({ requestId }) => { const controller = running.get(requestId); controller?.abort(); return Boolean(controller); },
     async aiUndo({ id }) { const changes = undoable.get(id); if (!changes) throw new Error('This change can no longer be undone here. Use the version history.'); await undoChanges(await getNotes(), changes); undoable.delete(id); return true; },
+    /** Adds a finished text to a page the user chose. */
+    async aiInsert({ pageId, markdown, position }) { const access = createNotesAccess({ notes: await getNotes(), write: true, author: 'AI' }), result = await access.append({ id: pageId, markdown, position }); return { ...result, undoId: remember(access.journal) }; },
     async autofillRun(value) { const { changes, ...result } = await track(value.requestId, (signal, requestId) => autofill.run({ ...value, requestId }, signal)); return { ...result, undoId: remember(changes) }; },
     aiPrompts: () => prompts.all().sort((a, b) => Number(Boolean(b.favorite)) - Number(Boolean(a.favorite)) || a.name.localeCompare(b.name)),
     aiPromptSave({ id, name, prompt = '', pageId, icon, favorite }) {

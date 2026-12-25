@@ -14,7 +14,7 @@ import {
   NotebookPen,
   PanelLeft,
   Settings,
-  Upload,
+  Sparkles,
   UserRound,
   X,
 } from "lucide-react";
@@ -36,7 +36,7 @@ import { EdgeSettings } from './components/EdgeSettings';
 import { NiwaAgent } from './components/NiwaAgent';
 import { ModelSettings } from './components/ModelSettings';
 import { BrowserConnection } from './components/BrowserConnection';
-import { AskPanel } from "./components/ai/AskPanel";
+import { AskPanel, type AskRequest } from "./components/ai/AskPanel";
 import { AboutPage } from "./components/AboutPage";
 import { ShortcutsPage } from "./components/ShortcutsPage";
 import type {
@@ -248,6 +248,9 @@ export function App() {
   const [exportedPath, setExportedPath] = useState("");
   const [error, setError] = useState("");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [askOpen, setAskOpen] = useState(false);
+  const [askLayout, setAskLayout] = useState<"side" | "float" | "full" | "">("");
+  const [askRequest, setAskRequest] = useState<{ id: number; value: AskRequest } | null>(null);
   const [switchingModel, setSwitchingModel] = useState(false);
   const [switchingLanguage, setSwitchingLanguage] = useState(false);
   const [hotkeyMode, setHotkeyMode] = useState<HotkeyMode>(() => savedHotkeyMode());
@@ -293,6 +296,15 @@ export function App() {
     const stops = [window.localflow.onMeetingEvent(event => { if (event.type === 'meeting-open-note') open(event.noteId); }), window.localflow.onOpenNote(open)];
     return () => stops.forEach(stop => stop());
   }, []);
+  useEffect(() => {
+    // Links to notes in chats, answers and other pages. NotesPage may take the event itself with preventDefault().
+    const openNote = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail; setTimeout(() => { if (event.defaultPrevented) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
+    const ask = (event: Event) => { setAskRequest({ id: Date.now(), value: (event as CustomEvent<AskRequest>).detail || {} }); setAskOpen(true); setNotesOpened(true); setActiveSection('notes'); };
+    const key = (event: KeyboardEvent) => { if ((isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'j') { event.preventDefault(); if (event.shiftKey) window.dispatchEvent(new CustomEvent('localflow-ask', { detail: {} })); else if (document.querySelector('.workspace[data-page="notes"]')) setAskOpen(open => !open); } };
+    window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
+    return () => { window.removeEventListener('localflow-open-page', openNote); window.removeEventListener('localflow-ask', ask); window.removeEventListener('keydown', key); };
+  }, []);
+  useEffect(() => { void (window.localflow.notesCall as unknown as (method: string) => Promise<{ settings?: { spellcheck?: boolean } }>)('workspaceRead').then(value => { document.documentElement.spellcheck = value.settings?.spellcheck !== false; }).catch(() => {}); }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {
     if (event.type === 'approval') setActiveSection('niwa');
   }), []);
@@ -1103,8 +1115,8 @@ export function App() {
         </div>
         </div>
       </aside>
-      <section className="workspace">
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
+      <section className="workspace" data-page={activeSection} data-ask={askLayout || undefined}>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
         <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
@@ -1126,6 +1138,7 @@ export function App() {
           recordDisabled={isBusy || (state === "recording" && recordingModeRef.current !== "notes")}
           onToggleRecording={() => state === "recording" && recordingModeRef.current === "notes" ? stopRecording() : void startRecording("notes")}
         /></Suspense>}
+        <AskPanel open={askOpen} visible={activeSection === 'notes'} close={() => setAskOpen(false)} request={askRequest} onLayout={setAskLayout} onSettings={tab => { setSettingsTab(tab); setActiveSection('settings'); }} />
         {activeSection === 'scrub' ? <Suspense fallback={null}><ScrubBoard capture={scrubCapture}/></Suspense> : activeSection === 'meetings' ? <Suspense fallback={<div className="meetingEmpty">Loading meetings…</div>}><MeetingsPage onAccount={() => setActiveSection('account')} /></Suspense> : activeSection === "transcribe" ? <TranscribePage
           result={result} name={audioName} state={state} status={status} error={error}
           seconds={recordingSeconds} startedAt={state === 'recording' ? startedAtRef.current : 0} stream={audioStream} visible={windowVisible} busy={isBusy} hasAudio={Boolean(audioPath)}

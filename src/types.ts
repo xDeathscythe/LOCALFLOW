@@ -117,6 +117,7 @@ declare global {
       transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
       historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
       onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
+      onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;
       onNotesAi: (callback: (event: import('./lib/features-ai').AiEvent) => void) => () => void;
       cancelTranscription: (requestId?: string) => Promise<void>;
       meetingCall: <T = import('./lib/meetings').MeetingState>(method: string, value?: unknown) => Promise<T>;
