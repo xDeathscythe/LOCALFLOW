@@ -3,12 +3,10 @@ import { join } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import { writeJsonFile } from './niwa/host/niwa-store.mjs';
 import { createDatabaseStore, validateDatabase } from './notes/database-store.mjs';
-import { runDatabaseButton } from './notes/database-actions.mjs';
-import { databasePageAction, databaseExport } from './notes/database-page.mjs';
+import { createDatabaseEngine } from './notes/database-features.mjs';
+import { detachCopy } from './notes/database-rows.mjs';
 import { displayValue } from './notes/database-engine.mjs';
-import { patchDatabase } from './notes/database-patch.mjs';
 import { openNotesDatabase } from './notes/sqlite-store.mjs';
-import { storedPage, storedRow } from './notes/stored-page.mjs';
 import { validatePresentation } from './notes/presentation.mjs';
 import { createNotesSync } from './remote/notes-sync-store.mjs';
 import { features } from './notes/features.mjs';
@@ -89,6 +87,7 @@ export function createNotesStore(directory, changed = () => {}) {
       const item = find(id), nextLabel = label(title);
       const nextPresentation = presentation === undefined ? item.presentation : validatePresentation(presentation);
       text(content);
+      if (item.presentation?.template && nextPresentation) nextPresentation.template = item.presentation.template;
       const treeChanged = item.label !== nextLabel || JSON.stringify(item.presentation) !== JSON.stringify(nextPresentation);
       const rich = { document: document || null, html: html || null };
       const contentChanged = content !== current.content;
@@ -157,35 +156,21 @@ export function createNotesStore(directory, changed = () => {}) {
       const remap=value=>typeof value==='string'?(ids.get(value)||value.replace(/localflow-note:\/\/([\w-]+)/g,(full,id)=>ids.has(id)?`localflow-note://${ids.get(id)}`:full)):Array.isArray(value)?value.map(remap):value&&typeof value==='object'?Object.fromEntries(Object.entries(value).map(([key,item])=>[key,remap(item)])):value;
       const copy=item=>{const next={...structuredClone(item),id:ids.get(item.id),children:(item.children||[]).map(copy),updatedAt:new Date().toISOString()};if(item.id===id)next.label=`${item.label.slice(0,293)} (copy)`;
         if(item.kind==='note'){const old=read(item.id),content=remap(old.content);write(next.id,content);writeRich(next.id,content,{document:remap(old.document),html:remap(old.html)});}
-        if(item.kind==='database'){const {revision,...db}=databases.read(item.id);databases.create(next.id,remap(db));}return next;};
+        if(item.kind==='database'){const {revision,...db}=databases.read(item.id);databases.create(next.id,detachCopy(remap(db),ids));}return next;};
       const next=copy(source);(parent?(parent.children||=[]):state.items).push(next);
       if(parent?.kind==='database'){const db=storage.database.metadata(parent.id),old=storage.database.rows(parent.id,[id])[0];this.databasePatch({id:parent.id,revision:db.revision,insertRows:[{id:next.id,pageId:next.id,values:{...(old?.values||{}),[db.properties.find(p=>p.type==='title').id]:next.label}}]});}commit();return structuredClone(next);
     },
     databaseRead(id) { if (find(id)?.kind !== 'database') throw new Error('Database not found.'); return databases.read(id); },
-    databasePage(value) { if(find(value.id)?.kind!=='database')throw new Error('Database not found.'); return storedPage(storage,value); },
-    databaseRow(value) { if(find(value.id)?.kind!=='database')throw new Error('Database not found.'); return storedRow(storage,value); },
-    databasePatch(value) { if(find(value.id)?.kind!=='database')throw new Error('Database not found.');const {revision,changedPages}=patchDatabase(storage,value,find,(page,name)=>{label(name);assertUnlocked(page);page.label=name;});if(changedPages.length)commit(changedPages,false,true);events.push({ids:[value.id,...changedPages],tree:false});return {revision}; },
-    databasePageAction(value) { return databasePageAction(this, value); },
+    databasePage(value) { return engine.methods.databasePage(value); },
+    databaseRow(value) { return engine.methods.databaseRow(value); },
+    databasePatch(value) { return engine.methods.databasePatch(value); },
+    databasePageAction(value) { return engine.methods.databasePageAction(value); },
     databaseOptions(id) { const database=storage.database.metadata(id),title=database.properties.find(property=>property.type==='title').id;return storage.db.prepare("SELECT id,json_extract(payload,'$.pageId') AS pageId,json_extract(payload,?) AS title FROM database_rows WHERE database_id=? ORDER BY position").all(`$.values.${JSON.stringify(title)}`,id).map(row=>({value:row.pageId||row.id,label:displayValue(row.title)||'Untitled'})); },
-    databaseExport(value) { return databaseExport(this, value); },
-    databaseSave(value) {
-      if (find(value.id)?.kind !== 'database') throw new Error('Database not found.');
-      const pages = new Map(), collect = items => { for (const item of items) { pages.set(item.id, item); collect(item.children || []); } }; collect(state.items);
-      const title = value.properties.find(p => p.type === 'title');
-      for (const row of value.rows) if (pages.has(row.pageId)) { label(row.values[title?.id] || 'Untitled'); if (pages.get(row.pageId).label !== String(row.values[title?.id] || 'Untitled')) assertUnlocked(pages.get(row.pageId)); }
-      const result = databases.save(value), changedPages = [];
-      for (const row of result.rows) { const page = pages.get(row.pageId), name = String(row.values[title.id] || 'Untitled'); if (page && page.label !== name) { assertUnlocked(page); page.label = name; changedPages.push(page.id); } }
-      if (changedPages.length) commit([value.id, ...changedPages]);
-      return result;
-    },
+    databaseExport(value) { return engine.methods.databaseExport(value); },
+    databaseSave(value) { return engine.methods.databaseSave(value); },
     databaseQuery(value) { const related=new Map(); const visit=id=>{if(related.has(id)||find(id)?.kind!=='database')return;const db=databases.read(id);related.set(id,db);db.properties.filter(p=>p.type==='relation'&&p.target).forEach(p=>visit(p.target));};visit(value.id);return databases.query({...value,databases:[...related.values()]}); },
-    databaseRunButton(value) { return runDatabaseButton(this,value); },
-    databaseAddRow({ id, label: title = 'Untitled', values = {}, templateId }) {
-      const template=templateId?read(templateId):{};
-      const page = this.create({ label: title, parentId: id,content:template.content||'',document:template.document,html:template.html }),database=storage.database.metadata(id);
-      this.databasePatch({id,revision:database.revision,rows:[{id:page.id,values:{...values,[database.properties.find(p=>p.type==='title').id]:title}}]});
-      return this.databaseRow({id,pageId:page.id}).database;
-    },
+    databaseRunButton(value) { return engine.methods.databaseRunButton(value); },
+    databaseAddRow(value) { return engine.methods.databaseAddRow(value); },
     databaseMoveRow({id,rowId,targetId,revision}) {
       const source=storage.database.metadata(id),row=storage.database.row(id,rowId)?.row;storage.database.metadata(targetId);
       if(source.revision!==revision)throw new Error('This database changed elsewhere. Reload before moving.');
@@ -211,7 +196,9 @@ export function createNotesStore(directory, changed = () => {}) {
   Object.assign(methods, createNotesSync(storage, methods));
   // Features live in host/notes/<feature>.mjs and are listed in host/notes/features.mjs. Each gets this context
   // and returns { methods, reads }; its methods run inside the same transaction and event delivery as the ones above.
-  const context = { root, storage, methods, find, parentOf, get state() { return state; }, commit, emit: event => events.push(event), assertUnlocked, databases };
+  const context = { root, storage, methods, find, parentOf, get state() { return state; }, commit, emit: event => events.push(event), assertUnlocked, databases,
+    reload() { state=storage.readState();indexTree(); } };
+  const engine = context.engine = createDatabaseEngine(context, { label, assertUnlocked });
   const featureReads = [];
   for (const create of features) { const feature = create(context); for (const name of Object.keys(feature.methods)) if (Object.hasOwn(methods, name)) throw new Error(`Duplicate notes method: ${name}`); Object.assign(methods, feature.methods); featureReads.push(...(feature.reads || [])); }
   const reads = new Set(['list','read','trash','history','databaseRead','databasePage','databaseRow','databaseOptions','databaseExport','databaseQuery','syncSnapshot','syncChanges','syncRead',...featureReads]);

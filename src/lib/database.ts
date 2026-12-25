@@ -86,7 +86,7 @@ export type DatabaseView = {
   subitems?: { display?: 'nested' | 'parents' | 'flat'; scope?: 'parents' | 'all' | 'children'; column?: string }; defaultTemplate?: string; source?: unknown;
 };
 export type DatabaseRow = { id: string; pageId?: string; values: Record<string, unknown>; errors?: Record<string, string>; createdAt?: string; createdBy?: string; editedAt?: string; editedBy?: string; /** computed: page picture and icon for cards */ page?: Pick<PagePresentation, 'cover' | 'icon' | 'iconText' | 'coverPosition'> & { preview?: string }; /** computed when sub-items are on */ children?: number };
-/** A page template: `pageId` is a hidden page (presentation.template) with the content, icon and cover. */
+/** A page template: values may hold {me:true}, {now:true} and {relative:'today'}, texts @today, @now and @me; they are filled in when a page is made. `pageId` is a hidden page (presentation.template) with the content, icon and cover. */
 export type DatabaseTemplate = { id: string; pageId: string; name: string; title?: string; values: Record<string, unknown>; repeat?: Repeat };
 /** weekdays: 1 Monday … 7 Sunday. Days of a week or month outside its length fall on the last day. `last` is set by the store. */
 export type Repeat = { every: number; unit: 'day' | 'week' | 'month' | 'year'; weekdays?: number[]; monthDay?: number; start: string; time: string; end?: string; timeZone?: string; paused?: boolean; last?: string };
@@ -96,7 +96,7 @@ export type Automation = {
   actions: DatabaseAction[];
 };
 /** Texts of actions (message, title, url, to, subject) may hold {{name}}: it is replaced by the binding values.name. Without a binding, {{name}} is a variable or a property of the trigger page.
- *  Where an action takes a value from. `formula` may use the names triggerPage, thisPage and me, the trigger row's properties, today(), now() and earlier variables. `add` and `remove` change single entries of a list (or add to a number) and take their value from value, property, expression or variable `name`. */
+ *  Where an action takes a value from. `formula` may use the names triggerPage, thisPage, targetPage (the page being edited) and me, the trigger row's properties, today(), now() and earlier variables. `add` and `remove` change single entries of a list (or add to a number) and take their value from value, property, expression or variable `name`. */
 export type Binding = { kind: 'property' | 'now' | 'today' | 'me' | 'value' | 'formula' | 'variable' | 'add' | 'remove' | 'clear'; property?: string; value?: unknown; expression?: string; name?: string };
 /** Buttons (database property and page button) and automations share these. */
 export type DatabaseAction =
@@ -107,7 +107,7 @@ export type DatabaseAction =
   | { type: 'define'; name: string; expression: string; values: Record<string, Binding> }
   | { type: 'notify'; message: string; values: Record<string, Binding> }
   | { type: 'webhook'; url: string; headers?: { name: string; value: string }[]; properties?: string[]; values: Record<string, Binding> }
-  | { type: 'mail'; to: string; subject?: string; message?: string; values: Record<string, Binding> }
+  | { type: 'mail'; to: string; cc?: string; bcc?: string; subject?: string; message?: string; values: Record<string, Binding> }
   | { type: 'open'; pageId?: string; variable?: string; url?: string; values: Record<string, Binding> }
   | { type: 'confirm'; message: string; confirmLabel?: string; cancelLabel?: string; values: Record<string, Binding> }
   | { type: 'insert_blocks'; position: 'above' | 'below' | 'top' | 'bottom'; content: import('@tiptap/core').JSONContent[]; values: Record<string, Binding> }
@@ -127,8 +127,8 @@ export type NotesDatabase = {
   sprints?: { databaseId: string; /** relation to the sprint, in this database */ property: string; weeks: number; startDay: number; unfinished: 'next' | 'backlog' | 'stay'; automatic?: boolean };
 };
 /** A grouped view returns the first `limit` rows of every visible, not collapsed group (offset counts inside the group); ask for one with `group` (and `subgroup`). `limit` defaults to the load limit of the view, else 100 (grouped: 50), at most 1000. */
-export type DatabasePageRequest = { id: string; viewId?: string; search?: string; offset?: number; limit?: number; metadataOnly?: boolean; month?: string; /** calendar and timeline window, wins over month */ from?: string; to?: string; /** page that shows the view, for {thisPage:true} */ pageId?: string; /** unsaved view changes to preview */ view?: Partial<DatabaseView>; /** only this group, for loading more of one column */ group?: string; subgroup?: string; /** rows below this parent row */ parentRow?: string };
-export type GroupSummary = { key: string; label: string; color?: string; count: number; calculation?: unknown; /** column calculations of this group */ calculations?: Record<string, unknown>; hidden?: boolean; /** loadable rows (0 for hidden and collapsed groups until asked for) */ loaded?: number; subgroups?: GroupSummary[] };
+export type DatabasePageRequest = { id: string; viewId?: string; search?: string; offset?: number; limit?: number; metadataOnly?: boolean; month?: string; /** calendar and timeline window, wins over month: first day, and the day after the last */ from?: string; to?: string; /** page that shows the view, for {thisPage:true} */ pageId?: string; /** unsaved view changes to preview */ view?: Partial<DatabaseView>; /** only this group, for loading more of one column */ group?: string; subgroup?: string; /** rows below this parent row */ parentRow?: string };
+export type GroupSummary = { key: string; label: string; color?: string; count: number; calculation?: unknown; /** column calculations of this group */ calculations?: Record<string, unknown>; hidden?: boolean; /** loaded rows of this group (or subgroup) in order; empty for hidden and collapsed groups until asked for with `group` */ rowIds?: string[]; subgroups?: GroupSummary[] };
 /** `database` describes the source of the active view, `container` the opened database when it differs. Row order follows the groups. */
 export type DatabasePageResult = { database: NotesDatabase; container?: Pick<NotesDatabase, 'id' | 'revision' | 'views' | 'description' | 'locked'>; sources?: { id: string; label: string }[]; rows: DatabaseRow[]; related: NotesDatabase[]; dependencies?: string[]; total: number; offset: number; viewId?: string; earliestDate?: string; queryError?: string; neighbors?: Record<string, { before?: string; after?: string }>;
   /** over all rows of the view, not only the loaded ones */
@@ -138,5 +138,5 @@ export type DatabasePatch = { id: string; revision: string; properties?: Propert
   renameOption?: { property: string; from: string; to: string }; restoreProperty?: string; purgeProperty?: string;
   metadata?: Partial<Pick<NotesDatabase, 'description' | 'locked' | 'linked' | 'templates' | 'defaultTemplate' | 'automations' | 'layout' | 'subitems' | 'dependencies' | 'sprints'>> };
 /** templateId: a DatabaseTemplate id, a page id to copy, 'none' for a blank page; omitted: the default template of the view or database. */
-export type DatabasePageAction = { id: string; revision?: string; action: 'add' | 'duplicate' | 'remove' | 'move' | 'run'; rowId?: string; label?: string; values?: Record<string, unknown>; templateId?: string; targetId?: string; propertyId?: string; viewId?: string; group?: string; subgroup?: string; pageId?: string; /** answers given to `confirm` actions */ confirmed?: boolean };
+export type DatabasePageAction = { id: string; revision?: string; action: 'add' | 'duplicate' | 'remove' | 'move' | 'run'; rowId?: string; label?: string; values?: Record<string, unknown>; templateId?: string; targetId?: string; propertyId?: string; viewId?: string; group?: string; subgroup?: string; pageId?: string; /** the database that holds the view `viewId`, when it is not `id` */ containerId?: string; /** adds a sub-item below this row */ parentRow?: string; /** place of the new row */ beforeId?: string; afterId?: string; /** answers given to `confirm` actions */ confirmed?: boolean };
 export type DatabasePageActionResult = { revision: string; rowId?: string; pageId?: string; effects?: ActionEffect[]; /** nothing ran yet: ask, then repeat with confirmed */ confirm?: { message: string; confirmLabel?: string; cancelLabel?: string } };

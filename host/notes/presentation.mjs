@@ -5,6 +5,7 @@ export function validatePresentation(value) {
     if (typeof value[key] !== 'boolean') throw new Error('Invalid page width.');
     result[key] = value[key];
   }
+  if ('template' in value) { if (typeof value.template !== 'string' || !/^[\w-]{1,100}$/.test(value.template)) throw new Error('Invalid page template.'); result.template = value.template; }
   if ('font' in value) { if (!['default','serif','mono'].includes(value.font)) throw new Error('Invalid page font.'); result.font = value.font; }
   for (const key of ['cover', 'icon']) if (key in value) {
     if (typeof value[key] !== 'string' || value[key].length > 4096 || (value[key] && !(key === 'cover' && /^(color|gradient|pattern):[a-z0-9-]{1,40}$/.test(value[key])) && !['localflow-asset:', 'https:', 'http:'].includes(new URL(value[key]).protocol))) throw new Error('Invalid page image.');
