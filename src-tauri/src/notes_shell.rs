@@ -16,7 +16,7 @@ pub fn allows_native(method: &str) -> bool { matches!(method, "copy-text" | "ope
 fn reference(value: &str) -> Option<String> {
     let word = |text: &str| !text.is_empty() && text.len() <= 100 && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
     let value = value.strip_prefix("localflow-note://").unwrap_or(value).trim_end_matches('/');
-    if matches!(value, "view:search" | "view:new" | "view:inbox") { return Some(value.into()); }
+    if matches!(value, "view:search" | "view:new" | "view:inbox" | "view:files") { return Some(value.into()); }
     let (rest, block) = value.split_once('#').map_or((value, None), |(rest, block)| (rest, Some(block)));
     let (id, view) = rest.split_once('?').map_or((rest, None), |(id, query)| (id, Some(query)));
     let view_ok = match view { None => true, Some(query) => query.strip_prefix("view=").is_some_and(word) };
@@ -32,10 +32,27 @@ pub fn open(app: &tauri::AppHandle, value: &str) {
     crate::show(app);
     let _ = app.emit_to("main", "open-note", reference);
 }
-/// True when one of the arguments was a page link.
+const MARKDOWN: [&str; 6] = ["md", "markdown", "mdown", "mkdn", "mkd", "rmd"];
+static FILES: Mutex<Vec<Value>> = Mutex::new(Vec::new());
+/// Markdown files the user opened with LocalFlow, up to ten. They are shown for reading; nothing is saved by itself.
+fn open_files(app: &tauri::AppHandle, values: &[String]) -> bool {
+    let files: Vec<Value> = values.iter().filter_map(|value| {
+        let path = value.strip_prefix("file://").map_or_else(|| std::path::PathBuf::from(value), |_| tauri::Url::parse(value).ok().and_then(|url| url.to_file_path().ok()).unwrap_or_default());
+        let known = path.extension().and_then(|extension| extension.to_str()).is_some_and(|extension| MARKDOWN.contains(&extension.to_ascii_lowercase().as_str()));
+        if !known || !std::fs::metadata(&path).is_ok_and(|info| info.is_file() && info.len() <= 5_000_000) { return None; }
+        let text = String::from_utf8_lossy(&std::fs::read(&path).ok()?).trim_start_matches('\u{feff}').to_owned();
+        Some(json!({"name": path.file_stem()?.to_string_lossy(), "path": path, "text": text}))
+    }).take(10).collect();
+    if files.is_empty() { return false; }
+    *FILES.lock().unwrap() = files;
+    open(app, "view:files");
+    true
+}
+/// True when the arguments held a page link or a Markdown file.
 pub fn open_links(app: &tauri::AppHandle, values: impl IntoIterator<Item = String>) -> bool {
-    let Some(link) = values.into_iter().find(|value| value.starts_with("localflow-note://")) else { return false };
-    open(app, &link);
+    let values: Vec<String> = values.into_iter().collect();
+    let Some(link) = values.iter().find(|value| value.starts_with("localflow-note://")) else { return open_files(app, &values) };
+    open(app, link);
     true
 }
 /// The interface listens now.
@@ -108,6 +125,7 @@ fn badge(app: &tauri::AppHandle, count: i64) -> Result<(), String> {
 
 pub fn dispatch(app: &tauri::AppHandle, method: &str, value: &Value) -> Result<Value, String> {
     match method {
+        "notes-files" => return Ok(json!(std::mem::take(&mut *FILES.lock().unwrap()))),
         "notes-window" => window(app, value)?,
         "notes-badge" => badge(app, value.as_i64().unwrap_or(0))?,
         "notes-notify" => {
@@ -206,10 +224,16 @@ mod notice {
     }
     pub fn register_links() -> Result<(), String> {
         let program = std::env::current_exe().map_err(|e| e.to_string())?;
-        let write = || {
+        let write = || -> windows::core::Result<()> {
             set(r"Software\Classes\localflow-note", "", "URL:LocalFlow page")?;
             set(r"Software\Classes\localflow-note", "URL Protocol", "")?;
-            set(r"Software\Classes\localflow-note\shell\open\command", "", &format!("\"{}\" \"%1\"", program.display()))
+            let command = format!("\"{}\" \"%1\"", program.display());
+            set(r"Software\Classes\localflow-note\shell\open\command", "", &command)?;
+            // LocalFlow is offered under "Open with"; the default program stays the choice of the user.
+            set(r"Software\Classes\LocalFlow.Markdown", "", "Markdown document")?;
+            set(r"Software\Classes\LocalFlow.Markdown\shell\open\command", "", &command)?;
+            for extension in super::MARKDOWN { set(&format!(r"Software\Classes\.{extension}\OpenWithProgids"), "LocalFlow.Markdown", "")?; }
+            Ok(())
         };
         write().map_err(|e| e.to_string())
     }

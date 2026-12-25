@@ -178,3 +178,8 @@
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--niwa-color-border-focus) 28%, transparent);
   --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 }
+
+/* High contrast, chosen in the notes settings or by the system. */
+:root[data-contrast="high"] { --niwa-color-text-secondary: #d6d6d6; --niwa-color-text-tertiary: #c4c4c4; --niwa-color-border-default: rgba(255,255,255,.34); --niwa-color-border-subtle: rgba(255,255,255,.34); }
+:root[data-contrast="high"]:is([data-theme="light"], [data-theme="static-white"]) { --niwa-color-text-primary: #000; --niwa-color-text-secondary: #232323; --niwa-color-text-tertiary: #333; --niwa-color-border-default: rgba(0,0,0,.45); --niwa-color-border-subtle: rgba(0,0,0,.45); }
+:root[data-contrast="high"] .sidebar { --color-text-soft: var(--niwa-color-text-secondary); }

@@ -356,7 +356,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             crate::edge::ready(app, "recording")?;
             Ok(Value::Null)
         }
-        "notes-window" | "notes-badge" | "notes-notify" => crate::notes_shell::dispatch(app, method, first),
+        "notes-window" | "notes-badge" | "notes-notify" | "notes-files" => crate::notes_shell::dispatch(app, method, first),
         "meeting-call" => crate::meeting::dispatch(app, first.clone()).await,
         "edge-meeting-action" => {
             let action = first["action"].as_str().ok_or("Choose a meeting action.")?;

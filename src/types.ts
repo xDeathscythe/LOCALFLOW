@@ -208,6 +208,8 @@ declare global {
       claudeRefresh: () => Promise<ClaudeStatus>;
       /** Size of everything in this window, 0.5 to 2. */
       setZoom: (factor: number) => Promise<void>;
+      /** Markdown files opened with LocalFlow from the system, given out once. */
+      openedFiles: () => Promise<{ name: string; path: string; text: string }[]>;
       /** Progress of imports, exports and backups, clipped pages, links opened from outside. */
       onNotesEvent: (callback: (event: import('./lib/features-workspace').NotesEvent) => void) => () => void;
       onNotesInbox: (callback: (event: import('./lib/features-workspace').InboxEvent) => void) => () => void;

@@ -40,6 +40,8 @@ export const useWorkspace = () => useSyncExternalStore(subscribe, () => current)
 export type Toast = { text: string; action?: { label: string; run: () => void | Promise<unknown> }; error?: boolean };
 export const showToast = (toast: Toast) => { window.dispatchEvent(new CustomEvent('localflow-notes-toast', { detail: toast })); };
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error)).replace(/^(Error: )+/, '');
+export const save = (patch: WorkspacePatch) => void saveWorkspace(patch).catch(error => showToast({ text: errorText(error), error: true }));
+export const toggleFavorite = (favorites: string[], id: string) => save({ favorites: favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id] });
 export const openPage = (id: string, options: { newTab?: boolean; peek?: 'side' | 'center' } = {}) => { window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id, ...options } })); };
 
 const day = 86_400_000, relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });

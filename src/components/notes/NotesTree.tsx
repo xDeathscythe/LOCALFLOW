@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, MoreHorizontal, Plus } from 'lucide-react';
+import { ChevronRight, MoreHorizontal, Plus, Star } from 'lucide-react';
 import type { NoteNode } from '../../lib/workspace';
 import type { DatabaseView } from '../../lib/database';
 import { PageIcon } from './PageIcon';
-import { lookOf, shownNodes } from './workspace/data';
+import { lookOf, shownNodes, toggleFavorite, useWorkspace } from './workspace/data';
 import { viewIcon } from './workspace/view-icon';
 
 export const treeType = 'application/localflow-page', LIMIT = 150, storageKey = 'localflow.notes.expanded';
@@ -16,9 +16,9 @@ export const sortNodes = (items: NoteNode[], sort?: keyof typeof orders) => sort
 
 /** Views of a database, read when it is opened in the tree. */
 function DatabaseViews({ id, level, selected, open }: { id: string; level: number; selected: string; open: (id: string, newTab?: boolean) => void }) {
-  const [views, setViews] = useState<DatabaseView[] | null>(null);
+  const [views, setViews] = useState<DatabaseView[] | null>(null), { favorites } = useWorkspace();
   useEffect(() => { let live = true; const load = () => { void window.localflow.notesDatabasePage({ id, metadataOnly: true }).then(result => { if (live) setViews(result.database.views.filter(view => !view.hidden)); }).catch(() => { if (live) setViews([]); }); }; load(); const off = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.ids?.includes(id)) load(); }); return () => { live = false; off(); }; }, [id]);
-  return <>{(views || []).map(view => { const Icon = viewIcon(view.type), ref = `${id}?view=${view.id}`; return <div key={view.id} className="notesPageTreeRow notesTreeView_" role="treeitem" tabIndex={-1} aria-level={level + 1} aria-selected={selected === ref} style={{ paddingLeft: 26 + level * 14 }} onClick={event => open(ref, event.ctrlKey || event.metaKey)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(ref, event.ctrlKey || event.metaKey); } }}><Icon size={14} aria-hidden/><span dir="auto">{view.name}</span></div>; })}</>;
+  return <>{(views || []).map(view => { const Icon = viewIcon(view.type), ref = `${id}?view=${view.id}`; return <div key={view.id} className="notesPageTreeRow notesTreeView_" role="treeitem" tabIndex={-1} aria-level={level + 1} aria-selected={selected === ref} style={{ paddingLeft: 26 + level * 14 }} onClick={event => open(ref, event.ctrlKey || event.metaKey)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(ref, event.ctrlKey || event.metaKey); } }}><Icon size={14} aria-hidden/><span dir="auto">{view.name}</span><button type="button" tabIndex={-1} className="notesTreeReveal" aria-label={favorites.includes(ref) ? `Remove view ${view.name} from Favorites` : `Add view ${view.name} to Favorites`} aria-pressed={favorites.includes(ref)} onClick={event => { event.stopPropagation(); toggleFavorite(favorites, ref); }}><Star size={13} fill={favorites.includes(ref) ? 'currentColor' : 'none'}/></button></div>; })}</>;
 }
 
 export function NotesTree({ items, selected, open, menu, create, move, remove, rename, sort, limit, label = 'Pages', acceptRoot = true, dropRoot }: { items: NoteNode[]; selected: string; open: (id: string, newTab?: boolean) => void; menu: (id: string, x: number, y: number, ids: string[]) => void; create: (id: string) => void; move: (ids: string[], parentId?: string, beforeId?: string) => void; remove?: (ids: string[]) => void; rename?: (id: string) => void; sort?: keyof typeof orders; limit?: number; label?: string; acceptRoot?: boolean; /** drop onto the empty space of the list */ dropRoot?: (ids: string[]) => void }) {

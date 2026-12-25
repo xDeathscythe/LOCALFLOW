@@ -7,11 +7,10 @@ import { IconPicker } from '../IconPicker';
 import { below, moveFocus, Popover, type Anchor } from '../blocks/Popover';
 import { keyLabel } from '../blocks/platform';
 import { NotesTree, treeType } from '../NotesTree';
-import { findNode, lookOf, parseRef, saveWorkspace, shownNodes, useWorkspace, viewRef, errorText, showToast, type ViewId } from './data';
+import { findNode, lookOf, parseRef, save, saveWorkspace, shownNodes, toggleFavorite, useWorkspace, viewRef, showToast, type ViewId } from './data';
 
 const names = { favorites: 'Favorites', recents: 'Recent', private: 'Private', group: 'Section' } as const;
-export const save = (patch: Parameters<typeof saveWorkspace>[0]) => void saveWorkspace(patch).catch(error => showToast({ text: errorText(error), error: true }));
-export const toggleFavorite = (favorites: string[], id: string) => save({ favorites: favorites.includes(id) ? favorites.filter(item => item !== id) : [...favorites, id] });
+export { save, toggleFavorite };
 
 /** Pages in their own order (favorites, recents): links into the tree, not a second place of the page. */
 function LinkList({ refs, items, selected, open, menu, reorder, remove, limit }: { refs: string[]; items: NoteNode[]; selected: string; open: (id: string, newTab?: boolean) => void; menu: (id: string, x: number, y: number, ids: string[]) => void; reorder?: (refs: string[]) => void; remove?: (ref: string) => void; limit?: number }) {
