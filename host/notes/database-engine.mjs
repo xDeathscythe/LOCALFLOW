@@ -116,7 +116,7 @@ export function calculate(aggregation, values, property, options = {}) {
     case 'min': case 'max': case 'range': { const list = numbers(); if (!list.length) return null; let low = Infinity, high = -Infinity; for (const value of list) { if (value < low) low = value; if (value > high) high = value; } return aggregation === 'min' ? low : aggregation === 'max' ? high : roundNumber(high - low, 10); }
     case 'earliest': case 'latest': { const list = dateEntries(values); if (!list.length) return null; const best = list.reduce((a, b) => (aggregation === 'earliest' ? b.time < a.time : b.time > a.time) ? b : a); return { start: best.text }; }
     case 'date_range': { const list = dateEntries(values).map(entry => entry.key).filter(Boolean).sort(); return list.length ? dayNumber(list.at(-1)) - dayNumber(list[0]) : null; }
-    default: throw new Error('Rollup calculation is unavailable. Showing the exported value.');
+    default: throw new Error('Choose how this rollup calculates.');
   }
 }
 
@@ -139,7 +139,7 @@ export function propertyType(property, database, find, depth = 0) {
 export const formulaTypes = (database, find, depth = 0) => ({ type: (name, db) => { const target = db && db !== database.id ? find?.(db) : database; return propertyType(target?.properties.find(property => property.name === name), target, find, depth); } });
 /** Older entry point: values by property name. */
 export function formula(expression, values, scope) {
-  if (!expression) throw new Error('Formula source is missing. Showing the exported value.');
+  if (!expression) throw new Error('This formula is still empty.');
   return evaluateFormula(expression, { prop: name => values[name] ?? null, has: () => true, ...scope });
 }
 /** Reads computed values of rows on demand. source: database(id), rows(id, ids) -> [{row, position}], page(pageId), me {name}, now. */
@@ -186,14 +186,14 @@ export function createResolver(source) {
   const formulaScope = (db, row) => { const target = database(db); return { now, me: person('me'), page: pageOf(db, row), has: name => target.byName.has(name), prop: name => forFormula(db, row, target.byName.get(name)) }; };
   const withDatabase = (result, depth = 0) => Array.isArray(result) ? result.map(item => withDatabase(item, depth + 1)) : result instanceof FormulaPage ? { page: result.id, name: result.name, db: result.db } : result;
   function runFormula(db, row, property) {
-    if (!property.expression) throw new Error('Formula source is missing. Showing the exported value.');
+    if (!property.expression) throw new Error('This formula is still empty.');
     const raw = evaluateFormula(property.expression, formulaScope(db, row), { raw: true });
     if (typeof raw === 'number' && !Number.isFinite(raw)) throw new Error('Formula result is not finite.'); return withDatabase(raw ?? null);
   }
   function runRollup(db, row, property) {
-    const relation = database(db).byId.get(property.relation), target = database(relation?.target); if (!relation || !target) throw new Error('Rollup relation is unavailable. Showing the exported value.');
+    const relation = database(db).byId.get(property.relation), target = database(relation?.target); if (!relation || !target) throw new Error('Choose a relation for this rollup.');
     const records = fetch(target.id, listOf(row.values[relation.id])), source = target.byId.get(property.targetProperty), aggregation = property.aggregation;
-    if (aggregation === 'count') return records.length;
+    if (aggregation === 'count') return records.length; if (!source) throw new Error('Choose the property to roll up.');
     const values = records.map(entry => { const result = value(target.id, entry.row, source); return source.type === 'relation' && ['show', 'show_unique'].includes(aggregation) ? withDatabase(forFormula(target.id, entry.row, source)) : ['created_by', 'last_edited_by', 'person'].includes(source.type) ? listOf(result) : source.type === 'unique_id' && ['show', 'show_unique'].includes(aggregation) ? uniqueIdText(source, result) : source.type === 'verification' ? verificationState(result, now) : result; });
     return calculate(aggregation, values, source, property);
   }

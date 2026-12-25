@@ -9,6 +9,7 @@ import { PageIcon } from './PageIcon';
 import { call, errorText, toast } from './database/api';
 import { accepts, dropOnDatabase } from './database/drop';
 import { MenusProvider } from './database/menus';
+import { isMac, modKey } from './database/model';
 import { completeSprint } from './database/settings';
 import { Start } from './database/Start';
 import { BulkBar, Chips, Overlays, Tools, useShortcuts, ViewContent } from './database/Surface';
@@ -27,6 +28,9 @@ export function DatabasePage({ id, label, open, embedded = false, pageId, viewId
   const own = (event: SyntheticEvent) => { if (embedded) event.stopPropagation(); };
   const section = useRef<HTMLElement>(null);
   const heading = <input className="dbTitle" aria-label="Database title" value={title} placeholder="Untitled" size={embedded ? Math.max(8, title.length + 1) : undefined} onChange={event => { typed.current = true; setTitle(event.target.value); }} onBlur={rename} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { setTitle(label); typed.current = false; event.currentTarget.blur(); } }}/>;
+  // Undo and redo reach a database page also when nothing inside it has the keyboard, as after a click on an empty spot.
+  const latest = useRef(api); latest.current = api;
+  useEffect(() => { if (embedded) return; const key = (event: KeyboardEvent) => { const db = latest.current; if (!db || event.defaultPrevented || document.activeElement !== document.body || !modKey(event) || event.altKey) return; const letter = event.key.toLowerCase(); if (letter === 'z' || (!isMac && letter === 'y')) { event.preventDefault(); void (letter === 'y' || event.shiftKey ? db.redo() : db.undo()); } }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [embedded]);
   const hideTitle = embedded && api?.view.hideTitle;
   return <section className={`notesDatabasePage dbTheme${embedded ? ' dbInline' : ''}`} aria-label={title} data-panel={Boolean(db.settings) || undefined} onKeyDown={keys} onMouseDown={own} onPaste={own} onCopy={own} onCut={own} onDragStart={own} ref={section} onDropCapture={event => { if (api && section.current) dropOnDatabase(api, event, section.current); }} onDrop={own} onDragOver={event => { if (accepts(event.dataTransfer) && !(event.target as Element).closest('input,textarea,[contenteditable=true]')) event.preventDefault(); own(event); }}>
     {!embedded && <div className="dbDesign"><PageDesign value={look} change={next => change({ icon: next.icon, iconText: next.iconText, cover: next.cover, coverPosition: next.coverPosition })}/></div>}
