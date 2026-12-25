@@ -1,5 +1,5 @@
 // Writes one formula: the expression, live result and errors, and a list of properties and functions with examples.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { CircleAlert, Hash, Sparkles } from 'lucide-react';
 import type { DatabaseRow, NotesDatabase } from '../../../lib/database';
 import type { FormulaCheck } from '../../../lib/features-database';
@@ -25,7 +25,9 @@ export function FormulaEditor({ database, expression, rows = [], variables = [],
   const word = /[A-Za-z_][\w ]*$/.exec(text.slice(0, caret))?.[0] ?? '', needle = (/[A-Za-z_]\w*$/.exec(text.slice(0, caret))?.[0] || '').toLowerCase();
   const all = useMemo<Entry[]>(() => [...variables.map(name => ({ key: `v:${name}`, label: name, insert: name, group: 'Variables', note: 'Variable of this action' })), ...database.properties.filter(property => property.type !== 'button').map(property => ({ key: `p:${property.id}`, label: property.name, insert: `prop("${property.name.replace(/"/g, '\\"')}")`, group: 'Properties', type: property.type, note: property.description })), ...formulaSigns.map(help => ({ key: help.name, label: help.name, insert: ` ${help.name.split(' ')[0]} `, group: 'Signs', help })), ...formulaHelp.map(help => ({ key: help.name, label: help.name, insert: `${help.name}()`, caret: /\(\)$/.test(help.form) ? 0 : -1, group: help.group, help }))], [database.properties, names]);
   const shown = needle ? [...all.filter(entry => entry.label.toLowerCase().startsWith(needle)), ...all.filter(entry => !entry.label.toLowerCase().startsWith(needle) && entry.label.toLowerCase().includes(needle))] : all, current = shown[Math.min(selected, shown.length - 1)];
-  const insert = (entry: Entry) => { const area = field.current!, start = needle && entry.label.toLowerCase().includes(needle) ? caret - needle.length : area.selectionStart, end = area.selectionEnd, next = text.slice(0, start) + entry.insert + text.slice(end), at = start + entry.insert.length + (entry.caret || 0); setText(next); setCaret(at); setSelected(0); requestAnimationFrame(() => { area.focus(); area.setSelectionRange(at, at); }); };
+  // The caret stands inside the brackets before the next key arrives, however fast one types.
+  const place = useRef(-1); useLayoutEffect(() => { if (place.current < 0) return; const at = place.current; place.current = -1; field.current?.focus(); field.current?.setSelectionRange(at, at); }, [text]);
+  const insert = (entry: Entry) => { const area = field.current!, start = needle && entry.label.toLowerCase().includes(needle) ? caret - needle.length : area.selectionStart, end = area.selectionEnd, next = text.slice(0, start) + entry.insert + text.slice(end), at = start + entry.insert.length + (entry.caret || 0); setText(next); setCaret(at); setSelected(0); place.current = at; };
   const wrong = check?.error && check.position !== undefined ? { position: check.position, end: Math.max(check.end ?? check.position + 1, check.position + 1) } : undefined, done = () => { save(text.trim()); close(); };
   useEffect(() => { list.current?.querySelector('[data-active]')?.scrollIntoView({ block: 'nearest' }); }, [selected]);
   return <Dialog label={title} close={close} wide className="dbFormula"><header><strong>{title}</strong><span className="dbFormulaType">{check && !check.error ? resultNames[check.type] || check.type : ''}</span><button type="button" className="dbPrimary" disabled={Boolean(text.trim() && check?.error)} onClick={done}>Done</button></header>

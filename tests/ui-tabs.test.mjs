@@ -95,7 +95,7 @@ try {
     assert.ok((await page.locator('.noteProse').textContent()).includes('“Done” it’s'), 'curly quotes');
     await notes('workspaceSave', { settings: { smartQuotes: false } }); await page.waitForTimeout(800); await page.keyboard.type('"x"'); assert.ok((await page.locator('.noteProse').textContent()).includes('"x"'), 'straight when off');
     await page.getByRole('button', { name: 'Page actions' }).click(); await page.getByRole('menuitem', { name: 'Page information' }).click();
-    const views = page.getByRole('region', { name: 'Page views' }); await views.waitFor(); assert.match(await views.textContent(), /\d+ views? on \d+ days?/); await shot('page-views'); await page.keyboard.press('Escape');
+    const views = page.getByRole('region', { name: 'Page views' }); await views.waitFor(); assert.match(await views.textContent(), /\d+ views? on \d+ days?/); await shot('page-views'); await page.keyboard.press('Escape'); await views.waitFor({ state: 'detached' });
   });
 
   await step('settings', async () => {

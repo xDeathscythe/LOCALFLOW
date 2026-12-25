@@ -69,7 +69,7 @@ const parts = {
     await type('on @tomorrow 5pm'); await key('Enter'); await type('with @Ana'); await wait(50); await page.click('text=Person “Ana”'); await type('ok'); assert.match(await md(), /See \[Garden plan\]\(localflow-note:\/\/[\w-]+ "mention"\) and \[Garden plan\].+localflow-date:\d{4}-\d{2}-\d{2}T17:00\) with \[@Ana\]\(localflow-person:Ana\) ok/);
     await app.call('notes-rename', { id: target.id, label: 'Orchard plan' }); await page.waitForSelector('.noteMention >> text=Orchard plan');
     await page.click('.noteMention[data-kind=date]'); await page.waitForSelector('.noteDatePicker'); await page.selectOption('[aria-label="Remind"]', '30'); await shot('date'); await key('Escape'); await page.waitForSelector('.noteMention[data-reminder=set]');
-    await key('Enter'); await type('+New idea'); await page.click('text=New page “New idea” here'); await page.waitForSelector('.noteMention >> text=New idea'); assert((await app.call('notes-list')).items.find(entry => entry.id === note.id).children.some(child => child.label === 'New idea'));
+    await page.waitForSelector('.noteDatePicker', { state: 'detached' }); await page.waitForSelector('.noteProse.ProseMirror-focused'); await key('Enter'); await type('+New idea'); await page.click('text=New page “New idea” here'); await page.waitForSelector('.noteMention >> text=New idea'); assert((await app.call('notes-list')).items.find(entry => entry.id === note.id).children.some(child => child.label === 'New idea'));
     await page.click('.noteMention >> text=New idea'); await page.waitForFunction(() => document.querySelector('.noteTitleInput')?.value === 'New idea');
   },
   async keys() {

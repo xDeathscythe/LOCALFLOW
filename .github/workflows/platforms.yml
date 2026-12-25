@@ -117,6 +117,7 @@ jobs:
           npm run test:ui:workspaces
           npm run test:ui:tabs
           npm run test:sync:ui
+          npm run test:ui:quality
           npm run test:shell
       - name: Databases in the store and in the interface
         if: matrix.group == 'databases'

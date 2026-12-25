@@ -37,7 +37,7 @@ try {
   await until(async () => { const found = (await app.call('notes-databasePage', { id, search: 'Seed list' })).rows[0]; return found?.values.files?.[0]?.name === 'Seed list.txt'; }, 'a dropped file makes a row with the file');
 
   // ---- archive apart from the trash: row menu, its own list, restore
-  const count = await rows(); await rowMenu(2); await item('Archive').click(); await until(async () => await rows() === count - 1, 'an archived row leaves the view'); assert.equal((await app.call('notes-call', 'databaseArchived', { id })).length, 0, 'it is not in the trash');
+  let count = -1; await until(async () => { const now = await rows(); if (now === count) return true; count = now; await page.waitForTimeout(400); return false; }, 'the rows are complete'); await rowMenu(2); await item('Archive').click(); await until(async () => await rows() === count - 1, 'an archived row leaves the view'); assert.equal((await app.call('notes-call', 'databaseArchived', { id })).length, 0, 'it is not in the trash');
   await settings(/^Database settings/); await panel.getByRole('button', { name: /^Archive/ }).click(); const archived = page.getByRole('list', { name: 'Archived rows' }); await archived.getByText('Order gravel').waitFor(); await shot('archive');
   await archived.getByRole('button', { name: 'Restore Order gravel' }).click(); await until(async () => await rows() === count, 'a row comes back from the archive'); await close();
   await page.locator(`.dbGridRow[data-row="${db.ids[3]}"] input[aria-label="Select row"]`).check(); await page.locator(`.dbGridRow[data-row="${db.ids[4]}"] input[aria-label="Select row"]`).check(); await page.getByRole('toolbar', { name: 'Selected rows' }).getByRole('button', { name: 'Archive' }).click();
