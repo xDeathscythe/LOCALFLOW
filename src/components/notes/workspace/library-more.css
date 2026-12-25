@@ -1,0 +1,8 @@
+/* Library tabs for agents and skills. */
+.wsLibraryEmoji { width:16px; text-align:center; font-size:14px; line-height:1; }
+.wsLibraryTools { display:inline-flex; gap:2px; }
+.wsLibraryTools button:disabled { opacity:.4; }
+.wsLibraryError { color:var(--color-danger); }
+.wsTable td.wsLibraryText { max-width:420px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wsLinkButton { padding:0; background:none; border:0; color:var(--color-accent, var(--color-text)); text-decoration:underline; text-underline-offset:2px; cursor:pointer; font:inherit; }
+@media (max-width:760px) { .wsTable td.wsLibraryText { max-width:160px; } }
