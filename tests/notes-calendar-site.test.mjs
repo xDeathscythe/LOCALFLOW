@@ -19,7 +19,7 @@ try {
   const days = freeTimes([{ start: '2026-12-28T10:00', end: '2026-12-28T11:30' }, { start: '2026-12-28T13:00', end: '2026-12-28T13:15' }, { start: '2026-12-28', end: null, allDay: true }, { start: '2026-12-29T09:00', end: '2026-12-29T17:00', declined: true }, { start: '2026-12-30T08:00', end: '2026-12-30T18:00' }], { from: '2026-12-26', to: '2026-12-30', hours: [9, 17], minutes: 30, now: new Date(2026, 11, 20).getTime() });
   assert.deepEqual(days, [{ day: '2026-12-28', slots: [[540, 600], [690, 780], [795, 1020]] }, { day: '2026-12-29', slots: [[540, 1020]] }], 'weekend, the 15 minutes before 13:15 and a full day are left out');
   assert.equal(freeTimes([], { from: '2026-12-26', to: '2026-12-27', weekends: true, now: 0 }).length, 2); assert.deepEqual(freeTimes([], { from: '2026-12-28', to: '2026-12-28', now: new Date(2026, 11, 28, 16, 40).getTime() }), [], 'what has passed today is not free');
-  const text = freeText(days, { hour12: false, zone: 'Europe/Berlin' }); assert.equal(text.split('\n').length, 3); assert.match(text, /09:00.10:00, 11:30.13:00, 13:15.17:00/); assert.match(text, /\(Europe\/Berlin\)$/);
+  const text = freeText(days, { hour12: false, zone: 'Europe/Berlin' }); assert.equal(text.split('\n').length, 3); assert.match(text, /0?9:00.10:00, 11:30.13:00, 13:15.17:00/); assert.match(text, /\(Europe\/Berlin\)$/);
 
   // Calendar settings are kept, wrong values are dropped; old settings open unchanged.
   const saved = (await notes.call('workspaceSave', { calendar: { sources: [], reminders: true, google: true, view: 'days', days: 4, zone2: 'Asia/Tokyo', declined: true, colors: { 'team@example': 'green', reminders: 'red' }, workHours: [8, 18], hour12: false } })).calendar;

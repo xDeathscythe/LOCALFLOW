@@ -7,13 +7,13 @@
 .wsEvent[data-declined] { opacity:.55; text-decoration:line-through; border-left-style:dashed; }
 .wsMenu.wsSwatches { min-width:0; }
 .wsMenu.wsSwatches > div { display:grid; grid-template-columns:repeat(9,22px); gap:4px; padding:3px; }
-.wsMenu.wsSwatches button { --entry:#6c9bd2; justify-content:center; width:22px; height:22px; min-height:0; padding:0; border-radius:5px; background:var(--entry); color:#fff; }
+.wsMenu.wsSwatches button { justify-content:center; width:22px; height:22px; min-height:0; padding:0; border-radius:5px; background:var(--entry); color:#fff; }
 .wsMenu.wsSwatches button:hover,.wsMenu.wsSwatches button:focus-visible { background:var(--entry); outline:2px solid var(--color-text-soft); outline-offset:1px; }
 .wsCalendarPanel .wsSource input[type=checkbox] { margin:0; }
 .wsCalendarPanel .wsSub { padding-left:22px; }
 .wsCalendarPanel label input[type=number] { width:64px; }
 .wsFreeTimes { width:360px; }
-.wsFreeTimes h4 { margin:4px 8px 2px; font-size:13px; }
+.wsFreeTimes h4 { margin:4px 8px 2px; padding:0; font-size:13px; }
 .wsFreeTimes .wsEmpty { margin:0 8px 6px; line-height:1.4; }
 .wsFreeRow { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; }
 .wsMenu .wsFreeRow label { flex-direction:column; align-items:stretch; gap:3px; padding:4px; }
@@ -21,4 +21,5 @@
 .wsFreeTimes textarea { margin:6px 4px 0; padding:8px; border:1px solid var(--color-border); border-radius:6px; background:var(--workspace-bg); color:var(--color-text); font:12px/1.5 system-ui; resize:vertical; }
 .wsFreeTimes .wsDialogActions { margin-top:8px; padding:0 4px 4px; }
 .wsFreeTimes .wsDialogActions button { width:auto; border:1px solid var(--color-border); }
-@media (max-width:760px) { .wsCalendar .wsSegments button { padding-inline:7px; } .wsWeek[data-zones="2"] :is(.wsWeekHead,.wsWeekAllDay,.wsWeekGrid) { grid-template-columns:72px repeat(var(--days),minmax(0,1fr)); } .wsWeek[data-zones="2"] .wsHours span { width:64px; } }
+@media (max-width:760px) { .wsCalendar .wsSegments button { padding-inline:7px; } .wsWeek[data-zones="2"] :is(.wsWeekHead,.wsWeekAllDay,.wsWeekGrid) { grid-template-columns:72px repeat(var(--days),minmax(0,1fr)); } .wsWeek[data-zones="2"] .wsHours span { width:64px; } .wsZoneNames { padding:7px 3px!important; gap:2px; } .wsZoneNames small { font-size:8.5px; text-overflow:clip; } }
+.wsCalendarPanel .wsSource .wsColor { background:var(--entry)!important; }

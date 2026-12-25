@@ -6,13 +6,14 @@ import { freeText, freeTimes } from './calendar-free';
 import { showToast } from './data';
 
 const names = ['blue', 'green', 'orange', 'purple', 'red', 'pink', 'yellow', 'brown', 'gray'];
-const swatch = (value: string) => value.startsWith('#') ? { style: { '--entry': value } as React.CSSProperties } : { 'data-color': value };
+const hex: Record<string, string> = { blue: '#6c9bd2', green: '#58a27c', orange: '#d98a45', purple: '#9d7cc9', red: '#d0615c', pink: '#cc729f', yellow: '#c9a443', brown: '#a0785e', gray: '#8c8c8c' };
+const swatch = (value: string) => ({ style: { '--entry': value.startsWith('#') ? value : hex[value] || hex.blue } as React.CSSProperties });
 
 /** The color of one calendar: a small square that opens the colors to choose from. */
 export function Swatches({ value, label, change }: { value: string; label: string; change: (color: string) => void }) {
   const [open, setOpen] = useState<Anchor | null>(null);
   return <><button type="button" className="wsColor" {...swatch(value)} aria-label={`Color of ${label}`} aria-haspopup="menu" onClick={event => setOpen(below(event.currentTarget))}/>
-    {open && <Popover anchor={open} close={() => setOpen(null)} label={`Color of ${label}`} role="menu" className="wsMenu wsSwatches"><div onKeyDown={event => moveFocus(event, 'button', 9)}>{names.map(name => <button key={name} type="button" role="menuitemradio" aria-checked={value === name} aria-label={name} title={name[0].toUpperCase() + name.slice(1)} data-color={name} onClick={() => { change(name); setOpen(null); }}>{value === name && <Check size={11}/>}</button>)}</div></Popover>}</>;
+    {open && <Popover anchor={open} close={() => setOpen(null)} label={`Color of ${label}`} role="menu" className="wsMenu wsSwatches"><div onKeyDown={event => moveFocus(event, 'button', 9)}>{names.map(name => <button key={name} type="button" role="menuitemradio" aria-checked={value === name} aria-label={name} title={name[0].toUpperCase() + name.slice(1)} style={{ '--entry': hex[name] } as React.CSSProperties} onClick={() => { change(name); setOpen(null); }}>{value === name && <Check size={11}/>}</button>)}</div></Popover>}</>;
 }
 
 /** Free stretches inside working hours, as text to paste into a message or mail. */

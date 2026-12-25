@@ -22,7 +22,7 @@ export function freeTimes(entries: BusyEntry[], { from, to, hours = [9, 17], min
 
 /** "Mon 28 Dec: 09:00–10:30, 14:00–17:00" per line, in the given time zone label. */
 export function freeText(days: FreeDay[], { hour12, zone }: { hour12?: boolean; zone?: string } = {}) {
-  const time = (day: string, minute: number) => new Date(new Date(`${day}T00:00`).getTime() + minute * 60_000).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', ...(hour12 === undefined ? {} : { hour12 }) });
+  const time = (day: string, minute: number) => new Date(new Date(`${day}T00:00`).getTime() + minute * 60_000).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit', ...(hour12 === undefined ? {} : { hour12 }) });
   const lines = days.map(({ day, slots }) => `${new Date(`${day}T12:00`).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}: ${slots.map(([start, end]) => `${time(day, start)}–${time(day, end)}`).join(', ')}`);
   return lines.length ? `${lines.join('\n')}${zone ? `\n(${zone})` : ''}` : '';
 }
