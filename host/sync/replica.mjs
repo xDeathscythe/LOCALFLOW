@@ -204,7 +204,10 @@ export function createReplica(context) {
   const blank = body => !body.content.trim() && (body.rich || '').length < 300;
   /** The page that lost where both changed the same text stays as a page beside the other one. */
   function conflictCopy(id, loser, body) {
-    const page = load(pageKey(id)), copy = `c-${sha(id, loser.value.h)}`; if (!page || !value(page, 'kind') || blank(body) || load(pageKey(copy))) return; const entity = load(pageKey(copy), true), time = new Date(loser.stamp.t).toISOString(), label = `${String(value(page, 'label') || 'Untitled').slice(0, 280)} (conflict copy)`;
+    const page = load(pageKey(id)), copy = `c-${sha(id, loser.value.h)}`; if (blank(body) || load(pageKey(copy))) return;
+    // The page itself was deleted for good here, so only its text is known: it stays under its first line.
+    if (!page || !value(page, 'kind')) { const entity = load(pageKey(copy), true), time = new Date(loser.stamp.t).toISOString(), line = body.content.split('\n').find(text => text.trim())?.replace(/^[#>*\-\s[\]x]+/, '').trim().slice(0, 200); for (const [path, item] of Object.entries({ kind: 'note', label: `${line || 'Recovered page'} (conflict copy)`, parent: null, '~': 'a0', createdAt: time, updatedAt: time })) put(entity, path, item); put(load(`doc:${copy}`, true), 'doc', { h: loser.value.h }); op.contents.set(copy, body); return; }
+    const entity = load(pageKey(copy), true), time = new Date(loser.stamp.t).toISOString(), label = `${String(value(page, 'label') || 'Untitled').slice(0, 280)} (conflict copy)`;
     for (const [path, field] of page.fields) if (field.value !== undefined && !['label', 'trash', 'gone', '~', 'updatedAt', 'createdAt', 'presentation/template', 'presentation/locked'].includes(path)) put(entity, path, field.value); put(entity, 'label', label); put(entity, 'updatedAt', time); put(entity, 'createdAt', time); put(entity, '~', `${value(page, '~') || 'a0'}1`);
     const doc = load(`doc:${copy}`, true); put(doc, 'doc', { h: loser.value.h }); op.contents.set(copy, body); const parent = value(page, 'parent'), from = parent && rowsOfPage(id).find(key => rowParts(key)[0] === parent);
     if (from) { const row = load(rowKey(parent, copy), true), database = load(`db:${parent}`), type = property => value(database, pathOf('properties', property, 'type')); for (const [path, field] of load(from).fields) { const [first, property] = splitPath(path); if (field.value === undefined || ['trash', 'gone', '~'].includes(path) || (first === 'values' && ['relation', 'unique_id'].includes(type(property)))) continue; put(row, path, first === 'values' && type(property) === 'title' ? label : field.value); } put(row, 'pageId', copy); put(row, '~', `${value(load(from), '~') || 'a0'}1`); }
@@ -312,20 +315,20 @@ export function createReplica(context) {
   const repair = createRepair({ revive, load, value, put, write, wipe, touch, place, children, rowsOfPage, record, rowPlace, conflict, digest, contents: () => op.contents, touched: () => op.touched, paths: () => op.paths, stamp, flush, storage, db, find: id => load(pageKey(id)), changedPath });
   const mute = value => db.prepare("INSERT INTO remote_sync_meta VALUES('on',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(value);
   /** Runs work on the replicated form and brings the notes in line with it. */
-  function change(workOn, from) { mute('0'); try { workOn(); repair(); const count = materialize(from); db.exec('DELETE FROM remote_sync_dirty'); finish(); return count; } finally { mute('1'); op = null; } }
+  let wrote = false; function change(workOn, from) { mute('0'); try { workOn(); repair(); const count = materialize(from); db.exec('DELETE FROM remote_sync_dirty'); wrote = Boolean(op.issued); finish(); return count; } finally { mute('1'); op = null; } }
 
   // ---------- other computers ----------
   const peerRead = id => { const row = db.prepare('SELECT data FROM remote_sync_peers WHERE id=?').get(id); return row ? JSON.parse(row.data) : null; }, peerSave = (id, data) => { db.prepare('INSERT INTO remote_sync_peers VALUES(?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data').run(id, JSON.stringify(data)); return data; };
   const peerList = () => db.prepare('SELECT id,data FROM remote_sync_peers').all().map(row => ({ id: row.id, ...JSON.parse(row.data) }));
   const need = id => { const peer = peerRead(id); if (!peer) throw new Error('Unknown computer. Connect it again.'); return peer; }, must = () => { if (!isOn()) throw new Error('Sync is turned off.'); };
   function commitInbox(id) {
-    const peer = need(id); begin(); const rows = db.prepare('SELECT key,data FROM remote_sync_inbox WHERE peer=?').all(id).map(row => ({ key: row.key, ...JSON.parse(row.data) })), docs = rows.filter(row => kindOf(row.key) === 'doc');
+    const peer = need(id); begin(); const before = op.seq, rows = db.prepare('SELECT key,data FROM remote_sync_inbox WHERE peer=?').all(id).map(row => ({ key: row.key, ...JSON.parse(row.data) })), docs = rows.filter(row => kindOf(row.key) === 'doc');
     const count = change(() => {
       if (db.prepare('SELECT 1 FROM remote_sync_dirty LIMIT 1').get()) work(); op.stamp = null; op.trash = null; for (const origin in peer.pending || {}) op.clock = Math.max(op.clock, peer.pending[origin]); // Own writes from here on are later than everything received.
       for (const row of rows) if (kindOf(row.key) !== 'doc') mergeFields(load(row.key, true), unpack(row, originName)); for (const row of docs) if (row.body) mergeDoc(load(row.key, true), unpack(row, originName).get('doc'), row.body, id);
       op.known = joinSeen(known(), peer.pending || {});
     }, peer.name);
-    db.prepare('DELETE FROM remote_sync_inbox WHERE peer=?').run(id); const { pending, inbox, ...rest } = peer; peerSave(id, { ...rest, cursor: inbox ?? peer.cursor, syncedAt: Date.now(), received: (peer.received || 0) + rows.length }); return { changed: count, entities: rows.length };
+    db.prepare('DELETE FROM remote_sync_inbox WHERE peer=?').run(id); const { pending, inbox, ...rest } = peer; peerSave(id, { ...rest, cursor: inbox ?? peer.cursor, syncedAt: Date.now(), received: (peer.received || 0) + rows.length }); return { changed: count, entities: rows.length, wrote, before, seq: meta('seq', 0) };
   }
   const wanting = id => db.prepare("SELECT key,json_extract(data,'$.f.doc.h') AS hash FROM remote_sync_inbox WHERE peer=? AND key>='doc:' AND key<'doc;' AND json_extract(data,'$.body') IS NULL").all(id).map(row => ({ id: idOf(row.key), hash: row.hash }));
   const complete = id => { const peer = need(id), missingDocs = wanting(id); if (missingDocs.length || !peer.pending) return { cursor: peer.inbox ?? peer.cursor ?? 0, need: missingDocs.slice(0, 200), committed: false }; return { cursor: peer.inbox ?? peer.cursor, need: [], committed: true, ...commitInbox(id) }; };
@@ -343,10 +346,10 @@ export function createReplica(context) {
       emit({ ids: ['sync'], tree: false }); return api.syncState();
     },
     /** Both sides say who they are and what they have. A computer that went back to an older copy of its notes takes a new name, so that nothing it writes is mistaken for something known. */
-    syncHello({ id, name, here = true, known: theirs = {}, epoch, protocol }) {
+    syncHello({ id, name, host, here = true, known: theirs = {}, epoch, protocol }) {
       must(); capture(); if (protocol !== PROTOCOL) throw new Error(protocol > PROTOCOL ? 'Update LocalFlow on this computer to sync with the other one.' : 'Update LocalFlow on the other computer to sync with this one.'); if (id === meta('id')) return { clone: true };
       const peer = peerRead(id) || {}, mine = theirs[meta('id')]; if (mine && !db.prepare('SELECT 1 FROM remote_sync_issued WHERE t=?').get(mine)) api.syncRotate();
-      const next = peerSave(id, { ...peer, name: String(name || 'Computer').slice(0, 150), here: Boolean(here), known: theirs, seen: Date.now(), acked: Math.max(peer.acked || 0, theirs[meta('id')] || 0), ...(peer.epoch !== epoch ? { epoch, cursor: 0, inbox: undefined, pending: undefined } : {}) }); if (peer.epoch !== epoch) db.prepare('DELETE FROM remote_sync_inbox WHERE peer=?').run(id);
+      const next = peerSave(id, { ...peer, name: String(name || 'Computer').slice(0, 150), here: Boolean(here), ...(host ? { host } : {}), known: theirs, seen: Date.now(), acked: Math.max(peer.acked || 0, theirs[meta('id')] || 0), ...(peer.epoch !== epoch ? { epoch, cursor: 0, inbox: undefined, pending: undefined } : {}) }); if (peer.epoch !== epoch) db.prepare('DELETE FROM remote_sync_inbox WHERE peer=?').run(id);
       return { id: meta('id'), here: meta('here', true), known: meta('known', {}), epoch: meta('epoch'), cursor: next.inbox ?? next.cursor ?? 0, seq: meta('seq', 0), protocol: PROTOCOL };
     },
     syncRotate() {
@@ -358,12 +361,13 @@ export function createReplica(context) {
     syncPull({ peer, known: theirs = {}, after = 0, bytes = 400_000 }) {
       must(); capture(); begin(); try {
         const list = [], indexes = [], index = id => { let at = indexes.indexOf(id); if (at < 0) at = indexes.push(id) - 1; return at; }; let size = 0, next = after, scanned = 0, done = false;
-        const scan = db.prepare('SELECT key,seq,place,data FROM remote_sync_state WHERE seq>? ORDER BY seq LIMIT 200'), sharedWith = db.prepare('SELECT hash FROM remote_sync_shared WHERE peer=? AND id=?'), stage = db.prepare('INSERT INTO remote_sync_shared(peer,id,staged) VALUES(?,?,?) ON CONFLICT(peer,id) DO UPDATE SET staged=excluded.staged');
+        const scan = db.prepare('SELECT key,seq,place,data FROM remote_sync_state WHERE seq>? ORDER BY seq LIMIT 200'), sharedWith = db.prepare('SELECT hash,staged FROM remote_sync_shared WHERE peer=? AND id=?'), stage = db.prepare('INSERT INTO remote_sync_shared(peer,id,staged) VALUES(?,?,?) ON CONFLICT(peer,id) DO UPDATE SET staged=excluded.staged');
         while (!done && size < bytes && scanned < 20_000) {
           const rows = scan.all(next); if (!rows.length) { done = true; break; }
           for (const row of rows) {
             next = row.seq; scanned++; const fields = new Map([...unpack(JSON.parse(row.data), originName)].filter(([, field]) => !covers(theirs, field.stamp))); if (!fields.size) continue; const entry = { k: row.key, ...pack(fields, index) };
-            if (kindOf(row.key) === 'doc') { const id = idOf(row.key), hash = fields.get('doc').value.h, body = contentOf(id, hash); if (!body) continue; const base = sharedWith.get(peer, id)?.hash, old = base && base !== hash ? contentOf(id, base) : null; if (old && (old.rich === null) === (body.rich === null)) { const delta = { from: base, content: textDelta(old.content, body.content), rich: body.rich === null ? null : textDelta(old.rich, body.rich) }; entry.c = JSON.stringify(delta).length < (body.content.length + (body.rich?.length || 0)) * .8 ? delta : body; } else entry.c = body; stage.run(peer, id, hash); }
+            if (kindOf(row.key) === 'doc') { const id = idOf(row.key), hash = fields.get('doc').value.h, body = contentOf(id, hash); if (!body) continue; // The version sent last is most likely there even when its receipt is still on the way; if not, the other side asks for the whole page.
+              const before = sharedWith.get(peer, id), base = [before?.staged, before?.hash].find(item => item && item !== hash && contentOf(id, item)), old = base ? contentOf(id, base) : null; if (old && (old.rich === null) === (body.rich === null)) { const delta = { from: base, content: textDelta(old.content, body.content), rich: body.rich === null ? null : textDelta(old.rich, body.rich) }; entry.c = JSON.stringify(delta).length < (body.content.length + (body.rich?.length || 0)) * .8 ? delta : body; } else entry.c = body; stage.run(peer, id, hash); }
             list.push(entry); size += JSON.stringify(entry).length; if (size >= bytes) break;
           }
         }

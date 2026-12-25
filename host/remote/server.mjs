@@ -5,9 +5,16 @@ import { readBody, sendJson } from '../account/http.mjs';
 import { readNoteAsset } from './assets.mjs';
 import { openRemote, publicEncryptionKey, sealRemote } from './envelope.mjs';
 
-export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0 }) {
+/** allows: what the owner turned on, asked for every request. replica: the sync of the notes (host/sync/manager.mjs). direct: sessions inside the home network, see host/sync/direct.mjs. */
+export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0, allows = () => ({ notes: true, sync: false }), replica = null, direct = null }) {
   const sessions = new Map(), key = createLocalJWKSet(configuration.jwks), hostKey = await calculateJwkThumbprint(publicEncryptionKey(encryptionKey));
   let active = 0, windowStart = performance.now(), requests = 0;
+  const session = (claims, extra = {}) => {
+    const token = randomBytes(32).toString('base64url'), expiresAt = Date.now() + 300_000;
+    for (const [id, entry] of sessions) if (entry.expiresAt < Date.now()) sessions.delete(id);
+    if (sessions.size >= 100) throw Object.assign(new Error('Too many active remote sessions.'), { status: 429 });
+    sessions.set(token, { claims, expiresAt, used: new Map(), ...extra }); return { token, expiresAt, hostId, workspaceId, protocol: 1, compression: true };
+  };
   const handle = async (request, response) => {
     if (performance.now() - windowStart >= 10_000) { windowStart = performance.now(); requests = 0; }
     // Bound desktop memory and crypto work before reading untrusted encrypted bodies.
@@ -22,8 +29,8 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
     let handled = false, finished = false, counted = true;
     const release = () => { if (handled && finished && counted) { counted = false; active--; } };
     for (const event of ['finish', 'close']) response.once(event, () => { finished = true; release(); });
-    let clientKey, requestId;
-    const reply = async (status, value) => sendJson(response, status, clientKey ? { envelope: await sealRemote({ requestId, status, value }, clientKey) } : value);
+    let clientKey, requestId, compress = false;
+    const reply = async (status, value) => sendJson(response, status, clientKey ? { envelope: await sealRemote({ requestId, status, value }, clientKey, { compress }) } : value);
     try {
       if (request.headers.origin) throw Object.assign(new Error('Browser origin is not allowed.'), { status: 403 });
       const url = new URL(request.url, 'http://127.0.0.1');
@@ -39,41 +46,62 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
         if (handshake?.ticketId !== claims.jti || typeof handshake.nonce !== 'string' || !/^[\w-]{30,100}$/.test(handshake.nonce)) throw Object.assign(new Error('Invalid encrypted session handshake.'), { status: 401 });
         requestId = handshake.nonce;
         await broker('/v1/tickets/consume', { ticket, hostId, workspaceId });
-        const token = randomBytes(32).toString('base64url'), expiresAt = Date.now() + 300_000;
-        for (const [id, session] of sessions) if (session.expiresAt < Date.now()) sessions.delete(id);
-        if (sessions.size >= 100) throw Object.assign(new Error('Too many active remote sessions.'), { status: 429 });
-        sessions.set(token, { claims, expiresAt, used: new Map() }); await reply(200, { token, expiresAt, hostId, workspaceId, protocol: 1 }); return;
+        await reply(200, session(claims)); return;
+      }
+      if (url.pathname === '/v1/session/direct' && request.method === 'POST' && direct && allows().sync) {
+        const { envelope } = await readBody(request, 32_000); let hello;
+        try { hello = await openRemote(envelope, encryptionKey); } catch { throw Object.assign(new Error('Invalid encrypted request.'), { status: 400 }); }
+        // Nothing is answered in the clear about why a computer is not known here.
+        const claims = await direct.accept(hello, hostId); if (!claims) throw Object.assign(new Error('This computer has to connect through the account first.'), { status: 401 });
+        clientKey = publicEncryptionKey(claims.clientKey); requestId = hello.nonce; await reply(200, session(claims, { direct: true })); return;
       }
       if (url.pathname !== '/v1/notes/request' || request.method !== 'POST') throw Object.assign(new Error('Use the encrypted Notes protocol.'), { status: 401 });
       const body = await readBody(request, 16_000_000);
       let message;
       try { message = await openRemote(body.envelope, encryptionKey); } catch { throw Object.assign(new Error('Invalid encrypted request.'), { status: 400 }); }
-      const session = sessions.get(message?.token);
-      if (!session || session.expiresAt < Date.now()) throw Object.assign(new Error('Remote session expired.'), { status: 401 });
-      clientKey = publicEncryptionKey(session.claims.clientKey); requestId = message.id;
+      const current = sessions.get(message?.token);
+      if (!current || current.expiresAt < Date.now()) throw Object.assign(new Error('Remote session expired.'), { status: 401 });
+      clientKey = publicEncryptionKey(current.claims.clientKey); requestId = message.id; compress = message.compression === true;
       if (typeof requestId !== 'string' || !/^[\w-]{8,100}$/.test(requestId) || !Number.isSafeInteger(message.expiresAt) || message.expiresAt < Date.now() || message.expiresAt > Date.now() + 90_000) throw Object.assign(new Error('Encrypted request expired.'), { status: 401 });
-      for (const [id, expiry] of session.used) if (expiry < Date.now()) session.used.delete(id);
-      if (session.used.has(requestId)) throw Object.assign(new Error('Encrypted request was already used.'), { status: 409 });
-      if (session.used.size > 3000) throw Object.assign(new Error('Too many requests in this session.'), { status: 429 });
-      session.used.set(requestId, message.expiresAt);
-      await broker('/v1/devices/authorize', { hostId, workspaceId, deviceId: session.claims.deviceId });
-      const value = message.value || {}; let result;
-      if (message.operation === 'snapshot') result = await notes.syncSnapshot();
+      for (const [id, expiry] of current.used) if (expiry < Date.now()) current.used.delete(id);
+      if (current.used.has(requestId)) throw Object.assign(new Error('Encrypted request was already used.'), { status: 409 });
+      if (current.used.size > 3000) throw Object.assign(new Error('Too many requests in this session.'), { status: 429 });
+      current.used.set(requestId, message.expiresAt);
+      if (current.direct) await direct.authorize(current.claims, () => broker('/v1/devices/authorize', { hostId, workspaceId, deviceId: current.claims.deviceId }));
+      else await broker('/v1/devices/authorize', { hostId, workspaceId, deviceId: current.claims.deviceId });
+      const value = message.value || {}, allowed = allows(); let result;
+      if (String(message.operation).startsWith('replica-')) {
+        if (!allowed.sync || !replica) throw Object.assign(new Error('Sync is turned off on this computer.'), { status: 403 });
+        if (!current.claims.scope.includes('notes:write')) throw Object.assign(new Error('This remote session is read-only.'), { status: 403 });
+        // Waiting for a change takes no place from requests that do something.
+        result = await replica(message.operation, value, { claims: current.claims, direct: Boolean(current.direct), idle: async work => { if (counted) active--; counted = false; try { return await work(); } finally { if (!finished) { active++; counted = true; } } }, closed: new Promise(resolve => response.once('close', resolve)) });
+      }
+      else if (!allowed.notes && !(allowed.sync && ['snapshot', 'read', 'database'].includes(message.operation))) throw Object.assign(new Error('Access to Notes is turned off on this computer.'), { status: 403 });
+      else if (message.operation === 'database') result = await notes.databasePage({ id: value.id, viewId: value.viewId, limit: 100, offset: Math.max(0, Number(value.offset) || 0) });
+      else if (message.operation === 'snapshot') result = await notes.syncSnapshot();
       else if (message.operation === 'changes') result = await notes.syncChanges(value);
       else if (message.operation === 'read') result = await notes.syncRead(value.id);
       else if (message.operation === 'asset') result = await readNoteAsset({ ...value, directory, notes });
       else if (message.operation === 'apply') {
-        if (!session.claims.scope.includes('notes:write')) throw Object.assign(new Error('This remote session is read-only.'), { status: 403 });
-        result = await notes.syncApply({ ...value, deviceId: session.claims.deviceId });
+        if (!current.claims.scope.includes('notes:write')) throw Object.assign(new Error('This remote session is read-only.'), { status: 403 });
+        result = await notes.syncApply({ ...value, deviceId: current.claims.deviceId });
       } else throw Object.assign(new Error('Notes operation not found.'), { status: 404 });
       await reply(result?.conflict ? 409 : 200, result);
     } catch (error) { if (!response.headersSent) await reply(error.status || 400, { error: error.status ? error.message : 'The Notes operation could not be completed. Reload the latest revision and retry.' }); else response.destroy(); }
     finally { handled = true; release(); }
   };
   // Encrypting an error can itself fail (invalid client key, closed socket).
-  const server = createServer((request, response) => { void handle(request, response).catch(() => response.destroy()); });
-  server.maxConnections = 16;
-  server.requestTimeout = 30_000; server.headersTimeout = 15_000;
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
-  return { port: server.address().port, close: () => new Promise(resolve => { sessions.clear(); server.close(resolve); server.closeAllConnections(); }) };
+  const listen = async (address, port) => {
+    const server = createServer((request, response) => { void handle(request, response).catch(() => response.destroy()); });
+    server.maxConnections = 16;
+    server.requestTimeout = 30_000; server.headersTimeout = 15_000;
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, address, resolve); }); return server;
+  };
+  const stop = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+  const server = await listen('127.0.0.1', port); let near = null;
+  return { port: server.address().port,
+    /** The home network can reach this computer only while the owner allows it. */
+    async openNetwork(wanted = 0) { if (!near) near = await listen('0.0.0.0', wanted).catch(error => { if (!wanted || error.code !== 'EADDRINUSE') throw error; return listen('0.0.0.0', 0); }); return near.address().port; },
+    async closeNetwork() { const old = near; near = null; if (old) await stop(old); },
+    close: async () => { sessions.clear(); await Promise.all([stop(server), near && stop(near)]); near = null; } };
 }

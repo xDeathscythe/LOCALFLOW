@@ -34,7 +34,7 @@ async function getNotes() {
   if (!notesReady) notesReady = (async () => {
     const { createNotesService } = await import('../host/notes-service.mjs');
     notes = createNotesService(directory, change => {
-      notify('niwa-event', { type: 'notes-changed', ...change }); notesHost.notesChanged(change);
+      notify('niwa-event', { type: 'notes-changed', ...change }); notesHost.notesChanged(change); account?.notesChanged(change);
     });
     return notes;
   })().catch(error => { notesReady = null; throw error; });
@@ -85,7 +85,7 @@ async function getAccount() {
     const { createAccountService } = await import('../host/account/service.mjs');
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
-    account = await createAccountService({ directory, allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:await getNotes(), openBrowser:url => native('open-url', url),
+    account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:await getNotes(), openBrowser:url => native('open-url', url),
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);

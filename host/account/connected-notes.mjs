@@ -3,8 +3,8 @@ import { createRemoteKey } from '../remote/envelope.mjs';
 import { connectRemoteNotes } from '../remote/client.mjs';
 
 // The caller stores its device credential in the platform keychain and supplies native HTTP on mobile.
-export function accountClient({ origin, token, fetchImpl = fetch }) {
-  origin = serviceUrl(origin);
+export function accountClient({ origin, token, fetchImpl = fetch, allowLoopback = false }) {
+  origin = serviceUrl(origin, allowLoopback);
   const request = (path, body) => jsonRequest(origin + path, { token, body, fetchImpl });
   return {
     profile: () => request('/v1/me'),
