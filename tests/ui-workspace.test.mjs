@@ -25,7 +25,8 @@ try {
   await step('start', async () => {
     // A page made while Notes is still starting must be in the sidebar, also when the settings come late.
     await page.addInitScript(() => { if (sessionStorage.slow !== '1') return; const tauri = window.__TAURI_INTERNALS__, invoke = tauri.invoke; tauri.invoke = async (command, value, options) => { const result = await invoke(command, value, options); if (value?.args?.[0] === 'workspaceRead') await new Promise(resolve => setTimeout(resolve, 700)); return result; }; });
-    await page.evaluate(() => { sessionStorage.slow = '1'; }); await page.reload(); await app.section('notes'); await page.waitForTimeout(250); const made = await app.call('notes-create', { label: 'Made at the start' });
+    await page.evaluate(() => { sessionStorage.slow = '1'; }); await page.reload(); await app.section('notes'); await page.waitForTimeout(250); const made = await app.call('notes-create', { label: 'Made at the start' }); await open(made.id);
+    await page.waitForFunction(() => document.querySelector('[aria-label="Note title"]')?.value === 'Made at the start');
     await row('Made at the start').waitFor(); await page.waitForTimeout(900); assert.equal(await row('Made at the start').count(), 1, 'the later start does not hide it'); await page.evaluate(() => { delete sessionStorage.slow; }); await app.call('notes-remove', made.id); await page.reload(); await app.section('notes'); await page.locator('.notesTreePane').waitFor();
   });
   await step('import', async () => {
