@@ -5,7 +5,19 @@ import type { RecordingOverlayState } from '../types';
 import { uploadAssets } from './asset-upload';
 
 const native = (method: string, ...args: unknown[]) => invoke('native_call', { method, args });
-const host = (method: string, ...args: unknown[]) => invoke('host_call', { method, args });
+// Every write, and every change the host reports, starts a new generation of the page tree (see notesList below).
+let treeGeneration = 0;
+const quiet = new Set(['notes-list', 'notes-read', 'meeting-call']), reading = /^(?:\w*(?:Read|List|State|Take|Stats|Log|Status)|search|backlinks)$/;
+const host = (method: string, ...args: unknown[]) => { const call = invoke('host_call', { method, args }); return quiet.has(method) || method === 'notes-call' && reading.test(String(args[0])) ? call : call.finally(() => { treeGeneration++; }); };
+void listen('niwa-event', () => { treeGeneration++; });
+// With many pages the tree is large, and after a change several parts of Notes ask for it at the same moment: those that ask
+// while a request of the same generation runs share its answer.
+let sharedTree: { promise: Promise<unknown>; generation: number } | null = null;
+const notesList = () => {
+  if (sharedTree?.generation === treeGeneration) return sharedTree.promise;
+  const promise = invoke('host_call', { method: 'notes-list', args: [] }).finally(() => { if (sharedTree?.promise === promise) sharedTree = null; });
+  sharedTree = { promise, generation: treeGeneration }; return promise;
+};
 function subscribe<T>(event: string, callback: (value: T) => void) {
   let active = true;
   const listener = listen<T>(event, event => { if (active) callback(event.payload); });
@@ -26,6 +38,7 @@ window.localflow = {
   ...Object.fromEntries(Object.entries(nativeMethods).map(([name, method]) => [name, (...args: unknown[]) => native(method, ...args)])),
   saveAudioBuffer: ({ buffer, extension = '.webm' }: { buffer: ArrayBuffer; extension?: string }) => invoke<string>('save_audio_buffer', buffer, { headers: { 'x-audio-extension': extension } }),
   notesUploadAssets: uploadAssets,
+  notesList,
   setRecordingOverlayState: (value: RecordingOverlayState) => { void native('overlay-state', value).catch(console.error); if (value.starting) void host('recording-start').catch(console.error); },
   ...Object.fromEntries(Object.entries({ onHistoryChanged:'history-changed',onNotesAi:'notes-ai',onNotesConnections:'notes-connections' }).map(([name, event]) => [name, (callback: (value: unknown) => void) => subscribe(event, callback)])),
   ...Object.fromEntries(Object.entries({ onMeetingEvent:'meeting-event',onAccountState:'account-state',onBrainstormState:'brainstorm-state',onShortcutCaptured:'shortcut-captured',onEdgeAction:'edge-action',onOpenNote:'open-note',onNiwaEvent:'niwa-event',onNotesEffects:'notes-effects',onNotesEvent:'notes-event',onNotesInbox:'notes-inbox',onWindowVisibility:'window-visibility',onRecordingOverlayStop:'recording-overlay-stop',onDictationHotkey:'dictation-hotkey',onWorkerProgress:'worker-progress',onCleanupAuthEvent:'cleanup-auth-event' }).map(([name, event]) => [name, (callback: (value: unknown) => void) => subscribe(event, callback)])),
