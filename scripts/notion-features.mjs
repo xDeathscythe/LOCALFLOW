@@ -12,8 +12,8 @@ for (const file of readdirSync(docs + 'parity').filter(name => name.endsWith('.m
   for (const line of readFileSync(`${docs}parity/${file}`, 'utf8').split('\n')) {
     if (!/^\|\s*`?[a-z][\w-]*\.[\w.-]+`?\s*[|,]/.test(line)) continue;
     const [ids, value, ...note] = cells(line); for (const key of ids.replaceAll('`', '').split(/[,\s]+/).filter(Boolean)) { const state = value.toLowerCase().replace(/[*_]/g, '');
-    // The store side has nothing to do here; the interface area gives the status.
-    if (state === 'interface only') continue;
+    // Another area gives the status.
+    if (['interface only', 'other area'].includes(state)) continue;
     if (!statuses.includes(state)) problems.push(`${file}: ${key} has the unknown status "${value}"`);
     // Several areas may report one ability. lead.md decides; otherwise it is only done when every area says so.
     const before = status.get(key), text = note.join(' ');

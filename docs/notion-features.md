@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 480 done, 71 partial, 33 missing, 37 needs, 76 not applicable, 214 open, NaN other area.
+976 abilities: 483 done, 68 partial, 33 missing, 37 needs, 76 not applicable, 279 open.
 
 ## Workspace and sidebar
 
@@ -45,7 +45,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | nav.breadcrumb-siblings | Hover a breadcrumb item to list sibling pages, also inside databases | 2026-04 | local | done | the "/" before a page lists the pages beside it (click, not hover) |
 | nav.back-forward | Back and forward buttons and keys, also while previewing a page | pre-2020 | local | done | per tab, buttons and Cmd/Ctrl+[ ]. ui-workspace.test step history |
 | nav.open-on-start | Choose start page: last visited, top of sidebar, Home, or Notion AI | 2022-01 | local | partial | last pages, Home or Inbox; not "top of the sidebar" or AI |
-| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | other area | page body, see docs/parity/editor.md |
+| nav.hover-preview | Hover a page link to preview the page content | 2023-11 | local | open |  |
 | nav.side-peek-links | Open any page link in side peek (alt/option+click†) | 2023-04 | local | done | Alt/Option+click on any page link, also in the text; menu "Open at the side" |
 | ws.name-icon | Set workspace name and icon | pre-2020 | local | done | Notes settings > You; the icon is stored, the sidebar shows the name |
 | ws.multiple | Create, switch, reorder, hide, leave and delete several workspaces | pre-2020 | local | missing | one profile has one workspace. Several would need one database file per workspace and a switch in the notes service |
@@ -55,7 +55,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | ws.quick-jump-settings | Type "home", "settings", "templates" in search to jump to that place | 2024-10 | local | done | commands "Go to …" in the search. ui-workspace.test step search |
 | ws.trash | Trash with search and filters (last edited by, in page, teamspace); open, restore, delete for good; auto-empty after 30 days | pre-2020 | local | done | TrashView.tsx: search, kind, preview, restore, delete for good, emptying after 7 to 365 days (off until chosen, so that nothing old is lost by an update). ui-workspace.test step trash, notes-workspace.test |
 | ws.trash-undo-toast | Undo pop-up after trashing or moving an item | 2022-04 | local | done | ui-workspace.test steps delete and drag |
-| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | other area | page body, see docs/parity/editor.md |
+| ws.emoji-library | Library of own uploaded emojis (name, add, delete) | 2024-10 | local | open |  |
 | ws.usage-storage | See file storage used | 2026? | account | partial | Notes settings > Storage shows the size of the database, not of the attached files |
 | ws.reset-app | Reset app data / clear cache† | ? | local | missing | not built: deleting everything is only possible by restoring an empty backup or removing the profile |
 | ws.custom-domain-handle | Choose workspace domain name for links | 2021-07 | hosted | not applicable | hosted |
@@ -77,8 +77,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | set.open-at-login | Open app at login | 2023-11 | local | missing | needs a login item on macOS and a Run entry on Windows with a switch in the app settings |
 | set.zoom | Zoom in, out, reset to 100% | 2020-01 | local | done | Cmd/Ctrl + − 0 and Notes settings, stored. The shell sets the size of the web view: compiled for both systems, not run |
 | set.spellcheck | Spell check on/off, corrections by right click | pre-2020 | local | partial | on/off for the text; the corrections come from the menu of the system web view |
-| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | other area | page body, see docs/parity/editor.md |
-| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | other area | page body, see docs/parity/editor.md |
+| set.smart-quotes | Smart quotes and apostrophes | 2021-12 | local | open |  |
+| set.default-skin-tone | Default emoji skin tone and default icon colour | 2022-12 | local | open |  |
 | set.profile | Name, photo, drawn portrait (Notion Faces) | pre-2020 | local | partial | name; no photo or portrait |
 | set.profile-discoverable | Hide or show profile to people who know your email | ? | people | not applicable | people |
 | set.view-history-privacy | Do not record my page views, for all or one page | 2023-02 | people | not applicable | views are counted only on this computer (page information) |
@@ -93,41 +93,41 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.create | Create page with title and body; starter choices (table, board, list, gallery, calendar, timeline, form, import, template, AI) on an empty page | pre-2020 | local | done | new page at once with title selected; an empty page offers table, board, list, gallery, calendar, timeline, form, template, import (Starter.tsx). ui-workspace.test steps new-page, starter. AI start: AI area |
 | page.create-notion-new | Create a page by typing notion.new in the browser | 2020-11 | hosted | not applicable | hosted |
 | page.subpage | Sub-pages without depth limit, as a block or inline in text | pre-2020 | local | done | any depth in the tree, import and export; sub-page blocks: page body, see docs/parity/editor.md |
-| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | other area | page body, see docs/parity/editor.md |
-| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | open |  |
+| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | open |  |
+| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | open |  |
 | page.icon-bulk | Change icons of several database pages at once | 2023-03 | local | done | All pages > select > Icon (pagesLook) |
-| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | open |  |
 | page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | not applicable | hosted |
 | page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | done | page menu, was there before |
 | page.small-text | Small text per page | pre-2020 | local | done | page menu |
 | page.full-width | Full width per page | pre-2020 | local | done | page menu |
-| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | other area | page body, see docs/parity/editor.md |
+| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | open |  |
 | page.lock | Lock page against edits; unlock | pre-2020 | local | done | page menu and command |
 | page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md |
 | page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | partial | whole page with sub-pages, databases and inner links; the copy is named "(copy)", not numbered |
 | page.copy-link | Copy link to page (cmd/ctrl+L) | pre-2020 | local | done | Cmd/Ctrl+L |
 | page.undo-redo | Undo and redo | pre-2020 | local | done | text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
-| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | other area | page body, see docs/parity/editor.md |
-| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | open |  |
+| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | open |  |
+| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | open |  |
 | page.version-link | Share a link to one version | 2026? | people | not applicable | people |
 | page.archive | Archive a page: banner with date, hidden from search, sidebar and views; sub-pages follow; unarchive | 2026-03 | local | done | banner with date, hidden from sidebar, search and exports of everything, with sub-pages. ui-workspace.test step archive, notes-workspace.test |
 | page.word-count | Word and character count of the page (••• menu) | ? | local | done | page menu and page information (words, characters) |
-| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | other area | page body, see docs/parity/editor.md |
+| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | open |  |
 | page.last-edited | Shows when and by whom the page was last edited and created | 2022-08 | local | partial | dates in the menu, page information and All pages; "by whom" needs people |
 | page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | partial | version history and page information; no list of single activities |
 | page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | partial | number of openings and last opening on this computer |
-| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | other area | page body, see docs/parity/editor.md |
-| page.find-replace | Find and replace in page† | ? | local | other area | page body, see docs/parity/editor.md |
-| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | other area | page body, see docs/parity/editor.md; the list itself is the store method backlinks (notes-workspace.test) |
-| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | other area | page body, see docs/parity/editor.md |
+| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | open |  |
+| page.find-replace | Find and replace in page† | ? | local | open |  |
+| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | open |  |
+| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | open |  |
 | page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | partial | the full-screen page of before; slides: page body, see docs/parity/editor.md |
-| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | partial | Ask AI → Translate (U for the control) · AI area |
+| page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | done | Ask AI → Translate (U for the control) |
 | page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | done | tab, own window (notes_shell.rs), side, middle, full. ui-workspace.test steps peek, window. The native window is compiled for both systems, not run |
 | page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | done | export as PDF |
 | page.turn-into-wiki | Turn page into wiki and undo | 2023-04 | local | done | page menu, was there before |
-| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | partial | Settings → Notes and Skills, chosen there and not from the page menu (A) · AI area |
+| page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | done | Settings → Notes and Skills, chosen there and not from the page menu (A) |
 | page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | not applicable | people |
 | page.report | Report a public page | 2021-04 | people | not applicable | people |
 | page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
@@ -809,7 +809,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | search.pdf | Text inside uploaded PDFs is found | 2025-05 | local | done | text of attached PDF files (unpdf in its own thread). The reader is tested through the PDF import; scanned PDFs have no text |
 | search.command | Global search window from any app by hotkey, tray or menu bar | 2023-11 | local | partial | from the tray or menu bar ("Search notes") it opens the search in the main window; no small window of its own and no hotkey |
 | search.connected-apps | Search across connected apps (Slack, Drive, GitHub, Jira, Gmail, Teams, SharePoint, OneDrive, Linear, Box, Salesforce, Asana, Zendesk, calendars) | 2025-05 | hosted | not applicable | hosted |
-| search.ai | Ask a question, answer with sources | 2023-11 | hosted | other area | AI area |
+| search.ai | Ask a question, answer with sources | 2023-11 | hosted | open |  |
 | search.voice | Search and ask by voice on phone† | 2026-04 | hosted | not applicable | hosted |
 
 ## Import
@@ -845,7 +845,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | export.view-filter | Export only what the filtered view shows | 2022-04 | local | done | "As the first view shows them" |
 | export.workspace | Export the whole workspace (HTML, Markdown, CSV) with index.html, private pages by choice | pre-2020 | local | done | Notes settings or command, with index.html |
 | export.members | Member list as CSV | 2020-01 | admin | not applicable | admin |
-| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | other area | charts, database interface |
+| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | open |  |
 | export.scheduled-api | Start exports by admin API | 2026? | admin | not applicable | admin |
 | backup.snapshots | Server backups, support restores up to 30 days back | pre-2020 | hosted | done | own backup file with everything, automatic daily backup with folder and count, restore with a safety copy. notes-export.test, ui-workspace.test step settings |
 
@@ -853,13 +853,13 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| key.find | cmd/ctrl+F: find in page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.find | cmd/ctrl+F: find in page | pre-2020 | local | open |  |
 | key.search | cmd/ctrl+P, or cmd/ctrl+K with nothing selected: search | pre-2020 | local | done | ui-workspace.test step search; with text selected Cmd/Ctrl+K stays the link of the editor |
 | key.copy-page-link | cmd/ctrl+L: copy page link | pre-2020 | local | done | NotesPage.tsx |
 | key.back | cmd/ctrl+[ : back | pre-2020 | local | done | ui-workspace.test |
 | key.forward | cmd/ctrl+] : forward | pre-2020 | local | done | ui-workspace.test |
-| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | other area | row peek, database interface |
-| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | other area | row peek, database interface |
+| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | open |  |
+| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | open |  |
 | key.dark-mode | cmd/ctrl+shift+L: dark/light | pre-2020 | local | done | NotesPage.tsx |
 | key.sidebar | cmd/ctrl+\ : sidebar | pre-2020 | local | done | ui-workspace.test |
 | key.new-page | cmd/ctrl+N: new page | pre-2020 | local | done | ui-workspace.test |
@@ -873,55 +873,55 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | not applicable | one workspace |
 | key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | not applicable | one workspace |
 | key.os-emoji | ctrl+cmd+space (Mac), win+. or win+; : system emoji picker | pre-2020 | local | done | the system does it |
-| key.enter | Enter: new block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.bold | cmd/ctrl+B | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.italic | cmd/ctrl+I | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.underline | cmd/ctrl+U | 2020-06 | local | other area | page body, see docs/parity/editor.md |
-| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | other area | page body, see docs/parity/editor.md |
-| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | other area | page body, see docs/parity/editor.md |
-| key.tab | Tab: nest | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-1 | …+1: heading 1 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-2 | …+2: heading 2 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-3 | …+3: heading 3 | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-4 | …+4: to-do | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-5 | …+5: bulleted list | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-6 | …+6: numbered list | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-7 | …+7: toggle | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-8 | …+8: code block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.enter | Enter: new block | pre-2020 | local | open |  |
+| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | open |  |
+| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | open |  |
+| key.bold | cmd/ctrl+B | pre-2020 | local | open |  |
+| key.italic | cmd/ctrl+I | pre-2020 | local | open |  |
+| key.underline | cmd/ctrl+U | 2020-06 | local | open |  |
+| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | open |  |
+| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | open |  |
+| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | open |  |
+| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | open |  |
+| key.tab | Tab: nest | pre-2020 | local | open |  |
+| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | open |  |
+| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | open |  |
+| key.block-1 | …+1: heading 1 | pre-2020 | local | open |  |
+| key.block-2 | …+2: heading 2 | pre-2020 | local | open |  |
+| key.block-3 | …+3: heading 3 | pre-2020 | local | open |  |
+| key.block-4 | …+4: to-do | pre-2020 | local | open |  |
+| key.block-5 | …+5: bulleted list | pre-2020 | local | open |  |
+| key.block-6 | …+6: numbered list | pre-2020 | local | open |  |
+| key.block-7 | …+7: toggle | pre-2020 | local | open |  |
+| key.block-8 | …+8: code block | pre-2020 | local | open |  |
+| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | open |  |
 | key.zoom-in | cmd/ctrl++ : zoom in | pre-2020 | local | done | see set.zoom |
 | key.zoom-out | cmd/ctrl+- : zoom out | pre-2020 | local | done | see set.zoom |
 | key.zoom-reset | cmd/ctrl+0: 100 percent | 2020-01 | local | done | see set.zoom |
 | key.parent-page | cmd/ctrl+shift+U: up to parent page | pre-2020 | local | done | NotesPage.tsx |
-| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | other area | page body, see docs/parity/editor.md |
-| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | other area | page body, see docs/parity/editor.md |
-| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.arrows | Arrows: select another block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.shift-click | shift+click: select range | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | other area | page body, see docs/parity/editor.md |
-| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | other area | page body, see docs/parity/editor.md |
-| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | other area | page body, see docs/parity/editor.md |
+| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | open |  |
+| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | open |  |
+| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | open |  |
+| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | open |  |
+| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | open |  |
+| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | open |  |
+| key.arrows | Arrows: select another block | pre-2020 | local | open |  |
+| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | open |  |
+| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | open |  |
+| key.shift-click | shift+click: select range | pre-2020 | local | open |  |
+| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | open |  |
+| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | open |  |
+| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | open |  |
+| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | open |  |
+| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | open |  |
+| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | open |  |
+| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | open |  |
+| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | open |  |
+| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | open |  |
 | key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | done | Cmd+Option+P, Ctrl+Alt+P |
-| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | partial | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) · AI area |
+| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) |
 | key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | missing | see set.command-search-hotkey |
-| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | other area | page body, see docs/parity/editor.md |
+| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | open |  |
 | key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | done | NotesPage.tsx |
 | key.refresh | cmd/ctrl+R: reload app | pre-2020 | local | done | saves first |
 | key.search-copy | In the global search: cmd+L or cmd+shift+C copies link of result | 2023-11 | local | done | Cmd/Ctrl+L in the search |
@@ -941,7 +941,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | not applicable | people |
 | notif.slack | Notices in Slack | 2023-04 | account | not applicable | account |
 | notif.teams | Notices in Microsoft Teams | 2026-10 | account | not applicable | account |
-| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | other area | meetings area, was there before |
+| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | open |  |
 | notif.verification | Reminder when verification expires | 2023-04 | local | done | a notice the day after the verification ends (reminders.mjs) |
 
 ## AI writing and chat
