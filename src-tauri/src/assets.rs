@@ -34,6 +34,7 @@ pub fn mime(file: &Path) -> &'static str {
         "pdf" => "application/pdf",
         "csv" => "text/csv",
         "txt" => "text/plain",
+        "html" => "text/html; charset=utf-8",
         _ => "application/octet-stream",
     }
 }
@@ -43,6 +44,15 @@ pub fn mime(file: &Path) -> &'static str {
 const APP_ORIGIN: &str = "http://tauri.localhost";
 #[cfg(not(windows))]
 const APP_ORIGIN: &str = "tauri://localhost";
+
+// Interactive blocks of a page run alone: no network, no storage, no access to LocalFlow.
+fn policy(file: &Path) -> &'static str {
+    if mime(file).starts_with("text/html") {
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"
+    } else {
+        "default-src 'none'"
+    }
+}
 
 fn file_path(uri: &str) -> Result<PathBuf, String> {
     let url = tauri::Url::parse(uri).map_err(|e| e.to_string())?;
@@ -126,7 +136,7 @@ fn serve(request: &Request<Vec<u8>>, path: &Path) -> Result<Response<Vec<u8>>, S
             "Access-Control-Expose-Headers",
             "ETag, Content-Range, Accept-Ranges",
         )
-        .header("Content-Security-Policy", "default-src 'none'")
+        .header("Content-Security-Policy", policy(path))
         .header("X-Content-Type-Options", "nosniff")
         .header("Accept-Ranges", "bytes")
         .header("Cache-Control", "private, max-age=0, must-revalidate")
@@ -234,5 +244,7 @@ mod tests {
             .unwrap();
         assert_eq!(serve(&cached, &path).unwrap().status(), 304);
         std::fs::remove_file(path).unwrap();
+        assert!(policy(Path::new("a.html")).starts_with("sandbox allow-scripts"));
+        assert_eq!(policy(Path::new("a.svg")), "default-src 'none'");
     }
 }

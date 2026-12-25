@@ -8,6 +8,7 @@ async function printableHtml(root,{title,html}) {
   if(typeof title!=='string'||title.length>300||typeof html!=='string'||html.length>5_000_000)throw new Error('Invalid page export.');
   const {document}=parseHTML('<html><head></head><body></body></html>');document.body.innerHTML=html;
   for(const control of document.body.querySelectorAll('input,textarea,select')){const span=document.createElement('span');span.textContent=control.localName==='select'?(control.querySelector('option[selected]')||control.querySelector('option'))?.textContent||'':control.getAttribute('type')==='checkbox'?(control.hasAttribute('checked')?'☑':'☐'):control.getAttribute('value')||control.textContent||'';control.replaceWith(span);}
+  for(const control of document.body.querySelectorAll('[data-note-ui]'))control.remove();
   const math=Boolean(document.body.querySelector('.katex'));
   const tags=new Set('p div span section article header footer h1 h2 h3 h4 h5 h6 strong b em i u s del mark blockquote pre code br hr ul ol li table thead tbody tfoot tr th td img a details summary aside figure figcaption button small label input svg path'.split(' '));
   for(const element of [...document.body.querySelectorAll('*')]) {
