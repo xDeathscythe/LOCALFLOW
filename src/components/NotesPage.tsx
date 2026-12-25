@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 import { AppWindow, Archive, ArchiveRestore, Bell, CalendarDays, Copy, Database, Download, FilePlus2, FolderPlus, History, House, Inbox, LayoutTemplate, Library, Link, Lock, Mic, MoreHorizontal, PanelLeft, Settings, Square, Star, SunMoon, Trash2, Undo2, Upload, ArrowRight, ArrowUp, Repeat2 } from 'lucide-react';
 import Riffle from './ui/hairline-riffle';
 import { RowProperties } from './notes/RowProperties';
@@ -52,7 +53,12 @@ function focusBody(tries = 60) { const body = document.querySelector<HTMLElement
 let keys = 0; const newTab = (ref: string, pinned?: boolean): Tab => ({ key: `t${Date.now().toString(36)}${keys++}`, stack: [ref], at: 0, ...(pinned ? { pinned } : {}) });
 
 /** Notes of the open workspace. Another workspace is another set of tabs and pages, so everything starts anew. */
-export function NotesPage(props: Props) { const state = useWorkspaces(); return state ? <NotesArea key={state.active} {...props} workspaceId={state.active}/> : null; }
+export function NotesPage(props: Props) {
+  const state = useWorkspaces(), { standalone } = props;
+  // A window of its own saves and closes when its page belongs to a workspace that was left.
+  useEffect(() => standalone ? window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.workspace) void getCurrentWindow().close(); }) : undefined, [standalone]);
+  return state ? <NotesArea key={standalone ? 'window' : state.active} {...props} workspaceId={state.active}/> : null;
+}
 function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest, onOpenRequestHandled, capture, onCaptureHandled, onStatus, recording, recordDisabled, onToggleRecording, standalone }: Props & { workspaceId: string }) {
   const workspace = useWorkspace(), { settings } = workspace, spaces = useWorkspaces()!.items, [storage] = useState(() => storageFor(workspaceId));
   const [historyTarget, setHistoryTarget] = useState<HTMLSpanElement | null>(null), [items, setItems] = useState<NoteNode[]>([]);

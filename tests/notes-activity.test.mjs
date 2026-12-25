@@ -6,10 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createNotesWorkspaces } from '../host/notes/workspaces.mjs';
-const require = createRequire(import.meta.url), { createExportHost } = require('../host/notes/export/export-host.cjs'), { createWorkspacesHost } = require('../host/notes/workspace/workspaces-host.cjs');
+const require = createRequire(import.meta.url), { createExportHost } = require('../host/notes/export/export-host.cjs'), { createWorkspaceHost } = require('../host/notes/workspace/workspace-host.cjs'), { createWorkspacesHost } = require('../host/notes/workspace/workspaces-host.cjs');
 
-const directory = mkdtempSync(join(tmpdir(), 'localflow-activity-')), notes = createNotesWorkspaces(directory, undefined, { idle: 50 }), natives = []; let wake;
-const context = { directory, native: async (...args) => { natives.push(args); return null; }, notify: (_, event) => { if (event.job.status !== 'running') wake?.(event.job); }, getNotes: async () => notes, runtime: { resourcesRoot: () => fileURLToPath(new URL('..', import.meta.url)) } };
+const directory = mkdtempSync(join(tmpdir(), 'localflow-activity-')), notes = createNotesWorkspaces(directory, undefined, { idle: 50 }); let wake;
+const context = { directory, native: async () => null, notify: (_, event) => { if (event.job.status !== 'running') wake?.(event.job); }, getNotes: async () => notes, runtime: { resourcesRoot: () => fileURLToPath(new URL('..', import.meta.url)) } };
 const files = createExportHost(context), spaces = createWorkspacesHost(context), kinds = async (id, more = {}) => (await notes.call('pageUpdates', { id, ...more })).items.map(item => item.kind);
 const asset = name => { const id = name.repeat(32).slice(0, 32); mkdirSync(join(directory, 'notes/imports', id), { recursive: true }); writeFileSync(join(directory, 'notes/imports', id, 'a.png'), 'x'.repeat(1000)); return [`localflow-asset://${id}/a.png`, join(directory, 'notes/imports', id)]; };
 try {
@@ -34,7 +34,7 @@ try {
 
   // A page with a database, a file and a comment goes to another workspace.
   const [picture, pictureFile] = asset('a'), [other, otherFile] = asset('b'); page = await notes.read(plan.id); await notes.save({ ...page, content: `One ![](${picture}) [Garden](localflow-note://${folder.id})` }); await notes.create({ label: 'Below', parentId: plan.id }); await notes.move({ id: table.id, parentId: plan.id });
-  const { active: home } = await spaces.workspacesList(), work = (await spaces.workspaceCreate({ name: 'Work' })).active; assert(natives.some(([name]) => name === 'notes-windows-close')); await spaces.workspaceSwitch({ id: home });
+  const { active: home } = await spaces.workspacesList(), work = (await spaces.workspaceCreate({ name: 'Work' })).active; await spaces.workspaceSwitch({ id: home });
   const sent = await spaces.workspaceSend({ id: plan.id, workspace: work }); assert.equal(sent.name, 'Work'); await spaces.workspaceSwitch({ id: work }); const [copy] = (await notes.list()).items; assert.equal(copy.id, sent.id); assert.notEqual(copy.id, plan.id); assert.deepEqual(copy.children.map(item => [item.kind, item.label]), [['note', 'Below'], ['database', 'Table']]);
   assert.equal((await notes.databaseRead(copy.children[1].id)).rows[0].values.size, 4); assert.equal((await notes.call('commentsList', { pageId: copy.id })).threads.length, 1); assert.equal((await spaces.workspaceOf({ page: plan.id })).id, home); const own = await notes.create({ label: 'Only here', content: `![](${other})` });
 
@@ -45,5 +45,10 @@ try {
   assert.deepEqual((await notes.list()).items, []); assert.equal((await notes.call('workspaceRead', {})).settings.name, 'Work'); assert.equal((await notes.call('workspaceStats', {})).pages, 0); assert.equal(existsSync(pictureFile), true); assert.equal(existsSync(otherFile), false); assert.equal((await notes.call('search', { query: 'only' })).results.length, 0);
   const again = new Promise(resolve => { wake = resolve; }); await files.backupApply({ path: job.result.path }); const back = await again; assert.equal(back.status, 'done', back.error); assert.equal((await notes.read(own.id)).label, 'Only here'); assert.equal(existsSync(otherFile), true, 'The backup brings the file back.');
   await spaces.workspaceRemove({ id: work }); await assert.rejects(spaces.workspaceDelete({ id: work, name: 'work' }), /does not match/); await spaces.workspaceDelete({ id: work, name: 'Work' }); assert.equal(existsSync(otherFile), false); assert.equal(existsSync(pictureFile), true); assert.equal((await notes.read(plan.id)).label, 'Plan');
-  console.log('NOTES_ACTIVITY_OK: updates, copy names, sidebar tabs, send to a workspace, storage, delete all with backup');
+  // A closed workspace rings: the notice carries its name and lands in its own inbox.
+  const notices = [], clockDirectory = mkdtempSync(join(tmpdir(), 'localflow-clock-')), clock = createNotesWorkspaces(clockDirectory, undefined, { idle: 50 }); process.env.LOCALFLOW_TEST_NOTES_CLOCK = '1'; const host = createWorkspaceHost({ ...context, directory: clockDirectory, notify: () => {}, report: error => { throw error; }, getNotes: async () => clock, native: async (method, value) => { if (method === 'notes-notify') notices.push(value); return null; } });
+  const club = await clock.workspaces.create({ name: 'Club' }); await clock.workspaces.switchTo(club); const call = await clock.create({ label: 'Call Ada' }); await clock.call('reminderSave', { pageId: call.id, at: Date.now() + 400, text: 'Now' }); await clock.workspaces.switchTo('main'); const poke = await clock.create({ label: 'x' });
+  for (let turn = 0; turn < 100 && !notices.length; turn++) { await new Promise(resolve => setTimeout(resolve, 100)); if (turn > 5) clock.workspaces.sleep(club, 1); if (turn % 5 === 4) await host.reminderSave({ pageId: poke.id, at: Date.now() + 86_400_000 }); }
+  assert.deepEqual(notices, [{ title: 'Call Ada · Club', body: 'Now', pageId: 'view:inbox' }]); await clock.workspaces.switchTo(club); assert.equal((await clock.call('inboxList', {})).items[0].text, 'Now'); await clock.close(); rmSync(clockDirectory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+  console.log('NOTES_ACTIVITY_OK: updates, copy names, sidebar tabs, send to a workspace, storage, delete all with backup, closed workspaces ring');
 } finally { await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
