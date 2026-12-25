@@ -183,7 +183,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
       else if (action === 'remoteDisable') { settings.remoteEnabled = false; save(); await stopRemote(); if (credentials) await request('/v1/hosts/disable', hostBody()); emit(); }
       else if (action === 'revokeOthers') { for (const device of devices.filter(entry => !entry.revoked && entry.id !== credentials?.deviceId)) await request('/v1/devices/revoke', { deviceId: device.id }); await refresh(); }
       else if (action === 'revokeDevice') { if (value.deviceId === credentials?.deviceId) return this.call('logout'); await request('/v1/devices/revoke', { deviceId: value.deviceId }); await refresh(); }
-      else if (action.startsWith('sync')) { if (action === 'syncSet' && value.on && !credentials) throw new Error('Sign in on this computer first.'); const result = await sync.call(action, value); if (action === 'syncSet') await applySync(); if (result) return result; }
+      else if (action.startsWith('sync')) { if (action === 'syncSet' && value.on && !credentials) throw new Error('Sign in on this computer first.'); if (action === 'syncNow') await refresh(); const result = await sync.call(action, value); if (action === 'syncSet') await applySync(); if (result) return result; }
       else throw new Error('Unknown account action.');
       return state();
     },

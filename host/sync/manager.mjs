@@ -48,13 +48,13 @@ export function createSyncManager({ directory, notes, account, changed = () => {
     for (;;) {
       if (!active()) return; const batch = await ask(peer, 'pull', { peer: state.id, known: (await refresh()).known, after }); let result = await call('syncReceive', { peer: peer.replica, batch });
       while (result.need?.length) { const { docs } = await ask(peer, 'docs', { ids: result.need.slice(0, 20) }); result = await call('syncReceiveDocs', { peer: peer.replica, docs }); }
-      after = peer.takeFrom = result.cursor; peer.theirSeq = Math.max(peer.theirSeq || 0, batch.next); if (batch.e.length || batch.done) { peer.progress = batch.done ? 0 : (peer.progress || 0) + batch.e.length; emit(); } if (batch.done && !result.retry) { peer.known = joinSeen(peer.known || {}, batch.known); if (result.committed && result.entities) peer.receipt = batch.next; return; }
+      after = peer.takeFrom = result.cursor; peer.theirSeq = Math.max(peer.theirSeq || 0, batch.next); if (batch.e.length || batch.done) { peer.progress = batch.done ? 0 : (peer.progress || 0) + batch.e.length; emit(); } if (batch.done && !result.retry) { peer.known = joinSeen(peer.known || {}, batch.known); if (result.committed) peer.receipt = batch.next; return; }
     }
   }
   async function give(peer) {
     let after = peer.sendFrom;
     for (;;) {
-      if (!active()) return; const batch = await call('syncPull', { peer: peer.replica, known: peer.known, after }); if (batch.done && !batch.e.length && !Object.entries(batch.known).some(([origin, t]) => origin !== state.id && t > (peer.known?.[origin] || 0))) return;
+      if (!active()) return; const batch = await call('syncPull', { peer: peer.replica, known: peer.known, after }); if (batch.done && !batch.e.length && !Object.entries(batch.known).some(([origin, t]) => origin !== state.id && t > (peer.known?.[origin] || 0))) { await call('syncSent', { peer: peer.replica, upto: batch.next }); return; }
       let result = await ask(peer, 'push', { peer: state.id, batch }); while (result.need?.length) { const { docs } = await call('syncDocs', { ids: result.need.slice(0, 20) }); result = await ask(peer, 'push-docs', { peer: state.id, docs }); }
       after = peer.sendFrom = result.cursor; if (batch.done && !result.retry) { if (result.committed) { peer.known = result.known || peer.known; await call('syncSent', { peer: peer.replica, upto: batch.next }); if (result.quiet && result.before <= peer.theirSeq) peer.theirSeq = Math.max(peer.theirSeq, result.seq); peer.lacksFiles = result.files; } return; }
     }
