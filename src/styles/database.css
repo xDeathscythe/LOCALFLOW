@@ -54,7 +54,7 @@
 
 /* inside a page */
 .dbInline { --dbPad: 0px; flex: none; background: transparent; overflow: visible; } .noteDatabaseEmbed { font-family: var(--niwa-font-family); }
-.dbInline .dbHeader { padding-block: 0 2px; } .dbInline .dbTitle { font-size: 16px; line-height: 24px; flex: 0 1 auto; } .dbInline .databaseContent { max-height: 520px; padding-bottom: 6px; } .dbInline .databaseContent[data-type=calendar] { height: 520px; } .dbInline .databaseContent[data-type=dashboard], .dbInline .databaseContent[data-type=chart], .dbInline .databaseContent[data-type=form] { max-height: none; }
+.dbInline .dbHeader { padding-block: 0 2px; } .dbInline .dbTitle { font-size: 16px; line-height: 24px; flex: 0 1 auto; } .dbInline .databaseContent { max-height: 520px; padding-bottom: 6px; } .dbInline .databaseContent[data-type=calendar] { height: 520px; } .dbInline > .dbMain > .databaseContent[data-type=table] { margin-left: -58px; } /* in a page the row handles hang into the margin, so the first column lines up with the text */ .dbInline .databaseContent[data-type=dashboard], .dbInline .databaseContent[data-type=chart], .dbInline .databaseContent[data-type=form] { max-height: none; }
 .noteProse .dbInline :is(h2,h3,h4,p,ul,table,th,td,pre,img,small,input,textarea) { margin: 0; } .noteProse .dbInline a { color: inherit; }
 .dbInline .dbHeader > button { opacity: 0; } .dbInline:hover .dbHeader > button, .dbInline .dbHeader > button:focus-visible { opacity: 1; }
 
