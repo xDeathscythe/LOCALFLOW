@@ -26,7 +26,7 @@ async function run() {
   // The same source keeps its identity, so that a newer export of it can update the earlier one.
   const sourceId = createHash('sha256').update(notion ? `notion\0${files.names.filter(name => /\.(html|md|csv)$/i.test(name)).map(name => name.match(/[a-f0-9]{32}/i)?.[0] || name).sort().slice(0, 50).join('\n')}` : paths.map(path => resolve(path)).sort().join('\n')).digest('hex').slice(0, 32);
   const stored = new Map(), taken = new Set(), assetPath = name => { if (!stored.has(name)) { let path = safePath(name); for (let count = 2; taken.has(path.toLowerCase()); count++) path = safePath(name).replace(/(\.[^./]*)?$/, `-${count}$1`); taken.add(path.toLowerCase()); stored.set(name, path); } return stored.get(name); };
-  const options = { assetPath, progress, label: label || (notion ? 'Notion import' : folder || zips.length ? basename(paths[0]).replace(/\.zip$/i, '') : 'Import'), readPdf, single: paths.length === 1 && !folder && !zips.length };
+  const options = { assetPath, progress, label: label || (notion ? 'Notion import' : folder || zips.length ? basename(paths[0]).replace(/\.zip$/i, '') : 'Import'), readPdf, attachPdf: folder || zips.length > 0, single: paths.length === 1 && !folder && !zips.length };
   const bundle = notion ? readNotionExport(files, sourceId, options) : await readDocuments(files, sourceId, options);
   const items = flatten(bundle.items);
   parentPort.postMessage({ ready: { ids: items.filter(item => item.kind !== 'folder').map(item => item.id), sourceId, notion, summary: { pages: bundle.report.pages, databases: bundle.report.databases, rows: bundle.report.rows, assets: bundle.report.assets } } });

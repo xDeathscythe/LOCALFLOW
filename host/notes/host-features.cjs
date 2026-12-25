@@ -2,5 +2,6 @@
 // Each module exports (context) => ({ methodName: async value => … }). context = { directory, native, notify, runtime, report, getNotes, getAgent }.
 const modules = [
   require('./import/import-host.cjs').createImportHost,
+  require('./export/export-host.cjs').createExportHost,
 ];
 exports.createNotesHost = context => Object.assign({}, ...modules.map(create => create(context)));
