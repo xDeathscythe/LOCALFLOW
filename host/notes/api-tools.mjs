@@ -51,7 +51,8 @@ export const API_TOOLS = [
     await access.append({ id: found.id, markdown: stored.mime.startsWith('image/') ? `![${label}](${stored.url})` : `[${label}](${stored.url})`, position: args.position || 'end' });
     return { page: { id: found.id, title: found.title }, url: stored.url, name: stored.name, type: stored.mime, size: stored.size };
   }),
-  tool('notes_people', 'The people of this computer\'s notes: the user (name and color from Settings) and every name used in person properties of the shared databases.', {}, false, () => 'Listed people', async (access, _, context) => {
+  tool('notes_people', 'The people of this computer\'s notes: the user (name and color from Settings) and every name used in person properties of the shared databases. With a name: the rows, comments and pages of this person.', { name: optional(text()) }, false, args => args.name ? `Looked up “${args.name}”` : 'Listed people', async (access, args, context) => {
+    if (args.name) return access.people({ name: args.name });
     const { settings } = await context.notes.call('workspaceRead', {}), people = new Map(), { pages } = await access.list({ limit: 1000, depth: 20 });
     for (const page of pages.filter(item => item.kind === 'database').slice(0, 100)) {
       const value = await context.notes.call('exportDatabase', { id: page.id }).catch(() => null); if (!value) continue;

@@ -4,7 +4,7 @@ export const createPageAnalytics = context => {
   const { methods, find, storage } = context, db = storage.db, visit = methods.pageVisit;
   db.exec('CREATE TABLE IF NOT EXISTS visit_days(page TEXT NOT NULL,day TEXT NOT NULL,viewer TEXT NOT NULL,count INTEGER NOT NULL,last TEXT NOT NULL,PRIMARY KEY(page,day,viewer)) WITHOUT ROWID;');
   const viewer = () => String(context.workspace?.read('settings')?.user?.name || '').trim().slice(0, 100);
-  methods.pageVisit = function (value) { const done = visit.call(this, value); if (done) db.prepare('INSERT INTO visit_days VALUES(?,?,?,1,?) ON CONFLICT(page,day,viewer) DO UPDATE SET count=count+1,last=excluded.last').run(value.id, day(), viewer(), new Date().toISOString()); return done; };
+  methods.pageVisit = function (value) { const done = visit.call(this, value); if (done && context.workspace?.read('settings')?.recordViews !== false) db.prepare('INSERT INTO visit_days VALUES(?,?,?,1,?) ON CONFLICT(page,day,viewer) DO UPDATE SET count=count+1,last=excluded.last').run(value.id, day(), viewer(), new Date().toISOString()); return done; };
   for (const name of ['trashDelete', 'trashExpire']) { const before = methods[name]; if (!before) continue; methods[name] = function (value) { const result = before.call(this, value); for (const { page } of db.prepare('SELECT DISTINCT page FROM visit_days').all()) if (!find(page) && !(context.state.trash || []).some(entry => entry.item.id === page || JSON.stringify(entry.item).includes(`"id":"${page}"`))) db.prepare('DELETE FROM visit_days WHERE page=?').run(page); return result; }; }
   return { methods: {
     /** Views of the last `days` days, oldest first, days without a view included. */

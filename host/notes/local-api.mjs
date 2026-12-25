@@ -14,7 +14,8 @@ import { createJsonFile } from './ai/store.mjs';
 // Off until the user turns it on. Every connection has its own token, scope and page list; tokens are stored as hashes.
 export const DEFAULT_PORT = 47823;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'], MAX_BODY = 15_000_000, LOG_SIZE = 100;
-const NOTES_TOOLS = [...CHAT_TOOLS, ...API_TOOLS];
+// A tool of the API replaces the chat tool of the same name: it keeps to the pages of the token.
+const NOTES_TOOLS = [...CHAT_TOOLS.filter(tool => !API_TOOLS.some(own => own.name === tool.name)), ...API_TOOLS];
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fail = (status, message) => Object.assign(new Error(message), { status });
 // The same check as for link previews: IPv4 written inside IPv6 counts as the IPv4 address it carries.
