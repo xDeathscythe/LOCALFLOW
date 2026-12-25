@@ -27,8 +27,8 @@ module.exports = async function checkMeetings(page, browser, pid, directory) {
 
   const opening = await film(() => meeting('offer', { callId: 'native-ui-offer', title: '会議 العربية · local proof' }));
   await mode('offer');
-  assert(opening.some(frame => frame.width > 55 && frame.width < 235), 'The notch itself passes through the sizes in between.');
-  assert(Math.abs(opening.at(-1).width - 244) < 1);
+  assert(opening.some(frame => frame.width > 45 && frame.width < 228), 'The notch itself passes through the sizes in between.');
+  assert(Math.abs(opening.at(-1).width - 236) < 1);
   const region = spawnSync('powershell.exe', ['-NoProfile', '-File', path.resolve('tests/native-meeting-region.ps1'), '-NativeProcessId', String(pid)], { windowsHide: true, encoding: 'utf8' });
   assert.equal(region.status, 0, region.stderr || region.stdout);
   const order = spawnSync('powershell.exe', ['-NoProfile', '-File', path.resolve('tests/native-overlay-order.ps1'), '-NativeProcessId', String(pid)], { windowsHide: true, encoding: 'utf8' });
@@ -37,7 +37,7 @@ module.exports = async function checkMeetings(page, browser, pid, directory) {
   await page.evaluate(() => window.localflow.setAppearance('light')); await edge.waitForFunction(() => document.body.dataset.theme === 'light'); await shot('meeting-notch-light');
   await page.evaluate(() => window.localflow.setAppearance('dark'));
   const closing = await film(() => edge.locator('[data-meeting=decline]').click());
-  assert(closing.at(-1).width < 50, 'Declining folds the same surface back.');
+  assert(closing.at(-1).width < 40, 'Declining folds the same surface back.');
   assert((await edge.evaluate(() => innerWidth)) <= 50);
   await meeting('offer', { callId: 'native-ui-offer' });
   assert.equal((await meeting('status')).offer, null, 'A declined call cannot offer again.');
@@ -47,7 +47,7 @@ module.exports = async function checkMeetings(page, browser, pid, directory) {
   await focus({ kind: 'recording' }); await mode('recordingCompact'); await edge.waitForTimeout(700); await shot('meeting-notch-recording');
   assert(Math.abs((await edge.evaluate(() => window.edgeShape.motion.values().depth)) - 31) < .1);
   const hover = await film(() => call('edge-hover', 1)); await mode('recording'); await shot('meeting-notch-recording-open');
-  assert(hover.every(frame => frame.accent > .99) && hover.at(-1).width > 243, 'The light on the pill grows into the button.');
+  assert(hover.every(frame => frame.accent > .99) && hover.at(-1).width > 235, 'The light on the pill grows into the button.');
   await focus({ kind: 'paused' }); await mode('paused'); await edge.waitForTimeout(500); await shot('meeting-notch-paused');
   await call('edge-hover', null); await mode('pausedCompact');
   await focus({ kind: 'processing', progress: .5, stage: 'transcribing' }); await mode('processingCompact'); await edge.waitForTimeout(700); await shot('meeting-notch-working');
