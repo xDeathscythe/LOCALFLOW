@@ -60,6 +60,9 @@ export interface DatabaseFeatures {
   /** Without id: a new database. mapping: CSV column (header or number) -> property id, 'new' or 'skip'. preview: nothing is written. `key` updates the rows whose property has the same value. */
   databaseImportCsv(value: { id?: string; revision?: string; parentId?: string; label?: string; text: string; delimiter?: string; mapping?: Record<string, string>; key?: string; preview?: boolean }): { id?: string; revision?: string; added: number; updated: number; columns: { index: number; name: string; type: PropertyType; property?: string; samples: string[] }[] };
 
+  /** An answer to a form view. Checks closed, required, follow-up conditions and the number of answers; then the row is added and automations run. */
+  databaseFormSubmit(value: { id: string; viewId: string; values: Record<string, unknown>; pageId?: string }): Written & { rowId: string; pageId: string };
+
   databaseHistory(value: { id: string; limit?: number }): DatabaseVersion[];
   /** Properties, views and up to 200 rows as they were right after a version. */
   databaseVersion(value: { id: string; version: number }): NotesDatabase;
