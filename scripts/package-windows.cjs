@@ -2,6 +2,8 @@ const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 const {component,link}=require('./release-components.cjs');
 const root=path.resolve(__dirname,'..'),version=require('../package.json').version;
+// --core leaves out Python, CUDA, the speech model and Windows-MCP: the window tests and the package check need only the rest.
+const core=process.argv.includes('--core');
 execFileSync(process.execPath,[path.join(root,'scripts/stage-dependency-notices.cjs')],{stdio:'inherit',windowsHide:true});
 const output=path.join(root,'release',`LocalFlow-${version}-Windows-x64`);
 if(fs.existsSync(output))throw Error('Use a fresh release directory; never overwrite an open application.');
@@ -27,7 +29,7 @@ copy('runtime/dependency-notices','licenses/dependencies');
 for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1'])copy(file);
 copy('docs');
 const components=[];
-for(const directory of ['node','python','python-packages','cuda','prerequisites'])components.push(component(root,output,'runtime/'+directory));
+for(const directory of core?['node']:['node','python','python-packages','cuda','prerequisites'])components.push(component(root,output,'runtime/'+directory));
 const browserSpecs=require('../node_modules/playwright-core/browsers.json').browsers;
 for(const name of ['chromium-headless-shell','ffmpeg','winldd']){
   const spec=browserSpecs.find(browser=>browser.name===name);if(!spec)throw Error('Missing Playwright component: '+name);
@@ -37,8 +39,10 @@ for(const name of ['chromium-headless-shell','ffmpeg','winldd']){
 fs.cpSync(path.join(root,'runtime/native-host/node_modules'),path.join(output,'node_modules'),{recursive:true,filter:file=>path.basename(file)!=='codex-win32-x64'});
 components.push(component(root,output,'runtime/native-host/node_modules/@openai/codex-win32-x64','node_modules/@openai/codex-win32-x64'));
 copy('runtime/native-host/manifest.json','host-manifest.json');
-components.push(component(root,output,'runtime/distribution/windows-mcp','runtime/windows-mcp'));
-components.push(component(root,output,'models/whisper/large-v3'));
+if(!core){
+  components.push(component(root,output,'runtime/distribution/windows-mcp','runtime/windows-mcp'));
+  components.push(component(root,output,'models/whisper/large-v3'));
+}
 fs.writeFileSync(path.join(output,'package.json'),JSON.stringify({name:'localflow',version,type:'module',license:'MIT'}));
 const app=path.join(output,'LocalFlow.exe');
 fs.writeFileSync(path.join(output,'release-manifest.json'),JSON.stringify({version,platform:'Windows x64',shell:'Tauri 2 / system WebView2',node:process.version,executableSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(app)).digest('hex')},null,2));

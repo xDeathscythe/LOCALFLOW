@@ -57,6 +57,8 @@
     "test:export": "node tests/notes-export.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
     "test:native:quick-note": "npm run test:native -- --quick-note",
+    "test:native:notes": "node scripts/graphical-tests.mjs --run tests/native-notes.cjs",
+    "test:package": "node scripts/check-package.cjs",
     "test:native:quick-note:mac": "node scripts/graphical-tests.mjs --run tests/native-quick-note-macos.cjs",
     "test:cleanup": "node scripts/run-python.cjs tests/codex-cleanup.test.py",
     "test:cleanup-auth": "node tests/cleanup-auth.test.cjs",

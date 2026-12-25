@@ -17,6 +17,7 @@ mod uploads;
 mod text_tools;
 mod screen_text;
 mod text_context;
+mod test_driver;
 
 use serde_json::{json, Value};
 use std::{
@@ -205,6 +206,11 @@ fn show(app: &tauri::AppHandle) {
         let _ = window.emit("window-visibility", true);
     }
 }
+pub const TRAY: &str = "main";
+/// The menu of the tray icon; the window test uses the same entries.
+pub fn tray_action(app: &tauri::AppHandle, item: &str) {
+    match item { "show" => show(app), "notes-search" => notes_shell::open(app, "view:search"), "notes-new" => notes_shell::open(app, "view:new"), "quit" => quit(app.clone()), _ => {} }
+}
 fn quit(app: tauri::AppHandle) {
     if app
         .state::<Desktop>()
@@ -274,16 +280,18 @@ fn main() {
         .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_clipboard_manager::init())
         .manage(desktop)
         .register_uri_scheme_protocol("localflow-asset", |_, request| assets::response(request))
-        .invoke_handler(tauri::generate_handler![host_call, native_call, frontend_reply, desktop_ready, save_audio_buffer, uploads::upload_note_assets])
+        .invoke_handler(tauri::generate_handler![host_call, native_call, frontend_reply, desktop_ready, save_audio_buffer, uploads::upload_note_assets, test_driver::test_reply])
         .setup(|app| {
             let theme = native::theme()?;
             let initialization = format!("window.__LOCALFLOW_THEME={};", serde_json::to_string(&theme)?);
             let preferences:Value=std::fs::read(paths::profile()?.join("ui-settings.json")).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or(json!({}));
             let preferences=format!("try{{if(window===window.top&&!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
+            // Files dropped from Explorer or Finder reach the page as HTML drops; the shell's own handler would take them,
+            // and on Windows it stops every drag inside the page as well.
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .profile_webview()?
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
-                .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
+                .visible(false).transparent(true).decorations(false).disable_drag_drop_handler().initialization_script(&initialization).initialization_script(&preferences)
                 .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||embeds::allowed(url)||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
                 .background_color(tauri::window::Color(0, 0, 0, 0));
             // macOS keeps its own traffic lights over the page instead of LocalFlow's caption buttons.
@@ -301,8 +309,9 @@ fn main() {
             let search_item = MenuItem::with_id(app, "notes-search", "Search notes", true, None::<&str>)?;
             let note_item = MenuItem::with_id(app, "notes-new", "New page", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&show_item, &search_item, &note_item, &quit_item])?;
-            TrayIconBuilder::new().icon(tauri::image::Image::from_bytes(include_bytes!("../../assets/localflow-logo-32.png"))?).tooltip("LocalFlow")
-                .menu(&menu).on_menu_event(|app, event| match event.id.as_ref() { "show" => show(app), "notes-search" => notes_shell::open(app, "view:search"), "notes-new" => notes_shell::open(app, "view:new"), "quit" => quit(app.clone()), _ => {} }).build(app)?;
+            TrayIconBuilder::with_id(TRAY).icon(tauri::image::Image::from_bytes(include_bytes!("../../assets/localflow-logo-32.png"))?).tooltip("LocalFlow")
+                .menu(&menu).on_menu_event(|app, event| tray_action(app, event.id.as_ref())).build(app)?;
+            test_driver::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
