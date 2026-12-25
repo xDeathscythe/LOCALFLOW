@@ -43,3 +43,5 @@
 .wsEmojiAdd { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }.wsEmojiAdd input { min-width:140px; }
 .wsToneChoice { display:flex; gap:4px; }.wsToneChoice button { width:30px; height:30px; padding:0; border-radius:6px; background:transparent; font-size:17px; }.wsToneChoice button[aria-checked=true] { background:var(--niwa-control-hover); outline:1px solid var(--color-text-soft); }
 .wsColorChoice { display:flex; gap:6px; }.wsColorChoice button { width:18px; height:18px; padding:0; border-radius:50%; background:currentColor; }.wsColorChoice button[aria-checked=true] { box-shadow:0 0 0 2px var(--workspace-bg),0 0 0 4px currentColor; }
+.wsSettings .wsColorChoice button[data-icon-color] { width:18px; height:18px; min-width:0; min-height:0; padding:0; border:0; border-radius:50%; background:currentColor; }.wsSettings .wsToneChoice button { min-width:0; border:0; }
+.notePageViews header select { width:auto; flex:0 0 auto; }
