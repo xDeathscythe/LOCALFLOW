@@ -2,15 +2,15 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react';
 import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, PanelRight, Plus } from 'lucide-react';
-import type { Aggregation, DatabaseRow, NotesDatabase, Property } from '../../../lib/database';
-import { aggregationLabels, aggregationsFor, aggregationShort, computedTypes, dateValue, editable, isMac, kindOf, list, modKey, parseTable, parseText, plainText, shiftDate, titleOf, valueText, writeTable, type Person } from './model';
+import type { DatabaseRow, NotesDatabase, Property } from '../../../lib/database';
+import { aggregationLabels, aggregationsFor, aggregationShort, computedTypes, dateValue, editable, isMac, kindOf, list, modKey, parseTable, parseText, plainText, titleOf, valueText, writeTable } from './model';
 import { openLink, openPage, toast } from './api';
 import { calculationText, colorOf, contextOf, groupValue } from './engine';
 import { side, startDrag, reorder } from './drag';
 import { fromInput, inputText, ValueEditor, type Move } from './editors';
 import { anchorAt, anchorOf, Menu, type Anchor } from './ui';
 import { PropertyIcon, RowIcon, Tag, ValueView } from './values';
-import { useDb, type CellChange, type LoadedApi, type RowGroup } from './useDatabase';
+import { useDb, type LoadedApi, type RowGroup } from './useDatabase';
 import { useVirtual } from './useVirtual';
 import { useMenus } from './menus';
 
@@ -219,4 +219,3 @@ function GroupRow({ item, measure, closed }: { item: Extract<Item, { kind: 'grou
   return <div role="row" data-virtual={item.key} data-group={group.key} ref={measure} className="dbGroupRow" data-level={item.level}><button type="button" aria-label={`${closed ? 'Open' : 'Close'} group ${group.label || 'without a value'}`} aria-expanded={!closed} onClick={event => { if (event.altKey) db.toggleGroups(); else db.collapseGroup(key, !closed); }}>{closed ? <ChevronRight size={15}/> : <ChevronDown size={15}/>}</button><GroupLabel group={group} property={property}/><small>{db.view.group?.calculation ? calculationText(db.view.group.calculation.aggregation, group.calculation, db.database.properties.find(value => value.id === db.view.group!.calculation!.property)) : group.count}</small>
     <button type="button" className="dbHover" aria-label={`Actions for group ${group.label || 'without a value'}`} onClick={event => menus.group(group, item.level ? 'subgroup' : 'group', anchorOf(event))}><MoreHorizontal size={14}/></button><button type="button" className="dbHover" aria-label={`New row in ${group.label || 'group without a value'}`} onClick={() => void db.addRow(item.parent !== undefined ? { group: item.parent, subgroup: group.key } : { group: group.key })}><Plus size={14}/></button></div>;
 }
-export { shiftDate }; export type { Person, CellChange, Aggregation };

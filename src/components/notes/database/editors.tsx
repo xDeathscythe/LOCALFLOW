@@ -1,13 +1,11 @@
 // Editors for one value. Cells, cards, the row page, forms and actions use the same ones.
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
 import { ArrowUpRight, Check, Download, ExternalLink, File as FileIcon, FolderOpen, Link, MapPin, MoreHorizontal, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
 import type { DateValue, NotesDatabase, PlaceValue, Property, PropertyOption, StatusGroup, VerificationValue } from '../../../lib/database';
 import { assetUrl } from '../../../lib/asset-url';
 import { DatePicker } from '../DatePicker';
 import { call, errorText, openLink, toast } from './api';
 import { addDays, colorLabel, colors, dateKey, dateValue, defaultStatus, list, nextColor, optionOf, parseNumber, people, placeOf, plainText, relatedTitle, sortedOptions, statusGroups, verificationOf, type Person as PersonType } from './model';
-import { reorder } from './drag';
 import { Avatar, filesOf, isImage, Tag, type FileValue } from './values';
 import { anchorOf, Dialog, Menu, Popover, SortableList, type Anchor } from './ui';
 import { RichInput } from './RichInput';
@@ -134,4 +132,3 @@ function VerificationEditor({ property, value, anchor, save, close, persons }: E
   return date ? <Popover label="Verified until" anchor={anchor} close={() => close('none')} className="dbDatePopover"><DatePicker value={current.until ? { start: current.until } : null} onChange={(next: DateValue | null) => { if (next?.start) save({ state: 'verified', by: persons?.[0]?.name || 'Me', at: new Date().toISOString(), until: next.start }); }} close={() => close('none')} options={{ range: false, time: false, reminder: false, timeZone: false }}/></Popover>
     : <Menu label={property.name} anchor={anchor} close={() => close('none')} items={[...([['For a week', 7], ['For 30 days', 30], ['For 90 days', 90]] as const).map(([label, days]) => ({ label, section: days === 7 ? 'Verify' : undefined, run: () => verify(dateKey(addDays(new Date(), days))) })), { label: 'Without an end', run: () => verify(null) }, { label: 'Until a date…', keepOpen: true, run: () => setDate(true) }, { label: 'Remove verification', line: true, disabled: current.state !== 'verified', run: () => { save(null); close('none'); } }]}/>;
 }
-export type { ReactNode }; export { reorder };

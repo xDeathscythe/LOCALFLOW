@@ -147,13 +147,11 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
 
   const addRow = useCallback(async (options: { label?: string; values?: Record<string, unknown>; group?: string; subgroup?: string; templateId?: string; beforeId?: string; afterId?: string; parentRow?: string; edit?: boolean } = {}) => {
     const now = live.current, current = now.data; if (!current || !saved) return null;
-    const source = current.database.id, subitems = current.database.subitems, values = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database), ...options.values, ...(options.parentRow && subitems ? { [subitems.parent]: [options.parentRow] } : {}) };
+    const source = current.database.id, values = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database), ...options.values };
     const title = titleOf(current.database), label = options.label ?? String(values[title.id] ?? '');
     try {
-      const result = await write(holder, () => window.localflow.notesDatabasePageAction({ id: holder, viewId: saved.id, action: 'add', label, values, ...(options.group !== undefined ? { group: options.group } : {}), ...(options.subgroup !== undefined ? { subgroup: options.subgroup } : {}), ...(options.templateId ? { templateId: options.templateId } : {}), ...(now.pageId ? { pageId: now.pageId } : {}) }));
-      if (source !== holder) revisions.current.delete(source);
+      const result = await write(source, () => window.localflow.notesDatabasePageAction({ id: source, ...(source !== holder ? { containerId: holder } : {}), viewId: saved.id, action: 'add', label, values, ...(options.group !== undefined ? { group: options.group } : {}), ...(options.subgroup !== undefined ? { subgroup: options.subgroup } : {}), ...(options.templateId ? { templateId: options.templateId } : {}), ...(options.parentRow ? { parentRow: options.parentRow } : {}), ...(options.beforeId ? { beforeId: options.beforeId } : options.afterId ? { afterId: options.afterId } : {}), ...(now.pageId ? { pageId: now.pageId } : {}) }));
       const rowId = result.rowId || result.pageId; if (!rowId) return result;
-      if (options.beforeId || options.afterId) await write(source, revision => window.localflow.notesDatabasePatch({ id: source, revision, reorder: { id: rowId, ...(options.beforeId ? { beforeId: options.beforeId } : { afterId: options.afterId }) } }));
       record({ label: 'New row', undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds: [rowId] })), redo: () => write(source, async () => store('databaseRowsRestore', { id: source, rowIds: [rowId] })) });
       if (options.edit !== false) setFresh(rowId); return { ...result, rowId };
     } catch { return null; }
@@ -185,9 +183,10 @@ export function useDatabase({ id, open, embedded = false, pageId, viewIds, fixed
   const properties = useMemo(() => database && view ? visibleProperties(database, view) : [], [database?.properties, view?.visible, view?.order]);
   const grouping = view ? groupingOf(view) : undefined;
   const groups = useMemo<RowGroup[] | null>(() => {
-    if (!data?.groups?.length || !data.rowGroups || !grouping) return null; const collect = new Map<string, DatabaseRow[]>();
-    for (const row of data.rows) for (const place of data.rowGroups[row.id] || []) for (const key of [place.group, ...(place.subgroup !== undefined ? [`${place.group}\u0000${place.subgroup}`] : [])]) { const rows = collect.get(key); if (!rows) collect.set(key, [row]); else if (rows.at(-1) !== row) rows.push(row); }
-    return data.groups.map(group => ({ ...group, rows: collect.get(group.key) || [], subgroups: group.subgroups?.map(sub => ({ ...sub, rows: collect.get(`${group.key}\u0000${sub.key}`) || [], subgroups: undefined })) }));
+    if (!data?.groups?.length || !grouping) return null; const byId = new Map(data.rows.map(row => [row.id, row])), collect = new Map<string, DatabaseRow[]>();
+    for (const row of data.rows) for (const place of data.rowGroups?.[row.id] || []) for (const key of [place.group, ...(place.subgroup !== undefined ? [`${place.group}\u0000${place.subgroup}`] : [])]) { const rows = collect.get(key); if (!rows) collect.set(key, [row]); else if (rows.at(-1) !== row) rows.push(row); }
+    const rowsOf = (group: GroupSummary, key: string) => group.rowIds ? group.rowIds.map(rowId => byId.get(rowId)).filter((row): row is DatabaseRow => Boolean(row)) : collect.get(key) || [];
+    return data.groups.map(group => ({ ...group, rows: group.subgroups?.length ? [...new Set(group.subgroups.flatMap(sub => rowsOf(sub, `${group.key}\u0000${sub.key}`)))] : rowsOf(group, group.key), subgroups: group.subgroups?.map(sub => ({ ...sub, rows: rowsOf(sub, `${group.key}\u0000${sub.key}`), subgroups: undefined })) }));
   }, [data?.groups, data?.rowGroups, data?.rows, grouping?.property]);
   const loadMore = useCallback((group?: string) => {
     const now = live.current.data, amount = saved?.limit || 100; if (!now) return;
@@ -229,6 +228,7 @@ export const useMaybeDb = () => useContext(Context);
 
 function merge(result: DatabasePageResult, next: DatabasePageResult) {
   const known = new Set(result.rows.map(row => row.id)), raw = new Set(result.database.rows.map(row => row.id)); result.rows.push(...next.rows.filter(row => !known.has(row.id))); result.database.rows.push(...next.database.rows.filter(row => !raw.has(row.id)));
+  for (const group of next.groups || []) { const own = result.groups?.find(value => value.key === group.key); if (own && group.rowIds?.length) { own.rowIds = group.rowIds; if (group.subgroups) own.subgroups = group.subgroups; } }
   result.rowGroups = { ...result.rowGroups, ...next.rowGroups }; result.neighbors = { ...result.neighbors, ...next.neighbors };
   for (const database of next.related) { const own = result.related.find(value => value.id === database.id); if (!own) result.related.push(database); else { const ids = new Set(own.rows.map(row => row.id)); own.rows.push(...database.rows.filter(row => !ids.has(row.id))); } }
 }

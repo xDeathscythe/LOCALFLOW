@@ -1,12 +1,12 @@
 // The menus of rows, columns, groups and views, opened from any layout.
 import { createContext, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, ArrowUpDown, Calculator, ChevronsDownUp, Copy, CornerDownRight, EyeOff, ExternalLink, FilePlus2, ListFilter, Link, Maximize2, MoveRight, PanelRight, PanelTop, Pencil, Pin, PinOff, Plus, Settings2, Smile, Sparkles, SquareStack, Trash2, WrapText, Group, MessageSquare, Replace } from 'lucide-react';
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Calculator, ChevronsDownUp, Copy, CornerDownRight, EyeOff, FilePlus2, ListFilter, Link, Maximize2, MoveRight, PanelRight, PanelTop, Pencil, Pin, PinOff, Plus, Settings2, Smile, Sparkles, SquareStack, Trash2, WrapText, Group, MessageSquare, Replace } from 'lucide-react';
 import type { DatabaseRow, Property, PropertyType } from '../../../lib/database';
 import type { NoteNode } from '../../../lib/workspace';
 import { IconPicker } from '../IconPicker';
-import { call, errorText, openPage, pageLink, toast } from './api';
-import { aggregationLabels, aggregationsFor, colorLabel, colors, defaultCondition, editable, formatDate, fromRules, keyLabel, kindOf, list, plainText, titleOf, topRules, typeLabels, typeOrder, uniqueIdText } from './model';
+import { call, errorText, pageLink, toast } from './api';
+import { aggregationLabels, aggregationsFor, colorLabel, colors, defaultCondition, editable, fromRules, keyLabel, kindOf, list, plainText, titleOf, topRules, typeLabels, typeOrder, uniqueIdText } from './model';
 import { addProperty, convertProperty, duplicateProperty, hideProperty, removeProperty } from './properties';
 import { ValueEditor } from './editors';
 import { Menu, Popover, type Anchor, type MenuItem } from './ui';
@@ -95,4 +95,3 @@ export function DatabaseList({ label, anchor, close, choose, skip, beside, creat
   const [items, setItems] = useState<DatabaseItem[] | null>(null); useEffect(() => { let live = true; void listDatabases().then(value => { if (live) setItems(value); }, error => toast(errorText(error), true)); return () => { live = false; }; }, []);
   return <Menu label={label} anchor={anchor} close={close} beside={beside} search="Search databases…" width={280} empty={items ? 'No other database' : 'Loading…'} create={create ? text => ({ label: `New database “${text}”`, icon: <Plus size={14}/>, run: () => create(text) }) : undefined} items={(items || []).filter(item => item.id !== skip).map(item => ({ label: item.label, hint: item.path, icon: <PropertyIcon property={{ type: 'relation' }}/>, run: () => choose(item.id, item.label) }))}/>;
 }
-export { ArrowUpDown, ExternalLink, formatDate, openPage };
