@@ -26,6 +26,10 @@ VK_XBUTTON1 = 0x05
 VK_XBUTTON2 = 0x06
 KEYEVENTF_KEYUP = 0x0002
 LOCALFLOW_INJECTED_MARKER = 0x4C464C57
+# Windows sends a left Ctrl with this scan code before every AltGr.
+ALTGR_CONTROL_SCAN = 0x21D
+# A shortcut that begins a longer one waits this long for the rest of it.
+LONGER_SHORTCUT_SECONDS = 0.2
 MODIFIER_SIDES = {
     VK_SHIFT: {0xA0, 0xA1},
     VK_CONTROL: {0xA2, 0xA3},
@@ -36,6 +40,7 @@ DEFAULT_SHORTCUTS = {
     "dictation": {"keys": [0x11, 0x10], "label": "Ctrl + Shift"},
     "import-audio": {"keys": [0x11, 0x4F], "label": "Ctrl + O"},
     "reset-session": {"keys": [0x11, 0x52], "label": "Ctrl + R"},
+    "quick-note": {"keys": [0x11, 0x12, 0x4E], "label": "Ctrl + Alt + N"},
     "niwa-agent": {"keys": [0x11, 0x14], "label": "Ctrl + Caps Lock"},
 }
 output = queue.SimpleQueue()
@@ -91,10 +96,14 @@ def normalize_shortcuts(value: object) -> list[tuple[str, str, tuple[int, ...]]]
     source = value if isinstance(value, dict) else DEFAULT_SHORTCUTS
     shortcuts: list[tuple[str, str, tuple[int, ...]]] = []
     actions = list(DEFAULT_SHORTCUTS)
+    assigned = [set(binding["keys"]) for binding in source.values() if isinstance(binding, dict) and isinstance(binding.get("keys"), list)]
     for action in actions:
         binding = source.get(action) if isinstance(source, dict) else None
         if binding is None:
             binding = DEFAULT_SHORTCUTS.get(action)
+            # The default of a new action never takes a shortcut the user already assigned.
+            if source is not DEFAULT_SHORTCUTS and set(binding["keys"]) in assigned:
+                continue
         keys = binding.get("keys") if isinstance(binding, dict) else None
         label = binding.get("label") if isinstance(binding, dict) else None
         if not isinstance(keys, list) or not keys or not all(isinstance(key, int) and 0 < key <= 0xFF for key in keys):
@@ -137,6 +146,10 @@ def main() -> None:
     shortcuts = load_shortcuts()
     physical_keys: set[int] = set()
     active: tuple[str, str, tuple[int, ...]] | None = None
+    waiting: tuple[tuple[str, str, tuple[int, ...]], threading.Timer] | None = None
+    spent: set[int] = set()
+    swallowed_keys: set[int] = set()
+    state_lock = threading.RLock()
     deferred_copy_keys: set[int] = set()
     copy_chord_used = False
     text_menu_pressed = False
@@ -173,26 +186,70 @@ def main() -> None:
                     capture_mode.clear()
                 output.put({"type": "capture-state", "active": capture_mode.is_set()})
 
-    def update_active() -> None:
+    def press(now: tuple[str, str, tuple[int, ...]]) -> None:
+        nonlocal active, spent
+        emit("pressed", now[0], now[1])
+        active = now
+        spent = set(now[2])
+
+    def release() -> None:
         nonlocal active
-        if capture_mode.is_set():
-            active = None
-            return
-        now = current_action(shortcuts, effective_down_keys(physical_keys))
-        if now != active:
-            if active is not None:
-                emit("released", active[0], active[1])
-                restore_caps_after_shortcut(active[2])
-            if now is not None:
-                emit("pressed", now[0], now[1])
-            active = now
+        if active is not None:
+            emit("released", active[0], active[1])
+            restore_caps_after_shortcut(active[2])
+        active = None
+
+    def finish_waiting(timer: threading.Timer) -> None:
+        nonlocal waiting
+        with state_lock:
+            if waiting is not None and waiting[1] is timer:
+                now, waiting = waiting[0], None
+                press(now)
+
+    def update_active() -> None:
+        nonlocal active, waiting, spent
+        with state_lock:
+            if capture_mode.is_set():
+                if waiting is not None:
+                    waiting[1].cancel()
+                active, waiting, spent = None, None, set()
+                return
+            now = current_action(shortcuts, effective_down_keys(physical_keys))
+            if now is None:
+                spent = set()
+            elif set(now[2]) < spent:
+                # Letting go of a longer shortcut does not press the shorter one inside it.
+                now = None
+            if waiting is not None:
+                if now == waiting[0]:
+                    return
+                waiting[1].cancel()
+                tapped, waiting = waiting[0], None
+                if now is None:
+                    press(tapped)
+                    release()
+                    spent = set()
+                    return
+            if now == active:
+                return
+            release()
+            if now is None:
+                return
+            if any(set(now[2]) < set(other[2]) for other in shortcuts):
+                timer = threading.Timer(LONGER_SHORTCUT_SECONDS, lambda: finish_waiting(timer))
+                timer.daemon = True
+                waiting = (now, timer)
+                timer.start()
+            else:
+                press(now)
 
     @HOOK_CALLBACK
     def keyboard_hook(code: int, message: int, data_pointer: int) -> int:
         nonlocal copy_chord_used
         if code >= 0:
             data = ctypes.cast(data_pointer, ctypes.POINTER(KeyboardHookData)).contents
-            if data.extra_info != LOCALFLOW_INJECTED_MARKER:
+            altgr_control = data.vk_code == 0xA2 and data.scan_code == ALTGR_CONTROL_SCAN
+            if data.extra_info != LOCALFLOW_INJECTED_MARKER and not altgr_control:
                 # Defer bare F2/F3 until release so the chord never renames/searches in the source app.
                 copy_key = not capture_mode.is_set() and data.vk_code in (0x71, 0x72) and any(action == "select-copy" and set(keys) == {0x71, 0x72} for action, _, keys in shortcuts)
                 if message in (WM_KEYDOWN, WM_SYSKEYDOWN):
@@ -200,11 +257,19 @@ def main() -> None:
                         deferred_copy_keys.add(data.vk_code)
                     physical_keys.add(data.vk_code)
                     update_active()
+                    # The note must not receive the letter that opened it, and neither must the app below.
+                    if active is not None and active[0] == "quick-note" and data.vk_code in active[2]:
+                        swallowed_keys.add(data.vk_code)
+                    if data.vk_code in swallowed_keys:
+                        return 1
                     if copy_key and {0x71, 0x72}.issubset(physical_keys):
                         copy_chord_used = True
                 elif message in (WM_KEYUP, WM_SYSKEYUP):
                     physical_keys.discard(data.vk_code)
                     update_active()
+                    if data.vk_code in swallowed_keys:
+                        swallowed_keys.discard(data.vk_code)
+                        return 1
                     if data.vk_code in deferred_copy_keys:
                         deferred_copy_keys.discard(data.vk_code)
                         if not copy_chord_used:
@@ -277,6 +342,7 @@ if __name__ == "__main__":
             "niwa-agent": {"keys": [0x11, VK_CAPITAL], "label": "Ctrl + Caps Lock"},
         })
         assert configured[1] == ("dictation", "Mouse Back", (5,))
+        assert normalize_shortcuts({"dictation": {"keys": [0x4E, 0x12, 0x11], "label": "Mine"}})[-2][0] != "quick-note"
         assert configured[-1] == ("niwa-agent", "Ctrl + Caps Lock", (0x11, VK_CAPITAL))
         assert effective_down_keys({0xA2, 0xA0}) >= {VK_CONTROL, VK_SHIFT}
         assert current_action(configured, {VK_XBUTTON1}) == configured[1]

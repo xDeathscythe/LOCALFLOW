@@ -14,6 +14,11 @@ let marker: Int64 = 0x4C464C57
 var capture = environment["LOCALFLOW_SHORTCUT_CAPTURE"] == "1"
 var down = Set<Int>()
 var active: Int?
+// A shortcut that begins a longer one waits this long for the rest of it.
+let longerShortcutDelay = 0.2
+var waiting: (index: Int, timer: DispatchWorkItem)?
+var spent = Set<Int>()
+var swallowed = Set<Int>()
 var tap: CFMachPort?
 
 // Match the persisted shortcut codes used by the renderer on Windows and macOS.
@@ -39,6 +44,17 @@ func emit(_ message: [String: Any]) {
     }
 }
 
+func press(_ index: Int) {
+    emitShortcut(index, "pressed")
+    active = index
+    spent = Set(shortcuts[index].2)
+}
+
+func release() {
+    if let previous = active { emitShortcut(previous, "released") }
+    active = nil
+}
+
 func emitShortcut(_ index: Int, _ event: String) {
     let (action, label, _) = shortcuts[index]
     emit(["type": "hotkey", "event": event, "action": action, "hotkey": label])
@@ -49,12 +65,37 @@ func updateShortcut() {
     for (generic, sides) in [(16, [160, 161]), (17, [162, 163]), (18, [164, 165])] {
         if sides.contains(where: down.contains) { effective.insert(generic) }
     }
-    let next = capture ? nil : shortcuts.firstIndex { effective.isSuperset(of: $0.2) }
-    if next != active {
-        if let previous = active { emitShortcut(previous, "released") }
-        if let next = next { emitShortcut(next, "pressed") }
-        active = next
+    if capture {
+        waiting?.timer.cancel()
+        waiting = nil
+        spent.removeAll()
+        release()
+        return
     }
+    var next = shortcuts.firstIndex { effective.isSuperset(of: $0.2) }
+    if let found = next {
+        // Letting go of a longer shortcut does not press the shorter one inside it.
+        if spent.isStrictSuperset(of: shortcuts[found].2) { next = nil }
+    } else { spent.removeAll() }
+    if let (index, timer) = waiting {
+        if next == index { return }
+        timer.cancel()
+        waiting = nil
+        if next == nil {
+            press(index)
+            release()
+            spent.removeAll()
+            return
+        }
+    }
+    if next == active { return }
+    release()
+    guard let next = next else { return }
+    if shortcuts.contains(where: { Set($0.2).isStrictSuperset(of: shortcuts[next].2) }) {
+        let timer = DispatchWorkItem { waiting = nil; press(next) }
+        waiting = (next, timer)
+        DispatchQueue.main.asyncAfter(deadline: .now() + longerShortcutDelay, execute: timer)
+    } else { press(next) }
 }
 
 let events: [CGEventType] = [.keyDown, .keyUp, .flagsChanged, .otherMouseDown, .otherMouseUp]
@@ -103,7 +144,34 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     } else if type == .keyDown { down.insert(key) }
     else { down.remove(key) }
     updateShortcut()
+    // The note must not receive the letter that opened it, and neither must the app below.
+    if type == .keyDown, let index = active, shortcuts[index].0 == "quick-note", shortcuts[index].2.contains(key) { swallowed.insert(key) }
+    if type != .flagsChanged && swallowed.contains(key) {
+        if type == .keyUp { swallowed.remove(key) }
+        return nil
+    }
     return Unmanaged.passUnretained(event)
+}
+
+// Runs lines of key events ("down 45", "up 45", "flags 59 <flags>", "wait 0.3") through the callback without
+// posting them, for tests/macos-input.test.cjs. Needs no privacy permission.
+if CommandLine.arguments.contains("--replay") {
+    func replay() {
+        guard let line = readLine() else { output.sync {}; exit(0) }
+        let words = line.split(separator: " ").map(String.init)
+        if words[0] == "wait" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + Double(words[1])!, execute: replay)
+            return
+        }
+        let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(words[1])!, keyDown: words[0] != "up")!
+        if words[0] == "flags" { event.flags = CGEventFlags(rawValue: UInt64(words[2])!) }
+        let proxy = CGEventTapProxy(bitPattern: 1)!
+        let passed = callback(proxy, words[0] == "flags" ? .flagsChanged : event.type, event, nil) != nil
+        emit(["type": "replayed", "line": line, "passed": passed])
+        DispatchQueue.main.async(execute: replay)
+    }
+    DispatchQueue.main.async(execute: replay)
+    CFRunLoopRun()
 }
 
 guard let eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,

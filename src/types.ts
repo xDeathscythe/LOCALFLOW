@@ -51,7 +51,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy';
+export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note';
 
 export type ShortcutBinding = {
   keys: number[];
@@ -86,9 +86,24 @@ export type CleanupAuthStatus = {
   deviceUrl: string | null;
 };
 
+export type Spring = { response: number; damping: number };
+
 declare global {
   interface Window {
     webkitAudioContext: typeof AudioContext;
+  }
+
+  interface Window {
+    // public/spring.js
+    LocalFlowSpring: {
+      springs: Record<'grow' | 'shrink' | 'select' | 'reveal', Spring>;
+      Motion: new <T extends string>(values: Record<T, number>, paint: (values: Record<T, number>) => void) => {
+        to: (name: T, target: number, spring: Spring | null) => void;
+        show: (name: T, visible: boolean) => void;
+        reduced: () => boolean;
+        values: () => Record<T, number>;
+      };
+    };
   }
 
   interface Window {
@@ -127,6 +142,7 @@ declare global {
       pasteText: (text: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
+      onOpenNote: (callback: (id: string) => void) => () => void;
       onEdgeAction: (callback: (action: 'agent' | 'microphone' | 'transcribe') => void) => () => void;
       notesList: () => Promise<NotesIndex>;
       notesTrash: () => Promise<{id:string;label:string;kind:string;deletedAt:string}[]>;

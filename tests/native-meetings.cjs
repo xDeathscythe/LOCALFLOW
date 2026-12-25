@@ -20,7 +20,7 @@ module.exports = async function checkMeetings(page,browser,pid,directory) {
     const observer=new MutationObserver(()=>{
       if(!document.body.classList.contains('meeting-expanded'))return;
       observer.disconnect(); const start=performance.now();
-      const sample=()=>{ window.morphSamples.push({t:performance.now()-start,width:document.querySelector('.meeting-sheet').getBoundingClientRect().width}); if(performance.now()-start<750)requestAnimationFrame(sample); };
+      const sample=()=>{ window.morphSamples.push({t:performance.now()-start,width:document.querySelector('.silhouette path').getBoundingClientRect().width}); if(performance.now()-start<750)requestAnimationFrame(sample); };
       requestAnimationFrame(sample);
     }); observer.observe(document.body,{attributes:true,attributeFilter:['class']});
   });
@@ -45,7 +45,7 @@ module.exports = async function checkMeetings(page,browser,pid,directory) {
   await edge.locator('[data-meeting=decline]').click();
   await edge.waitForFunction(()=>!document.body.classList.contains('meeting-expanded'));
   await edge.waitForTimeout(750);
-  assert((await edge.evaluate(()=>innerWidth))<=31);
+  assert((await edge.evaluate(()=>innerWidth))<=33);
   await meeting('offer',{callId:'native-ui-offer'});
   assert.equal((await meeting('status')).offer,null,'Declined call cannot offer again.');
 

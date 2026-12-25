@@ -1,6 +1,26 @@
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::paths::ProfileWebview;
+
+// The sizes of public/edge-shape.js plus room for the overshoot of its springs.
+const REST_WIDTH: f64 = 5.;
+const CONTROLS_WIDTH: f64 = 33.;
+const MEETING_WIDTH: f64 = 332.;
+const MARGIN: f64 = 3.;
+const HEIGHT: f64 = 146. + 2. * MARGIN;
+// The surface folds back within this time; the window keeps its size until then.
+const FOLD: std::time::Duration = std::time::Duration::from_millis(520);
+
+// Both changes happen in one turn of the event loop, so no frame shows only one of them.
+fn place(window: &tauri::WebviewWindow, position: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>) -> Result<(), String> {
+    let target = window.clone();
+    window.run_on_main_thread(move || {
+        let result = target.set_size(size).and_then(|_| target.set_position(position));
+        if let Err(error) = result { eprintln!("Notch position: {error}"); }
+        #[cfg(windows)]
+        if let Err(error) = crate::edge_region::refresh(&target) { eprintln!("Notch shape: {error}"); }
+    }).map_err(|e| e.to_string())
+}
 fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     #[cfg(windows)]
     unsafe {
@@ -35,6 +55,47 @@ fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(
     .map_err(|e| e.to_string())?;
     Ok(())
 }
+// WebKit follows the pointer only in the key window, which the notch never is, so its page gets the position from here.
+#[cfg(target_os = "macos")]
+mod pointer {
+    use objc2::{define_class, msg_send, rc::Retained, AllocAnyThread, DefinedClass};
+    use objc2_app_kit::{NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSView};
+    use objc2_foundation::NSObject;
+    use tauri::Emitter;
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "LocalFlowNotchPointer"]
+        #[ivars = (tauri::AppHandle, f64)]
+        struct Pointer;
+        impl Pointer {
+            #[unsafe(method(mouseEntered:))]
+            fn entered(&self, event: &NSEvent) { self.send(Some(event)); }
+            #[unsafe(method(mouseMoved:))]
+            fn moved(&self, event: &NSEvent) { self.send(Some(event)); }
+            #[unsafe(method(mouseExited:))]
+            fn exited(&self, _: &NSEvent) { self.send(None); }
+        }
+    );
+    impl Pointer {
+        fn send(&self, event: Option<&NSEvent>) {
+            let (app, height) = self.ivars();
+            let point = event.map(|event| { let point = event.locationInWindow(); [point.x, height - point.y] });
+            let _ = app.emit_to("edge", "edge-pointer", point);
+        }
+    }
+    pub fn follow(app: tauri::AppHandle, webview: *mut std::ffi::c_void) {
+        // Tauri passes its live web view and runs this on the main thread.
+        let view = unsafe { &*(webview as *const NSView) };
+        let owner = Pointer::alloc().set_ivars((app, super::HEIGHT));
+        let owner: Retained<Pointer> = unsafe { msg_send![super(owner), init] };
+        let options = NSTrackingAreaOptions::MouseEnteredAndExited | NSTrackingAreaOptions::MouseMoved
+            | NSTrackingAreaOptions::ActiveAlways | NSTrackingAreaOptions::InVisibleRect;
+        let area = unsafe { NSTrackingArea::initWithRect_options_owner_userInfo(NSTrackingArea::alloc(), view.bounds(), options, Some(&owner), None) };
+        view.addTrackingArea(&area);
+        // The area does not keep its owner alive. The notch stays until LocalFlow quits.
+        std::mem::forget(owner);
+    }
+}
 fn settings() -> Result<Value, String> {
     Ok(
         std::fs::read(crate::paths::profile()?.join("edge-panel.json"))
@@ -50,7 +111,7 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
     let builder = WebviewWindowBuilder::new(app, "edge", WebviewUrl::App("edge.html".into()))
         .profile_webview()?
         .title("LocalFlow Edge")
-        .inner_size(5., 146.)
+        .inner_size(REST_WIDTH, HEIGHT)
         .visible(false)
         .transparent(true)
         .decorations(false)
@@ -62,8 +123,15 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
         .focusable(false);
     // macOS: the panel stays on screen when the user switches Spaces.
     #[cfg(target_os = "macos")]
-    let builder = builder.visible_on_all_workspaces(true);
-    builder.build().map_err(|e| e.to_string())?;
+    let builder = builder.visible_on_all_workspaces(true).accept_first_mouse(true);
+    let _window = builder.build().map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    {
+        // Its buttons work without activating LocalFlow, so dictation still goes to the app in use.
+        crate::panel::on_main(&_window, |window| crate::panel::convert(window, false))?;
+        let handle = app.clone();
+        _window.with_webview(move |webview| pointer::follow(handle, webview.inner())).map_err(|e| e.to_string())?;
+    }
     let preferences = settings()?;
     update(
         app,
@@ -72,9 +140,13 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
     Ok(())
 }
 pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
+    update_window(app, value, None)
+}
+// `folded` is the number of the movement that ended; a newer one keeps the window as it is.
+fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> Result<(), String> {
     let desktop = app.state::<crate::Desktop>();
     let mut state = desktop.edge.lock().unwrap();
-    if value.get("meetingCloseRequest").is_some() && value["meetingCloseRequest"] != state["meetingCloseGeneration"] { return Ok(()); }
+    if folded.is_some_and(|movement| state["movement"] != movement) { return Ok(()); }
     let mut changed = false;
     for (key, value) in value.as_object().ok_or("Invalid edge state")? {
         changed |= state[key] != *value;
@@ -83,17 +155,6 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
     let meeting_active = state["meeting"]["active"].is_object();
     let meeting_offer = state["meeting"]["offer"].is_object();
     let meeting_expanded = meeting_offer || (meeting_active && state["hover"] == true);
-    if state["meetingExpanded"] == true && !meeting_expanded {
-        state["meetingClosing"] = json!(true);
-        let generation = state["meetingCloseGeneration"].as_u64().unwrap_or(0) + 1;
-        state["meetingCloseGeneration"] = json!(generation);
-        let handle = app.clone();
-        tauri::async_runtime::spawn(async move {
-            tokio::time::sleep(std::time::Duration::from_millis(660)).await;
-            let _ = update(&handle, json!({"meetingClosing":false,"meetingCloseRequest":generation}));
-        });
-    }
-    if meeting_expanded { state["meetingClosing"] = json!(false); }
     changed |= state["meetingExpanded"] != json!(meeting_expanded);
     state["meetingExpanded"] = json!(meeting_expanded);
     let expanded = json!(
@@ -109,8 +170,23 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
     changed |= state["expanded"] != expanded;
     state["expanded"] = expanded;
     if let Some(window) = app.get_webview_window("edge") {
-        let width = if meeting_expanded || state["meetingClosing"] == true { 320. }
-            else if state["expanded"] == true { 31. } else { 5. };
+        let target = if meeting_expanded { MEETING_WIDTH }
+            else if state["expanded"] == true { CONTROLS_WIDTH } else { REST_WIDTH };
+        let current = state["width"].as_f64().unwrap_or(target);
+        if state["targetWidth"] != json!(target) {
+            state["targetWidth"] = json!(target);
+            let movement = state["movement"].as_u64().unwrap_or(0) + 1;
+            state["movement"] = json!(movement);
+            if target < current {
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    tokio::time::sleep(FOLD).await;
+                    let _ = update_window(&handle, json!({}), Some(movement));
+                });
+            }
+        }
+        let width = if folded.is_some() { target } else { target.max(current) };
+        state["width"] = json!(width);
         if let Some(monitor) = app
             .get_webview_window("main")
             .and_then(|main| main.current_monitor().ok().flatten())
@@ -119,17 +195,15 @@ pub fn update(app: &tauri::AppHandle, value: Value) -> Result<(), String> {
             let scale = monitor.scale_factor();
             let size = tauri::PhysicalSize::new(
                 (width * scale).round() as u32,
-                (146. * scale).round() as u32,
+                (HEIGHT * scale).round() as u32,
             );
-            if window.inner_size().map_err(|e| e.to_string())? != size {
-                window.set_size(size).map_err(|e| e.to_string())?;
-            }
             let position = tauri::PhysicalPosition::new(
-                area.position.x + area.size.width as i32 - (width * scale) as i32,
-                area.position.y + (79. * scale) as i32,
+                area.position.x + area.size.width as i32 - size.width as i32,
+                area.position.y + ((79. - MARGIN) * scale) as i32,
             );
-            if window.outer_position().map_err(|e| e.to_string())? != position {
-                window.set_position(position).map_err(|e| e.to_string())?;
+            if window.inner_size().map_err(|e| e.to_string())? != size
+                || window.outer_position().map_err(|e| e.to_string())? != position {
+                place(&window, position, size)?;
             }
         }
         let visible = state["enabled"] != false;

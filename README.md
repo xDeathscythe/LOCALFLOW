@@ -48,6 +48,7 @@ allowed again after each install. In **System Settings → Privacy & Security**,
   (LocalFlow keeps retrying until they are granted);
 - **Screen & System Audio Recording** for Niwa's screen context and Select Copy.
 
+**Ctrl + Option + N** (Windows: **Ctrl + Alt + N**) opens a [note above any app](docs/note-anywhere.md).
 The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. On Apple silicon,
 `LOCALFLOW_WHISPER_DEVICE=mps` in the profile's `.env` runs Whisper on Metal. Piper
 voice output runs locally; XTTS and OmniVoice use the CPU and need a reference WAV

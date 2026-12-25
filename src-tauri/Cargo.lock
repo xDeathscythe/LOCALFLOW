@@ -2088,8 +2088,12 @@ name = "localflow-desktop"
 version = "0.3.20"
 dependencies = [
  "base64 0.22.1",
+ "block2",
  "dunce",
  "image",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "percent-encoding",
  "serde",
  "serde_json",

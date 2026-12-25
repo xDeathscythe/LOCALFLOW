@@ -1,13 +1,14 @@
 const fs = require("fs");
 const path = require("path");
 
-const SHORTCUT_ACTIONS = new Set(["dictation", "import-audio", "reset-session", "niwa-agent", "select-copy"]);
+const SHORTCUT_ACTIONS = new Set(["dictation", "import-audio", "reset-session", "niwa-agent", "select-copy", "quick-note"]);
 const FORBIDDEN_SHORTCUT_KEYS = new Set([0x01, 0x02, 0x04]);
 const DEFAULT_SHORTCUTS = Object.freeze({
   "select-copy": { keys: [0x71, 0x72], label: "F2 + F3" },
   "niwa-agent": process.platform === "darwin"
     ? { keys: [0x11, 0x12], label: "Ctrl + Option" }
     : { keys: [0x11, 0x14], label: "Ctrl + Caps Lock" },
+  "quick-note": { keys: [0x11, 0x12, 0x4e], label: process.platform === "darwin" ? "Ctrl + Option + N" : "Ctrl + Alt + N" },
   dictation: { keys: [0x11, 0x10], label: "Ctrl + Shift" },
   "import-audio": { keys: [0x11, 0x4f], label: "Ctrl + O" },
   "reset-session": { keys: [0x11, 0x52], label: "Ctrl + R" },
@@ -30,6 +31,8 @@ function defaultShortcuts() {
   ]));
 }
 
+const signature = (binding) => [...binding.keys].sort((left, right) => left - right).join("+");
+
 function configPath(userDataPath) {
   return path.join(userDataPath, "shortcuts.json");
 }
@@ -40,9 +43,14 @@ function readShortcuts(userDataPath) {
   const defaults = defaultShortcuts();
   try {
     const parsed = JSON.parse(fs.readFileSync(configPath(userDataPath), "utf8"));
+    const saved = new Set();
     for (const action of SHORTCUT_ACTIONS) {
-      if (parsed?.[action]) defaults[action] = normalizeShortcutBinding(parsed[action]);
+      if (!parsed?.[action]) continue;
+      defaults[action] = normalizeShortcutBinding(parsed[action]);
+      saved.add(signature(defaults[action]));
     }
+    // The default of a new action never takes a shortcut the user already assigned; it stays unassigned.
+    for (const action of SHORTCUT_ACTIONS) if (!parsed?.[action] && saved.has(signature(defaults[action]))) delete defaults[action];
   } catch {
     // Missing or invalid local settings use the working defaults.
   }
@@ -60,10 +68,8 @@ function saveShortcut(userDataPath, action, binding) {
   if (!isAllowedAction(action)) throw new Error("Unknown shortcut action.");
   const normalized = normalizeShortcutBinding(binding);
   const config = readShortcuts(userDataPath);
-  const signature = [...normalized.keys].sort((left, right) => left - right).join("+");
   const conflict = Object.entries(config).find(([otherAction, otherBinding]) => (
-    otherAction !== action
-    && [...otherBinding.keys].sort((left, right) => left - right).join("+") === signature
+    otherAction !== action && signature(otherBinding) === signature(normalized)
   ));
   if (conflict) throw new Error(`That shortcut is already assigned to ${conflict[1].label}.`);
   config[action] = normalized;

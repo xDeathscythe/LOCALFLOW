@@ -53,6 +53,11 @@ export function ShortcutEditor({
       if (event.altKey) heldKeys.current.set(0x12, "Alt");
       if (event.metaKey) heldKeys.current.set(0x5b, "Win");
       heldKeys.current.set(keyCode, keyboardLabel(event));
+      // Windows reports AltGr as Ctrl + Alt; the keyboard helper sees the difference and matches it as Alt.
+      if (!navigator.platform.startsWith("Mac") && event.getModifierState("AltGraph")) {
+        heldKeys.current.delete(0x11);
+        heldKeys.current.set(0x12, "AltGr");
+      }
       setCandidate({ keys: [...heldKeys.current.keys()], label: [...heldKeys.current.values()].join(" + ") });
       setError("");
     };

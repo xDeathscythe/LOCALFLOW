@@ -10,13 +10,13 @@ fn close(app: &tauri::AppHandle, label: &str) {
     if let Some(window) = app.get_webview_window(label) { let _ = window.destroy(); }
 }
 #[cfg(windows)]
-fn point(_: &tauri::AppHandle) -> (i32, i32) {
+pub fn point(_: &tauri::AppHandle) -> (i32, i32) {
     let mut p = windows::Win32::Foundation::POINT::default();
     unsafe { let _ = windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&mut p); }
     (p.x, p.y)
 }
 #[cfg(not(windows))]
-fn point(app: &tauri::AppHandle) -> (i32, i32) {
+pub fn point(app: &tauri::AppHandle) -> (i32, i32) {
     app.cursor_position().map(|p| (p.x as i32, p.y as i32)).unwrap_or_default()
 }
 

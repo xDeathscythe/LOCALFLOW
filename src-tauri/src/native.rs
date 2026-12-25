@@ -61,43 +61,49 @@ pub fn appearance(window: &WebviewWindow, theme: &str) -> Result<(), String> {
             &DWMWCP_ROUND as *const _ as _,
             4,
         );
-        #[repr(C)]
-        struct Accent {
-            state: i32,
-            flags: i32,
-            color: u32,
-            animation: i32,
-        }
-        #[repr(C)]
-        struct Composition {
-            attribute: i32,
-            data: *mut std::ffi::c_void,
-            size: usize,
-        }
-        let mut accent = Accent {
-            state: if glass { 4 } else { 0 },
-            flags: 0,
-            color: 0x01000000,
-            animation: 0,
-        };
-        let composition = Composition {
-            attribute: 19,
-            data: &mut accent as *mut _ as _,
-            size: std::mem::size_of::<Accent>(),
-        };
-        use windows::{
-            core::{s, w},
-            Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
-        };
-        if let Ok(module) = GetModuleHandleW(w!("user32.dll")) {
-            if let Some(address) = GetProcAddress(module, s!("SetWindowCompositionAttribute")) {
-                let set: unsafe extern "system" fn(
-                    windows::Win32::Foundation::HWND,
-                    *const Composition,
-                ) -> i32 = std::mem::transmute(address);
-                if set(hwnd, &composition) == 0 {
-                    return Err("Could not apply the Windows window material.".into());
-                }
+        acrylic(hwnd, glass)?;
+    }
+    Ok(())
+}
+// Blurs what is behind the whole window, inside its region when it has one.
+#[cfg(windows)]
+pub unsafe fn acrylic(hwnd: windows::Win32::Foundation::HWND, glass: bool) -> Result<(), String> {
+    #[repr(C)]
+    struct Accent {
+        state: i32,
+        flags: i32,
+        color: u32,
+        animation: i32,
+    }
+    #[repr(C)]
+    struct Composition {
+        attribute: i32,
+        data: *mut std::ffi::c_void,
+        size: usize,
+    }
+    let mut accent = Accent {
+        state: if glass { 4 } else { 0 },
+        flags: 0,
+        color: 0x01000000,
+        animation: 0,
+    };
+    let composition = Composition {
+        attribute: 19,
+        data: &mut accent as *mut _ as _,
+        size: std::mem::size_of::<Accent>(),
+    };
+    use windows::{
+        core::{s, w},
+        Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress},
+    };
+    if let Ok(module) = GetModuleHandleW(w!("user32.dll")) {
+        if let Some(address) = GetProcAddress(module, s!("SetWindowCompositionAttribute")) {
+            let set: unsafe extern "system" fn(
+                windows::Win32::Foundation::HWND,
+                *const Composition,
+            ) -> i32 = std::mem::transmute(address);
+            if set(hwnd, &composition) == 0 {
+                return Err("Could not apply the Windows window material.".into());
             }
         }
     }
@@ -165,6 +171,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
                 theme,
             )?;
             crate::edge::update(app, json!({"theme":theme}))?;
+            crate::quick_note::appearance(app, theme);
             Ok(json!(theme))
         }
         "window-minimize" => {
@@ -357,6 +364,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             if action == "open-note" { crate::show(app); }
             app.state::<crate::Desktop>().bridge.call(app, "meeting-call", json!([action, first])).await
         }
+        "quick-note-toggle" | "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" => crate::quick_note::dispatch(app, method, first),
         "get-edge-settings" | "set-edge-settings" | "edge-ready" | "edge-hover" | "edge-action"
         | "overlay-state" | "agent-state" | "meeting-state" | "edge-region" => crate::edge::dispatch(app, method, first),
         _ => Err("Unknown desktop operation.".into()),

@@ -319,11 +319,11 @@ export function App() {
     return () => window.removeEventListener('localflow-host-error', failed);
   }, []);
   useEffect(() => { if (activeSection === 'notes') setNotesOpened(true); }, [activeSection]);
-  useEffect(() => window.localflow.onMeetingEvent(event => {
-    if (event.type !== 'meeting-open-note') return;
-    setOpenMeetingNote({id:event.noteId,request:Date.now()});
-    setNotesOpened(true); setActiveSection('notes');
-  }), []);
+  useEffect(() => {
+    const open = (id: string) => { setOpenMeetingNote({id,request:Date.now()}); setNotesOpened(true); setActiveSection('notes'); };
+    const stops = [window.localflow.onMeetingEvent(event => { if (event.type === 'meeting-open-note') open(event.noteId); }), window.localflow.onOpenNote(open)];
+    return () => stops.forEach(stop => stop());
+  }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {
     if (event.type === 'approval') setActiveSection('niwa');
   }), []);

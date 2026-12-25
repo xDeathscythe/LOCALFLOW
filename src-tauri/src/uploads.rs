@@ -96,7 +96,7 @@ pub async fn upload_note_assets(
     window: tauri::WebviewWindow,
     request: tauri::ipc::Request<'_>,
 ) -> Result<Value, String> {
-    if window.label() != "main" {
+    if !matches!(window.label(), "main" | crate::quick_note::LABEL) {
         return Err("Uploads belong to the main window.".into());
     }
     let header = request

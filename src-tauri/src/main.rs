@@ -7,7 +7,10 @@ mod edge_region;
 mod meeting;
 mod native;
 mod paths;
+#[cfg(target_os = "macos")]
+mod panel;
 mod pdf;
+mod quick_note;
 mod uploads;
 mod text_tools;
 mod screen_text;
@@ -44,7 +47,7 @@ async fn host_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
-    if window.label() != "main" {
+    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) {
         return Err("This operation belongs to the main window.".into());
     }
     app.state::<Desktop>()
@@ -61,6 +64,7 @@ async fn native_call(
 ) -> Result<Value, String> {
     if window.label() != "main"
         && !(text_tools::is_window(window.label()) && matches!(method.as_str(), "text-tools-close" | "text-tools-open" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize"))
+        && !(window.label() == quick_note::LABEL && quick_note::allows_native(&method))
         && !(window.label() == "edge"
             && matches!(method.as_str(), "edge-hover" | "edge-action" | "edge-ready" | "edge-region" | "edge-meeting-action"))
         && !(window.label() == "recording"
@@ -143,6 +147,7 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
         }
     });
     edge::create(&app)?;
+    quick_note::prepare(&app);
     Ok(())
 }
 #[tauri::command]
@@ -201,6 +206,7 @@ fn quit(app: tauri::AppHandle) {
     }
     tauri::async_runtime::spawn(async move {
         let result = async {
+            quick_note::flush(&app).await?;
             frontend(&app, "main", "flush", json!([])).await?;
             app.state::<Desktop>()
                 .bridge
@@ -290,9 +296,13 @@ fn main() {
                 let app=window.app_handle().clone(); let owner=window.label().to_owned();
                 tauri::async_runtime::spawn(async move { let _=app.state::<Desktop>().bridge.call(&app,"text-tools-cancel",json!([owner])).await; });
             }
+            if window.label() == quick_note::LABEL {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); let _ = window.emit("quick-note-close", ()); }
+            }
             if window.label() == "main" {
                 if matches!(event,tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
-                    let _ = edge::update(window.app_handle(), json!({}));
+                    // An update on another thread waits for this one while it holds the edge state.
+                    let app=window.app_handle().clone();tauri::async_runtime::spawn(async move{let _=edge::update(&app,json!({}));});
                 }
                 if let tauri::WindowEvent::CloseRequested { api, .. } = event { if !window.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_close(); let _ = window.hide(); let _ = window.emit("window-visibility", false); } }
                 if let tauri::WindowEvent::Focused(true) = event { let _ = window.emit("window-visibility", true); }

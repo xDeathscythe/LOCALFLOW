@@ -135,6 +135,9 @@ impl Bridge {
                     }
                 } else if let Some(name) = packet["event"].as_str() {
                     let _ = handle.emit_to("main", name, &packet["value"]);
+                    if name == "niwa-event" && packet["value"]["type"] == "notes-changed" {
+                        let _ = handle.emit_to(crate::quick_note::LABEL, name, &packet["value"]);
+                    }
                     if name == "edge-state" {
                         let _ = handle.emit_to("edge", name, &packet["value"]);
                     }
