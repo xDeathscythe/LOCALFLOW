@@ -64,6 +64,11 @@ function resolveClaudeSdk() {
   return fs.existsSync(file) ? file : null;
 }
 
+function nodeVersionFolders(home) {
+  const root = path.join(home, ".nvm", "versions", "node");
+  try { return fs.readdirSync(root).sort((left, right) => right.localeCompare(left, "en", { numeric: true })).map((version) => path.join(root, version, "bin")); } catch { return []; }
+}
+
 // Apps started from Finder do not get the shell's PATH, so the known install locations are checked directly.
 // On Windows the installer, WinGet and npm each use their own folder; PATH covers a custom one. The npm command is a script, so its program is used.
 function resolveClaudeBinary() {
@@ -77,7 +82,12 @@ function resolveClaudeBinary() {
           .filter((folder) => folder && path.isAbsolute(folder))
           .flatMap((folder) => [path.join(folder, "claude.exe"), path.join(folder, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")]),
       ].filter(Boolean)
-    : [path.join(home, ".local", "bin", "claude"), path.join(home, ".claude", "local", "claude"), "/opt/homebrew/bin/claude", "/usr/local/bin/claude"];
+    : [
+        path.join(home, ".local", "bin"), path.join(home, ".claude", "local"), "/opt/homebrew/bin", "/usr/local/bin",
+        ...(process.env.PATH || "").split(":").filter((folder) => path.isAbsolute(folder)),
+        // npm's own folder when it is not one of the above, and Node version managers, newest first.
+        path.join(home, ".npm-global", "bin"), path.join(home, ".volta", "bin"), path.join(home, ".bun", "bin"), ...nodeVersionFolders(home),
+      ].map((folder) => path.join(folder, "claude"));
   return candidates.find((candidate) => fs.existsSync(candidate)) || null;
 }
 
