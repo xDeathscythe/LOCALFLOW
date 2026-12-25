@@ -113,8 +113,8 @@ async function run() {
     });
     await page.locator('.notesPageTreeRow').filter({hasText:'Native database 日本語'}).first().click();
     await page.waitForSelector('.notesDatabaseTable');
-    await page.locator('.notesDatabaseTable tbody input').first().fill('مرحبا row');
-    await page.locator('[aria-label="New row"]').click();
+    await page.locator('.notesDatabaseTable [data-property="title"]').first().click(); await page.locator('.dbGridInput[data-typing]').fill('مرحبا row');
+    await page.locator('.databaseNewButton').click();
     await page.waitForFunction(async id=>(await window.localflow.notesDatabaseRead(id)).rows.some(row=>row.values.title==='مرحبا row'),database.id);
     await page.locator('.notesPageTreeRow').filter({hasText:'日本語 العربية'}).first().click();await page.waitForSelector('.noteProse');
     assert(fs.existsSync(path.join(profile,'notes/workspace.sqlite')));
