@@ -2,7 +2,7 @@
 // calendar events, opening at login, and the theme that follows the system.
 use serde_json::{json, Value};
 use std::sync::{atomic::{AtomicBool, Ordering}, Mutex};
-use tauri::{menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem}, tray::TrayIconBuilder, Manager, Wry};
+use tauri::{menu::{IsMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem}, tray::TrayIconBuilder, Wry};
 
 const TRAY: &str = "main";
 static TRAY_ON: AtomicBool = AtomicBool::new(true);
@@ -176,7 +176,7 @@ mod login {
         pub fn read() -> Option<String> {
             let mut buffer = vec![0u16; 2048];
             let mut size = (buffer.len() * 2) as u32;
-            unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, NAME, RRF_RT_REG_SZ, None, Some(buffer.as_mut_ptr() as _), Some(&mut size)) }.ok().ok()?;
+            unsafe { RegGetValueW(HKEY_CURRENT_USER, KEY, NAME, RRF_RT_REG_SZ, None, Some(buffer.as_mut_ptr() as _), Some(&mut size as *mut u32)) }.ok().ok()?;
             Some(String::from_utf16_lossy(&buffer[..(size as usize / 2).saturating_sub(1)]))
         }
         pub fn write(command: &str) -> Result<(), String> {
@@ -219,7 +219,7 @@ pub mod system {
     pub fn light() -> bool {
         use windows::{core::w, Win32::System::Registry::*};
         let (mut value, mut size) = (1u32, 4u32);
-        let result = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut value as *mut u32 as _), Some(&mut size)) };
+        let result = unsafe { RegGetValueW(HKEY_CURRENT_USER, w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), w!("AppsUseLightTheme"), RRF_RT_REG_DWORD, None, Some(&mut value as *mut u32 as _), Some(&mut size as *mut u32)) };
         result.is_err() || value != 0
     }
     #[cfg(not(any(windows, target_os = "macos")))]
@@ -235,9 +235,9 @@ pub mod system {
             // The setting is written just before the notice; a short wait reads the new value.
             std::thread::spawn(move || { std::thread::sleep(std::time::Duration::from_millis(250)); crate::native::follow_system(&app); });
         });
-        let center = NSDistributedNotificationCenter::defaultCenter();
+        let (center, name) = (NSDistributedNotificationCenter::defaultCenter(), NSString::from_str("AppleInterfaceThemeChangedNotification"));
         // SAFETY: the block only clones a thread-safe handle; the observer lives as long as the app.
-        let observer = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&NSString::from_str("AppleInterfaceThemeChangedNotification")), None, None, &block) };
+        let observer = unsafe { center.addObserverForName_object_queue_usingBlock(Some(&*name), None, None, &block) };
         std::mem::forget(observer);
     }
     #[cfg(not(target_os = "macos"))]

@@ -22,7 +22,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | db.convert-to-tasks | done | settings.tsx "Turn into task database", with undo; store test of the engine |
 | db.search | done | Surface.tsx Tools; `tests/ui-database-views.test.mjs` |
 | db.load-limit | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` |
-| db.drop-files | partial | DatabasePage.tsx drop: one row per file, in the first files property. Needs `disable_drag_drop_handler()` on the main window (see below); dropping text blocks is not built |
+| db.drop-files | partial | DatabasePage.tsx drop: one row per file, in the first files property. The main and page windows are built with `disable_drag_drop_handler()`, so drops reach the page on Windows too; dropping text blocks is not built |
 | db.paste-rows | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` |
 | db.csv-merge | done | CsvImport.tsx: mapping, new properties, update by key; `tests/ui-database-setup.test.mjs` |
 | db.archived-view | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash; `tests/ui-database-details.test.mjs` |

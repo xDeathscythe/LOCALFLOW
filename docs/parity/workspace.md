@@ -66,7 +66,7 @@ public descriptions of the format.
 
 | id | status | where, proof or reason |
 | --- | --- | --- |
-| set.theme | partial | four themes, Cmd/Ctrl+Shift+L switches light and dark; no "follow the system" |
+| set.theme | done | Settings → Appearance: "Follow the system" and four themes for every window (native.rs follows macOS AppleInterfaceThemeChangedNotification and Windows ThemeChanged), Cmd/Ctrl+Shift+L switches light and dark; `tests/ui-native-shell.test.mjs` |
 | set.high-contrast | done | Notes settings > Appearance: system, standard, high (themes.css data-contrast) |
 | set.language | not applicable | the interface of LocalFlow is English by rule of the project |
 | set.week-start | done | Notes settings > Start; used by the calendar page |
@@ -74,9 +74,9 @@ public descriptions of the format.
 | set.open-links-app | partial | localflow-note links open the app; there is no browser version to choose |
 | set.startup | done | tabs come back. ui-workspace.test step restart |
 | set.new-tab-search | done | search, Home or a new page |
-| set.menu-bar | partial | the tray icon is always there, now with Search notes and New page; it cannot be hidden |
-| set.command-search-hotkey | missing | needs a new action in the shortcut watcher (host/shortcuts.cjs, backend) which another area owns; the shell already opens the search with "view:search" |
-| set.open-at-login | missing | needs a login item on macOS and a Run entry on Windows with a switch in the app settings |
+| set.menu-bar | done | Settings → System: menu bar (macOS) or notification area (Windows) icon on or off (src-tauri/src/shell.rs); with it off, closing the window on Windows minimizes it; `tests/ui-native-shell.test.mjs`, cargo test |
+| set.command-search-hotkey | done | Shortcuts → Command search: change it or turn it off (host/shortcuts.cjs keeps `false`; hotkey_watcher.py and macos-input.swift skip it); `tests/shortcut-config.test.cjs`, `test:hotkeys` |
+| set.open-at-login | done | Settings → System → Open LocalFlow at login: LaunchAgent in ~/Library/LaunchAgents that opens the bundle on macOS, HKCU Run entry on Windows; started at login the window waits for the Dock or tray icon (shell.rs, cargo test) |
 | set.zoom | done | Cmd/Ctrl + − 0 and Notes settings, stored. The shell sets the size of the web view: compiled for both systems, not run |
 | set.spellcheck | partial | on/off for the text; the corrections come from the menu of the system web view |
 | set.smart-quotes | other area | page body, see docs/parity/editor.md |
@@ -271,7 +271,7 @@ public descriptions of the format.
 | key.copy-block-link | other area | page body, see docs/parity/editor.md |
 | key.present | done | Cmd+Option+P, Ctrl+Alt+P |
 | key.ai | other area | AI area |
-| key.command-search | missing | see set.command-search-hotkey |
+| key.command-search | done | Cmd+Shift+K (macOS) / Ctrl+Shift+K (Windows), changeable: command.html window above any app with the Notes search palette and commands; pages open in the main window (command_search.rs, CommandSearch.tsx); `tests/ui-native-shell.test.mjs`, `test:hotkeys` |
 | key.undo | other area | page body, see docs/parity/editor.md |
 | key.move-to | done | NotesPage.tsx |
 | key.refresh | done | saves first |
@@ -311,7 +311,7 @@ public descriptions of the format.
 | cal.scheduling | not applicable | hosted |
 | cal.blocking | not applicable | account |
 | cal.timezones | partial | one other time zone for the shown times |
-| cal.menu-bar | missing | needs a changing tray title or menu fed by the calendar; the meetings area already offers calls |
+| cal.menu-bar | partial | the menu of the menu bar or tray icon lists the next six calendar events (Google calendar of the account) with a click that joins the video call or opens the event (host/tray-events.cjs, shell.rs; `tests/shell.test.cjs`). No changing title in the menu bar and no join hotkey |
 | cal.command-menu | partial | keys T, M, W, D, A and arrows, and the common search |
 | cal.widgets | not applicable | phone |
 | cal.settings | partial | week start, theme and notices are common settings; time format follows the system |
