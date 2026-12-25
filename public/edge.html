@@ -1,20 +1,20 @@
 <!doctype html><html><head><meta charset="utf-8"><title>LocalFlow Edge</title><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'"><link rel="stylesheet" href="edge-panel.css"></head>
 <body class="collapsed"><div class="edge" role="toolbar" aria-label="LocalFlow">
-<svg class="silhouette" width="340" height="152" aria-hidden="true"><path/></svg>
+<svg class="silhouette" width="260" height="238" aria-hidden="true"><path/></svg>
 <div class="content">
 <div class="handle"></div>
 <div class="track" aria-hidden="true"></div>
 <div class="accent">
-<button data-meeting="accept" class="withIcon">Transcribe</button>
+<button data-meeting="accept">Transcribe</button>
 <button data-meeting="stop">Finish</button>
 <button data-meeting="resume">Resume</button>
 <button data-meeting="open-note">Open note</button>
 <button data-meeting="page">Show details</button>
 </div>
 <div class="controls" data-target="microphone">
-<button data-action="agent" aria-label="Niwa Agent" title="Niwa Agent"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M5.6 18.4 18.4 5.6"/></svg></button>
-<button data-action="microphone" aria-label="Start dictation" title="Start dictation" class="microphone"><svg class="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></svg><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><output aria-live="off"></output></button>
-<button data-action="transcribe" aria-label="Transcribe meeting" title="Transcribe meeting"><svg class="notes-icon" viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="notes-viewport"><path d="M2 3h20v19H2z"/></clipPath></defs><g clip-path="url(#notes-viewport)"><path class="notes-lines" d="M4 5h7m3 0h6M4 10h16M4 15h5m3 0h8M4 20h11M4 25h7m3 0h6M4 30h16M4 35h5m3 0h8M4 40h11"/></g></svg></button>
+<button data-action="agent" aria-label="Niwa Agent" title="Niwa Agent"><svg viewBox="0 0 24 24"><g class="solid"><path d="M12 11.3C8.2 10.2 6.9 5.3 12 1.7c5.1 3.6 3.8 8.5 0 9.6Z"/><path d="M12 11.3C8.2 10.2 6.9 5.3 12 1.7c5.1 3.6 3.8 8.5 0 9.6Z" transform="rotate(90 12 12)"/><path d="M12 11.3C8.2 10.2 6.9 5.3 12 1.7c5.1 3.6 3.8 8.5 0 9.6Z" transform="rotate(180 12 12)"/><path d="M12 11.3C8.2 10.2 6.9 5.3 12 1.7c5.1 3.6 3.8 8.5 0 9.6Z" transform="rotate(270 12 12)"/></g></svg></button>
+<button data-action="microphone" aria-label="Start dictation" title="Start dictation" class="microphone"><svg class="mic" viewBox="0 0 24 24"><rect class="solid" x="8.3" y="2.5" width="7.4" height="12.3" rx="3.7"/><path d="M4.9 11.6a7.1 7.1 0 0 0 14.2 0M12 18.7v2.8"/></svg><span class="levels" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span><output aria-live="off"></output></button>
+<button data-action="transcribe" aria-label="Transcribe meeting" title="Transcribe meeting"><svg viewBox="0 0 24 24"><path class="solid" fill-rule="evenodd" d="M6.7 3.2h10.6a4.5 4.5 0 0 1 4.5 4.5v5.8a4.5 4.5 0 0 1-4.5 4.5h-4.6l-4.5 3.5a1 1 0 0 1-1.6-.8V18a4.5 4.5 0 0 1-4.4-4.5V7.7a4.5 4.5 0 0 1 4.5-4.5ZM7.6 7.2a1.05 1.05 0 0 0 0 2.1h8.8a1.05 1.05 0 0 0 0-2.1ZM7.6 11.7a1.05 1.05 0 0 0 0 2.1h5.3a1.05 1.05 0 0 0 0-2.1Z"/></svg></button>
 </div>
 <section class="meeting" aria-label="Meeting">
 <p class="eyebrow"></p>
@@ -29,6 +29,6 @@
 <button data-meeting="pause" class="ghost" aria-label="Pause" title="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
 <button data-meeting="mute" class="ghost" aria-label="Mute your microphone" title="Mute your microphone" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M9 5.5a3 3 0 0 1 6 0V12M15 14.4A3 3 0 0 1 9 12V9M5 11v1a7 7 0 0 0 11.5 5.4M19 11v1a7 7 0 0 1-.4 2.3M12 19v3M3 3l18 18"/></svg></button>
 <button data-meeting="page" class="ghost bare options" aria-label="Choose what to record" title="Choose what to record"><svg viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
-<button data-meeting="dismiss" class="ghost bare" aria-label="Hide" title="Hide"><svg viewBox="0 0 24 24"><path d="m7 7 10 10M7 17 17 7"/></svg></button>
+<button data-meeting="dismiss" class="ghost text">Hide</button>
 </section>
 </div></div><script src="spring.js"></script><script src="edge-native.js"></script><script src="edge-shape.js"></script><script src="edge-meeting.js"></script><script src="edge-panel.js"></script></body></html>

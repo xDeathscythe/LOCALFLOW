@@ -2,9 +2,11 @@
 // one layout to the next, so the resting handle, the buttons and every meeting state are the same object in another shape.
 (() => {
   const { Motion, springs } = window.LocalFlowSpring;
-  // Must match the window sizes in src-tauri/src/edge.rs. The margin leaves room for the springs' overshoot.
-  const size = { rest: 3.35, controls: 31, card: 300, restHeight: 84.68, height: 146, margin: 3 };
-  const SLOT = 31, CURVE = .5523, middle = size.margin + size.height / 2, PAD = 18;
+  // Heights are those of the body; its top and bottom edges then sweep out to the screen edge. The window sizes in
+  // src-tauri/src/edge.rs are the same plus the sweep and a margin for the springs' overshoot.
+  const size = { rest: 3.35, restHeight: 63, pill: 31, rail: 48, railHeight: 148, card: 244, cardHeight: 196, sweep: 18, margin: 3 };
+  // Buttons on the rail are squares of SLOT, one STEP apart, and stay in their place when a card opens beside them.
+  const SLOT = 34, STEP = 40, PAD = 18, WIDE = size.card - PAD - 56, middle = size.margin + size.sweep + size.cardHeight / 2;
   const $ = selector => document.querySelector(selector);
   const surface = $('.silhouette path'), content = $('.content'), handle = $('.handle'), mic = $('.mic'), levels = $('.levels');
   const right = $('.silhouette').width.baseVal.value;
@@ -19,31 +21,30 @@
   };
   // The accent is the green part: the selected button, the main button of a card, the recording light or the progress.
   const accents = Object.fromEntries([...parts.accent.children].map(button => [button.dataset.meeting, button]));
-  const rightSide = new Set(['agent', 'microphone', 'options', 'dismiss']);
   const columns = ['agent', 'microphone', 'transcribe'];
 
-  // The outline from the top right corner down to the bottom right one, as points and Bézier segments.
+  // The outline from the top right corner down to the bottom right one, as points and Bézier segments. The pill is one
+  // S-curve from its corner to the screen edge. On a card the corners are rounder and the sweep is long and shallow.
   function outline(depth, height) {
-    // The curves are smaller on the resting handle and full on the pill and the cards.
-    const scale = Math.min(1, .58 + .42 * (depth - size.rest) / (size.controls - size.rest), height / 74);
-    const x = inset => right - inset, y = value => middle - height / 2 + value * scale;
-    const shoulder = Math.min(15.5, depth / 2), wide = Math.min(1, Math.max(0, depth - 40) / 200), corner = Math.min(18 + 4 * wide, depth - shoulder);
-    const drop = 37 + 3.5 * wide, straight = CURVE * 18.5, bend = CURVE * (drop - 18.5);
-    const top = [
-      [x(0), y(0)],
-      [x(0), y(straight), x(shoulder * (1 - CURVE)), y(18.5), x(shoulder), y(18.5)],
-      [x(depth - corner), y(18.5)],
-      [x(depth - corner * (1 - CURVE)), y(18.5), x(depth), y(drop - bend), x(depth), y(drop)],
+    const small = Math.min(1, Math.max(0, (depth - size.rest) / (size.pill - size.rest))), large = Math.min(1, Math.max(0, (depth - size.pill) / 70));
+    const mix = (from, to, amount) => from + (to - from) * amount;
+    const sweep = mix(10.7, size.sweep, small), cornerX = Math.min(depth / 2, mix(15.5, 32, large)), cornerY = Math.min(height / 2, mix(mix(10.7, 18.5, small), 32, large));
+    const sweepX = Math.min(90, depth - cornerX), round = mix(.4477, .3, large), top = middle - height / 2, x = inset => right - inset;
+    const upper = [
+      [x(0), top - sweep],
+      [x(0), top - sweep * .4477, x(sweepX * .4477), top, x(sweepX), top],
+      [x(depth - cornerX), top],
+      [x(depth - cornerX * round), top, x(depth), top + cornerY * round, x(depth), top + cornerY],
     ];
     // The lower half mirrors the upper half.
     const flip = value => 2 * middle - value;
-    const bottom = [
-      [x(depth), flip(y(drop))],
-      [x(depth), flip(y(drop - bend)), x(depth - corner * (1 - CURVE)), flip(y(18.5)), x(depth - corner), flip(y(18.5))],
-      [x(shoulder), flip(y(18.5))],
-      [x(shoulder * (1 - CURVE)), flip(y(18.5)), x(0), flip(y(straight)), x(0), flip(y(0))],
+    const lower = [
+      [x(depth), flip(top + cornerY)],
+      [x(depth), flip(top + cornerY * round), x(depth - cornerX * round), flip(top), x(depth - cornerX), flip(top)],
+      [x(sweepX), flip(top)],
+      [x(sweepX * .4477), flip(top), x(0), flip(top - sweep * .4477), x(0), flip(top - sweep)],
     ];
-    return [...top, ...bottom];
+    return [...upper, ...lower];
   }
   const path = segments => segments.map((points, index) => (index ? points.length > 2 ? 'C' : 'L' : 'M') + points.map(value => value.toFixed(2)).join(' ')).join('') + 'Z';
   // Horizontal positions are distances from the right screen edge, so they stay valid when the window is resized.
@@ -62,37 +63,37 @@
   }
 
   // A layout: the size of the surface, the place of the accent [left, top, width, height] and the visible parts [left, top].
-  const card = left => size.card - left;
-  const column = selected => ({
-    depth: size.controls, height: size.height, accent: [25, 31 + SLOT * Math.max(0, columns.indexOf(selected)), 19, 28],
-    parts: Object.fromEntries(columns.map((name, index) => [name, [27, 31 + SLOT * index]])),
-  });
+  // Tops are counted from the middle of the notch.
+  const left = size.card - PAD, SMALL = .335;
+  const row = 98 - PAD - SLOT, upperRow = row - SLOT - 6;
+  const rail = Object.fromEntries(columns.map((name, index) => [name, [size.rail / 2 + SLOT / 2, (index - 1) * STEP - SLOT / 2]]));
   // Compact parts are centred on the 31 pixels of the pill.
-  const centred = width => size.controls / 2 + width / 2;
+  const centred = width => size.pill / 2 + width / 2;
+  const controls = ({ selected }) => ({ depth: size.rail, height: size.railHeight, accent: [...rail[columns.includes(selected) ? selected : 'microphone'], SLOT, SLOT], parts: rail });
+  // Every card has the three buttons on the rail.
+  const card = (accent, parts, rest) => ({ depth: size.card, height: size.cardHeight, accent, parts: { ...rail, ...parts }, ...rest });
+  const question = button => card([left, upperRow, WIDE, SLOT], { eyebrow: [left, -80], title: [left, -60], [button === 'accept' ? 'decline' : 'dismiss']: [left, row] }, { button });
   const layouts = {
-    rest: () => ({ depth: size.rest, height: size.restHeight, accent: [25, 62, 19, 28], hideAccent: true, parts: {} }),
-    controls: ({ selected }) => column(selected),
-    offer: () => ({ depth: size.card, height: 136, button: 'accept', accent: [card(PAD), 86, 104, 28],
-      parts: { eyebrow: [card(PAD), 36], title: [card(PAD), 53], transcribe: [card(PAD + 5), 86], decline: [card(PAD + 110), 86], options: [44, 86] } }),
-    offerCompact: () => ({ depth: size.controls, height: 86, accent: [25, 62, 19, 28], parts: { transcribe: [27, 62] } }),
-    recording: ({ callEnded }) => ({ depth: size.card, height: 136, button: 'stop', accent: [card(PAD), 86, 74, 28],
-      parts: { title: [card(PAD), 34], clock: [16 + clockWidth, 35], ...(callEnded ? { eyebrow: [card(PAD), 59] } : { meterMic: [card(PAD), 60], micLabel: [card(PAD + 23), 59], meterCall: [card(PAD + 90), 60], callLabel: [card(PAD + 113), 59] }),
-        pause: [card(PAD + 80), 86], mute: [card(PAD + 114), 86], agent: [68, 86], microphone: [40, 86] } }),
-    recordingCompact: ({ busyPart }) => ({ depth: size.controls, height: 134, accent: [centred(6), 45, 6, 6],
-      parts: { meterMic: [centred(16), 58], meterCall: [centred(16), 75], ...(busyPart ? { [busyPart]: [27, 88] } : { clock: [centred(clockWidth * SMALL), 95] }) } }),
-    paused: () => ({ depth: size.card, height: 136, button: 'resume', accent: [card(PAD), 86, 82, 28],
-      parts: { title: [card(PAD), 34], clock: [16 + clockWidth, 35], eyebrow: [card(PAD), 59], finishPaused: [card(PAD + 88), 86], mute: [card(PAD + 152), 86], agent: [68, 86], microphone: [40, 86] } }),
+    rest: () => ({ depth: size.rest, height: size.restHeight, accent: rail.microphone.concat(SLOT, SLOT), hideAccent: true, parts: {} }),
+    controls,
+    offer: () => { const layout = question('accept'); layout.parts.options = [size.rail + 32, -86]; return layout; },
+    offerCompact: () => controls({ selected: 'transcribe' }),
+    recording: ({ callEnded }) => card([left, row, 94, SLOT], { title: [left, -80], clock: [left, -61],
+      ...(callEnded ? { eyebrow: [left, -14] } : { meterMic: [left, -17], micLabel: [left - 24, -18], meterCall: [left, 6], callLabel: [left - 24, 5] }),
+      pause: [left - 98, row], mute: [left - 136, row] }, { button: 'stop' }),
+    recordingCompact: ({ busyPart }) => ({ depth: size.pill, height: 97, accent: [centred(6), -31, 6, 6],
+      parts: { meterMic: [centred(16), -18], meterCall: [centred(16), -1], ...(busyPart ? { [busyPart]: [centred(SLOT), 11] } : { clock: [centred(clockWidth * SMALL), 19] }) } }),
+    paused: () => card([left, row, 94, SLOT], { title: [left, -80], clock: [left, -61], eyebrow: [left, -14], finishPaused: [left - 98, row] }, { button: 'resume' }),
     pausedCompact: ({ busyPart }) => ({ ...layouts.recordingCompact({ busyPart }), dim: true }),
-    saving: () => ({ depth: size.card, height: 104, dim: true, accent: [card(PAD), 87, 6, 6], parts: { title: [card(PAD), 53], eyebrow: [card(PAD + 14), 81], clock: [16 + clockWidth, 54] } }),
-    savingCompact: () => ({ depth: size.controls, height: 104, dim: true, accent: [centred(6), 60, 6, 6], parts: { clock: [centred(clockWidth * SMALL), 80] } }),
+    saving: () => card([left, -9, 6, 6], { title: [left, -80], clock: [left, -61], eyebrow: [left - 14, -14] }, { dim: true }),
+    savingCompact: () => ({ depth: size.pill, height: 67, dim: true, accent: [centred(6), -16, 6, 6], parts: { clock: [centred(clockWidth * SMALL), 4] } }),
     // The progress moves to the resting handle, and the notch leaves the screen free while it works.
-    processingCompact: ({ progress }) => ({ depth: 5, height: size.restHeight, accent: [3, 57 + 38 * (1 - Math.max(.08, progress)), 3, 38 * Math.max(.08, progress)], parts: {} }),
-    processing: ({ progress }) => ({ depth: size.card, height: 116, accent: [card(PAD), 98, Math.max(6, (size.card - PAD - 16) * progress), 4], parts: { title: [card(PAD), 47], eyebrow: [card(PAD), 69], track: [card(PAD), 98], dismiss: [42, 42] } }),
-    ready: () => ({ depth: size.card, height: 136, button: 'open-note', accent: [card(PAD), 86, 92, 28], parts: { eyebrow: [card(PAD), 36], title: [card(PAD), 53], dismiss: [42, 34] } }),
-    error: () => ({ depth: size.card, height: 136, button: 'page', accent: [card(PAD), 86, 104, 28], parts: { eyebrow: [card(PAD), 36], title: [card(PAD), 53], dismiss: [42, 34] } }),
+    processingCompact: ({ progress }) => ({ depth: 5, height: size.restHeight, accent: [3, -19 + 38 * (1 - Math.max(.08, progress)), 3, 38 * Math.max(.08, progress)], parts: {} }),
+    processing: ({ progress }) => card([left, 26, Math.max(6, WIDE * progress), 4], { title: [left, -80], eyebrow: [left, 2], track: [left, 26], dismiss: [left, row] }),
+    ready: () => question('open-note'),
+    error: () => question('page'),
   };
-  const SMALL = .72;
-  let clockWidth = 34;
+  let clockWidth = 72;
 
   let lastRegion = '', pendingRegion = null, sending = false;
   async function sendRegion(region) {
@@ -120,20 +121,17 @@
     for (const [name, element] of Object.entries(parts)) {
       if (name === 'accent') continue;
       const scale = name === 'clock' ? ` scale(${value.clockScale})` : '';
-      element.style.transform = `translate(${right - value[`${name}.x`]}px, ${value[`${name}.y`]}px)${scale}`;
-      // Parts on the right of a card wait until the parts on its left have passed them.
-      const passed = depth > size.controls + 4 && rightSide.has(name) ? Math.max(0, Math.min(1, (depth - 215) / 60)) : 1;
-      visible(element, value[`${name}.o`] * passed);
+      element.style.transform = `translate(${right - value[`${name}.x`]}px, ${middle + value[`${name}.y`]}px)${scale}`;
+      visible(element, value[`${name}.o`]);
     }
-    parts.title.style.maxWidth = `${Math.max(0, depth - PAD - 14 - (value['clock.o'] > .01 ? clockWidth + 8 : 0))}px`;
     const width = Math.max(0, value['accent.w']), height = Math.max(0, value['accent.h']);
-    Object.assign(parts.accent.style, { transform: `translate(${right - value['accent.x']}px, ${value['accent.y']}px)`, width: `${width}px`, height: `${height}px`, borderRadius: `${Math.min(width, height) / 2}px` });
+    Object.assign(parts.accent.style, { transform: `translate(${right - value['accent.x']}px, ${middle + value['accent.y']}px)`, width: `${width}px`, height: `${height}px`, borderRadius: `${Math.min(11, width / 2, height / 2)}px` });
     parts.accent.style.setProperty('--live', `${100 * value.live}%`);
     visible(parts.accent, value['accent.o']);
     for (const [name, button] of Object.entries(accents)) visible(button, value[`label.${name}`]);
     // Each icon takes the selected color as far as the accent covers it.
     for (const name of columns) {
-      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = x >= -2.01 && x - width <= -20.99 ? 1 - Math.abs(y) / SLOT : 0;
+      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = Math.abs(x) < 2 && Math.abs(width - SLOT) < 2 ? 1 - Math.abs(y) / STEP : 0;
       parts[name].style.setProperty('--on', `${100 * Math.max(0, Math.min(1, reach)) * value['accent.o']}%`);
     }
     mic.style.opacity = value.mic;
@@ -141,8 +139,9 @@
     handle.style.opacity = .55 * Math.max(0, 1 - (depth - size.rest) / 7);
     region();
   }
-  const start = { depth: size.rest, height: size.restHeight, live: 1, mic: 1, levels: 0, clockScale: 1, 'accent.x': 25, 'accent.y': 62, 'accent.w': 19, 'accent.h': 28, 'accent.o': 0 };
-  for (const name of Object.keys(parts)) if (name !== 'accent') Object.assign(start, { [`${name}.x`]: 27, [`${name}.y`]: 62, [`${name}.o`]: 0 });
+  const start = { depth: size.rest, height: size.restHeight, live: 1, mic: 1, levels: 0, clockScale: 1 };
+  layouts.rest().accent.concat(0).forEach((value, index) => { start[`accent.${'xywho'[index]}`] = value; });
+  for (const name of Object.keys(parts)) if (name !== 'accent') { const [x, y] = rail[name] || rail.microphone; Object.assign(start, { [`${name}.x`]: x, [`${name}.y`]: y, [`${name}.o`]: 0 }); }
   for (const name of Object.keys(accents)) start[`label.${name}`] = 0;
   const motion = new Motion(start, paint);
 
@@ -163,11 +162,11 @@
       // Parts on the left of a card ride on the moving edge of the surface, also when they arrive or leave.
       if (target) {
         // A part that is already visible travels to its new place.
-        if (hidden) { motion.set(`${name}.x`, target[0] > 75 ? target[0] + seen.depth - layout.depth : target[0]); motion.set(`${name}.y`, target[1]); }
+        if (hidden) { motion.set(`${name}.x`, target[0] > size.rail ? target[0] + seen.depth - layout.depth : target[0]); motion.set(`${name}.y`, target[1]); }
         motion.to(`${name}.x`, target[0], spring, .02);
         motion.to(`${name}.y`, target[1], spring, .02);
-        if (name === 'clock') { const scale = layout.depth > size.controls ? 1 : SMALL; if (hidden) motion.set('clockScale', scale); else motion.to('clockScale', scale, spring); }
-      } else if (motion.target(`${name}.o`) && seen[`${name}.x`] > 75) motion.to(`${name}.x`, motion.target(`${name}.x`) + layout.depth - motionDepth, spring, .02);
+        if (name === 'clock') { const scale = layout.depth === size.card ? 1 : SMALL; if (hidden) motion.set('clockScale', scale); else motion.to('clockScale', scale, spring); }
+      } else if (motion.target(`${name}.o`) && seen[`${name}.x`] > size.rail) motion.to(`${name}.x`, motion.target(`${name}.x`) + layout.depth - motionDepth, spring, .02);
       motion.show(`${name}.o`, Boolean(target));
     }
   }

@@ -39,8 +39,8 @@ window.edge.onPointer(point => {
 });
 for (const button of buttons) button.addEventListener('click', () => {
   selected = button.dataset.action; refresh();
-  // The notch itself asks what to record and grows into the question.
-  if (selected === 'transcribe') void window.edge.meeting({ action: 'offer', kind: 'manual' }).catch(() => window.edge.action('transcribe'));
+  // The notch itself asks what to record and grows into the question. During a meeting the button opens its page.
+  if (selected === 'transcribe' && !meeting) void window.edge.meeting({ action: 'offer', kind: 'manual' }).catch(() => window.edge.action('transcribe'));
   else window.edge.action(selected);
 });
 window.edge.onState(next => {

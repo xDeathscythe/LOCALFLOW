@@ -22,13 +22,13 @@ public static class MeetingRegion {
         EnumWindows((handle,state)=> { uint owner; GetWindowThreadProcessId(handle,out owner); var title=new StringBuilder(256); GetWindowText(handle,title,title.Capacity); if(owner==expected && title.ToString()=="LocalFlow Edge")window=handle; return true; },IntPtr.Zero);
         if(window==IntPtr.Zero)throw new Exception("Meeting notch unavailable");
         Rect bounds; if(!GetWindowRect(window,out bounds))throw new Exception("Meeting bounds unavailable");
-        double scale=(bounds.bottom-bounds.top)/152.0;
-        if(Math.Abs((bounds.right-bounds.left)/scale-312)>2)throw new Exception("Meeting notch must expand to 300 logical pixels and leave 12 for the overshoot");
+        double scale=(bounds.bottom-bounds.top)/238.0;
+        if(Math.Abs((bounds.right-bounds.left)/scale-252)>2)throw new Exception("Meeting notch must expand to 244 logical pixels and leave 8 for the overshoot");
         var region=CreateRectRgn(0,0,0,0);
         try {
             if(GetWindowRgn(window,region)==0)throw new Exception("No native hit region applied");
-            foreach(var point in new[]{new[]{14,5},new[]{14,145},new[]{112,8},new[]{4,73}})if(PtInRegion(region,(int)(point[0]*scale),(int)(point[1]*scale)))throw new Exception("Transparent notch space intercepts clicks");
-            foreach(var point in new[]{new[]{42,73},new[]{172,73},new[]{327,73}})if(!PtInRegion(region,(int)(point[0]*scale),(int)(point[1]*scale)))throw new Exception("Visible meeting controls must accept clicks");
+            foreach(var point in new[]{new[]{14,8},new[]{14,230},new[]{112,8},new[]{4,119}})if(PtInRegion(region,(int)(point[0]*scale),(int)(point[1]*scale)))throw new Exception("Transparent notch space intercepts clicks");
+            foreach(var point in new[]{new[]{30,119},new[]{120,119},new[]{247,119}})if(!PtInRegion(region,(int)(point[0]*scale),(int)(point[1]*scale)))throw new Exception("Visible meeting controls must accept clicks");
         } finally { DeleteObject(region); }
     }
 }
