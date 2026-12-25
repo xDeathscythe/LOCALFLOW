@@ -3,10 +3,15 @@ import { createHash } from 'node:crypto';
 import { databaseFromExport, connectRelations, readRowProperties, parseCsv } from './notion-database.mjs';
 import { decodeURIComponentSafe, documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml } from './import/html.mjs';
 import { directoryFiles } from './import/files.mjs';
+import { notionIcon } from './import/notion-icons.mjs';
 export { resolveAsset } from './asset-path.cjs';
 export { htmlToMarkdown } from './import/html.mjs';
 
 const basename = name => name.slice(name.lastIndexOf('/') + 1), dirname = name => name.includes('/') ? name.slice(0, name.lastIndexOf('/')) : '', stem = name => basename(name).replace(/\.[^.]*$/, '').replace(/_all$/, '');
+// Two flaws of Notion's HTML: a text block with indented blocks below it is a <p> around a <div>, so a parser closes it
+// early and makes an empty paragraph of its end; a link to a block keeps the block only in its text, not in its address.
+const repair = (name, source) => !/\.html?$/i.test(name) ? source : source.replace(/<\/div>(\s*)<\/p>/g, '</div>$1')
+  .replace(/<a\b([^>]*?)\bhref="([^"#]+\.html)"([^>]*)>(https:\/\/(?:www\.)?notion\.so\/[^<#]*#([a-f0-9]{32}))<\/a>/gi, '<a$1href="$2#$5"$3>$4</a>');
 const pageId = name => name.match(/(?:^|[ /_-])([a-f0-9]{32})(?=\.|$|\/|_all\b)/i)?.[1]?.toLowerCase();
 const shortened = /\s([a-f0-9]{4,})-([a-f0-9]{4,})(?:_all)?\.csv$/i;
 export function exportedPage(byId, filename) {
@@ -17,6 +22,7 @@ export function exportedPage(byId, filename) {
   return matches.length === 1 ? matches[0][1] : undefined;
 }
 export const isNotionExport = names => names.some(name => /\.(html|md|csv)$/i.test(name) && (pageId(basename(name)) || shortened.test(basename(name))));
+export const notionLimits = 'A Notion export never contains the views of a database (only one table of all rows is made, without its filters, sorting and grouping), formulas and rollup settings, automations, page history, sharing and, unless “Include comments” was chosen, comments.';
 const key = value => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const localId = id => `notion-${id}`;
 const notionHost = /(^|\.)(notion\.(so|com|site)|notion\.new)$/i;
@@ -30,9 +36,9 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
   const pageFiles = files.names.filter(name => /\.(html|md|csv)$/i.test(name) && (pageId(basename(name)) || shortened.test(basename(name)))).sort((a, b) => Number(!pageId(basename(a))) - Number(!pageId(basename(b))));
   if (!pageFiles.length) throw new Error('No Notion pages found. Export HTML or Markdown with subpages enabled.');
   const byPath = new Map(), byId = new Map(), folders = new Map(), parents = new Map(), texts = new Map(), usedAssets = new Set();
-  const report = { pages: 0, databases: 0, rows: 0, assets: 0, links: 0, mediaLinks: 0, comments: 0, warnings: [], missingLinks: [], sourceId };
-  const warn = (item, message) => { if (report.warnings.length < 2000) report.warnings.push(`${item.label}: ${message}`); };
-  const text = name => { if (!texts.has(name)) { if (files.size(name) > 60_000_000) throw new Error(`Page exceeds 60 MB: ${basename(name)}`); texts.set(name, files.read(name).toString('utf8').replace(/^\ufeff/, '')); } return texts.get(name); };
+  const report = { pages: 0, databases: 0, rows: 0, assets: 0, links: 0, mediaLinks: 0, comments: 0, warnings: [], lost: [], missingLinks: [], sourceId };
+  const warn = (item, message, lost = false) => { const line = `${item.label}: ${message}`, list = lost ? report.lost : report.warnings; if (list.length < 2000 && !list.includes(line)) list.push(line); };
+  const text = name => { if (!texts.has(name)) { if (files.size(name) > 60_000_000) throw new Error(`Page exceeds 60 MB: ${basename(name)}`); texts.set(name, repair(name, files.read(name).toString('utf8').replace(/^\ufeff/, ''))); } return texts.get(name); };
   for (const file of pageFiles) {
     const extension = file.slice(file.lastIndexOf('.') + 1).toLowerCase(); let source = pageId(basename(file)), item = source ? byId.get(source) : exportedPage(byId, file);
     // Two CSV files of one database share the shortened ID; it is not a full one, so the name is the identity.
@@ -85,7 +91,7 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
     const push = (href, strong) => { const { item: target, anchor } = locate(href.replace(/&amp;/g, '&'), item.importFile); if (!target) return; if (anchor && target) anchors.add(`${target.id}#${anchor}`); if (target !== item) linked.push({ id: target.id, strong: strong && !anchor }); };
     if (html) {
       const body = source.indexOf('page-body'), content = body < 0 ? source : source.slice(body);
-      for (const match of content.matchAll(/(<figure[^>]*class="[^"]*link_to_page[^"]*"[^>]*>\s*)?<a\b[^>]*\bhref="([^"]+)"/g)) push(match[2], Boolean(match[1]) || /\.csv$/i.test(match[2]));
+      for (const match of content.matchAll(/(<figure[^>]*class="[^"]*link[_-]to[_-]page[^"]*"[^>]*>\s*)?<a\b[^>]*\bhref="([^"]+)"/g)) push(match[2], Boolean(match[1]) || /\.csv$/i.test(match[2]));
       for (const match of content.matchAll(/<td class="cell-title"[^>]*>\s*<a\b[^>]*\bhref="([^"]+)"/g)) { const { item: target } = locate(match[1].replace(/&amp;/g, '&'), item.importFile); if (target) { (item.kind === 'database' ? rowLinks : shownOn).set(target.id, item.id); linked.push({ id: target.id, strong: true }); } }
     } else for (const match of source.matchAll(/^(\s*(?:[-*]\s+)?)?(!?)\[((?:[^\]\\]|\\.)*)\]\(((?:[^()\n]|\([^()\n]*\))+)\)([^\n]*)/gm)) if (!match[2]) push(match[4], match[1] !== undefined && !match[5].trim());
     structure.set(item.id, linked);
@@ -138,11 +144,17 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
       document = documentOf(source); body = document.querySelector('.page-body') || document.querySelector('article') || document.body;
       const title = document.querySelector('.page-title'), cover = document.querySelector('.page-cover-image'), icon = document.querySelector('.page-header-icon img');
       if (title) { item.rowTitle = title.textContent; if (title.textContent.trim()) item.label = title.textContent.trim().slice(0, 300); }
-      item.presentation = { wide: Boolean(body.querySelector('.column-list')), cover: link(cover?.getAttribute('src') || '', file), icon: link(icon?.getAttribute('src') || '', file), coverPosition: Math.max(0, Math.min(100, parseFloat(cover?.getAttribute('style')?.match(/object-position:\s*\S+\s+([\d.]+)%/)?.[1]) || 50)) };
-      if (!icon) item.presentation.iconText = document.querySelector('.page-header-icon')?.textContent.trim().slice(0, 32) || '';
+      const own = notionIcon(icon?.getAttribute('src'));
+      item.presentation = { wide: Boolean(body.querySelector('.column-list')), cover: link(cover?.getAttribute('src') || '', file), icon: own ? '' : link(icon?.getAttribute('src') || '', file), ...(own ? { iconText: own } : {}), coverPosition: Math.max(0, Math.min(100, parseFloat(cover?.getAttribute('style')?.match(/object-position:\s*\S+\s+([\d.]+)%/)?.[1]) || 50)) };
+      if (!icon && !own) item.presentation.iconText = document.querySelector('.page-header-icon')?.textContent.trim().slice(0, 32) || '';
       const article = document.querySelector('article'), font = article && ['serif', 'mono'].find(name => article.classList.contains(name)); if (font) item.presentation.font = font;
       const description = document.querySelector('.page-description')?.textContent.trim(); if (description) item.description = description;
-      if (item.kind === 'note') item.rowProperties = readRowProperties(document, value => link(value, file)); if (item.kind === 'note' && parent?.kind !== 'database' && !item.rowProperties.length) delete item.rowProperties;
+      if (item.kind === 'note') item.rowProperties = readRowProperties(document, value => link(value, file)); if (item.kind === 'note' && parent?.kind !== 'database') {
+        // Properties of a page whose database is not in the export stay readable as a table at the top of the page.
+        const table = document.querySelector('table.properties');
+        if (item.rowProperties.length && table) { const copy = document.createElement('table'), rows = document.createElement('tbody'); copy.append(rows); for (const row of table.querySelectorAll('tr')) { const name = row.querySelector('th'), value = row.querySelector('td'); if (!name || !value) continue; name.querySelector('.property-icon')?.remove(); const line = document.createElement('tr'), head = document.createElement('th'), cell = document.createElement('td'); head.textContent = name.textContent.trim(); cell.append(...value.childNodes); line.append(head, cell); rows.append(line); } body.prepend(copy); report.loosePropertyPages = (report.loosePropertyPages || 0) + 1; }
+        delete item.rowProperties;
+      }
       for (const table of [...body.querySelectorAll('div.collection-content')]) {
         if (table.querySelector('a[href$=".csv"]')) continue; const title = table.querySelector('.collection-title')?.textContent.trim();
         const row = [...table.querySelectorAll('td.cell-title a, a')].map(anchor => locate(anchor.getAttribute('href') || '', file).item).find(target => parents.get(target?.id)?.kind === 'database');
@@ -169,8 +181,8 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
     for (const child of children) if (child.rowLines) child.rowProperties = undefined;
     const lined = children.map(child => child.rowLines ? { ...child, rowProperties: child.rowLines.map(line => ({ ...line, type: undefined })), source: child } : child);
     // Lines of a Markdown page only tell equal titles apart; the CSV is the record.
-    const { database, pages } = databaseFromExport(item, text(item.csvFile), lined.map(child => child.source ? { id: child.id, label: child.label, rowTitle: child.rowTitle, rowProperties: child.rowLines.map(line => ({ name: line.name, text: line.text })) } : child), { link: value => link(value, item.csvFile), isFile: value => Boolean(locate(value, item.csvFile).asset), warn: message => warn(item, message) });
-    item.database = database; item.children.push(...pages); for (const page of pages) { parents.set(page.id, item); local.set(page.id, page); extra.set(page.id, page); }
+    const { database, pages, retitled } = databaseFromExport(item, text(item.csvFile), lined.map(child => child.source ? { id: child.id, label: child.label, rowTitle: child.rowTitle, rowProperties: child.rowLines.map(line => ({ name: line.name, text: line.text })) } : child), { link: value => link(value, item.csvFile), isFile: value => Boolean(locate(value, item.csvFile).asset), warn: (message, lost) => warn(item, message, lost) });
+    item.database = database; for (const [id, title] of retitled || []) if (local.get(id)) local.get(id).label = title.slice(0, 300) || 'Untitled'; item.children.push(...pages); for (const page of pages) { parents.set(page.id, item); local.set(page.id, page); extra.set(page.id, page); }
     databases.push(database); report.databases++; report.rows += database.rows.length; texts.delete(item.csvFile);
     if (pages.length && children.length) warn(item, `${pages.length} rows have no page in the export; they were added as empty pages.`);
   }
@@ -187,10 +199,22 @@ export function readNotionExport(files, sourceId, { assetPath = name => name, pr
   for (const item of items) { if (item.kind === 'database') { const position = new Map(item.database.rows.map((row, at) => [row.id, at])); item.children.sort((a, b) => (position.get(a.id) ?? 1e9) - (position.get(b.id) ?? 1e9)); } else sort(item.children); }
   for (const item of items) if (!parents.has(item.id)) groupOf(dirname(item.file).slice(wrapper ? Math.min(wrapper, dirname(item.file).length + 1) : 0)).children.push(item);
   for (const group of groups.values()) sort(group.children);
-  for (const item of items) for (const name of ['file', 'importFile', 'csvFile', 'csvHeaders', 'rowProperties', 'rowLines', 'rowTitle', 'description', 'source']) delete item[name];
   const unlinked = files.names.filter(name => !byPath.has(name) && !usedAssets.has(name) && name !== index && !/^(index|sitemap)\.html$/i.test(basename(name)));
-  if (unlinked.length) report.warnings.push(`${unlinked.length} ${unlinked.length === 1 ? 'file is' : 'files are'} not used on any page; ${unlinked.length === 1 ? 'it was' : 'they were'} kept with the import: ${unlinked.slice(0, 5).map(basename).join(', ')}`);
-  if (report.missingLinks.length) report.warnings.push(`${report.missingLinks.length} links point to pages or files that are not in this export.`);
+  // A file that no page shows is added at the end of the page whose folder holds it, or to a page of its own, so that
+  // every file of the export can be found and opened.
+  let spare = null;
+  for (const name of unlinked) {
+    let owner = null; for (let folder = dirname(name); folder && !owner; folder = dirname(folder)) owner = (folders.get(folder.toLowerCase()) || []).find(item => item.kind === 'note' && item.html !== undefined);
+    if (!owner) { const beside = items.filter(item => item.kind === 'note' && item.html !== undefined && item.file && dirname(item.file) === dirname(name)); if (beside.length === 1) owner = beside[0]; }
+    if (!owner) { if (!spare) { spare = { id: `notion-files-${sourceId}`, kind: 'note', label: 'Files without a page', children: [], html: '<p>These files were in the export but no page showed them.</p>', content: 'These files were in the export but no page showed them.' }; root.children.push(spare); report.pages++; } owner = spare; }
+    const href = `localflow-asset://${sourceId}/${assetPath(name).split('/').map(encodeURIComponent).join('/')}`, label = escapeHtml(basename(name)), kind = /\.(png|jpe?g|gif|webp|avif|svg|bmp)$/i.test(name) ? 'image' : /\.(mp4|mov|webm|m4v)$/i.test(name) ? 'video' : /\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(name) ? 'audio' : /\.pdf$/i.test(name) ? 'pdf' : 'file';
+    owner.html += kind === 'image' ? `<img src="${href}" alt="${label}">` : `<a data-type="attachment" data-kind="${kind}" href="${href}">${label}</a>`; owner.content += `\n\n${kind === 'image' ? '!' : ''}[${basename(name).replace(/([\\[\]])/g, '\\$1')}](${href})`; usedAssets.add(name);
+  }
+  if (unlinked.length) report.warnings.push(`${unlinked.length} ${unlinked.length === 1 ? 'file was' : 'files were'} in the export without being shown on any page; ${unlinked.length === 1 ? 'it was' : 'they were'} added at the end of the page of ${unlinked.length === 1 ? 'its' : 'their'} folder${spare ? ' or to “Files without a page”' : ''}: ${unlinked.slice(0, 5).map(basename).join(', ')}`);
+  if (report.loosePropertyPages) report.warnings.push(`${report.loosePropertyPages} ${report.loosePropertyPages === 1 ? 'page has' : 'pages have'} properties of a database that is not in this export; they were kept as a table at the top of the page.`);
+  if (report.missingLinks.length) report.lost.push(`${report.missingLinks.length} ${report.missingLinks.length === 1 ? 'link points' : 'links point'} to pages or files that are not in this export; ${report.missingLinks.length === 1 ? 'its' : 'their'} text was kept without the link.`);
+  report.lost.push(notionLimits);
+  for (const item of items) for (const name of ['file', 'importFile', 'csvFile', 'csvHeaders', 'rowProperties', 'rowLines', 'rowTitle', 'description', 'source']) delete item[name];
   return { sourceId, items: [root], report, assets: files.names.filter(name => !byPath.has(name) && name !== index && !/^(index|sitemap)\.html$/i.test(basename(name))) };
 }
 export function readNotionDirectory(root, sourceId) { return readNotionExport(directoryFiles(root), sourceId); }

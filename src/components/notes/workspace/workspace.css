@@ -59,3 +59,4 @@
 @media print { .wsToast,.wsPeek { display:none; } }
 .wsStarter { display:flex; flex-wrap:wrap; align-items:center; gap:3px; width:100%; max-width:850px; margin:0 auto; padding:0 48px 6px; }.wsStarter span { width:100%; padding-bottom:3px; color:var(--color-text-faint); font-size:12px; }.wsStarter button { display:flex; align-items:center; gap:6px; padding:5px 8px; margin-left:-3px; border-radius:6px; background:transparent; color:var(--color-text-soft); font-size:12px; }.wsStarter button:hover { background:var(--niwa-control-hover); color:var(--color-text); }.noteWorkspace[data-page-wide=true] .wsStarter { max-width:none; padding-inline:clamp(36px,5.5vw,104px); }@media (max-width:760px) { .wsStarter { padding-inline:18px; } }
 .notesTreeView_ [aria-pressed=true] { opacity:1; color:#d9a441!important; }
+.wsWideDialog .wsLost ul { color:var(--color-text); }

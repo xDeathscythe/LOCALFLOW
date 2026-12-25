@@ -15,7 +15,8 @@ export function parseCsv(text, delimiter = ',') {
   return rows;
 }
 export function csvDelimiter(text) {
-  const line = text.replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/, 1)[0];
+  // The first line with a separator decides; exports of some tools start with a title line.
+  const lines = text.replace(/"(?:[^"]|"")*"/g, '').split(/\r?\n/, 50), line = lines.find(entry => /[\t;,|]/.test(entry)) ?? lines[0];
   return ['\t', ';', ',', '|'].map(char => [line.split(char).length, char]).sort((a, b) => b[0] - a[0])[0][1];
 }
 
@@ -43,6 +44,9 @@ function parseMoment(source, order = 'mdy') {
   }
   let match, date = null;
   if (match = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/)) date = valid(+match[1], +match[2], +match[3]);
+  else if (match = text.match(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.?$/)) date = valid(+match[1], +match[2], +match[3]);
+  // Jira: 23/Feb/24 or 23-Feb-2024.
+  else if ((match = text.match(/^(\d{1,2})[/-](\p{L}{3,9})\.?[/-](\d{2}|\d{4})$/u)) && months().get(match[2].toLowerCase())) date = valid(match[3].length === 2 ? 2000 + +match[3] : +match[3], months().get(match[2].toLowerCase()), +match[1]);
   else if (match = text.match(/^(\d{4})\s*[年년]\s*(\d{1,2})\s*[月월]\s*(\d{1,2})\s*[日일]/)) date = valid(+match[1], +match[2], +match[3]);
   else if (match = text.match(/^(\d{1,2})([-/.])(\d{1,2})\2(\d{4})$/)) { const dayFirst = match[2] === '.' || order === 'dmy'; date = dayFirst ? valid(+match[4], +match[3], +match[1]) : valid(+match[4], +match[1], +match[3]); }
   else if (match = text.match(/^(?:\p{L}+,?\s+)?(\p{L}[\p{L}.]*)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/u)) { const month = months().get(match[1].toLowerCase().replace(/\.$/, '')); date = month ? valid(+match[3], month, +match[2]) : null; }
@@ -112,8 +116,22 @@ export function guessColumn(name, source) {
   if (every(value => value.length <= 60 && !value.includes(',')) && distinct.size <= 30 && (tags && filled.length > 1 || filled.length >= 4 && distinct.size <= filled.length / 2)) return { type: /^(tags|labels|categories|topics|keywords|genres)$/.test(label) ? 'multi_select' : 'select', options: optionsOf(filled), values: texts.map(value => /^(tags|labels|categories|topics|keywords|genres)$/.test(label) ? (value ? [value] : []) : value || null) };
   return keep;
 }
+// Jira repeats a column for every label, comment or sprint; Asana and others put an ID first and the name later.
+const titleNames = /^(name|title|summary|task|task name|item|item name|subject|card name|titel|название|naziv)$/i, idNames = /^(#|id|key|task id|issue id|issue key|item id|card id)$/i;
+function shapeTable(headers, entries) {
+  const names = headers.map(header => String(header ?? '').trim()), groups = new Map();
+  names.forEach((name, index) => { const key = name.toLowerCase(); if (!name) groups.set(`\0${index}`, [index]); else groups.set(key, [...(groups.get(key) || []), index]); });
+  if ([...groups.values()].some(list => list.length > 1)) {
+    const columns = [...groups.values()];
+    headers = columns.map(list => names[list[0]]); entries = entries.map(entry => columns.map(list => { const parts = list.map(index => String(entry[index] ?? '').trim()).filter(Boolean); return list.length === 1 ? entry[list[0]] ?? '' : parts.join(/comment|note|description/i.test(names[list[0]]) ? '\n\n' : ', '); }));
+  }
+  const title = headers.findIndex(name => titleNames.test(String(name).trim()));
+  if (title > 0 && (idNames.test(String(headers[0]).trim()) || entries.every(entry => /^[\w-]*\d[\w-]*$/.test(String(entry[0] ?? '').trim())))) { const order = [title, ...headers.map((_, index) => index).filter(index => index !== title)]; headers = order.map(index => headers[index]); entries = entries.map(entry => order.map(index => entry[index] ?? '')); }
+  return { headers, entries };
+}
 /** A whole table to a LocalFlow database without rows' pages: { properties, rows:[{values}] , unclear } */
 export function guessTable(headers, entries) {
+  ({ headers, entries } = shapeTable(headers, entries));
   const used = new Set(), unclear = [];
   const names = headers.map((header, index) => { const base = String(header ?? '').trim() || (index ? `Column ${index + 1}` : 'Name'); let name = base, count = 2; while (used.has(name.toLowerCase())) name = `${base} ${count++}`; used.add(name.toLowerCase()); return name; });
   if (!names.length) names.push('Name');

@@ -8,8 +8,10 @@ Totals: 119 done, 69 other area, 54 not applicable, 43 partial, 11 missing.
 How it was checked: all tests ran on macOS. The interface tests also ran with the Windows keys and title bar
 (`tests/ui-workspace.test.mjs --windows`), still in a browser on macOS. The native shell was type-checked for macOS and
 for Windows (`cargo check`), and nothing of it was run: no window may open on this computer. "Compiled, not run" below
-means exactly that. No real Notion export was available; the import is tested with a made-up workspace written after
-public descriptions of the format.
+means exactly that. The import was run over real public exports (Notion Markdown and HTML test exports of the AppFlowy
+and Obsidian importers, Notion HTML pages published on GitHub, Evernote and Keep test files of the Obsidian importer);
+they are not in the repository. What was learned from them is rebuilt with made-up content in
+`tests/fixtures/import-shapes.mjs` and checked by `tests/notes-import-shapes.test.mjs` (`npm run test:import`).
 
 ## Workspace and sidebar
 
@@ -169,20 +171,20 @@ public descriptions of the format.
 | --- | --- | --- |
 | import.markdown | done | many files, folders, ZIP; Obsidian links, pictures and callouts, front matter. notes-import-job.test |
 | import.word | done | headings, lists, tables, pictures, links, footnotes, comments. notes-import-job.test (small made-up file) |
-| import.html | done | with pictures; Confluence HTML too. notes-import-job.test |
-| import.csv | done | new database with guessed types; into an existing one with mapping: database area (databaseImportCsv). notes-import.test |
+| import.html | done | with pictures; Confluence HTML too; files no page shows are added to the page beside them or to “Files without a page”. notes-import-job.test, checked with the Obsidian importer's HTML test files |
+| import.csv | done | new database with guessed types; repeated columns become one, the Name column is the title when an ID comes first, a title line above the table is skipped; into an existing one with mapping: database area (databaseImportCsv). notes-import.test, notes-import-shapes.test |
 | import.pdf | done | text and the file itself; layout is not rebuilt. notes-import-job.test |
 | import.zip | done | docx, csv, tsv, txt, md, html, xlsx, ods, epub, opml with folders. Old .xls is not read (binary format; the message says to save it as .xlsx) |
-| import.gdocs | partial | through a .docx or HTML download; no sign-in |
-| import.evernote | done | .enex files with notes, tags, to-dos, attachments. No sign-in needed |
-| import.trello | done | JSON export of a board: cards, lists, labels, dates, checklists, comments |
-| import.asana | partial | CSV export |
-| import.monday | partial | Excel or CSV export |
+| import.gdocs | partial | through a .docx or “Web page (.html, zipped)” download: bold, italic, colors from the CSS classes, nested lists and real link targets (notes-import-shapes.test). Direct import needs a Google sign-in (needs) |
+| import.evernote | done | .enex files with notes, tags, attachments, both kinds of checklists, Evernote 10 tasks with due dates in their groups, code blocks with language, links between notes (by title), image sizes; encrypted text and reminders are named in the report. Checked with the Obsidian importer's test exports; notes-import-shapes.test |
+| import.trello | done | JSON export of a board: cards, lists, labels, dates, start dates, custom fields, checklists, comments; files uploaded to Trello stay there (their links need a Trello sign-in) and the report says so. notes-import-shapes.test |
+| import.asana | partial | CSV export with Name as title, dates, sections, assignees, tags (notes-import-shapes.test); subtasks and dependencies stay text. Direct import needs an Asana sign-in (needs) |
+| import.monday | partial | Excel or CSV export; the groups become a Group column (notes-import-shapes.test). Direct import needs a monday.com sign-in (needs) |
 | import.confluence | partial | HTML export as ZIP with the page tree. Made after the public format, not tested with a real export |
 | import.granola | partial | as Markdown or text files |
-| import.jira | partial | CSV export |
-| import.others | partial | Google Keep (Takeout JSON) and everything that writes Markdown, HTML, OPML or CSV |
-| import.progress | done | phase, count, cancel, report, list of earlier imports. ui-workspace.test step import |
+| import.jira | partial | CSV export: repeated Labels and Comment columns become one, dates like 23/Feb/24 10:15 AM (notes-import-shapes.test). Direct import needs a Jira sign-in (needs) |
+| import.others | partial | Google Keep from Takeout (rich text, checklists, pictures, drawings, recordings, web links, pinned, archived, trashed, color; the HTML twin is skipped; checked with the Obsidian importer's Keep test notes) and everything that writes Markdown, HTML, OPML or CSV |
+| import.progress | done | phase, count, cancel, report, list of earlier imports; the report lists first what could not be taken over (“Not taken over”: what a Notion export never contains, formulas, links to pages outside the export, encrypted Evernote text, reminders, missing files…). ui-workspace.test step import |
 | import.open-md | done | "Open with" LocalFlow shows up to ten files for reading, "Save as a page" keeps one. ui-workspace.test step open-file; the registration is compiled for both systems, not run |
 
 ## Export and backup

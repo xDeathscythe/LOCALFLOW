@@ -2,6 +2,7 @@
 // { names, size(name), read(name) -> Buffer, save(name, path), close() }; names use "/" and are in composed Unicode form.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
+import { createHash } from 'node:crypto';
 import { openZip } from '../zip.mjs';
 
 const skipped = name => /(^|\/)(__MACOSX|\.git|\.obsidian|\.trash|node_modules)\//.test(`${name}/`) || /(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini|\._[^/]*)$/i.test(name);
@@ -36,6 +37,12 @@ export function pickedFiles(paths) {
   const files = new Map();
   for (const path of paths) { const first = basename(path).normalize('NFC'); let name = first; for (let count = 2; files.has(name); count++) name = first.replace(/(\.[^.]*)?$/, ` (${count})$1`); files.set(name, path); }
   return { names: [...files.keys()], size: name => statSync(files.get(name)).size, read: name => readFileSync(files.get(name)), save: async (name, target) => { mkdirSync(dirname(target), { recursive: true }); copyFileSync(files.get(name), target); }, close() {} };
+}
+/** A stored path short enough for Windows, whose paths should stay under 260 characters with the profile folder in front. */
+export function storedPath(name, limit = 150) {
+  const path = safePath(name); if (path.length <= limit) return path;
+  const file = path.slice(path.lastIndexOf('/') + 1), extension = file.match(/\.[^.]{1,8}$/)?.[0] || '', cut = [...file.slice(0, file.length - extension.length)].slice(0, 60).join('').replace(/[. ]+$/, '');
+  return `long/${createHash('sha256').update(name).digest('hex').slice(0, 16)}/${cut || 'file'}${extension}`;
 }
 /** A path every system can write: Windows forbids some characters, names and endings. */
 export function safePath(name) {
