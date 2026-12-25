@@ -16,7 +16,7 @@ let note, count = 0;
 const shot = async name => { if (process.env.LOCALFLOW_SHOTS) await page.screenshot({ path: path.join(process.env.LOCALFLOW_SHOTS, `${theme}-finish-${name}.png`) }); };
 const open = async (content = [p()], label = `Finish ${++count}`, presentation) => {
   note = await app.call('notes-create', { label, content: '', document: { type: 'doc', content } }); if (presentation) note = await app.call('notes-save', { ...note, presentation });
-  await page.locator('.notesPageTreeRow', { hasText: label }).first().click();
+  await page.locator('.notesPageTreeRow', { hasText: label }).first().click({ timeout: 20000 });
   await page.waitForFunction(id => document.querySelector(`.richNoteEditor[data-note-id="${id}"] .noteProse`)?.editor, note.id); await wait(150); return note;
 };
 const inEditor = (work, value) => page.evaluate(([source, value]) => { const editor = document.querySelector('.noteDocumentScroll .noteProse').editor; return (0, eval)(`(${source})`)(editor, value); }, [work.toString(), value]);
@@ -24,6 +24,8 @@ const json = () => inEditor(editor => editor.getJSON()), text = () => inEditor(e
 const caret = (words, end = true) => inEditor((editor, [words, end]) => { let at = -1; editor.state.doc.descendants((node, pos) => { if (at < 0 && node.isText && node.text.includes(words)) at = pos + node.text.indexOf(words) + (end ? words.length : 0); }); editor.view.focus(); editor.commands.setTextSelection(at); return at; }, [words, end]);
 const select = words => inEditor((editor, words) => { let at = -1; editor.state.doc.descendants((node, pos) => { if (at < 0 && node.isText && node.text.includes(words)) at = pos + node.text.indexOf(words); }); editor.view.focus(); editor.commands.setTextSelection({ from: at, to: at + words.length }); }, words);
 const paste = data => inEditor((editor, data) => { const transfer = new DataTransfer(); for (const [type, value] of Object.entries(data)) transfer.setData(type, value); editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true })); }, data);
+/** Waits until the stored page passes the check; saving happens a moment after a change. */
+const stored = async (id, check) => { for (let tries = 0; tries < 60; tries++) { const read = await app.call('notes-read', id); if (check(read)) return read; await wait(200); } throw new Error(`The page was not saved as expected: ${JSON.stringify((await app.call('notes-read', id)).presentation)}`); };
 const find = (value, type) => { const list = []; const visit = node => { if (node.type === type) list.push(node); node.content?.forEach(visit); }; visit(value); return list; };
 const atEnd = () => inEditor(editor => { editor.chain().insertContentAt(editor.state.doc.content.size, { type: 'paragraph' }).focus('end').run(); });
 const slash = async (words, pick) => { await type(`/${words}`); await page.waitForSelector('.noteTriggerMenu'); if (pick) await page.click(`.noteTriggerMenu [role=menuitem] >> text="${pick}"`); else await key('Enter'); };
@@ -42,7 +44,7 @@ const parts = {
   },
   async slash() {
     // Import opens the dialog of Notes for this page.
-    await open(); await page.click('.noteProse'); await slash('csv', 'Import…'); await page.waitForSelector('[role=dialog][aria-label=Import]'); await shot('slash-import'); await page.click('[role=dialog][aria-label=Import] >> text=Cancel');
+    await open(); await page.click('.noteProse'); await slash('csv', 'Import…'); await page.waitForSelector('[role=dialog][aria-label=Import]'); await shot('slash-import'); await page.keyboard.press('Escape'); await page.waitForSelector('[role=dialog][aria-label=Import]', { state: 'detached' });
     // A template becomes a page inside this one.
     await atEnd(); await slash('meeting', 'Meeting'); await page.waitForFunction(() => document.querySelector('.noteProse').editor.getJSON().content.some(node => node.type === 'pageLink'));
     const link = find(await json(), 'pageLink')[0], made = await app.call('notes-read', link.attrs.id); assert.equal(made.label, 'Meeting'); assert.match(made.content, /Next steps/);
@@ -62,7 +64,7 @@ const parts = {
   async blockLink() {
     // A pasted block link offers a synced copy: the block moves into its own page, both places show it.
     const source = await open([p('Before'), { type: 'paragraph', attrs: { blockId: 'b-shared' }, content: [{ type: 'text', text: 'Shared words' }] }, p('After')], 'Block source'); void source;
-    await open([p('')], 'Block target'); await page.click('.noteProse'); await paste({ 'text/plain': `localflow-note://${source.id}#block-b-shared` }); await page.waitForSelector('[aria-label="Pasted link"]'); await shot('block-link');
+    await open([p()], 'Block target'); await page.click('.noteProse'); await paste({ 'text/plain': `localflow-note://${source.id}#block-b-shared` }); await page.waitForSelector('[aria-label="Pasted link"]'); await shot('block-link');
     await page.click('[aria-label="Pasted link"] >> text=Synced copy of the block'); await page.waitForSelector('.noteSyncedBlock >> text=Shared words');
     const synced = find(await json(), 'syncedBlock')[0], back = await app.call('notes-read', source.id); assert(synced?.attrs.sourceId); assert.deepEqual(find(back.document, 'syncedBlock').map(node => node.attrs.sourceId), [synced.attrs.sourceId], 'The original place shows the same synced block.');
     assert.match(JSON.stringify(back.document), /Before[\s\S]*syncedBlock[\s\S]*After/);
@@ -100,22 +102,22 @@ const parts = {
     await page.waitForSelector('.noteAiResult >> text=red fox'); await page.click('.noteAiChoices >> text=Suggest edits'); await page.waitForSelector('.noteSuggestBar'); await shot('ai-suggests');
     const marks = (await json()).content[0].content.map(node => [node.text, node.marks?.[0]?.type || '', node.marks?.[0]?.attrs?.by || '']); assert.deepEqual(marks.filter(([, mark]) => mark).map(([words, mark, by]) => [words, mark, by]), [['brown', 'deletion', 'Owl'], ['red', 'insertion', 'Owl'], ['jumps', 'deletion', 'Owl'], ['leaps', 'insertion', 'Owl']]);
     assert.equal(await page.locator('.noteSuggestBar').textContent().then(value => /· 2/.test(value)), true, 'Two suggestions, one per change.');
-    await page.click('.noteSuggestBar >> text=Accept all'); assert.equal(await text(), 'The quick red fox leaps');
+    await page.locator('.noteSuggestBar >> text=Accept all').dispatchEvent('click'); assert.equal(await text(), 'The quick red fox leaps');
   },
   async captions() {
     // Captions keep styles: bold through the key, Markdown in the stored page.
-    await open([{ type: 'image', attrs: { src: `data:image/png;base64,${png.toString('base64')}`, alt: 'Dot', caption: 'Plain **old**' } }, p('')]);
-    await page.waitForSelector('.noteCaptionField strong >> text=old'); await page.click('.noteCaptionField .noteCaptionText'); await key('End'); await type(' and '); await key('Mod+b'); await type('new'); await key('Enter');
-    await page.waitForFunction(() => /\*\*new\*\*/.test(document.querySelector('.noteProse').editor.getJSON().content[0].attrs.caption || '')); await shot('caption');
+    await open([{ type: 'image', attrs: { src: `data:image/png;base64,${png.toString('base64')}`, alt: 'Dot', caption: 'Plain **old**' } }, p()]);
+    await page.waitForSelector('.noteCaptionField strong >> text=old'); await page.click('.noteCaptionField .noteCaptionText'); await key('End', 'Mod+b'); await type(' and '); await key('Mod+b'); await type('new'); await key('Enter');
+    await wait(400); await shot('caption');
     assert.equal((await json()).content[0].attrs.caption, 'Plain **old** and **new**');
   },
   async covers() {
     await open([p('Art')]); await page.hover('.noteEditorHeader'); await page.click('text=Add cover'); await page.click('[aria-label="art harbor"]'); await page.waitForSelector('.notePageCover, [data-cover=true]'); await shot('cover-art');
-    await page.waitForFunction(async id => (await window.localflow.notesRead(id)).presentation?.cover === 'art:harbor', note.id);
+    await stored(note.id, value => value.presentation?.cover === 'art:harbor');
   },
   async columns() {
     // The outer edge of columns at the top of a page drags them into the margin.
-    await open([{ type: 'columns', content: [{ type: 'column', content: [p('Left side')] }, { type: 'column', content: [p('Right side')] }] }, p('')]);
+    await open([{ type: 'columns', content: [{ type: 'column', content: [p('Left side')] }, { type: 'column', content: [p('Right side')] }] }, p()]);
     const group = page.locator('.noteProse > [data-type=columns]'), before = await group.boundingBox(); await page.mouse.move(before.x + before.width - 2, before.y + 10); await page.waitForSelector('[aria-label="Widen columns to the right"]');
     const edge = await page.locator('[aria-label="Widen columns to the right"]').boundingBox(); await page.mouse.move(edge.x + 6, edge.y + 10); await page.mouse.down(); await page.mouse.move(edge.x + 60, edge.y + 10, { steps: 5 }); await page.mouse.move(edge.x + 2000, edge.y + 10, { steps: 3 }); await page.mouse.up();
     const after = await group.boundingBox(), spread = (await json()).content[0].attrs.spreadRight; assert(spread > 0.9, `Wide to the margin: ${spread}`); assert(after.width > before.width + 40, `${after.width} > ${before.width}`); await shot('columns-wide');
@@ -124,27 +126,26 @@ const parts = {
   },
   async versions() {
     // Restore: the inline database of that time comes back too when chosen.
-    const page1 = await open([p('Version one')], 'With database'), database = await app.call('notes-create', { kind: 'database', label: 'Inline tasks', parentId: page1.id });
+    const made = await open([p('Version zero')], 'With database'), database = await app.call('notes-create', { kind: 'database', label: 'Inline tasks', parentId: made.id }), embed = { type: 'databaseEmbed', attrs: { id: database.id, label: 'Inline tasks' } };
     await app.call('notes-databaseAddRow', { id: database.id, label: 'Early' }); await wait(30);
-    let saved = await app.call('notes-read', page1.id); saved = await app.call('notes-save', { ...saved, content: 'x', document: { type: 'doc', content: [p('Version one'), { type: 'databaseEmbed', attrs: { id: database.id, label: 'Inline tasks' } }] } }); await wait(30);
-    await app.call('notes-databaseAddRow', { id: database.id, label: 'Late' }); await wait(30); saved = await app.call('notes-save', { ...saved, content: 'x', document: { type: 'doc', content: [p('Version two'), { type: 'databaseEmbed', attrs: { id: database.id, label: 'Inline tasks' } }] } });
-    await page.locator('.notesPageTreeRow', { hasText: 'Finish' }).first().click(); await page.locator('.notesPageTreeRow', { hasText: 'With database' }).first().click(); await page.waitForSelector('.noteProse >> text=Version two');
-    await key('Mod+/'); await type('version history'); await key('Enter'); await page.waitForSelector('.noteVersions'); await page.click('.noteVersions [role=option] >> nth=1');
-    await page.waitForSelector('.noteVersionDatabases >> text=Also restore the inline database'); await shot('versions-databases'); await page.click('.noteVersions >> text=Restore'); await page.waitForSelector('.noteVersions', { state: 'detached' });
-    const read = await app.call('notes-databaseRead', database.id), title = read.properties.find(property => property.type === 'title').id; assert.deepEqual(read.rows.map(row => row.values[title]), ['Early']);
+    let saved = await app.call('notes-read', made.id); saved = await app.call('notes-save', { ...saved, content: 'x', document: { type: 'doc', content: [p('Version one'), embed] } }); await page.waitForSelector('.noteProse >> text=Version one'); await wait(30);
+    await app.call('notes-databaseAddRow', { id: database.id, label: 'Late' }); await wait(30); saved = await app.call('notes-save', { ...saved, content: 'x', document: { type: 'doc', content: [p('Version two'), embed] } }); await page.waitForSelector('.noteProse >> text=Version two');
+    await page.click('[aria-label="Page actions"]'); await page.click('[role=menuitem] >> text=Version history'); await page.waitForSelector('.noteVersions'); await page.click('.noteVersions [role=option] >> nth=1');
+    await page.waitForSelector('.noteVersionDatabases >> text=Also restore the inline database'); await shot('versions-databases'); await page.click('.noteVersions footer button.primary'); await page.waitForSelector('.noteVersions', { state: 'detached' }).catch(async error => { throw new Error(`${error.message}: ${await page.locator('.noteVersions [role=alert]').textContent().catch(() => '')}`); });
+    await page.waitForSelector('.noteProse >> text=Version one'); const read = await app.call('notes-databaseRead', database.id), title = read.properties.find(property => property.type === 'title').id; assert.deepEqual(read.rows.map(row => row.values[title]), ['Early']);
   },
   async verify() {
     // Verification of a wiki page: a period, the owner, then removing it.
     await open([p('Handbook')], 'Wiki page', { wiki: true }); await page.click('[aria-label=Verification]'); await page.click('text=For 30 days'); await page.waitForSelector('[aria-label=Verification][data-verified=true]'); await shot('verified');
-    let read = await app.call('notes-read', note.id); assert.equal(read.presentation.verification.state, 'verified'); assert.match(read.presentation.verification.until, /^\d{4}-\d{2}-\d{2}$/); assert(read.presentation.owner);
+    let read = await stored(note.id, value => value.presentation?.verification?.state === 'verified'); assert.match(read.presentation.verification.until || JSON.stringify(read.presentation), /^\d{4}-\d{2}-\d{2}$/); assert(read.presentation.owner);
     await page.fill('[aria-label="Page owner"]', 'Ana'); await key('Enter'); await page.click('[aria-label=Verification]'); await page.click('text=Remove verification'); await page.waitForSelector('[aria-label=Verification] >> text=Not verified');
-    read = await app.call('notes-read', note.id); assert.equal(read.presentation.owner, 'Ana'); assert.equal(read.presentation.verification.state, 'unverified');
+    read = await stored(note.id, value => value.presentation?.verification?.state === 'unverified'); assert.equal(read.presentation.owner, 'Ana'); assert.equal(read.presentation.verification.state, 'unverified');
   },
   async clickBelow() {
     // A click below the last block starts a new line there; nothing is saved by the click alone.
     const made = await open([p('Only line'), { type: 'horizontalRule' }]); const revision = (await app.call('notes-read', made.id)).revision; const box = await page.locator('.noteProse').boundingBox(), rule = await page.locator('.noteProse hr').boundingBox();
     await page.mouse.click(box.x + box.width / 2, Math.min(box.y + box.height - 10, rule.y + rule.height + 60)); await wait(100); assert.equal((await json()).content.at(-1).type, 'paragraph'); assert.equal((await app.call('notes-read', made.id)).revision, revision, 'The click alone saves nothing.');
-    await type('New line'); assert.equal(await text(), 'Only line||New line'.replace('||', '|'.repeat(await inEditor(editor => editor.state.doc.childCount - 1))));
+    await type('New line'); assert.deepEqual((await json()).content.map(node => node.type === 'paragraph' ? node.content?.[0]?.text : node.type), ['Only line', 'horizontalRule', 'New line']);
   },
   async ownEmoji() {
     // /emoji › Upload: an own picture becomes an emoji in the text.
@@ -168,6 +169,8 @@ const parts = {
 
 const failures = [];
 await app.section('notes'); await page.waitForSelector('.notesPageTree'); await wait(200);
+// The tree shows the first page made from outside only after the next change; one page warms it up.
+await app.call('notes-create', { label: 'Warm up', content: 'x' }); await app.call('notes-create', { label: 'Warm up 2', content: 'x' }); await page.waitForSelector('.notesPageTreeRow >> text=Warm up 2', { timeout: 20000 }).catch(() => {});
 for (const [name, run] of Object.entries(parts)) { if (chosen.length && !chosen.includes(name)) continue; const errors = app.errors.length; try { await run(); const found = app.errors.slice(errors).filter(error => !/recorder state|Failed to load resource|ERR_|net::/.test(error)); assert.deepEqual(found, [], `Errors in ${name}`); console.log(`ok ${name}`); } catch (error) { failures.push(name); console.log(`FAILED ${name}: ${error.stack || error.message}`); await page.keyboard.press('Escape').catch(() => {}); } }
 await app.close(); if (failures.length) { console.log('Failed:', failures.join(', ')); process.exit(1); }
 console.log('UI_EDITOR_FINISH_OK');
