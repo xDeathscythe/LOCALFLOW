@@ -1,8 +1,9 @@
 // The content of a view, whichever layout it has, with the panels and dialogs around it.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CheckSquare, Copy, Link, MoveRight, Pencil, Search, Settings2, Trash2, X } from 'lucide-react';
+import { Archive, CheckSquare, Copy, Link, MoveRight, Pencil, Search, Settings2, Trash2, X } from 'lucide-react';
 import type { Condition, DatabaseView } from '../../../lib/database';
 import { pageLink, toast } from './api';
+import { archiveRows } from './Archive';
 import { BoardView } from './BoardView';
 import { CalendarView } from './CalendarView';
 import { ChartView } from './Chart';
@@ -12,6 +13,7 @@ import { FormView } from './FormView';
 import { LayoutBuilder } from './LayoutBuilder';
 import { FeedView, GalleryView, ListView } from './ListViews';
 import { MapView } from './MapView';
+import { CustomView } from './CustomView';
 import { MenusProvider, PropertyChoice, useMenus } from './menus';
 import { completeFilter, isMac, modKey } from './model';
 import { RowPeek } from './RowPeek';
@@ -23,16 +25,16 @@ import { anchorOf, Confirm, type Anchor } from './ui';
 import { DatabaseProvider, useDatabase, useDb, type LoadedApi } from './useDatabase';
 
 export function ViewContent({ label, height }: { label: string; height?: number }) {
-  const db = useDb(), area = useRef<HTMLDivElement>(null), { type } = db.view, plain = ['form', 'dashboard', 'calendar'].includes(type);
+  const db = useDb(), area = useRef<HTMLDivElement>(null), { type } = db.view, plain = ['form', 'dashboard', 'calendar', 'custom'].includes(type);
   // Shift and the wheel scroll sideways on mice without a second wheel.
   useEffect(() => { const element = area.current; if (!element) return; const wheel = (event: WheelEvent) => { if (event.shiftKey && !event.deltaX && element.scrollWidth > element.clientWidth) { event.preventDefault(); element.scrollLeft += event.deltaY; } }; element.addEventListener('wheel', wheel, { passive: false }); return () => element.removeEventListener('wheel', wheel); }, []);
   return <div className="databaseContent" data-type={type} data-plain={plain || undefined} data-loading={db.loading || undefined} ref={area} role="region" aria-label={`${label} database content`} aria-busy={db.loading} style={height ? { height, maxHeight: height } : undefined}>
-    {type === 'table' ? <TableView key={db.view.id} scroller={area}/> : type === 'board' ? <BoardView key={db.view.id} scroller={area}/> : type === 'gallery' ? <GalleryView key={db.view.id} scroller={area}/> : type === 'list' ? <ListView key={db.view.id} scroller={area}/> : type === 'calendar' ? <CalendarView key={db.view.id}/> : type === 'timeline' ? <TimelineView key={db.view.id} scroller={area}/> : type === 'feed' ? <FeedView key={db.view.id}/> : type === 'chart' ? <ChartView key={db.view.id} height={height && height - 50}/> : type === 'form' ? <FormView key={db.view.id}/> : type === 'map' ? <MapView key={db.view.id}/> : <DashboardView key={db.view.id}/>}
+    {type === 'table' ? <TableView key={db.view.id} scroller={area}/> : type === 'board' ? <BoardView key={db.view.id} scroller={area}/> : type === 'gallery' ? <GalleryView key={db.view.id} scroller={area}/> : type === 'list' ? <ListView key={db.view.id} scroller={area}/> : type === 'calendar' ? <CalendarView key={db.view.id}/> : type === 'timeline' ? <TimelineView key={db.view.id} scroller={area}/> : type === 'feed' ? <FeedView key={db.view.id}/> : type === 'chart' ? <ChartView key={db.view.id} height={height && height - 50}/> : type === 'form' ? <FormView key={db.view.id}/> : type === 'map' ? <MapView key={db.view.id}/> : type === 'custom' ? <CustomView key={db.view.id}/> : <DashboardView key={db.view.id}/>}
     {!db.total && !db.loading && !plain && !['table', 'chart'].includes(type) && (completeFilter(db.view.filter) || db.search) && <p className="dbHint dbNothing">No row matches {db.search ? 'this search' : 'the filters'}.</p>}</div>;
 }
 export function BulkBar() {
   const db = useDb(), menus = useMenus(), ids = db.checked, [anchor, setAnchor] = useState<Anchor | null>(null); if (!ids.length) return null; const rows = db.rows.filter(row => ids.includes(row.id));
-  return <div className="dbBulk" role="toolbar" aria-label="Selected rows"><strong><CheckSquare size={14}/>{ids.length} selected</strong><button type="button" onClick={event => setAnchor(anchorOf(event))}><Pencil size={14}/>Edit property</button><button type="button" onClick={() => void db.duplicateRows(ids)}><Copy size={14}/>Duplicate</button><button type="button" onClick={event => menus.move(ids, anchorOf(event))}><MoveRight size={14}/>Move</button><button type="button" onClick={() => { void window.localflow.copyText(rows.map(row => pageLink(row.pageId || row.id)).join('\n')); toast(`${rows.length} ${rows.length === 1 ? 'link' : 'links'} copied`); }}><Link size={14}/>Copy links</button><button type="button" className="danger" onClick={() => void db.removeRows(ids)}><Trash2 size={14}/>Delete</button><button type="button" aria-label="Clear selection" onClick={() => db.setChecked([])}><X size={14}/></button>{anchor && <PropertyChoice anchor={anchor} close={() => setAnchor(null)} choose={property => menus.value(ids, property, anchor)}/>}</div>;
+  return <div className="dbBulk" role="toolbar" aria-label="Selected rows"><strong><CheckSquare size={14}/>{ids.length} selected</strong><button type="button" onClick={event => setAnchor(anchorOf(event))}><Pencil size={14}/>Edit property</button><button type="button" onClick={() => void db.duplicateRows(ids)}><Copy size={14}/>Duplicate</button><button type="button" onClick={event => menus.move(ids, anchorOf(event))}><MoveRight size={14}/>Move</button><button type="button" onClick={() => { void window.localflow.copyText(rows.map(row => pageLink(row.pageId || row.id)).join('\n')); toast(`${rows.length} ${rows.length === 1 ? 'link' : 'links'} copied`); }}><Link size={14}/>Copy links</button><button type="button" onClick={() => void archiveRows(db, ids)}><Archive size={14}/>Archive</button><button type="button" className="danger" onClick={() => void db.removeRows(ids)}><Trash2 size={14}/>Delete</button><button type="button" aria-label="Clear selection" onClick={() => db.setChecked([])}><X size={14}/></button>{anchor && <PropertyChoice anchor={anchor} close={() => setAnchor(null)} choose={property => menus.value(ids, property, anchor)}/>}</div>;
 }
 /** Everything one view may open: settings, peek, layout builder, questions. */
 export function Overlays({ settings = true }: { settings?: boolean }) {

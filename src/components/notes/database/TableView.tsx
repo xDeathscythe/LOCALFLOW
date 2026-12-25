@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight, GripVertical, MoreHorizontal, PanelRight, Pl
 import type { DatabaseRow, NotesDatabase, Property } from '../../../lib/database';
 import { aggregationLabels, aggregationsFor, aggregationShort, computedTypes, dateValue, editable, isMac, kindOf, list, modKey, parseTable, parseText, plainText, titleOf, valueText, writeTable } from './model';
 import { openLink, openPage, toast } from './api';
+import { CommentMark } from './RowComments';
 import { calculationText, colorOf, contextOf, groupValue } from './engine';
 import { side, startDrag, reorder } from './drag';
 import { fromInput, inputText, ValueEditor, type Move } from './editors';
@@ -200,6 +201,7 @@ const GridRow = memo(function GridRow({ item, columns, measure, open, arrow, arr
         {property.id === arrowAt && (arrow ? <button type="button" className="dbArrow" style={{ marginLeft: item.level * 22 }} data-has={Boolean(row.children) || undefined} aria-label={open ? 'Hide sub-items' : 'Show sub-items'} aria-expanded={open} onClick={() => handlers.current.expand(row)}>{open ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button> : null)}
         {title && icon && <RowIcon row={row}/>}
         <div className="dbCellValue">{property.type === 'checkbox' ? <input type="checkbox" tabIndex={-1} aria-label={property.name} checked={Boolean(value)} disabled={property.readonly} onChange={() => handlers.current.toggle(row, property)}/> : property.type === 'button' ? <button type="button" tabIndex={-1} className="dbRunButton" data-color={property.buttonColor} disabled={!property.actions?.length} title={property.actions?.length ? undefined : 'Add an action to this button first'} onClick={() => handlers.current.run(row, property)}>{property.buttonLabel || property.name}</button> : error ? <span className="dbValueError" title={error}>{valueText(property, value, related) || 'Error'}</span> : title ? plainText(value) || <span className="dbEmpty">Untitled</span> : <ValueView property={property} value={value} related={related} openLink={openLink} openPage={id => openPage(id, 'side')}/>}</div>
+        {row.pageId && property.type !== 'button' && <CommentMark pageId={row.pageId} property={title ? undefined : property}/>}
         {title && count && row.children ? <span className="dbSubCount">{row.children}</span> : null}
         {title && row.pageId && <button type="button" className="dbOpenRow" tabIndex={-1} aria-label="Open row page" onClick={event => handlers.current.open(row, event)}><PanelRight size={13}/>Open</button>}
         {inside && last && index === to && !filling && <i className="dbFillHandle" title="Drag to fill" onPointerDown={event => handlers.current.startFill(event)}/>}</div>; })}

@@ -62,7 +62,7 @@ export function activeView(storage, request, env = {}) {
   if (request.view) validateDatabase({ id: source.id, properties: source.properties, templates: source.templates, rows: [], views: [{ ...view, dashboard: undefined, sourceId: undefined, defaultTemplate: undefined }] });
   return { container, view, source };
 }
-const subitemsOf = (database, view) => database.subitems && !['calendar', 'timeline', 'chart', 'form', 'dashboard'].includes(view.type) ? { ...database.subitems, display: view.subitems?.display || 'nested', scope: view.subitems?.scope || 'all' } : null;
+const subitemsOf = (database, view) => database.subitems && !['calendar', 'timeline', 'chart', 'form', 'dashboard', 'map', 'custom'].includes(view.type) ? { ...database.subitems, display: view.subitems?.display || 'nested', scope: view.subitems?.scope || 'all' } : null;
 
 /** All rows of a view after filter, search and sort, with a reader for computed values. */
 export function viewRows(storage, request, env, { container, view, source }, resolver = storedResolver(storage, env)) {
@@ -70,6 +70,8 @@ export function viewRows(storage, request, env, { container, view, source }, res
   const context = { properties, now: resolver.now, me: env.me, pageId: request.pageId, variables: request.variables, label: (id, page) => resolver.label(id, page) };
   const computed = id => computedTypes.includes(byId.get(id)?.type), get = (row, id) => computed(id) ? resolver.get(source.id, row, id) : row.values[id];
   let rows = allRows(storage, source.id); resolver.add(source.id, rows);
+  // Rows whose page is archived leave every view; request.archived shows only them.
+  const archived = row => Boolean(row.pageId && env.page?.(row.pageId)?.presentation?.archived); rows = rows.filter(row => archived(row) === Boolean(request.archived));
   const fields = [...new Set(filterFields(view.filter))].filter(computed), load = ids => { const wanted = [...new Set(ids)].map(id => byId.get(id)).filter(property => property && (['formula', 'rollup', 'relation'].includes(property.type))); if (wanted.length) resolver.prepare(source.id, rows, wanted); };
   if (view.filter) {
     load(fields); const test = compileFilter(view.filter, context);
@@ -94,12 +96,14 @@ export function storedPage(storage, request, env = {}) {
   const dated = ['calendar', 'timeline'].includes(view.type), dateProperty = dated && (property(view.dateProperty) || properties.find(item => item.type === 'date'));
   const range = !dated ? undefined : request.from || request.to ? { from: request.from || '0000-01-01', to: request.to || '9999-12-31' } : request.month ? monthWindow(view, request.month) : undefined;
   if (range && ![range.from, range.to].every(day => /^\d{4}-\d\d-\d\d$/.test(day))) throw new Error('Invalid date window.');
-  const grouping = ['chart', 'form', 'dashboard', 'feed', 'map', 'calendar'].includes(view.type) ? undefined : viewGrouping(view), groupProperty = grouping && property(grouping.property), nested = subitemsOf(source, view);
+  const grouping = ['chart', 'form', 'dashboard', 'feed', 'map', 'calendar', 'custom'].includes(view.type) ? undefined : viewGrouping(view), groupProperty = grouping && property(grouping.property), nested = subitemsOf(source, view);
   const calculations = Object.entries(view.calculations || {}).filter(([id, name]) => name && name !== 'none' && property(id));
   const limit = Math.max(1, Math.min(1000, Math.floor(Number(request.limit) || view.limit || (groupProperty ? 50 : 100)))), wanted = Math.max(0, Math.floor(Number(request.offset) || 0));
   const pageOffset = total => Math.max(0, Math.min(wanted, Math.max(0, Math.ceil(total / limit) - 1) * limit));
   const resolver = storedResolver(storage, env); let selected, total, offset, earliestDate, queryError = '', groups, rowGroups, totals, chart; const children = new Map();
-  const scan = view.filter || search || dateProperty || groupProperty || nested || calculations.length || ['chart', 'dashboard'].includes(view.type) || request.parentRow;
+  // Archived rows (pages of the database with presentation.archived) are left out by viewRows.
+  const archive = request.archived || (env.page?.(source.id)?.children || []).some(item => item.presentation?.archived);
+  const scan = archive || view.filter || search || dateProperty || groupProperty || nested || calculations.length || ['chart', 'dashboard'].includes(view.type) || request.parentRow;
   const numericSort = !scan && view.sorts?.length === 1 && property(view.sorts[0].property)?.type === 'number', index = numericSort && storage.database.sortIndex(source.id, view.sorts[0].property), type = numericSort && storage.database.sortType(view.sorts[0].property);
   const indexed = index && db.prepare("SELECT 1 FROM sqlite_master WHERE type='index' AND name=?").get(index) && !db.prepare(`SELECT 1 FROM database_rows INDEXED BY ${index} WHERE database_id=${storage.database.literal(source.id)} AND ${type} IS NOT NULL AND ${type} NOT IN ('integer','real','null') LIMIT 1`).get();
   if (!scan && (!view.sorts?.length || indexed)) {

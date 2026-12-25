@@ -7,8 +7,7 @@ import type { PagePresentation } from '../../lib/workspace';
 import { PageDesign } from './PageDesign';
 import { PageIcon } from './PageIcon';
 import { call, errorText, toast } from './database/api';
-import { uploadFiles } from './database/editors';
-import { addProperty } from './database/properties';
+import { accepts, dropOnDatabase } from './database/drop';
 import { MenusProvider } from './database/menus';
 import { completeSprint } from './database/settings';
 import { Start } from './database/Start';
@@ -26,10 +25,10 @@ export function DatabasePage({ id, label, open, embedded = false, pageId, viewId
   const rename = () => { typed.current = false; const name = title.trim(); if (!name) setTitle(label); else if (name !== label) void window.localflow.notesRename({ id, label: name }).catch(error => { setTitle(label); toast(errorText(error), true); }); };
   // Inside a page the text editor around it must not take these events for its own.
   const own = (event: SyntheticEvent) => { if (embedded) event.stopPropagation(); };
-  const drop = async (event: React.DragEvent) => { const files = [...event.dataTransfer.files]; if (!files.length || !api) return; event.preventDefault(); event.stopPropagation(); try { const uploaded = await uploadFiles(files), property = api.database.properties.find(property => property.type === 'files') || addProperty(api, 'files', 'Files'); for (const file of uploaded) await api.addRow({ label: file.name.replace(/\.[^.]+$/, ''), values: { [property.id]: [file] }, edit: false }); toast(uploaded.length === 1 ? 'One row was made from the file' : `${uploaded.length} rows were made from the files`); } catch (error) { toast(errorText(error), true); } };
+  const section = useRef<HTMLElement>(null);
   const heading = <input className="dbTitle" aria-label="Database title" value={title} placeholder="Untitled" size={embedded ? Math.max(8, title.length + 1) : undefined} onChange={event => { typed.current = true; setTitle(event.target.value); }} onBlur={rename} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { setTitle(label); typed.current = false; event.currentTarget.blur(); } }}/>;
   const hideTitle = embedded && api?.view.hideTitle;
-  return <section className={`notesDatabasePage dbTheme${embedded ? ' dbInline' : ''}`} aria-label={title} data-panel={Boolean(db.settings) || undefined} onKeyDown={keys} onMouseDown={own} onPaste={own} onCopy={own} onCut={own} onDragStart={own} onDrop={event => { void drop(event); own(event); }} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); own(event); }}>
+  return <section className={`notesDatabasePage dbTheme${embedded ? ' dbInline' : ''}`} aria-label={title} data-panel={Boolean(db.settings) || undefined} onKeyDown={keys} onMouseDown={own} onPaste={own} onCopy={own} onCut={own} onDragStart={own} ref={section} onDropCapture={event => { if (api && section.current) dropOnDatabase(api, event, section.current); }} onDrop={own} onDragOver={event => { if (accepts(event.dataTransfer) && !(event.target as Element).closest('input,textarea,[contenteditable=true]')) event.preventDefault(); own(event); }}>
     {!embedded && <div className="dbDesign"><PageDesign value={look} change={next => change({ icon: next.icon, iconText: next.iconText, cover: next.cover, coverPosition: next.coverPosition })}/></div>}
     {!hideTitle && <header className="dbHeader">{embedded && <PageIcon value={look} kind="database" size={18}/>}{heading}{api?.container.locked && <button type="button" className="dbLocked" aria-label="Unlock database" title="Views and properties are locked. Click to unlock." onClick={() => void api.patchStructure(api.holder, () => ({ metadata: { locked: false } })).catch(() => {})}><Lock size={13}/><LockOpen size={13}/>Locked</button>}{api?.database.sprints && <button type="button" className="dbSprintButton" onClick={() => completeSprint(api)}>Complete sprint</button>}{embedded && <button type="button" aria-label="Open database as page" title="Open as page" onClick={() => open(id)}><ArrowUpRight size={15}/></button>}</header>}
     {!hideTitle && !embedded && api?.container.description && <p className="dbDescription">{api.container.description}</p>}

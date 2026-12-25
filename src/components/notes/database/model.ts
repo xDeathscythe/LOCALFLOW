@@ -20,7 +20,7 @@ export const computedTypes: PropertyType[] = ['formula', 'rollup', 'button', 'cr
 export const editable = (property: Property) => !property.readonly && !computedTypes.includes(property.type);
 export const layouts: { type: ViewType; label: string }[] = [
   { type: 'table', label: 'Table' }, { type: 'board', label: 'Board' }, { type: 'gallery', label: 'Gallery' }, { type: 'list', label: 'List' }, { type: 'calendar', label: 'Calendar' }, { type: 'timeline', label: 'Timeline' },
-  { type: 'chart', label: 'Chart' }, { type: 'dashboard', label: 'Dashboard' }, { type: 'form', label: 'Form' }, { type: 'feed', label: 'Feed' }, { type: 'map', label: 'Map' },
+  { type: 'chart', label: 'Chart' }, { type: 'dashboard', label: 'Dashboard' }, { type: 'form', label: 'Form' }, { type: 'feed', label: 'Feed' }, { type: 'map', label: 'Map' }, { type: 'custom', label: 'Custom' },
 ];
 
 export const statusGroups = [{ id: 'todo', label: 'To-do', color: 'gray' }, { id: 'in_progress', label: 'In progress', color: 'blue' }, { id: 'complete', label: 'Complete', color: 'green' }] as const;

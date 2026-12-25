@@ -76,4 +76,12 @@ export interface DatabaseFeatures {
   /** Do due work now instead of at the next half minute (host side). */
   databaseTickNow(): void;
   databaseTick(value?: { now?: string }): { effects: { databaseId?: string; automation?: string; effect: ActionEffect }[]; nextAt?: string };
+  /** The archive apart from the trash: archived rows leave every view and keep their pages (database-archive.mjs). */
+  databaseArchive(value: { id: string; rowIds: string[]; /** false brings them back */ archived?: boolean }): { changed: number };
+  databaseArchiveList(value: { id: string }): { id: string; pageId?: string; label: string; archivedAt: string }[];
+  /** Open discussions per page, on the page and per property (database-comments.mjs). */
+  rowComments(value: { pageIds: string[] }): Record<string, { all: number; page: number; properties: Record<string, number> }>;
+  /** Reactions on rows themselves, by emoji: the names of the people. */
+  rowReactions(value: { pageIds: string[] }): Record<string, Record<string, string[]>>;
+  rowReact(value: { pageId: string; emoji: string; by?: string }): Record<string, string[]>;
 }

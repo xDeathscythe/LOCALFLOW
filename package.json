@@ -39,6 +39,7 @@
     "test:editor": "node --experimental-strip-types tests/dates.test.ts && node --experimental-strip-types tests/compare.test.ts && node --experimental-strip-types tests/embeds.test.ts && node tests/editor-store.test.mjs",
     "test:notes-databases": "node tests/notes-databases.test.mjs && node tests/database-pagination.test.mjs && node tests/database-storage.test.mjs && npm run test:databases",
     "test:databases": "node tests/database-formulas.test.mjs && node tests/database-views.test.mjs && node tests/database-features.test.mjs && node tests/database-automations.test.mjs && node tests/database-transfer.test.mjs && node tests/database-upgrade.test.mjs",
+    "test:database-parity": "node tests/database-parity.test.mjs && node tests/ui-database-parity.test.mjs && node tests/ui-database-parity.test.mjs --light",
     "test:databases:performance": "node tests/database-performance.test.mjs",
     "test:editor:ui": "node tests/ui-editor.test.mjs",
     "test:niwa": "node tests/niwa.test.mjs && node tests/conversation-recovery.test.mjs",

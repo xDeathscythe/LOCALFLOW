@@ -3,7 +3,7 @@ import { renameInFormula } from './formula-language.mjs';
 import { validZone } from './database-values.mjs';
 
 export const propertyTypes = ['title', 'text', 'number', 'select', 'multi_select', 'status', 'date', 'checkbox', 'url', 'email', 'phone', 'person', 'files', 'relation', 'formula', 'rollup', 'button', 'created_time', 'created_by', 'last_edited_time', 'last_edited_by', 'unique_id', 'place', 'verification'];
-const viewTypes = ['table', 'board', 'list', 'gallery', 'calendar', 'timeline', 'form', 'chart', 'feed', 'map', 'dashboard'];
+const viewTypes = ['table', 'board', 'list', 'gallery', 'calendar', 'timeline', 'form', 'chart', 'feed', 'map', 'dashboard', 'custom'];
 const operators = ['is', 'is_not', 'contains', 'not_contains', 'starts_with', 'ends_with', 'empty', 'not_empty', 'gt', 'gte', 'lt', 'lte', 'before', 'after', 'on_or_before', 'on_or_after', 'between', 'relative_date'];
 export const aggregations = ['none', 'show', 'show_unique', 'count', 'count_values', 'count_unique', 'empty', 'not_empty', 'percent_empty', 'percent_not_empty', 'checked', 'unchecked', 'percent_checked', 'percent_unchecked', 'count_per_group', 'percent_per_group', 'sum', 'average', 'median', 'min', 'max', 'range', 'earliest', 'latest', 'date_range'];
 const actionTypes = ['add_row', 'edit_row', 'edit_pages', 'archive_pages', 'define', 'notify', 'webhook', 'mail', 'open', 'confirm', 'insert_blocks', 'confetti'];
@@ -76,6 +76,7 @@ export function validateDatabase(value, source) {
     if (view.chart) { if (!['bar', 'horizontal', 'line', 'donut', 'number'].includes(view.chart.type)) fail('Invalid chart.'); checkGrouping(view.chart.x, has); checkGrouping(view.chart.groupBy, has); if (view.chart.y && (!aggregations.includes(view.chart.y.aggregation) || (view.chart.y.property && !has(view.chart.y.property)))) fail('Invalid chart value.'); }
     if (view.form) for (const question of view.form.questions || []) { if (!has(question.property)) fail('A form question needs a property.'); checkCondition(question.showIf, has); }
     if (view.dashboard && (!Array.isArray(view.dashboard.widgets) || view.dashboard.widgets.length > 12 || view.dashboard.widgets.some(widget => !views.has(widget.viewId) || widget.viewId === view.id))) fail('A dashboard shows up to 12 other views of this database.');
+    if (view.custom !== undefined && (!plain(view.custom) || typeof view.custom.code !== 'string' || view.custom.code.length > 200_000 || (view.custom.height !== undefined && (!Number.isFinite(view.custom.height) || view.custom.height < 120 || view.custom.height > 4000)) || (view.custom.edits !== undefined && typeof view.custom.edits !== 'boolean'))) fail('Invalid custom view.');
     if (view.defaultTemplate && view.defaultTemplate !== 'none' && !view.sourceId && !value.templates?.some(template => template.id === view.defaultTemplate)) fail('Invalid default template.');
   }
   if (value.templates) { if (!Array.isArray(value.templates) || value.templates.length > 200) fail('Invalid templates.'); unique(value.templates); for (const template of value.templates) { if (typeof template.name !== 'string' || typeof template.pageId !== 'string' || !plain(template.values)) fail('Invalid template.'); if (template.repeat) checkRepeat(template.repeat); } }
