@@ -76,8 +76,7 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
         // Waiting for a change takes no place from requests that do something.
         result = await replica(message.operation, value, { claims: current.claims, direct: Boolean(current.direct), idle: async work => { if (counted) active--; counted = false; try { return await work(); } finally { if (!finished) { active++; counted = true; } } }, closed: new Promise(resolve => response.once('close', resolve)) });
       }
-      else if (!allowed.notes && !(allowed.sync && ['snapshot', 'read', 'database'].includes(message.operation))) throw Object.assign(new Error('Access to Notes is turned off on this computer.'), { status: 403 });
-      else if (message.operation === 'database') result = await notes.databasePage({ id: value.id, viewId: value.viewId, limit: 100, offset: Math.max(0, Number(value.offset) || 0) });
+      else if (!allowed.notes) throw Object.assign(new Error('Access to Notes is turned off on this computer.'), { status: 403 });
       else if (message.operation === 'snapshot') result = await notes.syncSnapshot();
       else if (message.operation === 'changes') result = await notes.syncChanges(value);
       else if (message.operation === 'read') result = await notes.syncRead(value.id);

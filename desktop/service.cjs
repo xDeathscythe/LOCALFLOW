@@ -86,10 +86,10 @@ async function getMeetings() {
 }
 async function getAccount() {
   if (!accountReady) accountReady = (async () => {
-    const { createAccountService } = await import('../host/account/service.mjs');
+    const { createAccountService } = await import('../host/account/service.mjs'), { createNotesService } = await import('../host/notes-service.mjs');
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
-    account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, openBrowser:url => native('open-url', url),
+    account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, workspaces:(await getNotes()).workspaces, openStore:(folder, changed) => createNotesService(directory, changed, folder), notifyAi:value => notify('notes-ai', value), openBrowser:url => native('open-url', url),
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);

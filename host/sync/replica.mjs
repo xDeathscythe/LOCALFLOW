@@ -355,9 +355,10 @@ export function createReplica(context) {
   const api = {
     syncState() {
       const peers = peerList().map(({ known: theirs, pending, ...peer }) => ({ ...peer, waiting: theirs ? db.prepare('SELECT count(*) AS count FROM remote_sync_state WHERE seq>?').get(peer.sent || 0).count : null }));
-      return { on: isOn(), id: meta('id'), here: meta('here', true), paused: meta('paused', ''), lan: meta('lan', false), epoch: meta('epoch'), seq: meta('seq', 0), known: meta('known', {}), fault: meta('fault', ''), peers, conflicts: db.prepare("SELECT count(*) AS count FROM remote_sync_state WHERE kind='conflict' AND place!=2").get().count, files: db.prepare('SELECT count(*) AS count FROM remote_sync_assets').get().count };
+      return { on: isOn(), id: meta('id'), here: meta('here', true), paused: meta('paused', ''), lan: meta('lan', false), ai: meta('ai', false), epoch: meta('epoch'), seq: meta('seq', 0), known: meta('known', {}), fault: meta('fault', ''), peers, conflicts: db.prepare("SELECT count(*) AS count FROM remote_sync_state WHERE kind='conflict' AND place!=2").get().count, files: db.prepare('SELECT count(*) AS count FROM remote_sync_assets').get().count };
     },
-    syncConfigure({ on: next, here, paused, lan } = {}) {
+    syncConfigure({ on: next, here, paused, lan, ai } = {}) {
+      if (ai !== undefined) setMeta('ai', Boolean(ai));
       if (here !== undefined) setMeta('here', Boolean(here)); if (paused !== undefined) setMeta('paused', paused ? String(paused === true ? 'user' : paused) : ''); if (lan !== undefined) setMeta('lan', Boolean(lan));
       if (next === true && !isOn()) { const first = !meta('id'); if (first) { setMeta('id', randomUUID()); setMeta('epoch', randomUUID()); setMeta('clock', 0); } begin(); op.seeding = first; db.exec('DELETE FROM remote_sync_dirty'); markAll(); work(); finish(); op = null; mute('1'); }
       if (next === false && isOn()) { mute('0'); db.exec('DELETE FROM remote_sync_dirty; DELETE FROM remote_sync_inbox;'); for (const peer of peerList()) { const { id, pending, inbox, ...rest } = peer; peerSave(id, rest); } }

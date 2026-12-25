@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { createFolderStore } from './store.mjs';
+import { createFolderStore, elsewhere } from './store.mjs';
 import { runAssistant } from './assistant.mjs';
 import { createNotesAccess, undoChanges } from './access.mjs';
 import { REVIEW, handOverTool } from './team.mjs';
@@ -17,7 +17,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   for (const run of runs.all()) if (['running', 'waiting'].includes(run.status)) runs.save({ ...run, status: 'stopped', endedAt: run.endedAt || run.startedAt, error: 'LocalFlow closed before this run ended.' });
   let timer, changed, closed = false; const pendingIds = new Set(); let treeChanged = false;
   const publicRun = run => ({ ...run, changes: run.changes?.map(({ id, label, pageId }) => ({ id, label, pageId })), approvals: [...(live.get(run.id)?.approvals.values() || [])].map(({ finish, ...approval }) => approval) });
-  const summary = agent => ({ ...agent, running: [...live.values()].some(run => run.agentId === agent.id) || queue.some(item => item.agent.id === agent.id) });
+  const summary = agent => ({ ...agent, ...(elsewhere(agent) ? { elsewhere: agent.computer.name || 'another computer' } : {}), running: [...live.values()].some(run => run.agentId === agent.id) || queue.some(item => item.agent.id === agent.id) });
   const publish = agent => emit({ type: 'agent', agent: summary(agent) });
   const publishRun = run => emit({ type: 'agent-run', run: publicRun(run) });
   const runsOf = id => runs.all().filter(run => run.agentId === id).sort((a, b) => b.startedAt - a.startedAt);
@@ -40,7 +40,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
   }
   const same = (left, right) => String(left ?? '').trim().toLocaleLowerCase() === String(right ?? '').trim().toLocaleLowerCase();
   const holds = (value, wanted) => (Array.isArray(value) ? value : [value]).some(item => same(typeof item === 'object' && item ? item.name : item, wanted));
-  const callable = () => store.all().filter(agent => agent.mention && !agent.paused);
+  const callable = () => store.all().filter(agent => agent.mention && !agent.paused && !elsewhere(agent));
   /** Counts mentions on pages and remembers comments, so that only new ones start an agent. */
   async function readMentions(ids) {
     const agents = callable(); if (!agents.length) return []; const found = await (await getNotes()).call('mentionsOf', { names: agents.map(agent => agent.name), ids }), fresh = [], own = new Set(store.all().map(agent => agent.name.toLocaleLowerCase())), byName = name => agents.find(agent => same(agent.name, name));
@@ -57,7 +57,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     }
   }
   // An agent belongs to the workspace it was made in and waits while another one is open.
-  let place = 'main'; const away = agent => (agent.workspace || 'main') !== place;
+  let place = 'main'; const away = agent => (agent.workspace || 'main') !== place || elsewhere(agent);
   const watches = agent => !agent.paused && !['manual', 'schedule'].includes(agent.trigger.type);
   const rebase = async agent => { if (!watches(agent) || away(agent)) { baselines.delete(agent.id); return; } baselines.set(agent.id, await snapshot(agent)); };
   const pause = (agent, error) => { Object.assign(agent, { paused: true, error }); store.save(agent); publish(agent); };
@@ -129,7 +129,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
         return verdict.allow === true || askUser({ ...request, lines: [`The check says: ${verdict.reason || 'unclear'}`, ...request.lines] }, abort);
       } : undefined;
       const ask = async (request, key, abort) => { if (agent.allowed?.includes(key)) return true; const answer = await askUser(request, abort); if (answer === 'all') { agent.allowed = [...new Set([...(agent.allowed || []), key])]; if (store.get(agent.id)) store.save(agent); } return Boolean(answer); };
-      const helpers = (agent.helpers || []).map(id => store.get(id)).filter(Boolean), extra = [...(external && (agent.browser || agent.connectors?.length) ? external.tools({ connectors: agent.connectors, browser: agent.browser, session: run.id, ask }) : []), ...(helpers.length ? [handOverTool({ agents: helpers, chain, root, start: hand(agent.name) })] : [])];
+      const helpers = (agent.helpers || []).map(id => store.get(id)).filter(agent => agent && !elsewhere(agent)), extra = [...(external && (agent.browser || agent.connectors?.length) ? external.tools({ connectors: agent.connectors, browser: agent.browser, session: run.id, ask }) : []), ...(helpers.length ? [handOverTool({ agents: helpers, chain, root, start: hand(agent.name) })] : [])];
       const input = `Started: ${reason}.${value.pageIds?.length ? `\nPages concerned: ${value.pageIds.map(id => `localflow-note://${id}`).join(', ')}` : ''}${value.comments ? `\n<new_comments>\n${value.comments.join('\n')}\n</new_comments>` : ''}${value.text ? reason === 'Started by you' ? `\nThe user adds: ${value.text}` : `\n${value.text}` : ''}${value.reply ? '\nYour final answer is posted as a comment for the user on this page. Do not comment yourself.' : ''}\nDo your task now.`;
       const result = agent.engine === 'claude' ? await runClaude(agent, run, active, input, notes) : await runAssistant({
         client, notes, pages, write: agent.write, author: agent.name, web: agent.web, model: agent.model, effort: agent.effort, approve, signal: controller.signal, memory: options.memory ? await memory() : '', extra, calendar, saveImage, journal,
@@ -186,7 +186,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     async pause({ id, paused }) { const agent = store.find(id, 'Agent'); return methods.save({ ...agent, paused: Boolean(paused) }); },
     async duplicate({ id }) { const { id: old, createdAt, lastRunAt, nextAt, ...agent } = store.find(id, 'Agent'); return methods.save({ ...agent, name: copyName(agent.name), paused: true }); },
     remove({ id }) { store.find(id, 'Agent'); for (const run of live.values()) if (run.agentId === id) run.controller.abort(); for (let index = queue.length; index--;) if (queue[index].agent.id === id) queue.splice(index, 1); runsOf(id).forEach(run => runs.remove(run.id)); store.remove(id); baselines.delete(id); emit({ type: 'agent-removed', id }); return true; },
-    run({ id, text, pageIds }) { settings().assertEnabled(); const agent = store.find(id, 'Agent'); if (summary(agent).running) throw new Error('This agent is already running.'); enqueue(agent, 'Started by you', { text, pageIds }); return true; },
+    run({ id, text, pageIds }) { settings().assertEnabled(); const agent = store.find(id, 'Agent'); if (elsewhere(agent)) throw new Error(`This agent runs on “${agent.computer.name || 'another computer'}”. Move it here in Account & connections first.`); if (summary(agent).running) throw new Error('This agent is already running.'); enqueue(agent, 'Started by you', { text, pageIds }); return true; },
     runs: ({ id }) => runsOf(id).map(publicRun),
     stop({ id }) { let stopped = false; for (const run of live.values()) if (run.agentId === id) { stopped = true; for (const approval of [...run.approvals.values()]) approval.finish(false); run.controller.abort(); } for (let index = queue.length; index--;) if (queue[index].agent.id === id) { queue.splice(index, 1); stopped = true; } const agent = store.get(id); if (agent) publish(agent); return stopped; },
     approve({ runId, id, allow }) { const approval = live.get(runId)?.approvals.get(id); if (!approval) throw new Error('This request is no longer open.'); approval.finish(allow === 'all' ? 'all' : allow === true); return true; },
@@ -199,7 +199,7 @@ export function createAgents({ directory, client, notes: getNotes, emit, setting
     /** Names for the @ menu and for person properties. */
     people: () => store.all().filter(agent => !agent.paused && (agent.mention || agent.trigger.type === 'task')).map(({ id, name }) => ({ id: `agent:${id}`, name, agent: true })),
     /** For the chat, which may hand work to agents too. */
-    handOver: root => { const agents = store.all().filter(agent => !agent.paused); return agents.length ? handOverTool({ agents, chain: [], root, start: hand('the chat') }) : null; },
+    handOver: root => { const agents = store.all().filter(agent => !agent.paused && !elsewhere(agent)); return agents.length ? handOverTool({ agents, chain: [], root, start: hand('the chat') }) : null; },
     notesChanged({ ids = [], tree, workspace }) { if (workspace) { place = workspace; mentions.pages.clear(); mentions.comments.clear(); void readMentions().catch(() => {}); } if (closed || !store.all().some(agent => watches(agent) || agent.mention && !agent.paused)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
     close() { closed = true; clearInterval(timer); clearTimeout(changed); for (const run of live.values()) run.controller.abort(); },
   };

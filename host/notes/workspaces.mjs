@@ -21,11 +21,11 @@ export function createNotesWorkspaces(directory, changed = () => {}, { idle = 20
   if (existsSync(list)) for (const name of readdirSync(list)) if (name !== FIRST && valid(name) && !known.has(name) && existsSync(databaseOf(name))) known.set(name, { id: name, ...storedLook(name), createdAt: statSync(databaseOf(name)).birthtime.toISOString() });
   for (const id of [...known.keys()]) if (id !== FIRST && !existsSync(databaseOf(id))) known.delete(id);
   let items = [...known.values()], active = known.has(saved.active) && !known.get(saved.active).deletedAt ? saved.active : FIRST, closing = null, switching = Promise.resolve();
-  const save = () => writeJsonFile(file, { version: 1, active, items }), entry = id => items.find(item => item.id === id), live = () => items.filter(item => !item.deletedAt);
+  const gone = new Set(Array.isArray(saved.gone) ? saved.gone : []), save = () => writeJsonFile(file, { version: 1, active, items, ...(gone.size ? { gone: [...gone].slice(-200) } : {}) }), entry = id => items.find(item => item.id === id), live = () => items.filter(item => !item.deletedAt);
   const services = new Map();
   function service(id) {
     let held = services.get(id); if (held) return held;
-    held = { uses: 0, timer: null, notes: open(directory, change => { if (id === active) changed(change); }, folderOf(id)) }; services.set(id, held); return held;
+    held = { uses: 0, timer: null, notes: open(directory, change => { if (id === active) changed(change); workspaces.watch?.(id, change); }, folderOf(id)) }; services.set(id, held); return held;
   }
   const rest = id => { const held = services.get(id); if (!held || id === active || held.uses) return; clearTimeout(held.timer); held.timer = setTimeout(() => { if (services.get(id) !== held || id === active || held.uses) return; services.delete(id); void held.notes.close(); }, idle); held.timer.unref?.(); };
   /** Runs with the store of one workspace, which stays open that long. */
@@ -75,9 +75,17 @@ export function createNotesWorkspaces(directory, changed = () => {}, { idle = 20
     },
     async rename(id, value) { const next = look(value); if (!next.name && id !== FIRST) throw new Error('Give the workspace a name.'); await within(id, notes => notes.call('workspaceSave', { settings: { icon: '', iconText: '', ...next } })); await setLook(id); save(); },
     order(ids) { items = [...ids.map(entry).filter(Boolean), ...items.filter(item => !ids.includes(item.id))]; save(); },
-    async remove(id) { if (id === FIRST) throw new Error('The first workspace cannot be deleted. Device sync and earlier versions of LocalFlow use it. You can delete all its notes instead.'); if (!entry(id)) throw new Error('This workspace is no longer here.'); if (id === active) await workspaces.switchTo(live().find(item => item.id === FIRST).id); entry(id).deletedAt = new Date().toISOString(); save(); },
+    async remove(id) { if (id === FIRST) throw new Error('The first workspace cannot be deleted. Earlier versions of LocalFlow use it. You can delete all its notes instead.'); if (!entry(id)) throw new Error('This workspace is no longer here.'); if (id === active) await workspaces.switchTo(live().find(item => item.id === FIRST).id); entry(id).deletedAt = new Date().toISOString(); save(); },
     restore(id) { if (!entry(id)) throw new Error('This workspace is no longer here.'); delete entry(id).deletedAt; save(); },
-    async destroy(id) { if (id === FIRST || !entry(id)?.deletedAt) throw new Error('Move the workspace to the Trash first.'); const held = services.get(id); services.delete(id); clearTimeout(held?.timer); await held?.notes.close(); items = items.filter(item => item.id !== id); save(); rmSync(folderOf(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); },
+    /** For the sync of the owner's computers: `watch` hears of every change, the open workspace or not. */
+    watch: null, live: () => live().map(item => ({ id: item.id, ...look(item), name: workspaces.name(item.id) })),
+    /** Makes room for a workspace of another computer, empty and without settings of its own. One that was deleted here stays away. */
+    async adopt(id, value) {
+      if (!valid(id) || id === FIRST || gone.has(id) || entry(id) || live().length >= 30) return false; items.push({ id, ...look(value), createdAt: new Date().toISOString() });
+      try { await within(id, notes => notes.importLegacy([])); } catch (error) { items = items.filter(item => item.id !== id); throw error; } save(); changed({ ids: ['workspace'], tree: false }); return true;
+    },
+    async synced(id) { if (!entry(id)) return; const before = JSON.stringify(look(entry(id))); await setLook(id); if (JSON.stringify(look(entry(id))) === before) return; save(); changed({ ids: ['workspace'], tree: false }); },
+    async destroy(id) { if (id === FIRST || !entry(id)?.deletedAt) throw new Error('Move the workspace to the Trash first.'); const held = services.get(id); services.delete(id); clearTimeout(held?.timer); await held?.notes.close(); items = items.filter(item => item.id !== id); gone.add(id); save(); rmSync(folderOf(id), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); },
     /** Closed workspaces with something to do now: reminders, repeating templates, schedules, a backup. */
     due: (now = Date.now()) => live().filter(item => item.id !== active && item.wakeAt && item.wakeAt <= now).map(item => ({ id: item.id, name: workspaces.name(item.id), touched: Boolean(item.touched) })),
     sleep(id, wakeAt, touched) { const item = entry(id); if (!item || id === active) return; item.wakeAt = wakeAt || undefined; item.touched = touched || undefined; save(); },
