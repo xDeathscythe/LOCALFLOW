@@ -20,7 +20,7 @@ try {
   // First import, then the same export again, then a newer one with a changed and a new page.
   const first = notionExport('html'), zip = join(directory, 'export.zip'); await writeNotionZip(zip, first.files, { parts: 2 });
   let job = await start([zip]); assert.equal(job.status, 'done', job.error); assert.equal(job.report.added, first.expected.pages + first.expected.databases);
-  const home = first.ids('home'), page = await notes.read(home); assert(page.html.includes('Comments') && page.html.includes('Please check this')); const url = page.html.match(/localflow-asset:[^"]+/)[0]; assert(existsSync(resolveAsset(join(directory, 'notes'), url)));
+  const home = first.ids('home'), page = await notes.read(home); assert.deepEqual((await notes.call('commentsList', { pageId: home })).threads.map(thread => [thread.comments[0].by, thread.comments[0].text, thread.createdAt.slice(0, 4)]), [['Jon Sample', 'Please check this', '2026']]); const url = page.html.match(/localflow-asset:[^"]+/)[0]; assert(existsSync(resolveAsset(join(directory, 'notes'), url)));
   job = await start([zip]); assert.equal(job.status, 'question'); assert.equal(job.question.existing, 18); assert.equal(job.question.edited.length, 0);
   job = await decide(job, { mode: 'update' }); assert.equal(job.report.unchanged, 16, JSON.stringify(job.report)); assert.equal(job.report.added, 0); assert.equal(flatten((await notes.list()).items).filter(item => item.id === home).length, 1, 'an update never doubles pages');
   const mine = await notes.read(first.ids('dup-a')); await notes.save({ ...mine, content: 'My own words', html: undefined, document: undefined });

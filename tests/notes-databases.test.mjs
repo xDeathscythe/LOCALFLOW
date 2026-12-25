@@ -11,7 +11,7 @@ assert.equal(exportedPage(shortened,'資料 1234-5678.csv').id,'database');
 shortened.set('1234'+'b'.repeat(24)+'5678',{id:'other'});
 assert.equal(exportedPage(shortened,'資料 1234-5678.csv'),undefined,'ambiguous shortened IDs must never point at the wrong database');
 assert.equal(formula('if(prop("数") > 2, repeat("✓", prop("数")), "")',{'数':3}),'✓✓✓');
-assert.equal(formula('prop("تاريخ").dateAdd(1, "months")',{'تاريخ':{start:'2026-01-01'}}),'2026-02-01T00:00:00.000Z');
+assert.deepEqual(formula('prop("تاريخ").dateAdd(1, "months")',{'تاريخ':{start:'2026-01-01'}}),{start:'2026-02-01'},'A day stays a day in local time');
 assert.throws(()=>formula('prop("x").constructor("return globalThis")()',{}));
 assert.throws(()=>formula('repeat("x", 1e9)',{}));
 const child={id:'child',properties:[{id:'title',name:'名称',type:'title'},{id:'a',name:'数',type:'number'},{id:'b',name:'Double',type:'formula',expression:'prop("数") * 2'}],rows:[{id:'row',pageId:'page',values:{a:5}}],views:[{id:'all',name:'All',type:'table'}]};
