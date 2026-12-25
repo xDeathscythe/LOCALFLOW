@@ -33,10 +33,6 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
     if let Some(window) = app.get_webview_window(LABEL) { return Ok(window); }
     let theme = crate::native::theme()?;
     let script = serde_json::to_string(&theme).map_err(|e| e.to_string())?;
-    #[cfg(windows)]
-    let platform = if app.get_webview_window("main").is_some_and(|main| glass::rounds(&main)) { "windows" } else { "windows-square" };
-    #[cfg(not(windows))]
-    let platform = std::env::consts::OS;
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("note.html".into()))
         .profile_webview()?
         .title("LocalFlow note")
@@ -44,7 +40,7 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
         .min_inner_size(MIN_SIZE.0, MIN_SIZE.1)
         .visible(false).transparent(true).decorations(false).shadow(false).resizable(true)
         .always_on_top(true).skip_taskbar(true).focused(false).accept_first_mouse(true)
-        .initialization_script(format!("window.__LOCALFLOW_THEME={script};window.__LOCALFLOW_PLATFORM=\"{platform}\";"))
+        .initialization_script(format!("window.__LOCALFLOW_THEME={script};"))
         .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .build().map_err(|e| e.to_string())?;
@@ -278,20 +274,14 @@ mod glass {
 // It never takes input or focus.
 #[cfg(windows)]
 mod glass {
-    use super::MARGIN;
+    // The glass has square corners. This far inside the note they stay behind its round ones of 8 px.
+    const MARGIN: f64 = super::MARGIN + 2.5;
     use std::sync::Mutex;
-    use windows::{core::w, Win32::{Foundation::*, Graphics::Dwm::*, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*}};
+    use windows::{core::w, Win32::{Foundation::*, System::LibraryLoader::GetModuleHandleW, UI::WindowsAndMessaging::*}};
 
     struct Glass { window: isize, light: Option<bool>, scale: f64, opacity: f64 }
     static GLASS: Mutex<Glass> = Mutex::new(Glass { window: 0, light: None, scale: 1., opacity: 0. });
 
-    // Windows 10 cannot round the glass, so the page keeps square corners there.
-    pub fn rounds(window: &tauri::WebviewWindow) -> bool {
-        window.hwnd().is_ok_and(|hwnd| unsafe { round(hwnd) })
-    }
-    unsafe fn round(hwnd: HWND) -> bool {
-        DwmSetWindowAttribute(hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND as *const _ as _, 4).is_ok()
-    }
     unsafe extern "system" fn procedure(hwnd: HWND, message: u32, wide: WPARAM, long: LPARAM) -> LRESULT {
         DefWindowProcW(hwnd, message, wide, long)
     }
@@ -299,10 +289,8 @@ mod glass {
         let instance = GetModuleHandleW(None)?.into();
         let class = WNDCLASSW { lpfnWndProc: Some(procedure), hInstance: instance, lpszClassName: w!("LocalFlowNoteGlass"), ..Default::default() };
         RegisterClassW(&class);
-        let hwnd = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOPMOST,
-            w!("LocalFlowNoteGlass"), w!("LocalFlow note glass"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)?;
-        round(hwnd);
-        Ok(hwnd)
+        CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED | WS_EX_TOPMOST,
+            w!("LocalFlowNoteGlass"), w!("LocalFlow note glass"), WS_POPUP, 0, 0, 0, 0, None, None, Some(instance), None)
     }
     // `None` has no glass. Everything here runs on the main thread, which owns the window.
     pub fn theme(window: &tauri::WebviewWindow, light: Option<bool>) -> Result<(), String> {
@@ -328,7 +316,8 @@ mod glass {
         let (position, size) = (window.outer_position().map_err(|e| e.to_string())?, window.inner_size().map_err(|e| e.to_string())?);
         let margin = MARGIN * window.scale_factor().map_err(|e| e.to_string())?;
         let (width, height) = ((size.width as f64 - 2. * margin) * scale, (size.height as f64 - 2. * margin) * scale);
-        let (right, top) = (position.x as f64 + size.width as f64 - margin, position.y as f64 + margin);
+        let inset = (1. - scale) * (MARGIN - super::MARGIN) * margin / MARGIN;
+        let (right, top) = (position.x as f64 + size.width as f64 - margin + inset, position.y as f64 + margin - inset);
         unsafe {
             if !visible { let _ = ShowWindow(handle, SW_HIDE); return Ok(()); }
             SetLayeredWindowAttributes(handle, COLORREF(0), (opacity * 255.).round() as u8, LWA_ALPHA).map_err(|e| e.to_string())?;

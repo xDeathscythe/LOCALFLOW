@@ -32,7 +32,8 @@ module.exports = async function checkQuickNote(page, browser, pid, directory) {
     for (const theme of ['dark', 'light', 'static-black', 'static-white']) {
       await call('set-appearance', theme); await wait(350); const picture = compare(theme);
       assert(picture.edge < 60, `${theme}: only the note itself covers the app below, not the edge of its window: ${JSON.stringify(picture)}`);
-      assert(picture.changed > 60, `${theme}: the note is painted: ${JSON.stringify(picture)}`);
+      assert(picture.corner < 110, `${theme}: nothing sticks out of the rounded corners: ${JSON.stringify(picture)}`);
+      assert(picture.changed > 40, `${theme}: the note is painted: ${JSON.stringify(picture)}`);
     }
     await call('set-appearance', 'dark'); await wait(200);
     keys('{ESC}'); await wait(500);

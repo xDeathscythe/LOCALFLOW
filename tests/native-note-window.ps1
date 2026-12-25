@@ -35,6 +35,8 @@ public static class NoteWindow {
         Rect bounds; GetWindowRect(Find(pid), out bounds);
         using (var image = new Bitmap(bounds.right - bounds.left + 40, bounds.bottom - bounds.top + 40)) { using (var graphics = Graphics.FromImage(image)) graphics.CopyFromScreen(bounds.left - 20, bounds.top - 20, 0, 0, image.Size); image.Save(path); }
     }
+    [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+    static double Scale() { return GetDpiForSystem() / 96.0; }
     static int Difference(Color a, Color b) { return Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B))); }
     // Two pictures of Shot: the largest change on the outer edge of the window, and the changed share of all pixels.
     public static object Compare(string before, string after) {
@@ -43,7 +45,10 @@ public static class NoteWindow {
             for (int x = left; x <= right; x += 3) { edge = Math.Max(edge, Difference(a.GetPixel(x, top), b.GetPixel(x, top))); edge = Math.Max(edge, Difference(a.GetPixel(x, bottom), b.GetPixel(x, bottom))); }
             for (int y = top; y <= bottom; y += 3) { edge = Math.Max(edge, Difference(a.GetPixel(left, y), b.GetPixel(left, y))); edge = Math.Max(edge, Difference(a.GetPixel(right, y), b.GetPixel(right, y))); }
             for (int x = 0; x < a.Width; x += 3) for (int y = 0; y < a.Height; y += 3) { total++; if (Difference(a.GetPixel(x, y), b.GetPixel(x, y)) > 12) changed++; }
-            return new { edge = edge, changed = 100 * changed / total };
+            // The corners of the note's box, 10 logical pixels inside the window, lie outside its rounded outline.
+            int corner = 0, inset = (int)Math.Round(10 * Scale());
+            foreach (int x in new[] { left - 1 + inset, right + 1 - inset }) foreach (int y in new[] { top - 1 + inset, bottom + 1 - inset }) corner = Math.Max(corner, Difference(a.GetPixel(x, y), b.GetPixel(x, y)));
+            return new { edge = edge, corner = corner, changed = 100 * changed / total };
         }
     }
     public static void Frames(uint pid, string path) { for (int i = 0; i < 24; i++) { Shot(pid, path.Replace(".png", "-" + i.ToString("00") + ".png")); Thread.Sleep(15); } }
