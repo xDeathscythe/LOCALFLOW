@@ -90,7 +90,8 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
       },
     },
     onCreate: ({ editor }) => addTail(editor),
-    onUpdate: ({ editor }) => latest.current.onChange(() => ({ content: editor.getMarkdown(), document: editor.getJSON() })),
+    // Repairs that plugins add to a mere click or focus are no edit: a page that is only opened is never saved.
+    onUpdate: ({ editor, transaction }) => { if (transaction.docChanged) latest.current.onChange(() => ({ content: editor.getMarkdown(), document: editor.getJSON() })); },
   });
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable && !uploading, false); if (!editable) { setHandle(null); setPanel(null); setOffer(null); setSource(null); } }, [editor, editable, uploading]);

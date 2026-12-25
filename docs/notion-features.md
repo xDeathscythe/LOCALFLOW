@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 483 done, 68 partial, 33 missing, 37 needs, 76 not applicable, 279 open.
+976 abilities: 695 done, 98 partial, 30 missing, 37 needs, 86 not applicable, 30 open.
 
 ## Workspace and sidebar
 
@@ -93,36 +93,36 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.create | Create page with title and body; starter choices (table, board, list, gallery, calendar, timeline, form, import, template, AI) on an empty page | pre-2020 | local | done | new page at once with title selected; an empty page offers table, board, list, gallery, calendar, timeline, form, template, import (Starter.tsx). ui-workspace.test steps new-page, starter. AI start: AI area |
 | page.create-notion-new | Create a page by typing notion.new in the browser | 2020-11 | hosted | not applicable | hosted |
 | page.subpage | Sub-pages without depth limit, as a block or inline in text | pre-2020 | local | done | any depth in the tree, import and export; sub-page blocks: page body, see docs/parity/editor.md |
-| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | open |  |
-| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | open |  |
-| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | open |  |
+| page.icon-emoji | Page icon: emoji, random, remove, search | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
+| page.icon-set | Page icon from built-in icon set (800+) in ten colours | 2022-08 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
+| page.icon-upload | Page icon from uploaded image or image link | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.icon-bulk | Change icons of several database pages at once | 2023-03 | local | done | All pages > select > Icon (pagesLook) |
-| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | open |  |
-| page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | not applicable | hosted |
-| page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | done | page menu, was there before |
-| page.small-text | Small text per page | pre-2020 | local | done | page menu |
-| page.full-width | Full width per page | pre-2020 | local | done | page menu |
-| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | open |  |
+| page.cover | Cover: gallery (colours, gradients, art collections, NASA/Webb, museums), upload, link; change, reposition by drag, remove | pre-2020 | local | partial | Own colors, gradients and patterns, upload, link, drag to reposition. No museum pictures: their use needs a server or licence check |
+| page.cover-unsplash | Search Unsplash for a cover | pre-2020 | hosted | not applicable | Needs an Unsplash key and account · hosted |
+| page.font-style | Page font: Default, Serif, Mono | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu, was there before |
+| page.small-text | Small text per page | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu |
+| page.full-width | Full width per page | pre-2020 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look · page menu |
+| page.toc-floating | Floating outline at the right edge for pages with two or more headings; can be turned off per page | 2024-06 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
 | page.lock | Lock page against edits; unlock | pre-2020 | local | done | page menu and command |
 | page.move-to | Move page or blocks to another page, database or workspace, with search | pre-2020 | local | done | dialog with search, several pages, undo. ui-workspace.test step library. Blocks: page body, see docs/parity/editor.md |
 | page.duplicate | Duplicate page; copies numbered (1), (2) | pre-2020 | local | partial | whole page with sub-pages, databases and inner links; the copy is named "(copy)", not numbered |
 | page.copy-link | Copy link to page (cmd/ctrl+L) | pre-2020 | local | done | Cmd/Ctrl+L |
-| page.undo-redo | Undo and redo | pre-2020 | local | done | text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
-| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | open |  |
-| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | open |  |
-| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | open |  |
+| page.undo-redo | Undo and redo | pre-2020 | local | done | usePageDraft / editor history · text by the editor; moving, deleting, archiving and finishing tasks by the Undo message |
+| page.version-history | Version history: a snapshot every ten minutes while editing and two minutes after the last edit; open any version | pre-2020 | local | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
+| page.version-diff | Highlights of what changed and who changed it between versions, change how edits are grouped | 2026-10 | local | done | page-versions.mjs, VersionHistory.tsx, compare.ts; editor-store, compare, `ui-editor` versions |
+| page.version-restore | Restore a version; name/bookmark a version; copy blocks out; choose whether inline databases are restored too; preview first | pre-2020 | local | partial | Preview, name, restore, copy the text. Inline databases are not restored with the page |
 | page.version-link | Share a link to one version | 2026? | people | not applicable | people |
 | page.archive | Archive a page: banner with date, hidden from search, sidebar and views; sub-pages follow; unarchive | 2026-03 | local | done | banner with date, hidden from sidebar, search and exports of everything, with sub-pages. ui-workspace.test step archive, notes-workspace.test |
 | page.word-count | Word and character count of the page (••• menu) | ? | local | done | page menu and page information (words, characters) |
-| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | open |  |
+| page.word-count-selection | Word and character count of the selected blocks | 2026? | local | done | block menu footer |
 | page.last-edited | Shows when and by whom the page was last edited and created | 2022-08 | local | partial | dates in the menu, page information and All pages; "by whom" needs people |
 | page.updates-log | Page updates panel: edits and activity list | pre-2020 | local | partial | version history and page information; no list of single activities |
 | page.analytics | Page analytics: views over time, unique viewers, viewer list | 2023-02 | people | partial | number of openings and last opening on this computer |
-| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | open |  |
-| page.find-replace | Find and replace in page† | ? | local | open |  |
-| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | open |  |
-| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | open |  |
-| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | partial | the full-screen page of before; slides: page body, see docs/parity/editor.md |
+| page.find | Find in page, also in closed toggles and databases; ignores accents | 2024-06 | local | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
+| page.find-replace | Find and replace in page† | ? | local | done | find.ts, FindBar; `ui-editor` find. Text inside embedded databases is searched there, not here |
+| page.customize-backlinks | Backlinks display: always/expanded, on hover/pop-up, off | 2020-11 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
+| page.customize-comments | Page discussions on/off; inline comments default or minimal | 2020-11 | local | done | PageDesign.tsx, IconPicker.tsx, covers.ts; `ui-editor` look |
+| page.present | Presentation mode: full-screen slides split at dividers, title slide, fit to screen, live toggles, arrow keys, start from a block | 2026-03 | local | partial | BlockPresentation.tsx; `ui-editor` look · the full-screen page of before; slides: page body, see docs/parity/editor.md |
 | page.translate | Translate whole page into another language (AI) | 2023-02 | hosted | done | Ask AI → Translate (U for the control) |
 | page.open-new-window | Open page in new tab, new window, side peek, centre peek, full page | 2022-12 | local | done | tab, own window (notes_shell.rs), side, middle, full. ui-workspace.test steps peek, window. The native window is compiled for both systems, not run |
 | page.print | Print from browser (desktop: export PDF first) | pre-2020 | local | done | export as PDF |
@@ -130,7 +130,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | page.set-as-instructions | Use page as AI instructions or as AI skill | 2025-09 | local | done | Settings → Notes and Skills, chosen there and not from the page menu (A) |
 | page.request-to-edit | Ask for access or edit access, with a note | 2022-06 | people | not applicable | people |
 | page.report | Report a public page | 2021-04 | people | not applicable | people |
-| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
+| page.verify | Verify a page until a date or for ever, with owner and reminder on expiry; check mark in links and search | 2025-03 | local | done | PageMeta.tsx: owner, until a date or for ever; no test; the reminder on expiry belongs to the inbox · verification: page body, see docs/parity/editor.md; here the check mark in search and a notice in the inbox after expiry |
 | page.uid-url | Open page through its short ID address | 2023-05 | account | not applicable | account |
 | page.available-offline | Keep page available offline | 2025-08 | local | done | everything is stored locally |
 
@@ -138,444 +138,444 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| block.text | Plain text paragraph; empty lines; line break inside block | pre-2020 | local | open |  |
-| block.page | Sub-page block | pre-2020 | local | open |  |
-| block.todo | To-do with checkbox, nestable, checked text struck through | pre-2020 | local | open |  |
-| block.heading1 | Heading 1 | pre-2020 | local | open |  |
-| block.heading2 | Heading 2 | pre-2020 | local | open |  |
-| block.heading3 | Heading 3 | pre-2020 | local | open |  |
-| block.heading4 | Heading 4 | 2026-03 | local | open |  |
-| block.toggle-heading | Toggle headings 1–4: collapse the section below; turning a heading into one wraps blocks up to the next heading | 2021-12 | local | open |  |
-| block.bulleted-list | Bulleted list; bullet shape cycles disc, circle, square by level; bullet style choice† | pre-2020 | local | open |  |
-| block.numbered-list | Numbered list; 1 / a / i by level; choose style; start from any number | pre-2020 | local | open |  |
-| block.toggle | Toggle list with any content inside; shows when empty | pre-2020 | local | open |  |
-| block.quote | Quote, normal or large size, may hold other blocks | pre-2020 | local | open |  |
-| block.divider | Divider | pre-2020 | local | open |  |
-| block.link-to-page | Link to page block | pre-2020 | local | open |  |
-| block.callout | Callout with icon (emoji, icon, image, none), text and background colour, any nested blocks, nested callouts | pre-2020 | local | open |  |
-| block.simple-table | Simple table | 2021-11 | local | open |  |
-| block.simple-table-size | Table: add/remove rows and columns with +, or drag the corner; drag column width; double-click to fit; fit to page width | 2021-11 | local | open |  |
-| block.simple-table-header | Table: header row and header column | 2021-11 | local | open |  |
-| block.simple-table-color | Table: text and background colour for cell, row, column; clear contents | 2021-12 | local | open |  |
-| block.simple-table-move | Table: move, insert, duplicate, delete rows and columns | 2021-11 | local | open |  |
-| block.simple-table-merge | Table: merge and unmerge cells | 2026-05 | local | open |  |
-| block.simple-table-to-db | Turn simple table into database | 2021-11 | local | open |  |
-| block.columns | Columns: 2 to 5 through /columns (/col2…), Turn into, drag to the side, alt/option+click on +; more by drag | 2022-07 | local | open |  |
-| block.columns-resize | Resize columns, also beyond the page margin | 2022-09 | local | open |  |
-| block.tabs | Tabs block: several titled tabs with own content | 2026-03 | local | open |  |
-| block.synced | Synced block: same content in several places, edits show everywhere | 2021-06 | local | open |  |
-| block.synced-manage | Synced block: list of places, jump to original, unsync one, unsync all | 2021-06 | local | open |  |
-| block.toc | Table of contents block with colour | pre-2020 | local | open |  |
-| block.breadcrumb | Breadcrumb block | pre-2020 | local | open |  |
-| block.button | Button block | 2023-03 | local | open |  |
-| block.equation | Block equation (KaTeX, mhchem) | pre-2020 | local | open |  |
-| block.code | Code block with syntax colours | pre-2020 | local | open |  |
-| block.code-languages | Languages: abap, agda, arduino, bash, basic, bnf/ebnf, c, clojure, coffeescript, c++, c#, coq, css, dart, dhall, diff, docker, elixir, elm, erlang, flow, fortran, f#, gherkin, glsl, go, graphql, groovy, haskell, html, idris, java, javascript, json, julia, kotlin, latex, less, lisp, livescript, llvm ir, lua, makefile, markdown, markup, mathematica, matlab, mermaid, nix, objective-c, ocaml, pascal, perl, php, plain text, powershell, prolog, protobuf, purescript, python, r, racket, reason, ruby, rust, sass, scala, scheme, scss, shell, sql, swift, toml, typescript, vb.net, verilog, vhdl, visual basic, webassembly, xml, yaml | pre-2020 | local | open |  |
-| block.code-wrap | Code: wrap lines on/off | pre-2020 | local | open |  |
-| block.code-copy | Code: copy button | pre-2020 | local | open |  |
-| block.code-caption | Code: caption | 2020-11 | local | open |  |
-| block.code-format | Code: format (tidy) code | 2023-09 | local | open |  |
-| block.code-indent | Code: Enter keeps the indent | 2024-04 | local | open |  |
-| block.code-mermaid | Mermaid diagrams: show code, preview, or split | 2021-12 | local | open |  |
-| block.image | Image from file, paste, drag, link; types PNG, JPG, GIF, SVG, WEBP, HEIC, TIFF, ICO | pre-2020 | local | open |  |
-| block.image-unsplash | Image from Unsplash search | pre-2020 | hosted | open |  |
-| block.image-ai | Make or change an image from a prompt, with styles | 2026-03 | hosted | open |  |
-| block.image-crop | Crop image | 2024-04 | local | open |  |
-| block.image-mask | Mask image to a shape | 2024? | local | open |  |
-| block.image-link | Make image a link to web or page | 2024-08 | local | open |  |
-| block.image-gallery | Double-click opens image full screen, step through all images of the page, zoom, download | 2022-09 | local | open |  |
-| block.video | Video from file or link (YouTube, Vimeo…) | pre-2020 | local | open |  |
-| block.audio | Audio from file or link (Spotify, SoundCloud…) | pre-2020 | local | open |  |
-| block.file | File block: upload or link, name, size, download | pre-2020 | local | open |  |
-| block.pdf | PDF shown on the page | pre-2020 | local | open |  |
-| block.bookmark | Web bookmark card: title, text, picture | pre-2020 | local | open |  |
-| block.embed | Embed any web page by link (1,900+ sites) | pre-2020 | local | open |  |
-| block.embed-named | Named embeds in the menu: Google Drive, Google Maps, Figma, Tweet, GitHub Gist, Loom, CodePen, Miro, Whimsical, Typeform, Framer, Invision, Abstract, Sketch, Excalidraw, Replit, Hex, Deepnote, Slideshare, Spotify, TikTok, Tableau, Canva, GIPHY… | pre-2020 | hosted | open |  |
-| block.media-align | Media: align left, centre, right | 2022-08 | local | open |  |
-| block.media-resize | Media and embeds: drag edges to resize | pre-2020 | local | open |  |
-| block.media-caption | Media: caption with styled text | pre-2020 | local | open |  |
-| block.media-alt | Image alt text | 2023? | local | open |  |
-| block.media-replace | Media: replace, view original, full screen (space), download, comment | pre-2020 | local | open |  |
-| block.link-preview | Live link preview card (GitHub, Jira, Slack, Asana, Trello, Linear, Zoom, Figma, Zendesk, Dropbox, OneDrive/SharePoint, Pitch, Amplitude, Hex, GRID, GitLab, Box, Lucid, Whimsical, ClickUp) | 2021-11 | account | open |  |
-| block.page-discussion-preview | Preview block or mention of one comment | 2022-08 | people | open |  |
-| block.database-inline | Inline database | pre-2020 | local | open |  |
-| block.database-full | Full-page database block | pre-2020 | local | open |  |
-| block.linked-view | Linked view of an existing database | pre-2020 | local | open |  |
-| block.chart | Chart block (/chart) | 2024-08 | local | open |  |
-| block.form | Form block (/form) | 2024-10 | local | open |  |
-| block.map | Map block (/map) | 2025-11 | local | open |  |
-| block.dashboard | Dashboard block (/dash) | 2026-03 | local | open |  |
-| block.meeting-notes | Meeting notes block with Summary, Notes, Transcript | 2025-05 | local | open |  |
-| block.ai | AI block that keeps a generated text and can be refreshed | 2023-02 | hosted | open |  |
-| block.html | Interactive HTML block made by the agent (calculator, quiz, chart) | 2026-07 | local | open |  |
-| block.custom | Custom block: code-made block, view or full page fed by your data | 2026-12 | hosted | open |  |
-| block.agent-embed | Embed a custom agent chat in a page | 2026-09 | hosted | open |  |
-| block.template-button | Template button (old form of button) | pre-2020 | local | open |  |
+| block.text | Plain text paragraph; empty lines; line break inside block | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.page | Sub-page block | pre-2020 | local | done | pageLink block with live title and icon; `ui-editor` slash, blocks |
+| block.todo | To-do with checkbox, nestable, checked text struck through | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.heading1 | Heading 1 | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.heading2 | Heading 2 | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.heading3 | Heading 3 | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.heading4 | Heading 4 | 2026-03 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.toggle-heading | Toggle headings 1–4: collapse the section below; turning a heading into one wraps blocks up to the next heading | 2021-12 | local | done | block-ops.ts turnBlocks; `ui-editor` blocks |
+| block.bulleted-list | Bulleted list; bullet shape cycles disc, circle, square by level; bullet style choice† | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.numbered-list | Numbered list; 1 / a / i by level; choose style; start from any number | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.toggle | Toggle list with any content inside; shows when empty | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.quote | Quote, normal or large size, may hold other blocks | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.divider | Divider | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.link-to-page | Link to page block | pre-2020 | local | done | pageLink block with live title and icon; `ui-editor` slash, blocks |
+| block.callout | Callout with icon (emoji, icon, image, none), text and background colour, any nested blocks, nested callouts | pre-2020 | local | done | blocks/*; `ui-editor` typing, roundtrip |
+| block.simple-table | Simple table | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-size | Table: add/remove rows and columns with +, or drag the corner; drag column width; double-click to fit; fit to page width | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-header | Table: header row and header column | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-color | Table: text and background colour for cell, row, column; clear contents | 2021-12 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-move | Table: move, insert, duplicate, delete rows and columns | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-merge | Table: merge and unmerge cells | 2026-05 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.simple-table-to-db | Turn simple table into database | 2021-11 | local | done | blocks/tables.tsx; `ui-editor` tables |
+| block.columns | Columns: 2 to 5 through /columns (/col2…), Turn into, drag to the side, alt/option+click on +; more by drag | 2022-07 | local | done | columns by /col2–5, Turn into, dragging to the side (any count); `ui-editor` slash, dragging |
+| block.columns-resize | Resize columns, also beyond the page margin | 2022-09 | local | partial | ColumnResizer drags the space between columns; columns do not grow past the page margin, use Full width |
+| block.tabs | Tabs block: several titled tabs with own content | 2026-03 | local | done | blocks/structure.tsx; `ui-editor` slash, roundtrip |
+| block.synced | Synced block: same content in several places, edits show everywhere | 2021-06 | local | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
+| block.synced-manage | Synced block: list of places, jump to original, unsync one, unsync all | 2021-06 | local | done | SyncedView edits the source page in every copy; list of places, original, unsync one or all; `ui-editor` synced |
+| block.toc | Table of contents block with colour | pre-2020 | local | done | blocks/structure.tsx; `ui-editor` slash, roundtrip |
+| block.breadcrumb | Breadcrumb block | pre-2020 | local | done | blocks/structure.tsx; `ui-editor` slash, roundtrip |
+| block.button | Button block | 2023-03 | local | done | buttonBlock; `ui-editor` button |
+| block.equation | Block equation (KaTeX, mhchem) | pre-2020 | local | done | KaTeX with mhchem; `ui-editor` typing, roundtrip |
+| block.code | Code block with syntax colours | pre-2020 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.code-languages | Languages: abap, agda, arduino, bash, basic, bnf/ebnf, c, clojure, coffeescript, c++, c#, coq, css, dart, dhall, diff, docker, elixir, elm, erlang, flow, fortran, f#, gherkin, glsl, go, graphql, groovy, haskell, html, idris, java, javascript, json, julia, kotlin, latex, less, lisp, livescript, llvm ir, lua, makefile, markdown, markup, mathematica, matlab, mermaid, nix, objective-c, ocaml, pascal, perl, php, plain text, powershell, prolog, protobuf, purescript, python, r, racket, reason, ruby, rust, sass, scala, scheme, scss, shell, sql, swift, toml, typescript, vb.net, verilog, vhdl, visual basic, webassembly, xml, yaml | pre-2020 | local | partial | All listed names can be chosen. ABAP, Agda, Dhall, Idris, PureScript, Racket, HCL, Solidity and Zig have no grammar in highlight.js and use the closest one |
+| block.code-wrap | Code: wrap lines on/off | pre-2020 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.code-copy | Code: copy button | pre-2020 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.code-caption | Code: caption | 2020-11 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.code-format | Code: format (tidy) code | 2023-09 | local | partial | Tidy code for JavaScript, JSX, TypeScript, TSX, Flow, JSON, CSS, Less, SCSS, HTML, Markdown, YAML and GraphQL (prettier). Other languages need their own formatter |
+| block.code-indent | Code: Enter keeps the indent | 2024-04 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.code-mermaid | Mermaid diagrams: show code, preview, or split | 2021-12 | local | done | blocks/code.tsx; `ui-editor` media, typing |
+| block.image | Image from file, paste, drag, link; types PNG, JPG, GIF, SVG, WEBP, HEIC, TIFF, ICO | pre-2020 | local | partial | File, paste, drop, link; PNG, JPG, GIF, SVG, WEBP, AVIF, ICO, BMP on both systems. HEIC and TIFF show only where the web view can (macOS); Windows needs a converter |
+| block.image-unsplash | Image from Unsplash search | pre-2020 | hosted | not applicable | Needs an Unsplash key and account |
+| block.image-ai | Make or change an image from a prompt, with styles | 2026-03 | hosted | not applicable | Needs an image model; the connected Codex account gives text only |
+| block.image-crop | Crop image | 2024-04 | local | done | blocks/image.tsx; `ui-editor` media |
+| block.image-mask | Mask image to a shape | 2024? | local | done | blocks/image.tsx; `ui-editor` media |
+| block.image-link | Make image a link to web or page | 2024-08 | local | done | blocks/image.tsx; `ui-editor` media |
+| block.image-gallery | Double-click opens image full screen, step through all images of the page, zoom, download | 2022-09 | local | done | blocks/image.tsx; `ui-editor` media |
+| block.video | Video from file or link (YouTube, Vimeo…) | pre-2020 | local | done | attachment kinds video and audio, links of players become embeds; `ui-editor` media |
+| block.audio | Audio from file or link (Spotify, SoundCloud…) | pre-2020 | local | done | attachment kinds video and audio, links of players become embeds; `ui-editor` media |
+| block.file | File block: upload or link, name, size, download | pre-2020 | local | done | blocks/attachment.tsx; `ui-editor` media |
+| block.pdf | PDF shown on the page | pre-2020 | local | done | PdfView.tsx (pdf.js, same on both systems); `ui-editor` media |
+| block.bookmark | Web bookmark card: title, text, picture | pre-2020 | local | done | host/notes/link-preview.cjs, pictures stored locally; editor-store, `ui-editor` pasting |
+| block.embed | Embed any web page by link (1,900+ sites) | pre-2020 | local | partial | 30 providers in a sandboxed frame (blocks/embeds.ts, tests/embeds.test.ts). Other sites forbid frames or are not on the list and become a bookmark |
+| block.embed-named | Named embeds in the menu: Google Drive, Google Maps, Figma, Tweet, GitHub Gist, Loom, CodePen, Miro, Whimsical, Typeform, Framer, Invision, Abstract, Sketch, Excalidraw, Replit, Hex, Deepnote, Slideshare, Spotify, TikTok, Tableau, Canva, GIPHY… | pre-2020 | hosted | partial | 30 providers in a sandboxed frame (blocks/embeds.ts, tests/embeds.test.ts). Other sites forbid frames or are not on the list and become a bookmark |
+| block.media-align | Media: align left, centre, right | 2022-08 | local | done | blocks/image.tsx; `ui-editor` media |
+| block.media-resize | Media and embeds: drag edges to resize | pre-2020 | local | done | blocks/image.tsx; `ui-editor` media |
+| block.media-caption | Media: caption with styled text | pre-2020 | local | partial | Captions are plain text |
+| block.media-alt | Image alt text | 2023? | local | done | blocks/image.tsx; `ui-editor` media |
+| block.media-replace | Media: replace, view original, full screen (space), download, comment | pre-2020 | local | done | replace, original, full screen (Space), download, comment; `ui-editor` media |
+| block.link-preview | Live link preview card (GitHub, Jira, Slack, Asana, Trello, Linear, Zoom, Figma, Zendesk, Dropbox, OneDrive/SharePoint, Pitch, Amplitude, Hex, GRID, GitLab, Box, Lucid, Whimsical, ClickUp) | 2021-11 | account | missing | Needs a sign-in at each service (GitHub, Jira, Slack …); a bookmark works without |
+| block.page-discussion-preview | Preview block or mention of one comment | 2022-08 | people | not applicable | Other people |
+| block.database-inline | Inline database | pre-2020 | local | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
+| block.database-full | Full-page database block | pre-2020 | local | done | page link to a full-page database (link to page) |
+| block.linked-view | Linked view of an existing database | pre-2020 | local | done | /linked view calls databaseLinked; without the engine it shows the same database |
+| block.chart | Chart block (/chart) | 2024-08 | local | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
+| block.form | Form block (/form) | 2024-10 | local | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
+| block.map | Map block (/map) | 2025-11 | local | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
+| block.dashboard | Dashboard block (/dash) | 2026-03 | local | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
+| block.meeting-notes | Meeting notes block with Summary, Notes, Transcript | 2025-05 | local | missing | Belongs to the meeting session; the meeting page view is unchanged |
+| block.ai | AI block that keeps a generated text and can be refreshed | 2023-02 | hosted | done | aiBlock with prompt and Update; needs the connected AI account, not run here |
+| block.html | Interactive HTML block made by the agent (calculator, quiz, chart) | 2026-07 | local | done | blocks/html.tsx, own frame without network; `ui-editor` media |
+| block.custom | Custom block: code-made block, view or full page fed by your data | 2026-12 | hosted | not applicable | Hosted code and agents |
+| block.agent-embed | Embed a custom agent chat in a page | 2026-09 | hosted | not applicable | Hosted code and agents |
+| block.template-button | Template button (old form of button) | pre-2020 | local | done | buttonBlock; `ui-editor` button |
 
 ## Editor, text and inline items
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| edit.bold | Bold | pre-2020 | local | open |  |
-| edit.italic | Italic | pre-2020 | local | open |  |
-| edit.underline | Underline | 2020-06 | local | open |  |
-| edit.strike | Strikethrough | pre-2020 | local | open |  |
-| edit.inline-code | Inline code | pre-2020 | local | open |  |
-| edit.inline-equation | Inline equation (KaTeX) with editor that opens as the caret passes | 2020-06 | local | open |  |
-| edit.text-color | Text colour: default, gray, brown, orange, yellow, green, blue, purple, pink, red | pre-2020 | local | open |  |
-| edit.highlight-color | Background colour: same ten | pre-2020 | local | open |  |
-| edit.block-color | Colour a whole block, text or background | pre-2020 | local | open |  |
-| edit.last-color | Repeat the last colour used | pre-2020 | local | open |  |
-| edit.clear-format | Clear formatting† | ? | local | open |  |
-| edit.link | Link text to web address, page, or new page; edit title and address in the pop-up; copy; remove | pre-2020 | local | open |  |
-| edit.link-hover | Hover a link: address, copy, edit | 2020-11 | local | open |  |
-| edit.toolbar | Toolbar over selected text: turn into, styles, link, colour, equation, comment, react, suggest, ask AI, skills | pre-2020 | local | open |  |
-| edit.select-across | Select part of the text across several blocks | 2022-01 | local | open |  |
-| edit.select-blocks | Select whole blocks by dragging from the margin, Esc, shift+arrows, shift+click, cmd/ctrl+A steps | pre-2020 | local | open |  |
-| edit.block-handle | ⋮⋮ handle: drag, click for menu; + button inserts below (alt/option: above†) | pre-2020 | local | open |  |
-| edit.block-menu | Block menu with search: turn into, turn into page in…, colour, copy link to block, duplicate, move to, delete, comment, suggest edits, ask AI, present from here, last edited by | pre-2020 | local | open |  |
-| edit.turn-into | Turn one or many blocks into: text, heading 1–4, toggle heading 1–4, page, to-do, bulleted, numbered, toggle, code, quote, callout, block equation, synced block, 2–5 columns | pre-2020 | local | open |  |
-| edit.turn-into-page-in | Turn blocks into pages in another page, a database, or a database template | 2020-09 | local | open |  |
-| edit.drag-drop | Drag blocks to reorder, nest, make columns, or into a database (they become pages); blue guides | pre-2020 | local | open |  |
-| edit.drag-duplicate | Alt/option+drag duplicates | pre-2020 | local | open |  |
-| edit.indent | Tab and shift+tab nest and un-nest | pre-2020 | local | open |  |
-| edit.copy-block-link | Copy link to block; for many blocks at once | pre-2020 | local | open |  |
-| edit.paste-block-link | Paste a block link as inline mention, or paste copied blocks as synced | 2022-04 | local | open |  |
-| edit.paste-url-menu | Pasting a link offers: mention, bookmark, embed, plain link, preview (and import for Google Docs) | pre-2020 | local | open |  |
-| edit.paste-page-url | Pasting a page link offers mention or link to page; several links at once | 2020-11 | local | open |  |
-| edit.paste-over-selection | Paste a link over selected text to link it | pre-2020 | local | open |  |
-| edit.paste-markdown | Paste Markdown and rich text and get blocks; paste as plain text | pre-2020 | local | open |  |
-| edit.paste-columns | Copy and paste keeps columns | 2021-09 | local | open |  |
-| edit.paste-copy-markdown | Copy goes out as Markdown/rich text for other apps | pre-2020 | local | open |  |
-| edit.drop-files | Drop files from the desktop: image, video, audio, PDF or file block | pre-2020 | local | open |  |
-| edit.click-below | Click under the last block makes a new block | 2022-09 | local | open |  |
-| edit.recent-blocks | Menu shows most used and recently used blocks first | ? | local | open |  |
-| edit.word-spell | Right-click a misspelt word: suggestions, add word† | 2022-09 | local | open |  |
-| edit.scribble | Handwriting with Apple Pencil (iPadOS Scribble) | 2020-09 | local | open |  |
-| inline.mention-page | Mention a page with @ or [[; title follows renames | pre-2020 | local | open |  |
-| inline.mention-create | Create a page from @, [[ or +: sub-page here, or in another place | 2020-09 | local | open |  |
-| inline.mention-date | Mention a date: today, yesterday, tomorrow, next Wednesday, 1/12, with time, range; relative display turns into a date as time passes | pre-2020 | local | open |  |
-| inline.reminder | Inline reminder (@remind tomorrow 9am), lead time choice, date format, turns red when due | pre-2020 | local | open |  |
-| inline.mention-person | Mention a person | pre-2020 | people | open |  |
-| inline.mention-group | Mention a group, hover shows members | 2023-04 | people | open |  |
-| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | open |  |
-| inline.link-mention | Web link as short mention with site icon, title, hover preview | 2024-06 | local | open |  |
-| inline.shorten-url | Long pasted addresses shown short | 2024-02 | local | open |  |
-| inline.emoji | Emoji by typing :name, search in any interface language, skin tones | 2020-05 | local | open |  |
-| inline.custom-emoji | Own emoji inline | 2024-10 | local | open |  |
-| inline.template-vars | In templates: @today, @now, @me become the values at use ("date when duplicated") | 2021-09 | local | open |  |
-| inline.reaction | React with an emoji to a piece of text | 2025? | people | open |  |
-| link.backlinks | Backlinks: list and count of pages that mention this page | 2020-09 | local | open |  |
-| link.anchor | Link to a heading or block scrolls to it | pre-2020 | local | open |  |
+| edit.bold | Bold | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.italic | Italic | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.underline | Underline | 2020-06 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.strike | Strikethrough | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.inline-code | Inline code | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.inline-equation | Inline equation (KaTeX) with editor that opens as the caret passes | 2020-06 | local | partial | Editor opens on click, not when the caret passes; `ui-editor` typing |
+| edit.text-color | Text colour: default, gray, brown, orange, yellow, green, blue, purple, pink, red | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.highlight-color | Background colour: same ten | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.block-color | Colour a whole block, text or background | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.last-color | Repeat the last colour used | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.clear-format | Clear formatting† | ? | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.link | Link text to web address, page, or new page; edit title and address in the pop-up; copy; remove | pre-2020 | local | done | LinkEditor, LinkHover; `ui-editor` blocks |
+| edit.link-hover | Hover a link: address, copy, edit | 2020-11 | local | done | LinkEditor, LinkHover; `ui-editor` blocks |
+| edit.toolbar | Toolbar over selected text: turn into, styles, link, colour, equation, comment, react, suggest, ask AI, skills | pre-2020 | local | done | SelectionToolbar.tsx, keys.ts; `ui-editor` keys, blocks |
+| edit.select-across | Select part of the text across several blocks | 2022-01 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.select-blocks | Select whole blocks by dragging from the margin, Esc, shift+arrows, shift+click, cmd/ctrl+A steps | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.block-handle | ⋮⋮ handle: drag, click for menu; + button inserts below (alt/option: above†) | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.block-menu | Block menu with search: turn into, turn into page in…, colour, copy link to block, duplicate, move to, delete, comment, suggest edits, ask AI, present from here, last edited by | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.turn-into | Turn one or many blocks into: text, heading 1–4, toggle heading 1–4, page, to-do, bulleted, numbered, toggle, code, quote, callout, block equation, synced block, 2–5 columns | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.turn-into-page-in | Turn blocks into pages in another page, a database, or a database template | 2020-09 | local | partial | Pages and databases work (`ui-editor` blocks); a database template is no destination yet |
+| edit.drag-drop | Drag blocks to reorder, nest, make columns, or into a database (they become pages); blue guides | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.drag-duplicate | Alt/option+drag duplicates | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.indent | Tab and shift+tab nest and un-nest | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.copy-block-link | Copy link to block; for many blocks at once | pre-2020 | local | done | block-ops.ts, drag.ts; `ui-editor` keys, blocks, dragging |
+| edit.paste-block-link | Paste a block link as inline mention, or paste copied blocks as synced | 2022-04 | local | partial | A page or block link becomes a mention; synced copies are made with Copy and sync in the synced block |
+| edit.paste-url-menu | Pasting a link offers: mention, bookmark, embed, plain link, preview (and import for Google Docs) | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.paste-page-url | Pasting a page link offers mention or link to page; several links at once | 2020-11 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.paste-over-selection | Paste a link over selected text to link it | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.paste-markdown | Paste Markdown and rich text and get blocks; paste as plain text | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.paste-columns | Copy and paste keeps columns | 2021-09 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.paste-copy-markdown | Copy goes out as Markdown/rich text for other apps | pre-2020 | local | done | paste.ts, PasteMenu; `ui-editor` pasting |
+| edit.drop-files | Drop files from the desktop: image, video, audio, PDF or file block | pre-2020 | local | done | handleDrop; quick-note window test (paste) |
+| edit.click-below | Click under the last block makes a new block | 2022-09 | local | done | keys.ts handleClick; no test |
+| edit.recent-blocks | Menu shows most used and recently used blocks first | ? | local | done | catalog.ts Recent; `ui-editor` slash |
+| edit.word-spell | Right-click a misspelt word: suggestions, add word† | 2022-09 | local | partial | Select the word, then right click: the system menu with suggestions. A right click on a line opens the block menu |
+| edit.scribble | Handwriting with Apple Pencil (iPadOS Scribble) | 2020-09 | local | not applicable | iPad |
+| inline.mention-page | Mention a page with @ or [[; title follows renames | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
+| inline.mention-create | Create a page from @, [[ or +: sub-page here, or in another place | 2020-09 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
+| inline.mention-date | Mention a date: today, yesterday, tomorrow, next Wednesday, 1/12, with time, range; relative display turns into a date as time passes | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
+| inline.reminder | Inline reminder (@remind tomorrow 9am), lead time choice, date format, turns red when due | pre-2020 | local | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
+| inline.mention-person | Mention a person | pre-2020 | people | done | mention.ts, TriggerMenu.tsx; `ui-editor` mentions |
+| inline.mention-group | Mention a group, hover shows members | 2023-04 | people | not applicable | Other people |
+| inline.mention-agent | Mention an agent to give it work | 2026-02 | hosted | missing | Belongs to the AI area |
+| inline.link-mention | Web link as short mention with site icon, title, hover preview | 2024-06 | local | done | mention kind link with icon and title; `ui-editor` roundtrip |
+| inline.shorten-url | Long pasted addresses shown short | 2024-02 | local | missing | Pasted addresses stay complete; Mention and Bookmark show the title instead |
+| inline.emoji | Emoji by typing :name, search in any interface language, skin tones | 2020-05 | local | done | emoji.ts, IconPicker.tsx (skin tones); `ui-editor` typing |
+| inline.custom-emoji | Own emoji inline | 2024-10 | local | done | /emoji, Upload; no test |
+| inline.template-vars | In templates: @today, @now, @me become the values at use ("date when duplicated") | 2021-09 | local | done | fillTemplate in button-actions.ts; `ui-editor` button. The database templates must call it when a page is made |
+| inline.reaction | React with an emoji to a piece of text | 2025? | people | done | React in the toolbar; no test |
+| link.backlinks | Backlinks: list and count of pages that mention this page | 2020-09 | local | done | PageMeta.tsx over backlinks({id}) of the workspace area; not seen with real data here |
+| link.anchor | Link to a heading or block scrolls to it | pre-2020 | local | done | blockTarget and revealPosition; no test |
 
 ## Markdown typing shortcuts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| md.bold | **text** → bold | pre-2020 | local | open |  |
-| md.italic | *text* → italic | pre-2020 | local | open |  |
-| md.code | `text` → inline code | pre-2020 | local | open |  |
-| md.strike | ~text~ → strikethrough | pre-2020 | local | open |  |
-| md.equation | $$formula$$ → inline equation | 2020-06 | local | open |  |
-| md.bullet | *, - or + then space → bulleted list | pre-2020 | local | open |  |
-| md.todo | [] → to-do | pre-2020 | local | open |  |
-| md.number | 1. , a. or i. then space → numbered list | pre-2020 | local | open |  |
-| md.h1 | # space → heading 1 | pre-2020 | local | open |  |
-| md.h2 | ## space → heading 2 | pre-2020 | local | open |  |
-| md.h3 | ### space → heading 3 | pre-2020 | local | open |  |
-| md.h4 | #### space → heading 4† | 2026-03 | local | open |  |
-| md.toggle | > space → toggle; # in an empty toggle or > in an empty heading → toggle heading | pre-2020 | local | open |  |
-| md.quote | " space or \| space → quote | 2020-09 | local | open |  |
-| md.divider | --- → divider | pre-2020 | local | open |  |
-| md.code-block | ``` → code block† | pre-2020 | local | open |  |
-| md.emoji | :name → emoji | 2020-05 | local | open |  |
-| md.page-link | [[ → link or create page | 2020-09 | local | open |  |
-| md.plus | + → create or link page | 2020-09 | local | open |  |
-| md.arrows | -> becomes an arrow, and similar replacements† | ? | local | open |  |
+| md.bold | **text** → bold | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.italic | *text* → italic | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.code | `text` → inline code | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.strike | ~text~ → strikethrough | pre-2020 | local | partial | ~~text~~; a single ~ stays text |
+| md.equation | $$formula$$ → inline equation | 2020-06 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.bullet | *, - or + then space → bulleted list | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.todo | [] → to-do | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.number | 1. , a. or i. then space → numbered list | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.h1 | # space → heading 1 | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.h2 | ## space → heading 2 | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.h3 | ### space → heading 3 | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.h4 | #### space → heading 4† | 2026-03 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.toggle | > space → toggle; # in an empty toggle or > in an empty heading → toggle heading | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.quote | " space or \| space → quote | 2020-09 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.divider | --- → divider | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.code-block | ``` → code block† | pre-2020 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.emoji | :name → emoji | 2020-05 | local | done | keys.ts, extensions; `ui-editor` typing |
+| md.page-link | [[ → link or create page | 2020-09 | local | done | `ui-editor` mentions |
+| md.plus | + → create or link page | 2020-09 | local | done | `ui-editor` mentions |
+| md.arrows | -> becomes an arrow, and similar replacements† | ? | local | done | keys.ts, extensions; `ui-editor` typing |
 
 ## Slash commands
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| slash.menu | / opens menu of blocks and actions with search; Esc closes; not opened inside numbers | pre-2020 | local | open |  |
-| slash.basic | Basic: /text /plain /page /bullet /num /todo /toggle /div /quote /h1 /h2 /h3 (/# /## /###), /h4†, /table, /callout, /link (/ltp) | pre-2020 | local | open |  |
-| slash.toggle-headings | Toggle headings 1–4 and /turntoggleh1-style commands | 2021-12 | local | open |  |
-| slash.inline | Inline: /mention, /date, /reminder, /equation, /emoji | pre-2020 | local | open |  |
-| slash.media | Media: /image /pdf /bookmark (/book) /video /audio /code /file /embed | pre-2020 | local | open |  |
-| slash.embeds | Embeds by name: /drive /tweet /maps /figma /loom /miro /whimsical /codepen /gist /typeform /framer /sketch /excalidraw /repl /hex /deepnote … | pre-2020 | local | open |  |
-| slash.database | Database: /database, /table view, /board, /gallery, /list, /calendar, /timeline, /feed, /map, /chart (vertical bar, horizontal bar, line, donut, number), /dash, /form, /linked view, custom view | pre-2020 | local | open |  |
-| slash.advanced | Advanced: /toc /button (/template) /bread /math (/latex) /synced /col2…/col5 /tabs /mermaid /meet /custom | pre-2020 | local | open |  |
-| slash.color | /red, /red background, /default … colours the block | pre-2020 | local | open |  |
-| slash.turn | /turn… turns the block into another type | pre-2020 | local | open |  |
-| slash.actions | Actions: /duplicate /moveto /delete /comment† | pre-2020 | local | open |  |
-| slash.import | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs start an import | pre-2020 | local | open |  |
-| slash.ai | AI: /ai image, write, summarise, action items, translate, skills | 2023-02 | hosted | open |  |
-| slash.localized | English commands also work in other interface languages | 2020-08 | local | open |  |
+| slash.menu | / opens menu of blocks and actions with search; Esc closes; not opened inside numbers | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.basic | Basic: /text /plain /page /bullet /num /todo /toggle /div /quote /h1 /h2 /h3 (/# /## /###), /h4†, /table, /callout, /link (/ltp) | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.toggle-headings | Toggle headings 1–4 and /turntoggleh1-style commands | 2021-12 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.inline | Inline: /mention, /date, /reminder, /equation, /emoji | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.media | Media: /image /pdf /bookmark (/book) /video /audio /code /file /embed | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.embeds | Embeds by name: /drive /tweet /maps /figma /loom /miro /whimsical /codepen /gist /typeform /framer /sketch /excalidraw /repl /hex /deepnote … | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.database | Database: /database, /table view, /board, /gallery, /list, /calendar, /timeline, /feed, /map, /chart (vertical bar, horizontal bar, line, donut, number), /dash, /form, /linked view, custom view | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.advanced | Advanced: /toc /button (/template) /bread /math (/latex) /synced /col2…/col5 /tabs /mermaid /meet /custom | pre-2020 | local | partial | All except /meet (meeting session) and /custom (hosted) |
+| slash.color | /red, /red background, /default … colours the block | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.turn | /turn… turns the block into another type | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.actions | Actions: /duplicate /moveto /delete /comment† | pre-2020 | local | done | catalog.ts, triggers.ts; `ui-editor` slash |
+| slash.import | /import, /csv, /zip, /pdf, /evernote, /trello, /google docs start an import | pre-2020 | local | missing | The import is a part of the workspace area; a slash entry can call it after merging |
+| slash.ai | AI: /ai image, write, summarise, action items, translate, skills | 2023-02 | hosted | done | Ask AI, summary, action items, continue, AI block; needs the connected account, not run here |
+| slash.localized | English commands also work in other interface languages | 2020-08 | local | not applicable | The interface is English |
 
 ## Comments and suggestions
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| comment.page | Comment on a page; each top-level comment is its own discussion | pre-2020 | local | open |  |
-| comment.inline | Comment on selected text or a block | pre-2020 | local | open |  |
-| comment.property | Comment on a property value (not on name, formula, rollup, button, ID) | 2024-08 | local | open |  |
-| comment.media | Comment on media | pre-2020 | local | open |  |
-| comment.db-row | Comment on a row or card from the view by right click | 2024-06 | local | open |  |
-| comment.reply | Replies in threads, one level | pre-2020 | people | open |  |
-| comment.resolve | Resolve and reopen a thread | pre-2020 | local | open |  |
-| comment.edit-delete | Edit, delete comment; up-arrow edits the last one | pre-2020 | local | open |  |
-| comment.panel | Panel with all discussions; filter by person, open or resolved | 2021-09 | local | open |  |
-| comment.rich | Comments with styles, date mentions, mentions, emoji | pre-2020 | local | open |  |
-| comment.attach | Attach images, GIFs, video, files to comment | 2021-09 | local | open |  |
-| comment.link | Copy link to a comment | 2021-09 | local | open |  |
-| comment.reactions | Emoji reactions on comments | 2022-08 | people | open |  |
-| comment.mute | Mute replies in a discussion | 2026-04 | people | open |  |
-| comment.unread | Mark comments unread, go to newest comments | 2025-11 | people | open |  |
-| suggest.edits | Suggest edits mode: additions and removals shown, accept or reject, talk about each (text, to-do, headings, lists) | 2024-07 | people | open |  |
-| suggest.by-agent | Agent suggests edits, you accept one by one | 2026-08 | hosted | open |  |
+| comment.page | Comment on a page; each top-level comment is its own discussion | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.inline | Comment on selected text or a block | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.property | Comment on a property value (not on name, formula, rollup, button, ID) | 2024-08 | local | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.media | Comment on media | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.db-row | Comment on a row or card from the view by right click | 2024-06 | local | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.reply | Replies in threads, one level | pre-2020 | people | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.resolve | Resolve and reopen a thread | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.edit-delete | Edit, delete comment; up-arrow edits the last one | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.panel | Panel with all discussions; filter by person, open or resolved | 2021-09 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.rich | Comments with styles, date mentions, mentions, emoji | pre-2020 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.attach | Attach images, GIFs, video, files to comment | 2021-09 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.link | Copy link to a comment | 2021-09 | local | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.reactions | Emoji reactions on comments | 2022-08 | people | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
+| comment.mute | Mute replies in a discussion | 2026-04 | people | not applicable | Other people |
+| comment.unread | Mark comments unread, go to newest comments | 2025-11 | people | not applicable | Other people |
+| suggest.edits | Suggest edits mode: additions and removals shown, accept or reject, talk about each (text, to-do, headings, lists) | 2024-07 | people | done | suggest.ts; `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
+| suggest.by-agent | Agent suggests edits, you accept one by one | 2026-08 | hosted | missing | Belongs to the AI area; compareContent makes the needed marks from two versions |
 
 ## Databases: structure
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| db.create | Create full-page or inline database from blank, template, linked source, AI, or CSV | pre-2020 | local | done | `databaseLinked`, `databaseImportCsv`, `databaseTemplateCreate`, create; `tests/database-views.test.mjs` `tests/database-transfer.test.mjs` |
-| db.inline-full | Turn inline into full page and back; open inline as page | pre-2020 | local | open |  |
-| db.title-desc-icon | Title, icon, cover, description text; hide title in a view | pre-2020 | local | done | metadata.description; title and icon belong to the page |
-| db.row-page | Every row is a page with properties and free content | pre-2020 | local | done | children pages of the database; `tests/database-features.test.mjs` |
-| db.new-row | Add row: New button, + in view, in a group, on a day, at a timeline spot; new row takes values from active filters | pre-2020 | local | done | `databasePageAction add` with viewId, group, subgroup, view, parentRow; `tests/database-views.test.mjs` |
-| db.new-row-esc | Esc removes an empty new row | 2022-04 | local | done | `databaseRowsRemove`; `tests/database-features.test.mjs` |
-| db.row-menu | Row menu: open in…, delete, duplicate, copy link, rename, move to, edit property, comment, edit icon | pre-2020 | local | done | `databasePageAction`, `databaseRowsMove/Duplicate/Remove`; `tests/database-features.test.mjs` `tests/database-transfer.test.mjs` |
-| db.bulk-edit | Select rows or cards and edit a property, move, duplicate, delete | 2023-02 | local | done | `databaseRowsEdit/Move/Duplicate/Remove`; `tests/database-transfer.test.mjs` |
-| db.lock | Lock database (structure and views), values stay editable | pre-2020 | local | done | metadata.locked, checked on every write; `tests/database-transfer.test.mjs` |
-| db.duplicate | Duplicate with or without content | 2023-12 | local | done | `databaseDuplicate({content})`; `tests/database-transfer.test.mjs` |
-| db.data-sources | Several data sources in one database: add, link, move, unlink, trash | 2025? | local | done | `databaseAddSource`, `databaseRemoveSource`, `sources`; `tests/database-views.test.mjs` |
-| db.linked | Linked database: own views, shared rows and properties | pre-2020 | local | done | `databaseLinked`, views with sourceId; `tests/database-views.test.mjs` |
-| db.convert-from-table | Make a database from a simple table | 2021-11 | local | done | `databaseFromTable`; `tests/database-transfer.test.mjs` |
-| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | done | `databaseTasks`; `tests/database-automations.test.mjs` |
-| db.search | Search inside a database (title and property values) | pre-2020 | local | done | titles, values, linked titles, formatted dates and results; `tests/database-views.test.mjs` |
-| db.load-limit | Load limit: 10, 25, 50, 100 rows, load more | 2020-11 | local | done | view.limit, offset, group paging; `tests/database-views.test.mjs` |
-| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | done | rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
-| db.paste-rows | Paste cells or lists; paste one value in many cells | 2021-12 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
-| db.csv-merge | Merge CSV into an existing database with column mapping | 2025-07 | local | done | `databaseImportCsv` with preview, mapping, key; `tests/database-transfer.test.mjs` |
-| db.archived-view | View archived pages of the database | 2026-03 | local | partial | `databaseArchived` and `databaseRowsRestore`: archiving uses the trash, there is no archive apart from it; `tests/database-features.test.mjs` |
-| db.deleted-props | List of deleted properties: restore or delete for good | 2023? | local | done | DatabasePatch.restoreProperty / purgeProperty, `databaseSource().deletedProperties`; `tests/database-views.test.mjs` |
-| db.settings-menu | Settings panel: view settings and database settings in one place | 2022-03 | local | open |  |
-| db.suggested-props | Suggested properties when adding one | 2024-07 | local | open |  |
-| db.page-history | Version history and restore for databases (rows, properties, views) | pre-2020 | local | done | `databaseHistory`, `databaseVersion`, `databaseRestoreVersion` (2 000 steps or 30 MB per database); `tests/database-transfer.test.mjs` |
-| db.limits | Limits: 500 properties per database | 2026? | local | done | 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
-| db.build-with-ai | Build database from a description with preview | 2025-02 | hosted | missing | belongs to the AI area (`aiRun`); the store takes the result as a normal patch |
-| db.gallery-templates | Ready setups on creation: tasks, projects, meeting notes, docs, brainstorm | 2025-02 | local | open |  |
-| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | missing | wiki pages belong to the page areas; owner and verification exist as properties |
+| db.create | Create full-page or inline database from blank, template, linked source, AI, or CSV | pre-2020 | local | done | Start.tsx, setups.ts: empty, eight ready setups, CSV, view of another database. A proposal by AI is made in the AI area; `tests/ui-database-setup.test.mjs` · `databaseLinked`, `databaseImportCsv`, `databaseTemplateCreate`, create; `tests/database-views.test.mjs` `tests/database-transfer.test.mjs` |
+| db.inline-full | Turn inline into full page and back; open inline as page | pre-2020 | local | done | Embedded and full page are the same component; "Open as page"; turning blocks into pages and back is a block action of the editor area; `tests/ui-database-setup.test.mjs` |
+| db.title-desc-icon | Title, icon, cover, description text; hide title in a view | pre-2020 | local | done | DatabasePage.tsx, host/notes/database-look.mjs (icon, cover), hide title per view; `tests/ui-database-details.test.mjs` · metadata.description; title and icon belong to the page |
+| db.row-page | Every row is a page with properties and free content | pre-2020 | local | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs` · children pages of the database; `tests/database-features.test.mjs` |
+| db.new-row | Add row: New button, + in view, in a group, on a day, at a timeline spot; new row takes values from active filters | pre-2020 | local | done | New button, + in table, group, column, day, timeline; values from saved and unsaved filters; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` · `databasePageAction add` with viewId, group, subgroup, view, parentRow; `tests/database-views.test.mjs` |
+| db.new-row-esc | Esc removes an empty new row | 2022-04 | local | done | TableView.tsx, ListViews.tsx; `tests/ui-database-table.test.mjs` · `databaseRowsRemove`; `tests/database-features.test.mjs` |
+| db.row-menu | Row menu: open in…, delete, duplicate, copy link, rename, move to, edit property, comment, edit icon | pre-2020 | local | done | menus.tsx RowMenu; `tests/ui-database-table.test.mjs` · `databasePageAction`, `databaseRowsMove/Duplicate/Remove`; `tests/database-features.test.mjs` `tests/database-transfer.test.mjs` |
+| db.bulk-edit | Select rows or cards and edit a property, move, duplicate, delete | 2023-02 | local | done | Surface.tsx BulkBar; `tests/ui-database-table.test.mjs` · `databaseRowsEdit/Move/Duplicate/Remove`; `tests/database-transfer.test.mjs` |
+| db.lock | Lock database (structure and views), values stay editable | pre-2020 | local | done | settings.tsx, lock mark in the header; `tests/ui-database-setup.test.mjs` · metadata.locked, checked on every write; `tests/database-transfer.test.mjs` |
+| db.duplicate | Duplicate with or without content | 2023-12 | local | done | settings.tsx: with or without rows; screenshot only for the menu; store test of the engine; `tests/ui-database-details.test.mjs` · `databaseDuplicate({content})`; `tests/database-transfer.test.mjs` |
+| db.data-sources | Several data sources in one database: add, link, move, unlink, trash | 2025? | local | done | settings.tsx SourcePane, ViewTabs.tsx OtherSource; `tests/ui-database-setup.test.mjs` · `databaseAddSource`, `databaseRemoveSource`, `sources`; `tests/database-views.test.mjs` |
+| db.linked | Linked database: own views, shared rows and properties | pre-2020 | local | done | Start.tsx, ViewTabs.tsx; views copied from the source; `tests/ui-database-setup.test.mjs` · `databaseLinked`, views with sourceId; `tests/database-views.test.mjs` |
+| db.convert-from-table | Make a database from a simple table | 2021-11 | local | partial | Action of the simple table in the editor area · `databaseFromTable`; `tests/database-transfer.test.mjs` |
+| db.convert-to-tasks | Turn into task database (status, assignee, due) and undo | 2023-05 | local | done | settings.tsx "Turn into task database", with undo; store test of the engine · `databaseTasks`; `tests/database-automations.test.mjs` |
+| db.search | Search inside a database (title and property values) | pre-2020 | local | done | Surface.tsx Tools; `tests/ui-database-views.test.mjs` · titles, values, linked titles, formatted dates and results; `tests/database-views.test.mjs` |
+| db.load-limit | Load limit: 10, 25, 50, 100 rows, load more | 2020-11 | local | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` · view.limit, offset, group paging; `tests/database-views.test.mjs` |
+| db.drop-files | Drop files or blocks into a database to make rows | pre-2020 | local | partial | DatabasePage.tsx drop: one row per file, in the first files property. Needs `disable_drag_drop_handler()` on the main window (see below); dropping text blocks is not built · rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
+| db.paste-rows | Paste cells or lists; paste one value in many cells | 2021-12 | local | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` · `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| db.csv-merge | Merge CSV into an existing database with column mapping | 2025-07 | local | done | CsvImport.tsx: mapping, new properties, update by key; `tests/ui-database-setup.test.mjs` · `databaseImportCsv` with preview, mapping, key; `tests/database-transfer.test.mjs` |
+| db.archived-view | View archived pages of the database | 2026-03 | local | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash; `tests/ui-database-details.test.mjs` · `databaseArchived` and `databaseRowsRestore`: archiving uses the trash, there is no archive apart from it; `tests/database-features.test.mjs` |
+| db.deleted-props | List of deleted properties: restore or delete for good | 2023? | local | done | settings.tsx DeletedPane; `tests/ui-database-details.test.mjs` · DatabasePatch.restoreProperty / purgeProperty, `databaseSource().deletedProperties`; `tests/database-views.test.mjs` |
+| db.settings-menu | Settings panel: view settings and database settings in one place | 2022-03 | local | done | settings.tsx SettingsPanel; `tests/ui-database-setup.test.mjs` |
+| db.suggested-props | Suggested properties when adding one | 2024-07 | local | done | menus.tsx AddProperty |
+| db.page-history | Version history and restore for databases (rows, properties, views) | pre-2020 | local | done | settings.tsx HistoryPane with preview and restore; `tests/ui-database-setup.test.mjs` · `databaseHistory`, `databaseVersion`, `databaseRestoreVersion` (2 000 steps or 30 MB per database); `tests/database-transfer.test.mjs` |
+| db.limits | Limits: 500 properties per database | 2026? | local | done | 500 properties, checked by the store · 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
+| db.build-with-ai | Build database from a description with preview | 2025-02 | hosted | partial | AI area (BuildDialog) · belongs to the AI area (`aiRun`); the store takes the result as a normal patch |
+| db.gallery-templates | Ready setups on creation: tasks, projects, meeting notes, docs, brainstorm | 2025-02 | local | done | setups.ts: tasks, projects, meeting notes, documents, brainstorm, reading, contacts, expenses; `tests/ui-database-setup.test.mjs` |
+| db.wiki-views | Wiki: views Home, All pages, Pages I own, plus Owner and Verification properties | 2023-04 | local | partial | Owner and Verification exist as properties; the wiki page with its three views belongs to the page areas · wiki pages belong to the page areas; owner and verification exist as properties |
 
 ## Row pages and layouts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| row.peek | Open row in side peek, centre peek or full page, per view | 2022-07 | local | open |  |
-| row.peek-nav | Next and previous row from the open page | 2022-01 | local | done | `neighbors`; `tests/database-pagination.test.mjs` |
-| row.props-visibility | Per property on the page: always show, hide when empty, always hide | 2020-11 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.props-reorder | Reorder, rename, change type, duplicate, delete property from the page | pre-2020 | local | open |  |
-| row.layout-builder | Custom layout for all pages of a database, with preview, apply to all, reset | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-pinned | Layout: pin up to 15 properties under the title | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-group | Layout: property group with named sections and search over properties | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-panel | Layout: details panel at the side, open and close | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-modules | Layout: own module for a property (relation, long text, sub-items), move up/down, to panel, to page, remove | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-tabs | Layout: tabbed structure, tab with content and tabs with views of other databases | 2025-03 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.layout-options | Layout options: property icons, discussions, inline comments, backlinks, full width | 2024-10 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.relation-section | Show a relation as its own page section | 2022-08 | local | done | metadata.layout, cleaned when a property is deleted; drawing is interface work |
-| row.copy-value | Copy button on property values | 2021-09 | local | open |  |
+| row.peek | Open row in side peek, centre peek or full page, per view | 2022-07 | local | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs` |
+| row.peek-nav | Next and previous row from the open page | 2022-01 | local | done | RowPeek.tsx, RowPage.tsx; side, centre, full page, new tab; next and previous; `tests/ui-database-setup.test.mjs`; `tests/ui-database-details.test.mjs` · `neighbors`; `tests/database-pagination.test.mjs` |
+| row.props-visibility | Per property on the page: always show, hide when empty, always hide | 2020-11 | local | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.props-reorder | Reorder, rename, change type, duplicate, delete property from the page | pre-2020 | local | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` |
+| row.layout-builder | Custom layout for all pages of a database, with preview, apply to all, reset | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-pinned | Layout: pin up to 15 properties under the title | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-group | Layout: property group with named sections and search over properties | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-panel | Layout: details panel at the side, open and close | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-modules | Layout: own module for a property (relation, long text, sub-items), move up/down, to panel, to page, remove | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-tabs | Layout: tabbed structure, tab with content and tabs with views of other databases | 2025-03 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.layout-options | Layout options: property icons, discussions, inline comments, backlinks, full width | 2024-10 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply) · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.relation-section | Show a relation as its own page section | 2022-08 | local | done | LayoutBuilder.tsx, RowPage.tsx arrange(); `tests/ui-database-setup.test.mjs` (pinned, group, preview, apply); `tests/ui-database-details.test.mjs` · metadata.layout, cleaned when a property is deleted; drawing is interface work |
+| row.copy-value | Copy button on property values | 2021-09 | local | done | RowPage.tsx: property menu, drag or Alt+arrows, copy button; `tests/ui-database-setup.test.mjs` |
 
 ## Properties
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| prop.title | Name (title), cannot be deleted, can be renamed and hidden in gallery | pre-2020 | local | done | page title and row value stay equal; `tests/database-transfer.test.mjs` |
-| prop.text | Text with styles, links, mentions | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
-| prop.number | Number | pre-2020 | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
-| prop.number-format | Number formats: number, with commas, percent, US/Australian/Canadian/Singapore/Hong Kong/New Zealand/New Taiwan dollar, euro, pound, yen, yuan, won, ruble, rupee, Pakistani rupee, real, lira, rupiah, franc, krona, Norwegian krone, Danish krone, zloty, forint, koruna, leu, baht, ringgit, Vietnamese dong, Philippine/Mexican/Chilean/Colombian/Argentine/Uruguayan peso, Peruvian sol, rand, naira, shekel, dirham, riyal, bitcoin | pre-2020 | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
-| prop.number-decimals | Decimal places (default, 0 and up) | 2023? | local | done | `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
-| prop.number-visual | Show number as number, bar or ring: colour, divide by, show the number | 2022-08 | local | done | property.display, `numberShare`; drawing is interface work |
-| prop.select | Select: one tag | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| prop.multi-select | Multi-select: many tags | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| prop.options-edit | Options: add while typing, rename, colour (ten), description†, reorder, sort manually, A–Z or Z–A, delete | pre-2020 | local | done | properties patch, DatabasePatch.renameOption (rows, filters, groups, templates, automations, formulas, linked views); `tests/database-views.test.mjs` |
-| prop.status | Status with groups To-do, In progress, Complete; own options, colours, default; show as select or checkbox | 2022-06 | local | done | `tests/database-views.test.mjs` |
-| prop.date | Date, range, time, reminder | pre-2020 | local | done | DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
-| prop.date-format | Date formats: full, short, month/day/year, day/month/year, year/month/day, relative; time 12 h, 24 h, hidden; time zone | pre-2020 | local | done | DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
-| prop.date-reminder | Reminder on a date: at the time, minutes/hours before, day before, week before† | pre-2020 | local | done | stored in DateValue.reminder; sending belongs to the workspace area |
-| prop.date-natural | Type dates in words | pre-2020 | local | partial | `readDateText` reads written dates (December 25, 2026 10:30 AM, 25.12.2026, a → b); words such as "tomorrow 5pm" are read by the date picker |
-| prop.date-shift-click | Shift+click in the picker sets end date | 2023-08 | local | open |  |
-| prop.checkbox | Checkbox, also toggled in every view | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| prop.url | URL: click opens, edit button, short or full address | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
-| prop.email | Email: click writes mail | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
-| prop.phone | Phone: click calls | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
-| prop.files | Files & media: many files, upload, link, reorder, download, full screen, rename† | pre-2020 | local | done | `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
-| prop.person | Person: people or groups, limit to one, default none or creator, notification choice | pre-2020 | people | partial | people are local names, {me:true}, limit one, default; groups and notices to others need accounts of other people |
-| prop.relation | Relation to a database | pre-2020 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
-| prop.relation-twoway | Relation: one-way or shown on both databases | 2022-05 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
-| prop.relation-self | Relation to the same database | pre-2020 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
-| prop.relation-limit | Relation limit: one page or no limit | 2022-08 | local | done | `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
-| prop.relation-shown-props | Choose which properties of linked pages show in the relation, and their order | 2022-06 | local | done | shownProperties come with `related` |
-| prop.relation-picker | Relation picker with search, create new page, remove | 2022-06 | local | done | `databaseOptions`, `databasePageAction add`; the picker is interface work |
-| prop.rollup | Rollup over a relation | pre-2020 | local | done | all aggregations; `tests/database-views.test.mjs` |
-| prop.rollup-fns | Rollup functions: show original, show unique, count all, count values, count unique, count empty, count not empty, percent empty, percent not empty; checkbox: checked, unchecked, percent checked, percent unchecked; status/select: count and percent per group; number: sum, average, median, min, max, range; date: earliest, latest, range | pre-2020 | local | done | all aggregations; `tests/database-views.test.mjs` |
-| prop.rollup-format | Rollup number format, decimals, bar or ring | 2026-04 | local | done | `formatValue` for rollups; `tests/database-formulas.test.mjs` |
-| prop.formula | Formula property | pre-2020 | local | done | `tests/database-formulas.test.mjs` `tests/database-views.test.mjs` |
-| prop.created-time | Created time | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.created-by | Created by | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.edited-time | Last edited time | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.edited-by | Last edited by | pre-2020 | local | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
-| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | done | numbers are never used twice; `tests/database-features.test.mjs` |
-| prop.button | Button property | 2024-02 | local | done | `tests/database-features.test.mjs` |
-| prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
-| prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
-| prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | missing | needs a sign-in at Google, Figma, Zendesk or GitHub |
-| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | partial | `autofillRun`, on create, on update, now, undo (A); the setting in the property belongs to the database area · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
-| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
-| prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | open |  |
-| prop.rename | Rename property | pre-2020 | local | done | formulas follow the new name; `tests/database-views.test.mjs` |
-| prop.icon | Property icon | 2022-11 | local | done | stored with the property |
-| prop.description | Property description | 2023-12 | local | done | stored with the property |
-| prop.change-type | Change type with conversion of values | pre-2020 | local | done | `databaseConvertProperty` with a preview of what is lost; `tests/database-features.test.mjs` |
-| prop.duplicate | Duplicate property | pre-2020 | local | done | DatabasePatch.copyProperty; `tests/database-pagination.test.mjs` |
-| prop.delete | Delete property | pre-2020 | local | done | values stay for restoring; `tests/database-views.test.mjs` |
-| prop.access | Column permissions per person or agent | 2026-10 | people | not applicable | needs other people |
+| prop.title | Name (title), cannot be deleted, can be renamed and hidden in gallery | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · page title and row value stay equal; `tests/database-transfer.test.mjs` |
+| prop.text | Text with styles, links, mentions | pre-2020 | local | partial | RichInput.tsx: bold, italic, underline, strike, code, colours, links. Mentions inside a cell are not built; `tests/ui-database-table.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.number | Number | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-format | Number formats: number, with commas, percent, US/Australian/Canadian/Singapore/Hong Kong/New Zealand/New Taiwan dollar, euro, pound, yen, yuan, won, ruble, rupee, Pakistani rupee, real, lira, rupiah, franc, krona, Norwegian krone, Danish krone, zloty, forint, koruna, leu, baht, ringgit, Vietnamese dong, Philippine/Mexican/Chilean/Colombian/Argentine/Uruguayan peso, Peruvian sol, rand, naira, shekel, dirham, riyal, bitcoin | pre-2020 | local | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-decimals | Decimal places (default, 0 and up) | 2023? | local | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` · `formatNumber`: every ISO 4217 code plus plain, comma, percent, bitcoin; `tests/database-formulas.test.mjs` |
+| prop.number-visual | Show number as number, bar or ring: colour, divide by, show the number | 2022-08 | local | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` · property.display, `numberShare`; drawing is interface work |
+| prop.select | Select: one tag | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `tests/database-views.test.mjs` |
+| prop.multi-select | Multi-select: many tags | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `tests/database-views.test.mjs` |
+| prop.options-edit | Options: add while typing, rename, colour (ten), description†, reorder, sort manually, A–Z or Z–A, delete | pre-2020 | local | done | editors.tsx OptionsEditor, OptionMenu, OptionsList; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · properties patch, DatabasePatch.renameOption (rows, filters, groups, templates, automations, formulas, linked views); `tests/database-views.test.mjs` |
+| prop.status | Status with groups To-do, In progress, Complete; own options, colours, default; show as select or checkbox | 2022-06 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `tests/database-views.test.mjs` |
+| prop.date | Date, range, time, reminder | pre-2020 | local | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` · DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
+| prop.date-format | Date formats: full, short, month/day/year, day/month/year, year/month/day, relative; time 12 h, 24 h, hidden; time zone | pre-2020 | local | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` · DateValue, local time, zones, ranges; `tests/database-formulas.test.mjs` |
+| prop.date-reminder | Reminder on a date: at the time, minutes/hours before, day before, week before† | pre-2020 | local | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` · stored in DateValue.reminder; sending belongs to the workspace area |
+| prop.date-natural | Type dates in words | pre-2020 | local | partial | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` · `readDateText` reads written dates (December 25, 2026 10:30 AM, 25.12.2026, a → b); words such as "tomorrow 5pm" are read by the date picker |
+| prop.date-shift-click | Shift+click in the picker sets end date | 2023-08 | local | done | Date picker of the editor area in every cell; formats in PropertyPane.tsx; `tests/ui-database-views.test.mjs` |
+| prop.checkbox | Checkbox, also toggled in every view | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `tests/database-views.test.mjs` |
+| prop.url | URL: click opens, edit button, short or full address | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.email | Email: click writes mail | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.phone | Phone: click calls | pre-2020 | local | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.files | Files & media: many files, upload, link, reorder, download, full screen, rename† | pre-2020 | local | done | editors.tsx FilesEditor: upload, paste, link, order, rename, full size, save a copy; `tests/ui-database-details.test.mjs` · `coerceValue`, `formatValue`, stored as text or RichText; `tests/database-formulas.test.mjs` |
+| prop.person | Person: people or groups, limit to one, default none or creator, notification choice | pre-2020 | people | partial | editors.tsx PersonEditor: local names, limit, default. Groups and notifications to others need other users; `tests/ui-database-table.test.mjs` · people are local names, {me:true}, limit one, default; groups and notices to others need accounts of other people |
+| prop.relation | Relation to a database | pre-2020 | local | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-twoway | Relation: one-way or shown on both databases | 2022-05 | local | done | PropertyPane.tsx "Show in both databases"; `tests/ui-database-setup.test.mjs` · `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-self | Relation to the same database | pre-2020 | local | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-limit | Relation limit: one page or no limit | 2022-08 | local | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `databaseTwoWay`, both sides in one transaction, also on delete, copy and restore; `tests/database-features.test.mjs` |
+| prop.relation-shown-props | Choose which properties of linked pages show in the relation, and their order | 2022-06 | local | done | PropertyPane.tsx, values.tsx RelationView; `tests/ui-database-details.test.mjs` · shownProperties come with `related` |
+| prop.relation-picker | Relation picker with search, create new page, remove | 2022-06 | local | done | editors.tsx RelationEditor, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `databaseOptions`, `databasePageAction add`; the picker is interface work |
+| prop.rollup | Rollup over a relation | pre-2020 | local | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine · all aggregations; `tests/database-views.test.mjs` |
+| prop.rollup-fns | Rollup functions: show original, show unique, count all, count values, count unique, count empty, count not empty, percent empty, percent not empty; checkbox: checked, unchecked, percent checked, percent unchecked; status/select: count and percent per group; number: sum, average, median, min, max, range; date: earliest, latest, range | pre-2020 | local | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine · all aggregations; `tests/database-views.test.mjs` |
+| prop.rollup-format | Rollup number format, decimals, bar or ring | 2026-04 | local | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine · `formatValue` for rollups; `tests/database-formulas.test.mjs` |
+| prop.formula | Formula property | pre-2020 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `tests/database-formulas.test.mjs` `tests/database-views.test.mjs` |
+| prop.created-time | Created time | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.created-by | Created by | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-time | Last edited time | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.edited-by | Last edited by | pre-2020 | local | done | values.tsx, editors.tsx; screenshots · stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
+| prop.unique-id | ID: automatic number with prefix, never changes, own address | 2023-05 | local | done | values.tsx, editors.tsx; screenshots · numbers are never used twice; `tests/database-features.test.mjs` |
+| prop.button | Button property | 2024-02 | local | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `tests/database-features.test.mjs` |
+| prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` · stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
+| prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` · expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
+| prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | partial | Needs accounts at the other services · needs a sign-in at Google, Figma, Zendesk or GitHub |
+| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | partial | `autofillRun`, on create, on update, now, undo (A); the setting in the property belongs to the database area · PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | partial | AI area / other people · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
+| prop.rename | Rename property | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · formulas follow the new name; `tests/database-views.test.mjs` |
+| prop.icon | Property icon | 2022-11 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · stored with the property |
+| prop.description | Property description | 2023-12 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · stored with the property |
+| prop.change-type | Change type with conversion of values | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · `databaseConvertProperty` with a preview of what is lost; `tests/database-features.test.mjs` |
+| prop.duplicate | Duplicate property | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs`; `tests/ui-database-details.test.mjs` · DatabasePatch.copyProperty; `tests/database-pagination.test.mjs` |
+| prop.delete | Delete property | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · values stay for restoring; `tests/database-views.test.mjs` |
+| prop.access | Column permissions per person or agent | 2026-10 | people | not applicable | AI area / other people · needs other people |
 
 ## Views: general
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| view.multiple | Many views per database as tabs; add, name, reorder, duplicate, delete | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
-| view.icon | View icon | 2022-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.description | View description | 2023-12 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.tab-display | Tabs show icon only, text only, both | 2026-04 | local | open |  |
-| view.copy-link | Copy link to view | pre-2020 | local | open |  |
-| view.switch-layout | Change layout of a view at any time | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
-| view.copy-existing | Make a view from an existing view of any source | 2022-03 | local | done | views in the patch; `tests/database-views.test.mjs` |
-| view.prop-visibility | Per view: show, hide, reorder properties; show/hide all | pre-2020 | local | done | views in the patch; `tests/database-views.test.mjs` |
-| view.wrap | Wrap all content, or per property | 2022-04 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.page-icon | Show or hide page icon | 2024-02 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.load-limit | Load limit per view | 2020-11 | local | done | view.limit; `tests/database-views.test.mjs` |
-| view.conditional-color | Conditional colour: rules by select, multi-select, status, title, text, number, date, person, checkbox, formula, relation, rollup; whole row or only the property (table); in table, board, list, calendar, timeline, feed | 2025-11 | local | done | colour rules use every filter operator, over computed values; `tests/database-views.test.mjs` |
-| view.personal-changes | Unsaved filter and sort changes stay yours: Save for everyone, Reset | 2022-03 | local | done | request.view previews unsaved changes; `tests/database-views.test.mjs` |
-| view.show-title | Show or hide database title above a linked view | 2022-03 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.drag-rows | Drag rows or cards by hand when no sort is set | pre-2020 | local | done | DatabasePatch.reorder with beforeId or afterId; `tests/database-transfer.test.mjs` |
+| view.multiple | Many views per database as tabs; add, name, reorder, duplicate, delete | pre-2020 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
+| view.icon | View icon | 2022-11 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.description | View description | 2023-12 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.tab-display | Tabs show icon only, text only, both | 2026-04 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
+| view.copy-link | Copy link to view | pre-2020 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
+| view.switch-layout | Change layout of a view at any time | pre-2020 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
+| view.copy-existing | Make a view from an existing view of any source | 2022-03 | local | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
+| view.prop-visibility | Per view: show, hide, reorder properties; show/hide all | pre-2020 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` · views in the patch; `tests/database-views.test.mjs` |
+| view.wrap | Wrap all content, or per property | 2022-04 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.page-icon | Show or hide page icon | 2024-02 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
+| view.open-pages-in | Open pages in: side peek, centre peek, full page | 2022-07 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
+| view.load-limit | Load limit per view | 2020-11 | local | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` · view.limit; `tests/database-views.test.mjs` |
+| view.conditional-color | Conditional colour: rules by select, multi-select, status, title, text, number, date, person, checkbox, formula, relation, rollup; whole row or only the property (table); in table, board, list, calendar, timeline, feed | 2025-11 | local | done | settings.tsx ColorsPane; row or one property; `tests/ui-database-setup.test.mjs` · colour rules use every filter operator, over computed values; `tests/database-views.test.mjs` |
+| view.personal-changes | Unsaved filter and sort changes stay yours: Save for everyone, Reset | 2022-03 | local | done | Filters.tsx FilterBar: Reset, Save for this view; kept on this computer until then; `tests/ui-database-views.test.mjs` · request.view previews unsaved changes; `tests/database-views.test.mjs` |
+| view.show-title | Show or hide database title above a linked view | 2022-03 | local | done | settings.tsx VisibilityPane, LayoutPane; screenshots · stored with the view, checked and cleaned; drawing is interface work |
+| view.drag-rows | Drag rows or cards by hand when no sort is set | pre-2020 | local | done | TableView.tsx, ListViews.tsx, BoardView.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` · DatabasePatch.reorder with beforeId or afterId; `tests/database-transfer.test.mjs` |
 
 ## Views: layouts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| view.table | Table view | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.table-columns | Table: drag columns, resize, double-click to fit | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.table-freeze | Table: freeze up to a column | 2023-09 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.table-vertical-lines | Table: vertical lines on/off | 2022-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.table-row-lines | Table: row numbers/row height choices† | ? | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.table-calc | Column calculations: none, count all, values, unique, empty, not empty, percent empty, percent not empty; checkbox checked/unchecked and percent; sum, average, median, min, max, range; earliest, latest date, date range; also per group | pre-2020 | local | done | over all rows of the view and per group; `tests/database-views.test.mjs` |
-| view.table-fill | Table: drag the corner of a cell to fill, cmd/ctrl+D down, cmd/ctrl+R right | 2022-08 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
-| view.table-cells | Table: select a range of cells, copy, paste, clear | pre-2020 | local | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
-| view.board | Board view, columns by status, select, multi-select, person, relation and most types | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.board-drag | Board: drag cards between columns, reorder columns | pre-2020 | local | done | `groupValue`, group.order; `tests/database-views.test.mjs` |
-| view.board-subgroup | Board: sub-groups as rows | 2021-10 | local | done | `tests/database-views.test.mjs` |
-| view.board-color | Board: colour columns on/off | 2021-10 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.board-column-menu | Board: hide column, collapse, add card in column, delete or rename group | pre-2020 | local | done | `groupValue`, group.order; `tests/database-views.test.mjs` |
-| view.board-calc | Board: count or calculation in each column head | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.board-edit-props | Board: edit properties on the card | 2022-08 | local | open |  |
-| view.card-preview | Board and gallery card picture: none, page cover, page content, a files property | pre-2020 | local | done | rows[].page with cover, icon and text preview |
-| view.card-size | Card size small, medium, large | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.card-fit | Fit image on/off, reposition | pre-2020 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.card-layout | Card layout: compact or list; property full line or inline | 2025? | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.gallery | Gallery view, name can be hidden | pre-2020 | local | open |  |
-| view.list | List view, properties at the right, edit in place, tab between | pre-2020 | local | open |  |
-| view.calendar | Calendar view by a date property | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.calendar-range | Calendar: month or week | 2023-04 | local | done | `tests/database-views.test.mjs` |
-| view.calendar-weekends | Calendar: weekends on/off | 2024-02 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.calendar-drag | Calendar: drag to another day, stretch over days | pre-2020 | local | open |  |
-| view.calendar-nodate | Calendar: list of items without a date | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.calendar-nav | Calendar: previous, next, today, endless scroll | pre-2020 | local | done | `tests/database-views.test.mjs` |
-| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | done | `tests/database-views.test.mjs` |
-| view.timeline-zoom | Timeline zoom: hours, day, week, two weeks, month, quarter, year, five years | 2020-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.timeline-table | Timeline: table at the left with own properties and calculations, show/hide | 2020-11 | local | done | stored with the view, checked and cleaned; drawing is interface work |
-| view.timeline-drag | Timeline: drag to move, drag edges to change length, jump arrows to off-screen items, Today | 2020-11 | local | open |  |
-| view.timeline-deps | Timeline: dependency arrows, drag to connect | 2022-12 | local | done | dependencies: `tests/database-features.test.mjs` |
-| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | done | rows[].page with cover, icon and text preview |
-| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | partial | rows and places are delivered; the map picture needs a tile server |
-| view.custom | Custom view built with code | 2026-12 | hosted | missing | running own code as a view is not built |
-| view.form | Form view | 2024-10 | local | done | `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| view.dashboard | Dashboard view: up to 12 widgets, 4 per row, from one or more sources | 2026-03 | local | done | widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
-| view.dashboard-edit | Dashboard: edit and view modes, add, duplicate, delete, move, resize width and height | 2026-03 | local | open |  |
-| view.dashboard-filter | Dashboard: global filters over several widgets | 2026-03 | local | done | widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
+| view.table | Table view | pre-2020 | local | done | TableView.tsx; `tests/ui-database-table.test.mjs` · `tests/database-views.test.mjs` |
+| view.table-columns | Table: drag columns, resize, double-click to fit | pre-2020 | local | done | TableView.tsx; `tests/ui-database-table.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.table-freeze | Table: freeze up to a column | 2023-09 | local | done | TableView.tsx; `tests/ui-database-table.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.table-vertical-lines | Table: vertical lines on/off | 2022-11 | local | done | TableView.tsx; `tests/ui-database-table.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.table-row-lines | Table: row numbers/row height choices† | ? | local | done | TableView.tsx; `tests/ui-database-table.test.mjs`; `tests/ui-database-details.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.table-calc | Column calculations: none, count all, values, unique, empty, not empty, percent empty, percent not empty; checkbox checked/unchecked and percent; sum, average, median, min, max, range; earliest, latest date, date range; also per group | pre-2020 | local | done | TableView.tsx; `tests/ui-database-table.test.mjs` · over all rows of the view and per group; `tests/database-views.test.mjs` |
+| view.table-fill | Table: drag the corner of a cell to fill, cmd/ctrl+D down, cmd/ctrl+R right | 2022-08 | local | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` · `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| view.table-cells | Table: select a range of cells, copy, paste, clear | pre-2020 | local | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` · `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
+| view.board | Board view, columns by status, select, multi-select, person, relation and most types | pre-2020 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.board-drag | Board: drag cards between columns, reorder columns | pre-2020 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · `groupValue`, group.order; `tests/database-views.test.mjs` |
+| view.board-subgroup | Board: sub-groups as rows | 2021-10 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.board-color | Board: colour columns on/off | 2021-10 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.board-column-menu | Board: hide column, collapse, add card in column, delete or rename group | pre-2020 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · `groupValue`, group.order; `tests/database-views.test.mjs` |
+| view.board-calc | Board: count or calculation in each column head | pre-2020 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.board-edit-props | Board: edit properties on the card | 2022-08 | local | done | BoardView.tsx, Card.tsx; `tests/ui-database-views.test.mjs` |
+| view.card-preview | Board and gallery card picture: none, page cover, page content, a files property | pre-2020 | local | done | Card.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · rows[].page with cover, icon and text preview |
+| view.card-size | Card size small, medium, large | pre-2020 | local | done | Card.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.card-fit | Fit image on/off, reposition | pre-2020 | local | done | Card.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.card-layout | Card layout: compact or list; property full line or inline | 2025? | local | done | Card.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.gallery | Gallery view, name can be hidden | pre-2020 | local | done | Card.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` |
+| view.list | List view, properties at the right, edit in place, tab between | pre-2020 | local | done | ListViews.tsx; `tests/ui-database-views.test.mjs` |
+| view.calendar | Calendar view by a date property | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.calendar-range | Calendar: month or week | 2023-04 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.calendar-weekends | Calendar: weekends on/off | 2024-02 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.calendar-drag | Calendar: drag to another day, stretch over days | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` |
+| view.calendar-nodate | Calendar: list of items without a date | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.calendar-nav | Calendar: previous, next, today, endless scroll | pre-2020 | local | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.timeline | Timeline view by one date range or separate start and end properties | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · `tests/database-views.test.mjs` |
+| view.timeline-zoom | Timeline zoom: hours, day, week, two weeks, month, quarter, year, five years | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.timeline-table | Timeline: table at the left with own properties and calculations, show/hide | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · stored with the view, checked and cleaned; drawing is interface work |
+| view.timeline-drag | Timeline: drag to move, drag edges to change length, jump arrows to off-screen items, Today | 2020-11 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
+| view.timeline-deps | Timeline: dependency arrows, drag to connect | 2022-12 | local | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` · dependencies: `tests/database-features.test.mjs` |
+| view.feed | Feed view: pages stacked as posts, with reactions and comments | 2025-07 | local | partial | ListViews.tsx FeedView with comments of every post; reactions exist on comments, not on the post itself; `tests/ui-database-views.test.mjs` · rows[].page with cover, icon and text preview |
+| view.map | Map view: pins by place property, zoom, height, map by, up to 100 pins | 2025-11 | hosted | partial | MapView.tsx: list of places with "Open in maps". Pins on a map need picture tiles from a server · rows and places are delivered; the map picture needs a tile server |
+| view.custom | Custom view built with code | 2026-12 | hosted | partial | Needs hosted code · running own code as a view is not built |
+| view.form | Form view | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| view.dashboard | Dashboard view: up to 12 widgets, 4 per row, from one or more sources | 2026-03 | local | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` · widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
+| view.dashboard-edit | Dashboard: edit and view modes, add, duplicate, delete, move, resize width and height | 2026-03 | local | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` |
+| view.dashboard-filter | Dashboard: global filters over several widgets | 2026-03 | local | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` · widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
 
 ## Filters
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| filter.quick | Quick filters as chips at the top of the view | 2022-03 | local | open |  |
-| filter.advanced | Advanced filter: AND/OR groups nested three deep; turn a quick filter into advanced; duplicate, delete rule | 2020-05 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.text | Text, title, URL, email, phone: is, is not, contains, does not contain, starts with, ends with, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.number | Number, ID: =, ≠, >, <, ≥, ≤, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.select | Select: is, is not (one or several), is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.status | Status: is, is not, by option or by group, is empty, is not empty | 2022-06 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date-start-end | For ranges choose start or end date† | ? | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.date-within | Is within: past week, month, year; this week; next week, month, year; custom number of days, weeks, months, years† | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.checkbox | Checkbox: is, is not | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.relation-self | In a template: filter a linked view by the page being made | 2020-05 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.files | Files: is empty, is not empty | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.verification | Verification: verified, expired, none | 2025-03 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.place | Place: text in name or address | 2025-11 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
-| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | done | `compileFilter`; `tests/database-views.test.mjs` |
+| filter.quick | Quick filters as chips at the top of the view | 2022-03 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
+| filter.advanced | Advanced filter: AND/OR groups nested three deep; turn a quick filter into advanced; duplicate, delete rule | 2020-05 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.text | Text, title, URL, email, phone: is, is not, contains, does not contain, starts with, ends with, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.number | Number, ID: =, ≠, >, <, ≥, ≤, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.select | Select: is, is not (one or several), is empty, is not empty | pre-2020 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.multi-select | Multi-select: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.status | Status: is, is not, by option or by group, is empty, is not empty | 2022-06 | local | done | Filters.tsx; `tests/ui-database-views.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date | Date, created and edited time: is, is before, is after, on or before, on or after, is empty, is not empty, is between†, is relative to today† | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-start-end | For ranges choose start or end date† | ? | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-values | Date values: today, tomorrow, yesterday, one week ago/from now, one month ago/from now, exact date | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.date-within | Is within: past week, month, year; this week; next week, month, year; custom number of days, weeks, months, years† | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.checkbox | Checkbox: is, is not | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.person | Person, created by, edited by: contains, does not contain, "me", is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.relation | Relation: contains, does not contain, is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.relation-self | In a template: filter a linked view by the page being made | 2020-05 | local | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.files | Files: is empty, is not empty | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.formula | Formula: operators of its result type (text, number, date, checkbox) | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.rollup | Rollup: any, every, none with the operators of the type; or number/date operators | pre-2020 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.verification | Verification: verified, expired, none | 2025-03 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.place | Place: text in name or address | 2025-11 | local | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at · `compileFilter`; `tests/database-views.test.mjs` |
+| filter.subitems | Filter scope: parents only, parents and sub-items, sub-items only | 2025-11 | local | done | settings.tsx FilterPane · `compileFilter`; `tests/database-views.test.mjs` |
 
 ## Sorts and groups
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| sort.property | Sort by property ascending or descending; several sorts, drag for priority | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| sort.logic | Sort logic: text A–Z, number, date, options in their own order, checkbox | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| sort.manual | Manual order when unsorted | pre-2020 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| sort.save | Save sort for all or keep it yours | 2022-03 | local | done | stored views and request.view; `tests/database-views.test.mjs` |
-| group.any-view | Group table, list, gallery, timeline, board, with toggles | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.by-type | Group by select, multi-select, status (option or group), person, relation, checkbox, created by, edited by, formula | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.by-date | Group dates: relative, day, week, month, year | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.by-text | Group text: exact or first letter | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.by-number | Group numbers in ranges: from, to, step | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.sort | Group order: manual, ascending, descending | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.hide | Hide or show groups, hide empty groups | 2021-10 | local | done | `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
-| group.new | Add a group (new option) from the view | pre-2020 | local | done | new option in the properties patch |
-| group.toggle-all | Open or close all groups (cmd/ctrl+alt+T) | 2022-08 | local | done | group.collapsed; `tests/database-views.test.mjs` |
+| sort.property | Sort by property ascending or descending; several sorts, drag for priority | pre-2020 | local | done | Filters.tsx SortList; `tests/ui-database-details.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.logic | Sort logic: text A–Z, number, date, options in their own order, checkbox | pre-2020 | local | done | Filters.tsx SortList; `tests/ui-database-details.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.manual | Manual order when unsorted | pre-2020 | local | done | TableView.tsx, ListViews.tsx, BoardView.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| sort.save | Save sort for all or keep it yours | 2022-03 | local | done | Filters.tsx FilterBar: Reset, Save for this view; kept on this computer until then; `tests/ui-database-views.test.mjs` · stored views and request.view; `tests/database-views.test.mjs` |
+| group.any-view | Group table, list, gallery, timeline, board, with toggles | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-type | Group by select, multi-select, status (option or group), person, relation, checkbox, created by, edited by, formula | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-date | Group dates: relative, day, week, month, year | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-text | Group text: exact or first letter | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.by-number | Group numbers in ranges: from, to, step | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs`; `tests/ui-database-details.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.sort | Group order: manual, ascending, descending | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.hide | Hide or show groups, hide empty groups | 2021-10 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · `sortRows` / `groupRows`; `tests/database-views.test.mjs` |
+| group.new | Add a group (new option) from the view | pre-2020 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · new option in the properties patch |
+| group.toggle-all | Open or close all groups (cmd/ctrl+alt+T) | 2022-08 | local | done | settings.tsx GroupPane, TableView.tsx, ListViews.tsx; `tests/ui-database-views.test.mjs` · group.collapsed; `tests/database-views.test.mjs` |
 
 ## Sub-items, dependencies, sprints
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| sub.enable | Sub-items on/off; choose parent and sub-item relation | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| sub.display | Sub-items shown: nested with toggle, parents only with count, flat list; on cards as property | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| sub.add | Add sub-item under a row; drag to nest | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| sub.toggle-column | Choose the column that shows the arrow | 2025? | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| sub.duplicate-delete | Duplicate, move and delete include sub-items | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| dep.enable | Dependencies: blocked by and blocking | 2022-12 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| dep.shift | Date shift: only on overlap, keep gap, never | 2023-08 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| dep.weekends | Avoid weekends when shifting | 2023-08 | local | done | `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
-| sprint.enable | Sprints on a task database: sprint board (current, planning, backlog) and sprints database | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
-| sprint.settings | Sprint length 1–8 weeks, start day, unfinished tasks to next, backlog or stay, automatic completion | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
-| sprint.complete | Complete sprint | 2023-05 | local | done | `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
+| sub.enable | Sub-items on/off; choose parent and sub-item relation | 2022-12 | local | done | settings.tsx SubitemsPane, TableView.tsx; `tests/ui-database-setup.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.display | Sub-items shown: nested with toggle, parents only with count, flat list; on cards as property | 2022-12 | local | done | settings.tsx SubitemsPane, TableView.tsx; `tests/ui-database-setup.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.add | Add sub-item under a row; drag to nest | 2022-12 | local | done | settings.tsx SubitemsPane, TableView.tsx; `tests/ui-database-setup.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.toggle-column | Choose the column that shows the arrow | 2025? | local | done | settings.tsx SubitemsPane, TableView.tsx; `tests/ui-database-setup.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sub.duplicate-delete | Duplicate, move and delete include sub-items | 2022-12 | local | done | settings.tsx SubitemsPane, TableView.tsx; `tests/ui-database-setup.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.enable | Dependencies: blocked by and blocking | 2022-12 | local | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.shift | Date shift: only on overlap, keep gap, never | 2023-08 | local | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| dep.weekends | Avoid weekends when shifting | 2023-08 | local | done | settings.tsx SubitemsPane, TimelineView.tsx; `tests/ui-database-views.test.mjs` · `databaseSubitems` / `databaseDependencies`; `tests/database-features.test.mjs` |
+| sprint.enable | Sprints on a task database: sprint board (current, planning, backlog) and sprints database | 2023-05 | local | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` · `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
+| sprint.settings | Sprint length 1–8 weeks, start day, unfinished tasks to next, backlog or stay, automatic completion | 2023-05 | local | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` · `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
+| sprint.complete | Complete sprint | 2023-05 | local | done | settings.tsx SprintsPane, button in the header; store test of the engine; `tests/ui-database-details.test.mjs` · `databaseSprints`, `databaseSprintComplete`; `tests/database-automations.test.mjs` |
 
 ## Database templates
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| tmpl.create | Templates per database: title, property values, content, sub-pages, icon, cover | pre-2020 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.default | Default template for all views or one view | 2022-08 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.repeat | Repeat daily, weekly, monthly, yearly: interval, days, start, time | 2022-11 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.manage | Edit, duplicate, delete, reorder† templates | pre-2020 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.dynamic | @today, @now, @me in text, title and properties | 2021-09 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.nested | Databases inside templates with own templates, up to three levels | ? | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
-| tmpl.linked-filter | Linked views in a template filtered by the new page | 2020-05 | local | done | `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.create | Templates per database: title, property values, content, sub-pages, icon, cover | pre-2020 | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.default | Default template for all views or one view | 2022-08 | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.repeat | Repeat daily, weekly, monthly, yearly: interval, days, start, time | 2022-11 | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.manage | Edit, duplicate, delete, reorder† templates | pre-2020 | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.dynamic | @today, @now, @me in text, title and properties | 2021-09 | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.nested | Databases inside templates with own templates, up to three levels | ? | local | done | templates.tsx, automations.tsx RepeatEditor; `tests/ui-database-setup.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
+| tmpl.linked-filter | Linked views in a template filtered by the new page | 2020-05 | local | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` · `databaseTemplate*`, `databaseTick`; `tests/database-features.test.mjs` |
 
 ## Template gallery
 
@@ -590,24 +590,24 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| formula.editor | Formula editor with list of properties, built-ins, functions, help with examples, error messages | 2023-09 | local | partial | data side: `formulaCheck` (type, value, error with position), `formulaFunctions`; the editor itself is interface work |
-| formula.multiline | Line breaks, indents and comments /* */ in formulas† | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.preview | Live result preview for a chosen row, show result type | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.dot | Dot style calls: value.fn() besides fn(value) | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.relation-access | Reach into linked pages: relation.map(current.prop("X")) | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.current-index | Names current and index inside list functions | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.prop | prop("Name") reads any property type: title, text, number, select, status, multi-select (list), checkbox, date, person, relation (list of pages), rollup, email, URL, phone, ID, created and edited fields | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.op-math | Operators + - * / % ^ and + for joining text | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.op-compare | Operators == != > >= < <= | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.op-logic | and, or, not (also && \|\| !) | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.op-ternary | condition ? a : b | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.const-bool | Constants true and false | pre-2020 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.lists | List values [1, 2, 3] | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | missing | belongs to the AI area; `formulaCheck` can check what a model writes |
-| formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | done | `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.editor | Formula editor with list of properties, built-ins, functions, help with examples, error messages | 2023-09 | local | partial | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · data side: `formulaCheck` (type, value, error with position), `formulaFunctions`; the editor itself is interface work |
+| formula.multiline | Line breaks, indents and comments /* */ in formulas† | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.preview | Live result preview for a chosen row, show result type | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.dot | Dot style calls: value.fn() besides fn(value) | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.rich-output | Results may be text with style, date, person, page, lists, not only plain text | 2023-09 | local | done | values.tsx ComputedView · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.relation-access | Reach into linked pages: relation.map(current.prop("X")) | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.current-index | Names current and index inside list functions | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.prop | prop("Name") reads any property type: title, text, number, select, status, multi-select (list), checkbox, date, person, relation (list of pages), rollup, email, URL, phone, ID, created and edited fields | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-math | Operators + - * / % ^ and + for joining text | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-compare | Operators == != > >= < <= | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-logic | and, or, not (also && \|\| !) | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.op-ternary | condition ? a : b | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.const-bool | Constants true and false | pre-2020 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.lists | List values [1, 2, 3] | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | ActionsEditor.tsx · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
+| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | partial | FormulaEditor.tsx asks aiBuild of the AI area; hidden when that is missing or off; not run here · belongs to the AI area; `formulaCheck` can check what a model writes |
+| formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 
 ## Formulas: functions
 
@@ -706,93 +706,93 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| auto.create | Automations per database: name, several triggers, several actions, whole database or one view | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.any-all | Run when any trigger or when all triggers happen (within three seconds) | 2024? | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.trigger.page-added | Trigger: page added | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.trigger.property-edited | Trigger: any property edited, or a chosen one edited | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.trigger.property-value | Trigger: property is set to, contains, starts with and similar conditions (name, text, number, select, status, multi-select, person, relation, checkbox, date†) | 2024? | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.trigger.schedule | Trigger: every day, week, month, year†, with time, start and end date, time zone | 2025-02 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.edit-property | Action: edit property of the page; add, remove or replace single values | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.add-page | Action: add page to a database, with values and template | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.edit-pages | Action: edit pages in a database, all or by filter or variable | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.archive-pages | Action: archive pages | 2026-03 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.notify | Action: send app notification to people or a person property | 2024-04 | people | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
-| auto.action.mail | Action: send mail from own Gmail: to, cc, bcc, subject, message, sender name, reply-to | 2024-10 | account | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
-| auto.action.webhook | Action: POST to a web address with own headers and chosen properties, up to five | 2024-12 | local | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
-| auto.action.slack | Action: Slack message to channel | 2023-09 | account | missing | needs a Slack sign-in |
-| auto.action.variables | Action: define variables from mentions and formulas for later actions | 2024-10 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.action.confetti | Confetti effect | 2026-01 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.mentions | @ mentions and formulas in action fields: trigger page, its properties, now, today, who triggered | 2024-10 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.manage | Edit, duplicate, delete, pause and resume an automation | 2023-09 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
-| auto.errors | Error hints, pause on error, notice | 2025-02 | local | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.create | Automations per database: name, several triggers, several actions, whole database or one view | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.any-all | Run when any trigger or when all triggers happen (within three seconds) | 2024? | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.page-added | Trigger: page added | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.property-edited | Trigger: any property edited, or a chosen one edited | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.property-value | Trigger: property is set to, contains, starts with and similar conditions (name, text, number, select, status, multi-select, person, relation, checkbox, date†) | 2024? | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.trigger.schedule | Trigger: every day, week, month, year†, with time, start and end date, time zone | 2025-02 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.edit-property | Action: edit property of the page; add, remove or replace single values | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.add-page | Action: add page to a database, with values and template | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.edit-pages | Action: edit pages in a database, all or by filter or variable | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.archive-pages | Action: archive pages | 2026-03 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.notify | Action: send app notification to people or a person property | 2024-04 | people | partial | A message on this computer; sending it to other people needs other users · shown on this computer (`notes-effects`); notices to other people need accounts |
+| auto.action.mail | Action: send mail from own Gmail: to, cc, bcc, subject, message, sender name, reply-to | 2024-10 | account | partial | Opens the written mail in the mail program; sending by itself needs a mail account · opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| auto.action.webhook | Action: POST to a web address with own headers and chosen properties, up to five | 2024-12 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
+| auto.action.slack | Action: Slack message to channel | 2023-09 | account | partial | Needs a Slack account; a webhook action can post to a Slack address · needs a Slack sign-in |
+| auto.action.variables | Action: define variables from mentions and formulas for later actions | 2024-10 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.action.confetti | Confetti effect | 2026-01 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.mentions | @ mentions and formulas in action fields: trigger page, its properties, now, today, who triggered | 2024-10 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.manage | Edit, duplicate, delete, pause and resume an automation | 2023-09 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
+| auto.errors | Error hints, pause on error, notice | 2025-02 | local | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action · `database-automations.mjs`; `tests/database-automations.test.mjs` |
 
 ## Buttons
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| btn.page | Button on a page: name, icon, colour | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.db | Button as database property | 2024-02 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.add-page | Add page to a database with values and template | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.edit-pages | Edit pages in a database, with filter | 2023-03 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.edit-this | Edit properties of this page (database button) | 2024-02 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.confirm | Show confirmation with own text and button labels | 2023? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.open | Open page (existing or just made) or web address | 2023? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.action.notify | Send notification | 2024-12 | people | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
-| btn.action.mail | Send mail through Gmail | 2024-12 | account | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
-| btn.action.webhook | Send webhook | 2024-12 | local | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
-| btn.action.slack | Send Slack message | 2025-05 | account | missing | needs a Slack sign-in |
-| btn.action.variables | Define variables | 2024-10 | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
-| btn.multi-step | Several actions in order, reorder, delete | 2023-03 | local | done | actions run in order; `tests/database-features.test.mjs` |
-| btn.trigger-automation | A button's change may start database automations | 2024? | local | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.page | Button on a page: name, icon, colour | 2023-03 | local | done | Button block of the editor area with this ActionsEditor · buttonBlock: name, icon, color; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.db | Button as database property | 2024-02 | local | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.insert | Insert blocks above, below, at top or bottom of the page | 2023-03 | local | done | Button block of the editor area with this ActionsEditor · button-actions.ts; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.add-page | Add page to a database with values and template | 2023-03 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.edit-pages | Edit pages in a database, with filter | 2023-03 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.edit-this | Edit properties of this page (database button) | 2024-02 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.confirm | Show confirmation with own text and button labels | 2023? | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · button-actions.ts; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.open | Open page (existing or just made) or web address | 2023? | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · button-actions.ts; `ui-editor` button · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.action.notify | Send notification | 2024-12 | people | partial | A message on this computer; sending it to other people needs other users · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · shown on this computer (`notes-effects`); notices to other people need accounts |
+| btn.action.mail | Send mail through Gmail | 2024-12 | account | partial | Opens the written mail in the mail program; sending by itself needs a mail account · opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| btn.action.webhook | Send webhook | 2024-12 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
+| btn.action.slack | Send Slack message | 2025-05 | account | partial | Needs a Slack account; a webhook action can post to a Slack address · needs a Slack sign-in |
+| btn.action.variables | Define variables | 2024-10 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · Runs through runActions of the engine; without it only adding with a title works. Not run together with the engine · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
+| btn.multi-step | Several actions in order, reorder, delete | 2023-03 | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · button-actions.ts; `ui-editor` button · actions run in order; `tests/database-features.test.mjs` |
+| btn.trigger-automation | A button's change may start database automations | 2024? | local | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify · `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 
 ## Forms
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| form.create | Form from blank or from an existing database; questions tied to properties | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.header | Title, description, icon, cover | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.questions | Question types: text (short, long), number, select, multi-select, status†, date, checkbox, person, files, URL, email, phone, relation, place† | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.question-options | Question: required, description, list or dropdown, most answers allowed, synced or own name, duplicate, delete, reorder | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.conditional | Follow-up questions depend on earlier answers | 2025-03 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.submit-screen | Submit button text and colour, thank-you title and text, "submit another"† | 2024-10 | local | done | stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
-| form.preview | Preview | 2024-10 | local | open |  |
-| form.share-web | Anyone on the web with the link can answer | 2024-10 | hosted | not applicable | needs a public server |
-| form.share-workspace | Members answer; set what they may do with their answer (none, view, comment, edit, full) | 2025-02 | people | not applicable | needs other people |
-| form.close | Close form to new answers | 2024-10 | hosted | done | view.form.closed; `tests/database-features.test.mjs` |
-| form.anonymous | Anonymous answers on/off | 2024-10 | people | not applicable | needs other people |
-| form.branding | Hide the Notion logo | 2024-10 | hosted | not applicable | LocalFlow shows no other brand |
-| form.email-copy | Mail to you for each answer, copy to person | 2024-10 | hosted | not applicable | needs a public server |
-| form.responses | Answers land as rows in a Responses table, can be filtered, charted | 2024-10 | local | done | answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
-| form.automations | Automations on new answers | 2024-10 | local | done | answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
-| form.embed | Embed form in other sites | 2024-10 | hosted | not applicable | needs a public server |
-| form.ai | Agent builds a form | 2025-12 | hosted | missing | belongs to the AI area |
+| form.create | Form from blank or from an existing database; questions tied to properties | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.header | Title, description, icon, cover | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.questions | Question types: text (short, long), number, select, multi-select, status†, date, checkbox, person, files, URL, email, phone, relation, place† | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.question-options | Question: required, description, list or dropdown, most answers allowed, synced or own name, duplicate, delete, reorder | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.conditional | Follow-up questions depend on earlier answers | 2025-03 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.submit-screen | Submit button text and colour, thank-you title and text, "submit another"† | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · stored in view.form; `databaseFormSubmit`; `tests/database-features.test.mjs` |
+| form.preview | Preview | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` |
+| form.share-web | Anyone on the web with the link can answer | 2024-10 | hosted | not applicable | Needs a public server, other people, or the AI area · needs a public server |
+| form.share-workspace | Members answer; set what they may do with their answer (none, view, comment, edit, full) | 2025-02 | people | not applicable | Needs a public server, other people, or the AI area · needs other people |
+| form.close | Close form to new answers | 2024-10 | hosted | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · view.form.closed; `tests/database-features.test.mjs` |
+| form.anonymous | Anonymous answers on/off | 2024-10 | people | not applicable | Needs a public server, other people, or the AI area · needs other people |
+| form.branding | Hide the Notion logo | 2024-10 | hosted | not applicable | Needs a public server, other people, or the AI area · LocalFlow shows no other brand |
+| form.email-copy | Mail to you for each answer, copy to person | 2024-10 | hosted | not applicable | Needs a public server, other people, or the AI area · needs a public server |
+| form.responses | Answers land as rows in a Responses table, can be filtered, charted | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
+| form.automations | Automations on new answers | 2024-10 | local | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` · answers are rows, they start automations like any new row; `tests/database-features.test.mjs` `tests/database-automations.test.mjs` |
+| form.embed | Embed form in other sites | 2024-10 | hosted | not applicable | Needs a public server, other people, or the AI area · needs a public server |
+| form.ai | Agent builds a form | 2025-12 | hosted | partial | Needs a public server, other people, or the AI area · belongs to the AI area |
 
 ## Charts
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| chart.vbar | Vertical bar chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.hbar | Horizontal bar chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.line | Line chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.donut | Donut chart | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.number | Number chart (one big value), title on/off | 2025? | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.x | X axis: property, date steps, sort (manual, X up/down, Y up/down), visible groups, omit zero values | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.y | Y axis: count or property with an aggregate (sum, average, median, min, max, range, unique …), min and max of axis | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.group-by | Second grouping: stacked, side by side, 100 percent | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.cumulative | Cumulative values | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.color | Palettes: auto, colorful, gray, blue, yellow, green, purple, teal, orange, pink, red; colour by value | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.height | Height small, medium, large, extra large | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.grid | Grid lines none, horizontal, vertical, both | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.axis-names | Axis names none, X, Y, both | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.labels | Data labels; donut: none, value, name, both; value in the centre | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.line-style | Smooth line, gradient area | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.legend | Legend off, bottom, side; click hides a group | 2024-08 | local | done | stored in view.chart; drawing is interface work |
-| chart.reference-line | Reference lines: value, label, colour, solid or dashed | 2025? | local | done | stored in view.chart; drawing is interface work |
-| chart.caption | Caption | 2025? | local | done | stored in view.chart; drawing is interface work |
-| chart.drilldown | Click a part to see its rows; save as a view | 2025-03 | local | done | `chartData`; `tests/database-views.test.mjs` |
-| chart.export | Copy PNG, save PNG or SVG, choose background | 2024? | local | open |  |
-| chart.limits | Up to 200 groups and 50 sub-groups | 2024-08 | local | done | `chartData`; `tests/database-views.test.mjs` |
+| chart.vbar | Vertical bar chart | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.hbar | Horizontal bar chart | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.line | Line chart | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.donut | Donut chart | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.number | Number chart (one big value), title on/off | 2025? | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.x | X axis: property, date steps, sort (manual, X up/down, Y up/down), visible groups, omit zero values | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.y | Y axis: count or property with an aggregate (sum, average, median, min, max, range, unique …), min and max of axis | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.group-by | Second grouping: stacked, side by side, 100 percent | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.cumulative | Cumulative values | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.color | Palettes: auto, colorful, gray, blue, yellow, green, purple, teal, orange, pink, red; colour by value | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.height | Height small, medium, large, extra large | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.grid | Grid lines none, horizontal, vertical, both | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.axis-names | Axis names none, X, Y, both | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.labels | Data labels; donut: none, value, name, both; value in the centre | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.line-style | Smooth line, gradient area | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.legend | Legend off, bottom, side; click hides a group | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.reference-line | Reference lines: value, label, colour, solid or dashed | 2025? | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.caption | Caption | 2025? | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · stored in view.chart; drawing is interface work |
+| chart.drilldown | Click a part to see its rows; save as a view | 2025-03 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
+| chart.export | Copy PNG, save PNG or SVG, choose background | 2024? | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) |
+| chart.limits | Up to 200 groups and 50 sub-groups | 2024-08 | local | done | Chart.tsx, ChartSettings.tsx; `tests/ui-database-views.test.mjs` (bars, donut, number, legend, drill-down, PNG and SVG) · `chartData`; `tests/database-views.test.mjs` |
 
 ## Search
 
@@ -853,7 +853,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| key.find | cmd/ctrl+F: find in page | pre-2020 | local | open |  |
+| key.find | cmd/ctrl+F: find in page | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.search | cmd/ctrl+P, or cmd/ctrl+K with nothing selected: search | pre-2020 | local | done | ui-workspace.test step search; with text selected Cmd/Ctrl+K stays the link of the editor |
 | key.copy-page-link | cmd/ctrl+L: copy page link | pre-2020 | local | done | NotesPage.tsx |
 | key.back | cmd/ctrl+[ : back | pre-2020 | local | done | ui-workspace.test |
@@ -873,56 +873,56 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.workspace-number | ctrl+shift+number (Mac), alt+shift+number: go to workspace | 2022-12 | local | not applicable | one workspace |
 | key.workspace-prev-next | ctrl+shift+[ or ] (Mac), alt+shift+[ or ]: previous, next workspace | 2026? | local | not applicable | one workspace |
 | key.os-emoji | ctrl+cmd+space (Mac), win+. or win+; : system emoji picker | pre-2020 | local | done | the system does it |
-| key.enter | Enter: new block | pre-2020 | local | open |  |
-| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | open |  |
-| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | open |  |
-| key.bold | cmd/ctrl+B | pre-2020 | local | open |  |
-| key.italic | cmd/ctrl+I | pre-2020 | local | open |  |
-| key.underline | cmd/ctrl+U | 2020-06 | local | open |  |
-| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | open |  |
-| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | open |  |
-| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | open |  |
-| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | open |  |
-| key.tab | Tab: nest | pre-2020 | local | open |  |
-| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | open |  |
-| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | open |  |
-| key.block-1 | …+1: heading 1 | pre-2020 | local | open |  |
-| key.block-2 | …+2: heading 2 | pre-2020 | local | open |  |
-| key.block-3 | …+3: heading 3 | pre-2020 | local | open |  |
-| key.block-4 | …+4: to-do | pre-2020 | local | open |  |
-| key.block-5 | …+5: bulleted list | pre-2020 | local | open |  |
-| key.block-6 | …+6: numbered list | pre-2020 | local | open |  |
-| key.block-7 | …+7: toggle | pre-2020 | local | open |  |
-| key.block-8 | …+8: code block | pre-2020 | local | open |  |
-| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | open |  |
+| key.enter | Enter: new block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.shift-enter | shift+Enter: line break; in list view new row under | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.comment | cmd/ctrl+shift+M: comment | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.bold | cmd/ctrl+B | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.italic | cmd/ctrl+I | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.underline | cmd/ctrl+U | 2020-06 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.strike | cmd/ctrl+shift+S (also shift+X) | 2022-09 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.link | cmd/ctrl+K with text selected: link | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.inline-code | cmd/ctrl+E: inline code | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.equation | cmd/ctrl+shift+E: inline equation | 2020-06 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.tab | Tab: nest | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.shift-tab | shift+Tab: un-nest | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-0 | cmd+option+0 / ctrl+shift+0: text | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-1 | …+1: heading 1 | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-2 | …+2: heading 2 | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-3 | …+3: heading 3 | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-4 | …+4: to-do | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-5 | …+5: bulleted list | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-6 | …+6: numbered list | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-7 | …+7: toggle | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-8 | …+8: code block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-9 | …+9: page, or turn the line into a page | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.zoom-in | cmd/ctrl++ : zoom in | pre-2020 | local | done | see set.zoom |
 | key.zoom-out | cmd/ctrl+- : zoom out | pre-2020 | local | done | see set.zoom |
 | key.zoom-reset | cmd/ctrl+0: 100 percent | 2020-01 | local | done | see set.zoom |
 | key.parent-page | cmd/ctrl+shift+U: up to parent page | pre-2020 | local | done | NotesPage.tsx |
 | key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | open |  |
 | key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | open |  |
-| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | open |  |
-| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | open |  |
-| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | open |  |
-| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | open |  |
-| key.arrows | Arrows: select another block | pre-2020 | local | open |  |
-| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | open |  |
-| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | open |  |
-| key.shift-click | shift+click: select range | pre-2020 | local | open |  |
-| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | open |  |
-| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | open |  |
-| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | open |  |
-| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | open |  |
-| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | open |  |
-| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | open |  |
-| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | open |  |
-| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | open |  |
-| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | open |  |
+| key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.space | Space on selected image: full screen; on an empty line: AI | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.arrows | Arrows: select another block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.shift-arrows | shift+up/down: extend selection | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.toggle-select | cmd+shift+click (Mac), alt+shift+click: add or remove a block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.shift-click | shift+click: select range | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.delete | Backspace/Delete: delete selected blocks | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.duplicate | cmd/ctrl+D: duplicate selected blocks | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.edit-selected | Enter: edit text of selected block, open selected page | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.block-menu | cmd/ctrl+/ : menu for blocks, rows or cards: type, colour, edit, move, duplicate | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.move-block | cmd/ctrl+shift+arrows: move block | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.toggle-all | cmd/ctrl+option/alt+T: open/close all toggles and groups | 2022-08 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.last-color | cmd/ctrl+shift+H: last colour | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.modify | cmd/ctrl+Enter: open page, check to-do, open toggle, full screen | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.copy-block-link | alt/option+shift+L: copy link to block | 2022-10 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.present | cmd+option+P, ctrl+alt+P: present | 2026-03 | local | done | Cmd+Option+P, Ctrl+Alt+P |
-| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) |
+| key.ai | cmd/ctrl+shift+J: global AI window; cmd/ctrl+J: AI on selection† | 2024-07 | hosted | done | ⌘J / Ctrl+J in Notes, with Shift from every page of LocalFlow (U on macOS keys) · keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.command-search | cmd/ctrl+shift+K: global search window (can be changed) | 2023-11 | local | missing | see set.command-search-hotkey |
-| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | open |  |
-| key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | done | NotesPage.tsx |
+| key.undo | cmd/ctrl+Z, cmd/ctrl+shift+Z: undo, redo | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
+| key.move-to | cmd/ctrl+shift+P: move to† | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) · NotesPage.tsx |
 | key.refresh | cmd/ctrl+R: reload app | pre-2020 | local | done | saves first |
 | key.search-copy | In the global search: cmd+L or cmd+shift+C copies link of result | 2023-11 | local | done | Cmd/Ctrl+L in the search |
 | key.nav-ui | Tab and Enter through interface buttons | 2021-08 | local | done | tree, lists, menus and dialogs by keyboard; dialogs keep the focus |
@@ -948,10 +948,10 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | partial | `aiRun` supplies it (A); the empty-line menu belongs to the editor area |
-| ai.selection | Ask AI on selected text: improve, fix spelling and grammar, shorter, longer, change tone, simpler, explain, translate, own instruction | 2023-02 | hosted | done | actions in `host/notes/ai/tasks.mjs` (A); "Selected text" in the chat (U); the menu over a selection belongs to the editor area |
-| ai.page-actions | On the page: summarise, find action items, brainstorm, outline, draft, table, diagram, flowchart | 2023-02 | hosted | done | Ask AI suggestions (U); tasks summarise, action items, brainstorm, outline, draft, table, diagram, flowchart (A) |
-| ai.result-actions | Accept, insert below, replace, try again, discard, continue | 2023-02 | hosted | done | under an answer: copy, add to page, new page, download, try again (U); replace and insert at a selection belong to the editor area |
+| ai.space | Space on an empty line: ask AI to write | 2023-02 | hosted | partial | `aiRun` supplies it (A); the empty-line menu belongs to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
+| ai.selection | Ask AI on selected text: improve, fix spelling and grammar, shorter, longer, change tone, simpler, explain, translate, own instruction | 2023-02 | hosted | done | actions in `host/notes/ai/tasks.mjs` (A); "Selected text" in the chat (U); the menu over a selection belongs to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
+| ai.page-actions | On the page: summarise, find action items, brainstorm, outline, draft, table, diagram, flowchart | 2023-02 | hosted | done | Ask AI suggestions (U); tasks summarise, action items, brainstorm, outline, draft, table, diagram, flowchart (A) · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
+| ai.result-actions | Accept, insert below, replace, try again, discard, continue | 2023-02 | hosted | done | under an answer: copy, add to page, new page, download, try again (U); replace and insert at a selection belong to the editor area · AiPanel in panels.tsx over aiRun, notesSkill without it; needs the connected account, not run here |
 | ai.saved-prompts | Favourite prompts | 2023-08 | hosted | done | Ask AI → Skills with favorites (A, U) |
 | ai.style | Write in own style by example | 2024-09 | hosted | done | Settings → Notes: own text or pages as samples (A for the instructions, U for the page) |
 | ai.chat | Chat in side panel, floating window or full page | 2023-11 | hosted | done | side panel, floating window, full page (U) |
