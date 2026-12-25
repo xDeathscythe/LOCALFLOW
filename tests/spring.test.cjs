@@ -80,9 +80,9 @@ const shape = fs.readFileSync(path.resolve('public/edge-shape.js'), 'utf8'), siz
 for (const [name, width, height] of [['CARD', size.card, size.cardHeight], ['RAIL', size.rail, size.railHeight], ['PILL', size.pill, 97]]) {
   const [windowWidth, windowHeight] = window(name);
   assert(width + width * beyond <= windowWidth, `${name} width`);
-  assert(height + height * beyond + 2 * size.sweep <= windowHeight, `${name} height`);
+  assert(height + height * beyond + 2 * size.flare <= windowHeight, `${name} height`);
 }
-assert.equal(window('CARD')[1], size.cardHeight + 2 * size.sweep + 2 * size.margin, 'The page and its window have the same middle.');
+assert.equal(window('CARD')[1], size.cardHeight + 2 * size.flare + 2 * size.margin, 'The page and its window have the same middle.');
 assert(size.rest + size.card * below > 0, 'The surface never folds past the edge of the screen.');
 const fold = Number(rust.match(/FOLD.*from_millis\((\d+)\)/)[1]) / 1000;
 assert(settle(springs.shrink, size.card, size.card * 9, .5) < fold, 'The window keeps its size until the surface has folded.');

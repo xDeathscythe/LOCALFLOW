@@ -14,7 +14,7 @@ Windows reports AltGr as Ctrl + Alt. The keyboard helper recognises AltGr by its
 
 ## Springs
 
-`public/spring.js` holds the four springs (response in seconds / damping): grow .36/.8, shrink .3/.94, select .22/.86, reveal .28/.92. Leaving content fades in 90 ms. It uses the closed-form solution, so an interrupted movement keeps its position and speed, and asks for frames only while something moves. `public/edge-shape.js` draws the notch as one outline: a small pill, the rail with three buttons, or a nearly square card beside that rail. Its top and bottom edges run out to the screen edge in one curve. The native window is slightly larger than the shape for the overshoot and keeps its size until the shape has folded (`src-tauri/src/edge.rs`). On Windows the window region follows the shape about 50 ms ahead, so a growing notch is not cut. With reduced motion everything changes at once.
+`public/spring.js` holds the four springs (response in seconds / damping): grow .36/.8, shrink .3/.94, select .22/.86, reveal .28/.92. Leaving content fades in 90 ms. It uses the closed-form solution, so an interrupted movement keeps its position and speed, and asks for frames only while something moves. `public/edge-shape.js` draws the notch as one outline: a small pill, the rail with three buttons, or a nearly square card beside that rail. It meets the screen edge with a small flare above and below, like the notch of a Mac, and the selected button is marked by a pill. The native window is slightly larger than the shape for the overshoot and keeps its size until the shape has folded (`src-tauri/src/edge.rs`). On Windows the window region follows the shape about 50 ms ahead, so a growing notch is not cut. With reduced motion everything changes at once.
 
 ## Checks
 

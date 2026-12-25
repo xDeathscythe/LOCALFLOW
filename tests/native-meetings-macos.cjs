@@ -80,7 +80,7 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
     return state; }, 'LocalFlow notices the call.');
   report.offered = { afterMs: Date.now() - called, application: offer.application, kind: offer.offerKind }; assert.equal(offer.application, 'Fixture Call');
   step('offer');
-  await wait(700); assert.equal(notch().bounds.Width, 252); shot('offer');
+  await wait(700); assert.equal(notch().bounds.Width, 244); shot('offer');
   const accepted = Date.now();
   const { active } = await meeting('accept'); report.startedMs = Date.now() - accepted; await meeting('mute', { muted: true });
   report.sources = active.sources?.map(source => ({ source: source.source, available: source.available, error: source.error }));

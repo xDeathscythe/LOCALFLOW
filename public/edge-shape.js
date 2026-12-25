@@ -2,11 +2,11 @@
 // one layout to the next, so the resting handle, the buttons and every meeting state are the same object in another shape.
 (() => {
   const { Motion, springs } = window.LocalFlowSpring;
-  // Heights are those of the body; its top and bottom edges then sweep out to the screen edge. The window sizes in
-  // src-tauri/src/edge.rs are the same plus the sweep and a margin for the springs' overshoot.
-  const size = { rest: 3.35, restHeight: 63, pill: 31, rail: 48, railHeight: 148, card: 244, cardHeight: 196, sweep: 18, margin: 3 };
-  // Buttons on the rail are squares of SLOT, one STEP apart, and stay in their place when a card opens beside them.
-  const SLOT = 34, STEP = 40, PAD = 18, WIDE = size.card - PAD - 56, middle = size.margin + size.sweep + size.cardHeight / 2;
+  // Heights are those of the body. It meets the screen edge with a small flare above and below, like the notch of a Mac.
+  // The window sizes in src-tauri/src/edge.rs are the same plus the flares and a margin for the springs' overshoot.
+  const size = { rest: 3.35, restHeight: 70, pill: 31, rail: 38, railHeight: 124, card: 236, cardHeight: 192, flare: 7, margin: 3 };
+  // The buttons are one STEP apart and stay in their place when a card opens beside them. The selection is a standing pill.
+  const SLOT = 24, TALL = 32, STEP = 37, PAD = 18, WIDE = size.card - PAD - size.rail - 8, middle = size.margin + size.flare + size.cardHeight / 2;
   const $ = selector => document.querySelector(selector);
   const surface = $('.silhouette path'), content = $('.content'), handle = $('.handle'), mic = $('.mic'), levels = $('.levels');
   const right = $('.silhouette').width.baseVal.value;
@@ -23,26 +23,25 @@
   const accents = Object.fromEntries([...parts.accent.children].map(button => [button.dataset.meeting, button]));
   const columns = ['agent', 'microphone', 'transcribe'];
 
-  // The outline from the top right corner down to the bottom right one, as points and Bézier segments. The pill is one
-  // S-curve from its corner to the screen edge. On a card the corners are rounder and the sweep is long and shallow.
+  // The outline from the top right corner down to the bottom right one, as points and Bézier segments: a flare at the
+  // screen edge, a straight side and a smooth corner. The proportions are those of Veylit's island, turned to the side.
   function outline(depth, height) {
-    const small = Math.min(1, Math.max(0, (depth - size.rest) / (size.pill - size.rest))), large = Math.min(1, Math.max(0, (depth - size.pill) / 70));
-    const mix = (from, to, amount) => from + (to - from) * amount;
-    const sweep = mix(10.7, size.sweep, small), cornerX = Math.min(depth / 2, mix(15.5, 32, large)), cornerY = Math.min(height / 2, mix(mix(10.7, 18.5, small), 32, large));
-    const sweepX = Math.min(90, depth - cornerX), round = mix(.4477, .3, large), top = middle - height / 2, x = inset => right - inset;
+    const mix = (from, to, amount) => from + (to - from) * amount, part = (from, to) => Math.min(1, Math.max(0, (depth - from) / (to - from)));
+    const flare = mix(2.5, size.flare, part(size.rest, size.pill)), radius = Math.min(mix(mix(4, 13, part(size.rest, size.pill)), 24, part(size.rail, 110)), Math.max(0, depth - Math.min(flare, depth / 3)) / 1.05, height / 2.1);
+    const reach = Math.min(radius * 1.18, height / 2), bend = radius * .34, foot = Math.min(flare, Math.max(0, depth - reach)), top = middle - height / 2, x = inset => right - inset;
     const upper = [
-      [x(0), top - sweep],
-      [x(0), top - sweep * .4477, x(sweepX * .4477), top, x(sweepX), top],
-      [x(depth - cornerX), top],
-      [x(depth - cornerX * round), top, x(depth), top + cornerY * round, x(depth), top + cornerY],
+      [x(0), top - flare],
+      [x(0), top - flare / 3, x(foot / 3), top, x(foot), top],
+      [x(depth - Math.min(reach, depth)), top],
+      [x(depth - Math.min(bend, depth)), top, x(depth), top + bend, x(depth), top + reach],
     ];
     // The lower half mirrors the upper half.
     const flip = value => 2 * middle - value;
     const lower = [
-      [x(depth), flip(top + cornerY)],
-      [x(depth), flip(top + cornerY * round), x(depth - cornerX * round), flip(top), x(depth - cornerX), flip(top)],
-      [x(sweepX), flip(top)],
-      [x(sweepX * .4477), flip(top), x(0), flip(top - sweep * .4477), x(0), flip(top - sweep)],
+      [x(depth), flip(top + reach)],
+      [x(depth), flip(top + bend), x(depth - Math.min(bend, depth)), flip(top), x(depth - Math.min(reach, depth)), flip(top)],
+      [x(foot), flip(top)],
+      [x(foot / 3), flip(top), x(0), flip(top - flare / 3), x(0), flip(top - flare)],
     ];
     return [...upper, ...lower];
   }
@@ -65,25 +64,25 @@
   // A layout: the size of the surface, the place of the accent [left, top, width, height] and the visible parts [left, top].
   // Tops are counted from the middle of the notch.
   const left = size.card - PAD, SMALL = .335;
-  const row = 98 - PAD - SLOT, upperRow = row - SLOT - 6;
-  const rail = Object.fromEntries(columns.map((name, index) => [name, [size.rail / 2 + SLOT / 2, (index - 1) * STEP - SLOT / 2]]));
+  const BUTTON = 30, row = size.cardHeight / 2 - PAD - BUTTON, upperRow = row - BUTTON - 6;
+  const rail = Object.fromEntries(columns.map((name, index) => [name, [size.rail / 2 + SLOT / 2, (index - 1) * STEP - TALL / 2]]));
   // Compact parts are centred on the 31 pixels of the pill.
   const centred = width => size.pill / 2 + width / 2;
-  const controls = ({ selected }) => ({ depth: size.rail, height: size.railHeight, accent: [...rail[columns.includes(selected) ? selected : 'microphone'], SLOT, SLOT], parts: rail });
+  const controls = ({ selected }) => ({ depth: size.rail, height: size.railHeight, accent: [...rail[columns.includes(selected) ? selected : 'microphone'], SLOT, TALL], parts: rail });
   // Every card has the three buttons on the rail.
   const card = (accent, parts, rest) => ({ depth: size.card, height: size.cardHeight, accent, parts: { ...rail, ...parts }, ...rest });
-  const question = button => card([left, upperRow, WIDE, SLOT], { eyebrow: [left, -80], title: [left, -60], [button === 'accept' ? 'decline' : 'dismiss']: [left, row] }, { button });
+  const question = button => card([left, upperRow, WIDE, BUTTON], { eyebrow: [left, -80], title: [left, -60], [button === 'accept' ? 'decline' : 'dismiss']: [left, row] }, { button });
   const layouts = {
-    rest: () => ({ depth: size.rest, height: size.restHeight, accent: rail.microphone.concat(SLOT, SLOT), hideAccent: true, parts: {} }),
+    rest: () => ({ depth: size.rest, height: size.restHeight, accent: rail.microphone.concat(SLOT, TALL), hideAccent: true, parts: {} }),
     controls,
-    offer: () => { const layout = question('accept'); layout.parts.options = [size.rail + 32, -86]; return layout; },
+    offer: () => { const layout = question('accept'); layout.parts.options = [size.rail + 34, -84]; return layout; },
     offerCompact: () => controls({ selected: 'transcribe' }),
-    recording: ({ remark }) => card([left, row, 94, SLOT], { title: [left, -80], clock: [left, -61],
+    recording: ({ remark }) => card([left, row, 102, BUTTON], { title: [left, -80], clock: [left, -61],
       ...(remark ? { eyebrow: [left, -14] } : { meterMic: [left, -17], micLabel: [left - 24, -18], meterCall: [left, 6], callLabel: [left - 24, 5] }),
-      pause: [left - 98, row], mute: [left - 136, row] }, { button: 'stop' }),
+      pause: [left - 108, row], mute: [left - 142, row] }, { button: 'stop' }),
     recordingCompact: ({ busyPart }) => ({ depth: size.pill, height: 97, accent: [centred(6), -31, 6, 6],
-      parts: { meterMic: [centred(16), -18], meterCall: [centred(16), -1], ...(busyPart ? { [busyPart]: [centred(SLOT), 11] } : { clock: [centred(clockWidth * SMALL), 19] }) } }),
-    paused: () => card([left, row, 94, SLOT], { title: [left, -80], clock: [left, -61], eyebrow: [left, -14], finishPaused: [left - 98, row] }, { button: 'resume' }),
+      parts: { meterMic: [centred(16), -18], meterCall: [centred(16), -1], ...(busyPart ? { [busyPart]: [centred(SLOT), 12] } : { clock: [centred(clockWidth * SMALL), 19] }) } }),
+    paused: () => card([left, row, 102, BUTTON], { title: [left, -80], clock: [left, -61], eyebrow: [left, -14], finishPaused: [left - 108, row] }, { button: 'resume' }),
     pausedCompact: ({ busyPart }) => ({ ...layouts.recordingCompact({ busyPart }), dim: true }),
     saving: () => card([left, -9, 6, 6], { title: [left, -80], clock: [left, -61], eyebrow: [left - 14, -14] }, { dim: true }),
     savingCompact: () => ({ depth: size.pill, height: 67, dim: true, accent: [centred(6), -16, 6, 6], parts: { clock: [centred(clockWidth * SMALL), 4] } }),
@@ -125,13 +124,13 @@
       visible(element, value[`${name}.o`]);
     }
     const width = Math.max(0, value['accent.w']), height = Math.max(0, value['accent.h']);
-    Object.assign(parts.accent.style, { transform: `translate(${right - value['accent.x']}px, ${middle + value['accent.y']}px)`, width: `${width}px`, height: `${height}px`, borderRadius: `${Math.min(11, width / 2, height / 2)}px` });
+    Object.assign(parts.accent.style, { transform: `translate(${right - value['accent.x']}px, ${middle + value['accent.y']}px)`, width: `${width}px`, height: `${height}px`, borderRadius: `${Math.min(width, height) / 2}px` });
     parts.accent.style.setProperty('--live', `${100 * value.live}%`);
     visible(parts.accent, value['accent.o']);
     for (const [name, button] of Object.entries(accents)) visible(button, value[`label.${name}`]);
     // Each icon takes the selected color as far as the accent covers it.
     for (const name of columns) {
-      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = Math.abs(x) < 2 && Math.abs(width - SLOT) < 2 ? 1 - Math.abs(y) / STEP : 0;
+      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = Math.abs(x) < 2 && Math.abs(width - SLOT) < 2 && Math.abs(height - TALL) < 2 ? 1 - Math.abs(y) / STEP : 0;
       parts[name].style.setProperty('--on', `${100 * Math.max(0, Math.min(1, reach)) * value['accent.o']}%`);
     }
     mic.style.opacity = value.mic;
