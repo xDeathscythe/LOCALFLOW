@@ -10,6 +10,7 @@ import { call, errorText, toast } from './database/api';
 import { uploadFiles } from './database/editors';
 import { addProperty } from './database/properties';
 import { MenusProvider } from './database/menus';
+import { isMac, modKey } from './database/model';
 import { completeSprint } from './database/settings';
 import { Start } from './database/Start';
 import { BulkBar, Chips, Overlays, Tools, useShortcuts, ViewContent } from './database/Surface';
@@ -28,6 +29,9 @@ export function DatabasePage({ id, label, open, embedded = false, pageId, viewId
   const own = (event: SyntheticEvent) => { if (embedded) event.stopPropagation(); };
   const drop = async (event: React.DragEvent) => { const files = [...event.dataTransfer.files]; if (!files.length || !api) return; event.preventDefault(); event.stopPropagation(); try { const uploaded = await uploadFiles(files), property = api.database.properties.find(property => property.type === 'files') || addProperty(api, 'files', 'Files'); for (const file of uploaded) await api.addRow({ label: file.name.replace(/\.[^.]+$/, ''), values: { [property.id]: [file] }, edit: false }); toast(uploaded.length === 1 ? 'One row was made from the file' : `${uploaded.length} rows were made from the files`); } catch (error) { toast(errorText(error), true); } };
   const heading = <input className="dbTitle" aria-label="Database title" value={title} placeholder="Untitled" size={embedded ? Math.max(8, title.length + 1) : undefined} onChange={event => { typed.current = true; setTitle(event.target.value); }} onBlur={rename} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { setTitle(label); typed.current = false; event.currentTarget.blur(); } }}/>;
+  // Undo and redo reach a database page also when nothing inside it has the keyboard, as after a click on an empty spot.
+  const latest = useRef(api); latest.current = api;
+  useEffect(() => { if (embedded) return; const key = (event: KeyboardEvent) => { const db = latest.current; if (!db || event.defaultPrevented || document.activeElement !== document.body || !modKey(event) || event.altKey) return; const letter = event.key.toLowerCase(); if (letter === 'z' || (!isMac && letter === 'y')) { event.preventDefault(); void (letter === 'y' || event.shiftKey ? db.redo() : db.undo()); } }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [embedded]);
   const hideTitle = embedded && api?.view.hideTitle;
   return <section className={`notesDatabasePage dbTheme${embedded ? ' dbInline' : ''}`} aria-label={title} data-panel={Boolean(db.settings) || undefined} onKeyDown={keys} onMouseDown={own} onPaste={own} onCopy={own} onCut={own} onDragStart={own} onDrop={event => { void drop(event); own(event); }} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); own(event); }}>
     {!embedded && <div className="dbDesign"><PageDesign value={look} change={next => change({ icon: next.icon, iconText: next.iconText, cover: next.cover, coverPosition: next.coverPosition })}/></div>}
