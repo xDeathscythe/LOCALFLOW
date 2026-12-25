@@ -18,6 +18,7 @@ function tiff(width = 3, height = 2) {
   tags.forEach(([tag, type, count, value], index) => { const at = ifd + 2 + index * 12; out.writeUInt16LE(tag, at); out.writeUInt16LE(type, at + 2); out.writeUInt32LE(count, at + 4); if (tag === 273) out.writeUInt32LE(data, at + 8); else if (type === 3) out.writeUInt16LE(value, at + 8); else out.writeUInt32LE(value, at + 8); });
   pixels.copy(out, data); return new Uint8Array(out);
 }
+let store;
 try {
   // Pictures: the own TIFF decoder on every system, then what the system converter does.
   const image = decodeTiff(tiff()); assert.equal(image.width, 3); assert.equal(image.height, 2); assert.deepEqual([...image.pixels.slice(4, 8)], [40, 215, 128, 255]);
@@ -34,7 +35,7 @@ try {
     const photo = await convertPicture('IMG_0001.HEIC', new Uint8Array((await import('node:fs')).readFileSync(heic))); assert.equal(photo.name, 'IMG_0001.jpg'); assert.deepEqual([...photo.data.slice(0, 3)], [0xff, 0xd8, 0xff]);
   }
 
-  const store = createNotesStore(directory);
+  store = createNotesStore(directory);
   // Drawn art covers are accepted like the other drawn covers.
   const look = store.create({ label: 'Look', content: '' }); assert.equal(store.save({ ...look, presentation: { cover: 'art:harbor' } }).presentation.cover, 'art:harbor');
   assert.throws(() => store.save({ ...store.read(look.id), presentation: { cover: 'art:../x' } }), /Invalid page image/);
@@ -53,4 +54,4 @@ try {
   const back = store.versionList({ id: page.id }).find(version => version.revision === old); assert(back, 'The old version is still listed.');
   store.versionRestore({ id: page.id, revision: old, databases: true }); assert.equal(store.read(page.id).content, 'Plan'); assert.deepEqual(titles(), ['First'], 'The inline database is back at the time of the version.');
   console.log('EDITOR_FINISH_OK: inline databases restored with a version, HEIC and TIFF converted, art covers');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { store?.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

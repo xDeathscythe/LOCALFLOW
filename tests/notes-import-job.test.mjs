@@ -60,4 +60,4 @@ try {
   job = await start([write('Paper.pdf', pdf)]); assert.equal(job.status, 'done', job.error); const paper = await notes.read(job.report.roots[0].id); assert.match(paper.html, /Words inside a paper/); assert.match(paper.html, /data-kind="pdf"/);
   assert.equal((await notes.call('importLog', {})).length, 8);
   console.log('NOTES_IMPORT_JOB_OK: first import, update, kept edits, copy, cancel, errors; Markdown folder, docx, xlsx, epub, enex, opml, Trello, Keep, txt, csv');
-} finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

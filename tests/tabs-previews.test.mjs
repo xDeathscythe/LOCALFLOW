@@ -74,4 +74,4 @@ try {
   assert.ok(titles({}).includes('Water plants'), 'without people the search is as before');
   store.close();
   console.log('tabs and previews: ok');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

@@ -69,4 +69,4 @@ try {
   assert(existsSync(join(folder, 'pages', 'Garden Club', 'Über uns.html')) || existsSync(join(folder, 'pages', 'Garden Club', 'Über uns.html'.normalize('NFD')))); assert(!existsSync(join(folder, 'share.png')) && !existsSync(join(folder, 'sitemap.xml'))); assert.match(readFileSync(join(folder, 'robots.txt'), 'utf8'), /Disallow: \//);
   void twin;
   console.log('NOTES_CALENDAR_SITE_OK: free times, calendar settings, quiet notice kinds, declined events, inbox replies, website links, addresses, share picture, sitemap, 404');
-} finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

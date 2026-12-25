@@ -23,4 +23,4 @@ try {
   measure('edit 1000 rows', 5000, i => store.databaseRowsEdit({ id: 'big', revision: store.databaseSource({ id: 'big' }).revision, rowIds: Array.from({ length: 1000 }, (_, n) => `p${n + 100}`), values: { st: options[i] } }));
   store.databaseRowsRemove({ id: 'big', revision: store.databaseSource({ id: 'big' }).revision, rowIds: Array.from({ length: 10 }, (_, n) => `p${n}`) }); measure('add a row', 3000, () => store.databasePageAction({ id: 'big', action: 'add', label: 'New' })); measure('tick', 100, () => store.databaseTick({})); store.close(); store = null; measure('open again', 15000, () => { store = createNotesStore(root); return store.databasePage({ id: 'big' }); }, 1);
   console.log(JSON.stringify(times)); console.log(`DATABASE_PERFORMANCE_OK: ${size} rows with pages`);
-} catch (error) { console.log(JSON.stringify(times)); throw error; } finally { store?.close(); rmSync(root, { recursive: true, force: true }); }
+} catch (error) { console.log(JSON.stringify(times)); throw error; } finally { store?.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

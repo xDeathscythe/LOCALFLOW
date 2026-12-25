@@ -77,5 +77,5 @@ try {
 
   await mac.account.call('logout'); assert.equal(mac.account.state().sync.on, false); assert.ok((await mac.tree()).includes('Garden')); for (const host of hosts) assert.deepEqual(await host.call('syncState').then(state => state.on ? host.call('syncVerify') : []), [], host.name);
   console.log(`SYNC_HOSTS_OK: nothing before it is on, join, live edits (${cost} bytes for a letter in a long page), files with resume, conflict copy, notes kept elsewhere, pause, automations and templates once, home network, revocation, sign-out`);
-} finally { await Promise.race([Promise.allSettled(hosts.map(host => host.close())), new Promise(resolve => setTimeout(resolve, 5000))]); broker.server.closeAllConnections?.(); await broker.close?.(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await Promise.race([Promise.allSettled(hosts.map(host => host.close())), new Promise(resolve => setTimeout(resolve, 5000))]); broker.server.closeAllConnections?.(); await broker.close?.(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 process.exit(0);

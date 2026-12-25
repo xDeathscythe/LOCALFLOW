@@ -67,4 +67,4 @@ try {
   assert(tripTexts.some(text => /Costs.*Name.*Train.*Hotel|Costs.*Train.*Hotel/s.test(text)), tripTexts.join('\n')); assert(tripTexts.some(text => /Notes inside.*Small page/.test(text)));
   assert(trip.has('ppt/media/image1.png') && readFileSync(job.result.path).length > 3000, 'the picture is inside'); assert.match(trip.get('[Content_Types].xml').toString(), /Extension="png"/);
   console.log('PPTX_OK: chat answers and pages as slides, lists, tables, links, pictures, databases, sub-pages');
-} finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

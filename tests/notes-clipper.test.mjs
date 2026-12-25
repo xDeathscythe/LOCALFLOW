@@ -27,4 +27,4 @@ try {
   // The pairing survives a restart; disconnecting closes the door.
   clipper = createClipperHost(context); await new Promise(resolve => setTimeout(resolve, 100)); assert.equal((await clipper.clipperStatus()).paired, true); await clipper.clipperDisconnect(); assert.equal((await clipper.clipperStatus()).listening, false);
   console.log('NOTES_CLIPPER_OK: pairing, foreign origins refused, article, selection, recipe, database, restart');
-} finally { site.close(); await notes.close(); rmSync(directory, { recursive: true, force: true }); } process.exit(0);
+} finally { site.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } process.exit(0);

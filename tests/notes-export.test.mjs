@@ -40,4 +40,4 @@ try {
   // Daily backup keeps the chosen number and touches nothing else in the folder.
   const daily = join(directory, 'daily'); mkdirSync(daily); for (const day of ['01', '02', '03']) writeFileSync(join(daily, `LocalFlow backup 2026-01-${day} 0900.localflow-backup`), 'x'); writeFileSync(join(daily, 'other.txt'), 'x'); answers = [daily]; await exports.backupFolder(); await notes.call('workspaceSave', { settings: { backup: { count: 2 } } }); wake = () => {}; const made = await context.dailyBackup(); assert(existsSync(made.path)); assert.equal(await context.dailyBackup(), null, 'once a day'); assert.deepEqual(readdirSync(daily).filter(name => name !== basename(made.path)).sort(), ['LocalFlow backup 2026-01-03 0900.localflow-backup', 'other.txt']);
   console.log('NOTES_EXPORT_OK: HTML, Markdown & CSV, website, PDF, links of every page, import of an export, backup, restore, daily backup');
-} finally { await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

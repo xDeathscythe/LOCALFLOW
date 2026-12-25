@@ -48,4 +48,4 @@ try {
     assert.equal(report.missingLinks.length, 0, debug());
   }
   console.log('NOTES_IMPORT_OK: both Notion export forms, parts, flat exports; pages, rows, values, relations, files and blocks are complete');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

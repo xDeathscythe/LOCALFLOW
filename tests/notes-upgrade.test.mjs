@@ -19,4 +19,4 @@ try {
   // Opening it wrote nothing into the pages themselves.
   const after = new DatabaseSync(file); assert.deepEqual(after.prepare('SELECT * FROM documents ORDER BY id').all(), documents); assert.deepEqual(after.prepare('SELECT * FROM pages ORDER BY id').all(), pages); assert.deepEqual(after.prepare('SELECT * FROM database_rows').all(), rows); after.close();
   console.log('NOTES_UPGRADE_OK: a 0.3.23 database opens unchanged and gets its search, links and workspace data');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

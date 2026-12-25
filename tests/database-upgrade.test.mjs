@@ -23,4 +23,4 @@ try {
   assert.equal(page.rows[0].values.made.start, '2026-03-01T08:00:00.000Z', 'Rows without a stamp use the time of their page'); assert.equal(page.rows[0].values.edited.start, '2026-03-01T08:00:00.000Z'); assert.deepEqual(page.rows.map(row => row.values.id), [1, 2]); assert.equal(page.database.rows[0].values.extra, 'kept');
   store.databasePageAction({ id: 'db', action: 'run', rowId: 'r1', propertyId: 'b' }); page = store.databasePage({ id: 'db' }); assert.equal(page.rows.find(row => row.id === 'r1').values.s, 'Closed'); assert(page.rows.find(row => row.id === 'r1').values.edited.start > '2026-03-02'); assert.equal(store.databaseHistory({ id: 'db' }).length, 1);
   console.log('DATABASE_UPGRADE_OK: a 0.3.23 file opens byte for byte unchanged, old views, formulas and buttons work, stamps fall back to the page');
-} finally { store.close(); rmSync(root, { recursive: true, force: true }); }
+} finally { store.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

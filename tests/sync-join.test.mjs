@@ -37,7 +37,7 @@ try {
   }
   { // A restored backup stops the sync until the owner decides; then it counts as the newest state.
     const a = store('a'), b = store('b'), keep = a.store.create({ label: 'Keep', ...body([paragraph('old text')]) }); settle([a, b]); const folder = mkdtempSync(join(tmpdir(), 'localflow-sync-backup-')), backup = join(folder, 'backup.sqlite'), db = new DatabaseSync(join(a.directory, 'notes', 'workspace.sqlite')); db.prepare('VACUUM INTO ?').run(backup); db.close();
-    write(a, keep.id, [paragraph('new text')]); settle([a, b]); a.store.backupRestore({ path: backup }); assert.equal(a.store.syncState().paused, 'restored'); assert.equal(text(a, keep.id), 'old text'); a.store.syncConfigure({ paused: false }); settle([a, b]); equal(a, b); assert.equal(text(b, keep.id), 'old text'); assert.ok(b.store.history(keep.id).length); rmSync(folder, { recursive: true, force: true });
+    write(a, keep.id, [paragraph('new text')]); settle([a, b]); a.store.backupRestore({ path: backup }); assert.equal(a.store.syncState().paused, 'restored'); assert.equal(text(a, keep.id), 'old text'); a.store.syncConfigure({ paused: false }); settle([a, b]); equal(a, b); assert.equal(text(b, keep.id), 'old text'); assert.ok(b.store.history(keep.id).length); rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
   { // Saving a page that changed under the open editor: merged, and with a copy when both changed the same line.
     const a = store('a'), b = store('b'), { id } = a.store.create({ label: 'Open', ...body([paragraph('one'), paragraph('two')]) }); settle([a, b]); const editor = a.store.read(id); write(b, id, [paragraph('one'), paragraph('two from B')]); settle([a, b]); const saved = a.store.save({ ...editor, ...body([paragraph('one from A'), paragraph('two')]) }); assert.equal(text(a, id), 'one from A\n\ntwo from B'); assert.notEqual(saved.revision, a.store.read(id).revision, 'The editor learns that there is more');
@@ -57,4 +57,4 @@ try {
     for (const [name, [work, limit]] of Object.entries(budget)) { used[name] = cost(work); assert.ok(used[name] <= limit, `${name}: ${used[name]} characters, at most ${limit}`); } equal(a, b); console.log(used);
   }
   console.log('SYNC_JOIN_OK: old file, same import twice, copied and restored profiles, backup, open editor, off and on again, a break at every point, budgets');
-} finally { for (const entry of open) try { entry.close(); } catch { rmSync(entry.directory, { recursive: true, force: true }); } }
+} finally { for (const entry of open) try { entry.close(); } catch { rmSync(entry.directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } }

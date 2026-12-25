@@ -19,5 +19,5 @@ try {
   const id = 'a'.repeat(32), url = name => `localflow-asset://${id}/${encodeURIComponent(name)}`; assert.equal(assetTarget(folder, url('Bild (1).png')).file, join(folder, 'imports', id, 'Bild (1).png'));
   for (const bad of [`localflow-asset://${id}/..%2F..%2Fnotes`, `localflow-asset://${id}/`, 'file:///etc/passwd', `localflow-asset://short/x`]) assert.throws(() => assetTarget(folder, bad), undefined, bad);
   for (const bad of ['a:b.txt', 'CON', 'con.txt', 'end.', 'what?.png', 'a\\..\\..\\b']) assert.throws(() => assetTarget(folder, url(bad), 'win32'), undefined, bad); assert.ok(assetTarget(folder, url('what?.png'), 'darwin'));
-} finally { rmSync(folder, { recursive: true, force: true }); }
+} finally { rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 console.log('SYNC_PACKAGE_OK: pinned tunnel program for Windows and macOS, license, file names');

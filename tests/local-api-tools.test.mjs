@@ -83,4 +83,4 @@ try {
   const { stdout } = await promisify(execFile)(windows ? join(bin, 'localflow-notes.cmd') : join(bin, 'localflow-notes'), ['search', 'apples'], { env: { ...process.env, LOCALFLOW_NOTES_URL: url, LOCALFLOW_NOTES_TOKEN: reader }, shell: windows });
   assert.match(stdout, /Shared/);
   console.log(`LOCAL_API_TOOLS_OK: files, people, templates, views, filtered search, MCP, command line (${windows ? 'Windows' : 'macOS'} wrapper)`);
-} finally { await api?.close(); await notes.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { await api?.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

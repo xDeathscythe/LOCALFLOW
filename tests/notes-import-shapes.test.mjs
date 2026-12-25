@@ -83,4 +83,4 @@ try {
   const trello = await readDocuments(memory(new Map([['garden.json', JSON.stringify(board)]])), 'a'.repeat(32), { single: true }), cardBase = flatten(trello.items).find(item => item.kind === 'database').database;
   assert.deepEqual(cardBase.properties.slice(-3).map(property => `${property.name}:${property.type}`), ['Start:date', 'Cost:number', 'Bed:select']); assert.deepEqual([cardBase.rows[0].values.f0, cardBase.rows[0].values.f1], [12.5, 'North']); assert(trello.report.lost.some(text => /uploaded to Trello/.test(text)));
   console.log('NOTES_IMPORT_SHAPES_OK: Notion HTML 2025 and Markdown, Evernote 10, Google Keep, Google Docs, Trello, Jira, Asana and monday.com in the shapes of real exports');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

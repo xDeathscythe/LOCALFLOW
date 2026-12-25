@@ -31,5 +31,5 @@ try {
   assert.equal(run('--check').trim(), 'true', 'Every commit of the push counts, not only the last one.'); assert.match(run('--run', 'window-test.mjs', '--glass'), /WINDOW_OPENED --glass/);
   git('push', '-q'); commit('README.md', '1'); assert.equal(run('--check').trim(), 'false', 'The next push without graphical changes skips them.');
   write('src/styles/new.css', 'a{}'); assert.match(run('--run', 'window-test.mjs'), /WINDOW_OPENED/, 'Changes that are not committed yet count locally.');
-} finally { fs.rmSync(directory, { recursive: true, force: true }); }
+} finally { fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 console.log('GRAPHICAL_TESTS_RULE_OK');

@@ -86,4 +86,4 @@ try {
   const large = join(directory, 'film.mp4'); writeFileSync(large, Buffer.alloc(21_000_000, 7));
   const [film] = await importUploadPaths(join(directory, 'notes'), [large]); assert.equal(film.mime, 'video/mp4'); assert.equal(film.size, 21_000_000); assert.equal((await host.assetInfo({ url: film.url })).size, 21_000_000);
   console.log('EDITOR_STORE_OK: comments, versions, page look, table to database, synced places, bookmarks, large files');
-} finally { store.close(); rmSync(directory, { recursive: true, force: true }); }
+} finally { store.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

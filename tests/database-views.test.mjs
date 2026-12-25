@@ -98,4 +98,4 @@ try {
   revision = store.databasePatch({ id, revision, properties: store.databaseSource({ id }).properties.filter(property => property.id !== 'sel') }).revision; assert.equal(store.databasePage({ id: linked.id }).total, 4); assert.equal(store.databaseSource({ id }).deletedProperties[0].property.name, 'Select'); revision = store.databasePatch({ id, revision, restoreProperty: 'sel' }).revision; assert.equal(store.databaseRow({ id, rowId: ids.a }).rows[0].values.sel, 'Urgent', 'Values come back'); assert.equal(store.databaseSource({ id }).deletedProperties.length, 0);
   store.remove(id); assert.match(store.databasePage({ id: linked.id }).queryError, /deleted/); void addDate;
   console.log(`DATABASE_VIEWS_OK: ${checked} filter cases, sorts with empty last, calculations over all rows, groups with conditions and paging, charts, windows, linked databases, renames`);
-} finally { store.close(); rmSync(root, { recursive: true, force: true }); }
+} finally { store.close(); rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

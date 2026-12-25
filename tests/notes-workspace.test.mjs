@@ -50,4 +50,4 @@ try {
   store.search({ query: 'warm' }); const slow = {}; for (const query of [{ query: 'needle' }, { query: '特別' }, { query: 'river' }, { query: 'river mount' }, { query: 'pl' }, { query: '"planning budget"' }, { query: 'm', limit: 20 }, { query: '' }, { query: 'river', sort: 'edited' }, { query: 'garden', filters: { in: 'folder-7' } }]) { const times = Array.from({ length: 5 }, () => { const from = performance.now(); store.search(query); return performance.now() - from; }).sort((a, b) => a - b); slow[JSON.stringify(query)] = Math.round(times[2]); }
   console.log('median ms', slow); assert.deepEqual(store.search({ query: 'needle' }).results.map(result => result.id), ['page-12345']); assert(Math.max(...Object.values(slow)) < 400, 'search stays quick with 20 000 pages'); store.close();
   console.log('NOTES_WORKSPACE_OK: search, backlinks, tasks, calendar, reminders, inbox, sections, bulk work with undo, archive, merge, Trash');
-} finally { rmSync(directory, { recursive: true, force: true }); }
+} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

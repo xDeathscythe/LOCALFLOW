@@ -54,7 +54,7 @@ test('loopback detector pairs one extension, validates credentials and offers on
     bridge.disconnect();
     assert.equal((await post('events', call, token)).status, 403);
     assert.equal(bridge.status().paired, false);
-  } finally { await bridge?.close(); rmSync(directory, { recursive: true, force: true }); }
+  } finally { await bridge?.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('browser process mapping remains unresolved when multiple applications match', async () => {
@@ -69,7 +69,7 @@ test('browser process mapping remains unresolved when multiple applications matc
     const pair = await (await fetch(`${base}pair`, { method: 'POST', headers, body: JSON.stringify({ secret: code.secret }) })).json();
     await fetch(`${base}events`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${pair.token}` }, body: JSON.stringify({ state: 'connected', site: 'https://teams.microsoft.com', browser: 'chrome', pageId: 'p', callId: 'c', sequence: 1, observedAt: Date.now(), inboundPackets: 1, outboundPackets: 1 }) });
     assert.equal(events.length, 1); assert.equal(events[0].processId, undefined);
-  } finally { await bridge.close(); rmSync(directory, { recursive: true, force: true }); }
+  } finally { await bridge.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
 test('real detector hook ignores voice notes and disconnected RTP then observes two-way audio lifecycle', async () => {

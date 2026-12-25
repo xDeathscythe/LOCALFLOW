@@ -18,8 +18,8 @@ try {
   await notes('databaseAddRow', { id: table.id, label: 'Lisbon', values: { when: { start: '2026-03-12T17:30' } } });
 
   await app.section('settings'); await page.getByRole('tab', { name: 'Notes' }).click();
-  const main = page.locator('.workspace'), choose = async (label, value) => { await main.getByLabel(label, { exact: true }).selectOption(String(value)); await page.waitForTimeout(250); };
-  const toggle = async (label, on) => { const box = main.getByLabel(label, { exact: true }); if (await box.isChecked() !== on) { await box.click(); await page.waitForTimeout(250); } };
+  const main = page.locator('.settingsPage, main, body').first(), named = label => main.getByLabel(new RegExp(`^${label}`)), choose = async (label, value) => { await named(label).selectOption(String(value)); await page.waitForTimeout(250); };
+  const toggle = async (label, on) => { const box = named(label); if (await box.isChecked() !== on) { await box.click(); await page.waitForTimeout(250); } };
   await choose('When Notes opens', 'inbox'); await choose('Week starts on', 0); await choose('Dates', 'ymd'); await choose('Times', '24'); await choose('Font of new pages', 'serif');
   await toggle('Small text on new pages', true); await toggle('Full width on new pages', true); await toggle('Check spelling while typing', false); await toggle('Notifications for reminders', false); await choose('Empty the trash', 7);
   app.answers['open-dialog'].push([backups]); await main.getByRole('button', { name: 'Choose folder…' }).click(); await main.getByText(backups).waitFor(); await choose('Keep', 3);
@@ -34,7 +34,7 @@ try {
   assert.equal(await page.locator('.noteWorkspace').getAttribute('spellcheck'), 'false');
   // A new page takes the default look.
   const fresh = await page.evaluate(() => window.localflow.notesCreate({ label: 'Fresh page' })); assert.deepEqual([fresh.presentation?.font, fresh.presentation?.small, fresh.presentation?.wide], ['serif', true, true]);
-  await open(fresh.id); await page.locator('.notePageBody[data-page-font="serif"]').waitFor();
+  await open(fresh.id); await page.waitForFunction(() => { const title = document.querySelector('.noteTitleInput'); return title && /Georgia|serif/.test(getComputedStyle(title).fontFamily) && title.value === 'Fresh page'; }, null, { timeout: 8000 });
   // Dates without their own format follow the setting: year first, 24 hours.
   await open(table.id); await page.getByText('2026/03/12 17:30').first().waitFor(); await shot('date-format');
   // The week starts on Sunday in the date picker and the calendar.
@@ -47,7 +47,17 @@ try {
   // Back to the defaults: dates as each place shows them, times as the system.
   await app.section('settings'); await page.getByRole('tab', { name: 'Notes' }).click(); await choose('Dates', ''); await choose('Times', ''); const after = (await notes('workspaceRead')).settings; assert.deepEqual([after.dateFormat || '', after.timeFormat || ''], ['', '']);
   await app.section('notes'); await open(table.id); await page.getByText('Mar 12, 2026', { exact: false }).first().waitFor();
+  // Settings → Connections: ready texts for Claude, Codex, other MCP clients and the command line hold the new token.
+  await notes('connectionsConfigure', { enabled: false, port: 0 }); // any free port, never the one a real LocalFlow may use
+  await app.section('settings'); await page.getByRole('tab', { name: 'Connections' }).click(); await named('Allow connections').click(); await page.getByText(/^Running at http:\/\/127\.0\.0\.1:/).waitFor();
+  await page.getByRole('button', { name: 'New token' }).click(); await named('Name of the program').fill('Made-up script'); await page.locator('.aiForm').getByText('Trips', { exact: true }).first().click(); await page.locator('.aiForm').getByRole('status').filter({ hasText: 'Trips' }).waitFor(); await page.getByRole('button', { name: 'Create token' }).click();
+  const token = (await page.locator('.localSecret code').textContent()).trim(); assert.match(token, /^lfn_/); await page.getByText('How to connect').click(); await page.setViewportSize({ width: 900, height: 600 });
+  for (const [tab, text] of [['Claude Code', 'claude mcp add --transport http'], ['Claude desktop app', 'LOCALFLOW_NOTES_TOKEN'], ['Codex', 'bearer_token_env_var'], ['Codex (program)', 'mcp_servers.localflow-notes'], ['Other MCP clients', '"type": "http"'], ['Command line', 'localflow-notes'], ['Scripts (HTTP)', '/v1/search']]) {
+    await page.getByRole('tab', { name: tab, exact: true }).click(); const shown = await page.getByRole('tabpanel', { name: tab }).locator('pre').textContent(); assert(shown.includes(text), `${tab}: ${shown}`); if (tab !== 'Codex') assert(shown.includes(token), `${tab} holds the token`);
+  }
+  await page.getByRole('tab', { name: 'Codex', exact: true }).click(); await page.getByRole('tabpanel', { name: 'Codex' }).scrollIntoViewIfNeeded(); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('connections-texts');
+  await page.getByRole('button', { name: 'Copy for Codex' }).click(); await page.waitForTimeout(150); assert(app.natives.some(([name, text]) => name === 'copy-text' && /bearer_token_env_var/.test(text)));
   assert.deepEqual(app.errors, []);
-  console.log('UI_SETTINGS_OK: start page, week start, date and time format, page look, spell check, notifications, trash, backup');
+  console.log('UI_SETTINGS_OK: start page, week start, date and time format, page look, spell check, notifications, trash, backup, connection texts');
 } catch (error) { await shot('failed'); throw error; }
 finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }

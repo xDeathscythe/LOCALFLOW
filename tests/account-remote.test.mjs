@@ -253,5 +253,5 @@ try {
 } finally {
   await account?.close(); await remote?.close(); await notes.close(); await broker.close();
   if (!resolve(directory).startsWith(resolve(tmpdir()) + sep)) throw new Error('Unsafe test cleanup path.');
-  rmSync(directory, { recursive: true, force: true });
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
