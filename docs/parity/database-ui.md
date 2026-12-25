@@ -19,21 +19,21 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | db.data-sources | done | settings.tsx SourcePane, ViewTabs.tsx OtherSource; `tests/ui-database-setup.test.mjs` |
 | db.linked | done | Start.tsx, ViewTabs.tsx; views copied from the source; `tests/ui-database-setup.test.mjs` |
 | db.convert-from-table | not applicable | Action of the simple table in the editor area |
-| db.convert-to-tasks | done | settings.tsx "Turn into task database", with undo; store test of the engine |
+| db.convert-to-tasks | done | settings.tsx "Turn into task database", with undo; `tests/database-automations.test.mjs` |
 | db.search | done | Surface.tsx Tools; `tests/ui-database-views.test.mjs` |
 | db.load-limit | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` |
-| db.drop-files | partial | DatabasePage.tsx drop: one row per file, in the first files property. Needs `disable_drag_drop_handler()` on the main window (see below); dropping text blocks is not built |
+| db.drop-files | done | drop.ts: dropped files make one row each (first files property); dropped text blocks (paragraphs, headings, list items, lines) make one row each, and blocks dragged out of a page move into the database. The main and page windows are built with `disable_drag_drop_handler()` so that drops reach the page on Windows and macOS; inside a page the editor does not take the drop; `tests/ui-database-parity.test.mjs` |
 | db.paste-rows | done | TableView.tsx: ranges, copy, cut, paste with new options and new rows, one value into many cells, corner, Cmd/Ctrl+D and R; `tests/ui-database-table.test.mjs` |
 | db.csv-merge | done | CsvImport.tsx: mapping, new properties, update by key; `tests/ui-database-setup.test.mjs` |
-| db.archived-view | partial | settings.tsx "Deleted rows" with restore; there is no archive apart from the trash; `tests/ui-database-details.test.mjs` |
+| db.archived-view | done | Archive.tsx: row menu and selection bar "Archive", Database settings → Archive lists archived rows with search, open and restore (also all at once), undo; apart from "Deleted rows" (the trash); `tests/ui-database-parity.test.mjs` `tests/database-parity.test.mjs` |
 | db.deleted-props | done | settings.tsx DeletedPane; `tests/ui-database-details.test.mjs` |
 | db.settings-menu | done | settings.tsx SettingsPanel; `tests/ui-database-setup.test.mjs` |
-| db.suggested-props | done | menus.tsx AddProperty |
+| db.suggested-props | done | menus.tsx AddProperty, "Suggested" names fitting the database; `tests/ui-database-parity.test.mjs` |
 | db.page-history | done | settings.tsx HistoryPane with preview and restore; `tests/ui-database-setup.test.mjs` |
-| db.limits | done | 500 properties, checked by the store |
+| db.limits | done | 500 properties, checked by the store; `tests/database-parity.test.mjs` |
 | db.build-with-ai | not applicable | AI area (BuildDialog) |
 | db.gallery-templates | done | setups.ts: tasks, projects, meeting notes, documents, brainstorm, reading, contacts, expenses; `tests/ui-database-setup.test.mjs` |
-| db.wiki-views | not applicable | Owner and Verification exist as properties; the wiki page with its three views belongs to the page areas |
+| db.wiki-views | done | wiki.ts: setup "Wiki" and Database settings → "Turn into wiki" add Owner, Verification, Last edited and the views Home, All pages, Pages I own (owner is me); `tests/ui-database-parity.test.mjs` |
 
 ## Row pages and layouts
 
@@ -58,7 +58,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | id | status | where, and proof or reason |
 | --- | --- | --- |
 | prop.title | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
-| prop.text | partial | RichInput.tsx: bold, italic, underline, strike, code, colours, links. Mentions inside a cell are not built; `tests/ui-database-table.test.mjs` |
+| prop.text | done | RichInput.tsx: bold, italic, underline, strike, code, colours, links; Mentions.tsx: @ mentions of pages (open the page), people and dates, kept as RichText parts with `mention`; `tests/ui-database-table.test.mjs` `tests/ui-database-parity.test.mjs` |
 | prop.number | done | editors.tsx, values.tsx; `tests/ui-database-table.test.mjs` |
 | prop.number-format | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` |
 | prop.number-decimals | done | PropertyPane.tsx NumberFormatFields; `tests/ui-database-setup.test.mjs` |
@@ -88,11 +88,11 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.rollup-fns | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine |
 | prop.rollup-format | done | PropertyPane.tsx RollupFields; `tests/ui-database-table.test.mjs` shows one; every function is tested by the engine |
 | prop.formula | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
-| prop.created-time | done | values.tsx, editors.tsx; screenshots |
-| prop.created-by | done | values.tsx, editors.tsx; screenshots |
-| prop.edited-time | done | values.tsx, editors.tsx; screenshots |
-| prop.edited-by | done | values.tsx, editors.tsx; screenshots |
-| prop.unique-id | done | values.tsx, editors.tsx; screenshots |
+| prop.created-time | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` |
+| prop.created-by | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` |
+| prop.edited-time | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` |
+| prop.edited-by | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` |
+| prop.unique-id | done | values.tsx, editors.tsx: prefix and number; `tests/ui-database-parity.test.mjs` |
 | prop.button | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
 | prop.place | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` |
 | prop.verification | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` |
@@ -121,12 +121,12 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | view.copy-existing | done | ViewTabs.tsx, settings.tsx ViewPane; `tests/ui-database-views.test.mjs` |
 | view.prop-visibility | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` |
 | view.wrap | done | settings.tsx VisibilityPane, LayoutPane; screenshots; `tests/ui-database-details.test.mjs` |
-| view.page-icon | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
-| view.open-pages-in | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
+| view.page-icon | done | settings.tsx LayoutPane "Show page icon"; `tests/ui-database-parity.test.mjs` |
+| view.open-pages-in | done | settings.tsx LayoutPane "Open pages in"; `tests/ui-database-parity.test.mjs` |
 | view.load-limit | done | settings.tsx LayoutPane; "Load more" doubles up to 1 000 at a time; `tests/ui-database-performance.test.mjs` |
 | view.conditional-color | done | settings.tsx ColorsPane; row or one property; `tests/ui-database-setup.test.mjs` |
 | view.personal-changes | done | Filters.tsx FilterBar: Reset, Save for this view; kept on this computer until then; `tests/ui-database-views.test.mjs` |
-| view.show-title | done | settings.tsx VisibilityPane, LayoutPane; screenshots |
+| view.show-title | done | settings.tsx LayoutPane "Show database title" for a database inside a page; `tests/ui-database-parity.test.mjs` |
 | view.drag-rows | done | TableView.tsx, ListViews.tsx, BoardView.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-views.test.mjs` |
 
 ## Views: layouts
@@ -160,14 +160,14 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | view.calendar-drag | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` |
 | view.calendar-nodate | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` |
 | view.calendar-nav | done | CalendarView.tsx; `tests/ui-database-views.test.mjs` |
-| view.timeline | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
+| view.timeline | done | TimelineView.tsx, sub-items nested below their parent with toggles; `tests/ui-database-views.test.mjs` `tests/ui-database-parity.test.mjs` |
 | view.timeline-zoom | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | view.timeline-table | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | view.timeline-drag | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
 | view.timeline-deps | done | TimelineView.tsx; `tests/ui-database-views.test.mjs` |
-| view.feed | partial | ListViews.tsx FeedView with comments of every post; reactions exist on comments, not on the post itself; `tests/ui-database-views.test.mjs` |
-| view.map | partial | MapView.tsx: list of places with "Open in maps". Pins on a map need picture tiles from a server |
-| view.custom | not applicable | Needs hosted code |
+| view.feed | done | ListViews.tsx FeedView with the page, its comments and reactions on the post itself (RowComments.tsx RowReactions); `tests/ui-database-views.test.mjs` `tests/ui-database-parity.test.mjs` |
+| view.map | done | MapView.tsx: pins on a built-in outline of the world (world-outline.ts, drawn for LocalFlow, CC0), zoom by wheel, buttons and keys, drag to move, numbered groups of close pins, a card per pin, list of places, height setting; nothing is loaded from a server; `tests/ui-database-parity.test.mjs` |
+| view.custom | done | CustomView.tsx: own HTML, CSS and script as a file of its own in a sandboxed frame with the rules of the HTML block (no network, no storage); it gets the rows and properties, may open rows and asks before each edit (or always, when allowed); a frame that tries to open another page is closed; `tests/ui-database-parity.test.mjs` |
 | view.form | done | FormView.tsx, FormSettings.tsx; `tests/ui-database-views.test.mjs` |
 | view.dashboard | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` |
 | view.dashboard-edit | done | DashboardView.tsx; `tests/ui-database-views.test.mjs` |
@@ -182,22 +182,22 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | filter.text | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
 | filter.number | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
 | filter.select | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
-| filter.multi-select | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
+| filter.multi-select | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
 | filter.status | done | Filters.tsx; `tests/ui-database-views.test.mjs` |
-| filter.date | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.date-start-end | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.date-values | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
+| filter.date | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.date-start-end | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.date-values | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
 | filter.date-within | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here in `tests/ui-database-details.test.mjs` |
-| filter.checkbox | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.person | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.relation | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
+| filter.checkbox | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.person | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.relation | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
 | filter.relation-self | done | Filters.tsx "This page"; an embedded database passes its page; `tests/ui-database-details.test.mjs` |
-| filter.files | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.formula | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.rollup | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.verification | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.place | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here only looked at |
-| filter.subitems | done | settings.tsx FilterPane |
+| filter.files | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.formula | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.rollup | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.verification | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.place | done | Filters.tsx, model.ts operatorsOf; every operator is tested by the engine; here the interface filters as the store does; `tests/ui-database-parity.test.mjs` |
+| filter.subitems | done | settings.tsx FilterPane "Filter applies to": parents, parents and sub-items, sub-items; `tests/ui-database-parity.test.mjs` |
 
 ## Sorts and groups
 
@@ -253,7 +253,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | formula.multiline | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
 | formula.preview | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
 | formula.dot | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
-| formula.rich-output | done | values.tsx ComputedView |
+| formula.rich-output | done | values.tsx ComputedView; `tests/ui-database-parity.test.mjs` |
 | formula.relation-access | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
 | formula.current-index | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
 | formula.prop | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
@@ -263,7 +263,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | formula.op-ternary | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
 | formula.const-bool | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
 | formula.lists | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` |
-| formula.in-actions | done | ActionsEditor.tsx |
+| formula.in-actions | done | ActionsEditor.tsx; a button that sets a value by formula; `tests/ui-database-parity.test.mjs` |
 | formula.format-result | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
 | formula.ai | partial | FormulaEditor.tsx asks aiBuild of the AI area; hidden when that is missing or off; not run here |
 | formula.type-error | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` |
@@ -296,9 +296,9 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 
 | id | status | where, and proof or reason |
 | --- | --- | --- |
-| btn.page | done | Button block of the editor area with this ActionsEditor |
+| btn.page | done | Button block of the editor area with this ActionsEditor; `tests/ui-editor.test.mjs` |
 | btn.db | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
-| btn.action.insert | done | Button block of the editor area with this ActionsEditor |
+| btn.action.insert | done | Button block of the editor area with this ActionsEditor; `tests/ui-editor.test.mjs` `tests/database-features.test.mjs` |
 | btn.action.add-page | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.action.edit-pages | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.action.edit-this | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
@@ -362,8 +362,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 
 ## What is still needed for the partial ones
 
-- `db.drop-files`: Tauri takes file drops from the page unless the main window is built with `.disable_drag_drop_handler()` (`src-tauri/src/main.rs`). All other dragging uses pointer events and does not depend on it.
-- `prop.text`: mentions in a cell need an inline mention in the `RichText` type.
-- `view.map`: a tile server or an offline map.
-- `view.feed`: reactions on a page need a place in the comment store.
-- `db.archived-view`: a store that keeps an archive apart from the trash.
+
+- `prop.place`: looking up an address and the current location need a geocoding service and a location permission; coordinates are typed or pasted, and the map view shows them without a server.
+- `prop.ai-autofill`, `formula.ai`: the filling and writing are done by the AI area (`autofillRun`, `aiBuild`).
+- `auto.action.notify`, `btn.action.notify`, `auto.action.mail`, `btn.action.mail`: notices to other people need their accounts; sending a mail by itself needs a sign-in at a mail service.

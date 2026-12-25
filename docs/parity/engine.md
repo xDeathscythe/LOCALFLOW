@@ -27,7 +27,7 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | db.drop-files | done | rows through `databasePageAction add` / `databasePasteRows`; dropping itself is interface work |
 | db.paste-rows | done | `databasePasteRows`, `databaseFill`; `tests/database-transfer.test.mjs` |
 | db.csv-merge | done | `databaseImportCsv` with preview, mapping, key; `tests/database-transfer.test.mjs` |
-| db.archived-view | partial | `databaseArchived` and `databaseRowsRestore`: archiving uses the trash, there is no archive apart from it; `tests/database-features.test.mjs` |
+| db.archived-view | done | `databaseArchive`, `databaseArchiveList` (database-archive.mjs): archived rows keep their pages (presentation.archived, the archive of the workspace) and leave every view; `databasePage` with `archived: true` shows only them; deleted rows stay in the trash (`databaseArchived`); `tests/database-parity.test.mjs` |
 | db.deleted-props | done | DatabasePatch.restoreProperty / purgeProperty, `databaseSource().deletedProperties`; `tests/database-views.test.mjs` |
 | db.settings-menu | interface only | interface, no store work |
 | db.suggested-props | interface only | interface, no store work |
@@ -35,7 +35,7 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | db.limits | done | 500 properties, 50 000 rows, 100 views, 50 MB (`database-schema.mjs`) |
 | db.build-with-ai | missing | belongs to the AI area (`aiRun`); the store takes the result as a normal patch |
 | db.gallery-templates | interface only | interface, no store work |
-| db.wiki-views | missing | wiki pages belong to the page areas; owner and verification exist as properties |
+| db.wiki-views | done | the views are normal views; "Pages I own" is a person filter on {me:true}; `tests/database-parity.test.mjs` |
 
 ## Row pages and layouts
 
@@ -168,8 +168,8 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | view.timeline-drag | interface only | interface, no store work |
 | view.timeline-deps | done | dependencies: `tests/database-features.test.mjs` |
 | view.feed | done | rows[].page with cover, icon and text preview |
-| view.map | partial | rows and places are delivered; the map picture needs a tile server |
-| view.custom | missing | running own code as a view is not built |
+| view.map | done | rows and places are delivered, map views get sub-items too; the picture is drawn by the interface from a built-in outline; `tests/database-parity.test.mjs` |
+| view.custom | done | view type `custom` with `custom.code` (at most 200 000 characters), `height`, `edits`, checked by the store; `tests/database-parity.test.mjs` |
 | view.form | done | `databaseFormSubmit`; `tests/database-features.test.mjs` |
 | view.dashboard | done | widgets are views of the database, up to 12, also of other sources; filters over several widgets through request.view; `tests/database-views.test.mjs` |
 | view.dashboard-edit | interface only | interface, no store work |

@@ -185,9 +185,9 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | slash.localized | not applicable | The interface is English |
 | comment.page | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.inline | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
-| comment.property | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.property | done | database interface: row menu "Comment on property", RowPage property comments, a mark with the number in cells and on cards (RowComments.tsx, `rowComments`); `tests/ui-database-parity.test.mjs` |
 | comment.media | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
-| comment.db-row | partial | <PageComments pageId property/> and commentsCount are ready; the database interface places them |
+| comment.db-row | done | database interface: row menu "Comment" opens the discussion of the row in place; the number is shown in the title cell and on cards; `tests/ui-database-parity.test.mjs` |
 | comment.reply | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.resolve | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.edit-delete | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
