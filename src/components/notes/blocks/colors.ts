@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { CellSelection } from '@tiptap/pm/tables';
 import { blockTones } from '../block-appearance';
 import { BlockSelection, setBlockAttribute, targetBlocks } from './block-ops';
 import { highlight, textColors } from './marks';
@@ -11,6 +12,7 @@ export function applyColor(editor: Editor, id: string, whole = false) {
   const action = colorActions.find(value => value.id === id); if (!action) return false;
   try { localStorage.setItem('localflow.notes.last-color', id); } catch { /* Only a convenience. */ }
   const { selection } = editor.state;
+  if (selection instanceof CellSelection) { const { tr } = editor.state; selection.forEachCell((_cell, pos) => { tr.setNodeAttribute(pos, action.kind === 'text' ? 'textTone' : 'tone', action.tone === 'default' && action.kind === 'text' ? null : action.tone); }); editor.view.dispatch(tr); return true; }
   if (!whole && !selection.empty && !(selection instanceof BlockSelection) && 'text' in editor.schema.nodes) {
     const chain = editor.chain().focus();
     return (action.kind === 'text' ? action.tone === 'default' ? chain.unsetColor() : chain.setColor(textColors[action.tone]) : action.tone === 'default' ? chain.unsetBackgroundColor() : chain.setBackgroundColor(highlight(action.tone))).run();

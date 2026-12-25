@@ -22,7 +22,7 @@ import { Find } from './notes/blocks/find';
 import { BlockKeys } from './notes/blocks/keys';
 import { AiPanel, assetNode, FindBar, FloatingOutline, LinkEditor, LinkHover, MathEditor, MediaDialog, PasteMenu } from './notes/blocks/panels';
 import { PagePicker } from './notes/blocks/PagePicker';
-import { loadPeople, usePage } from './notes/blocks/pages';
+import { allPages, loadPeople, usePage } from './notes/blocks/pages';
 import { cleanHtml, clipboardText, pastedSlice, pasteText } from './notes/blocks/paste';
 import { callNotes, message } from './notes/blocks/platform';
 import { Popover, type Anchor } from './notes/blocks/Popover';
@@ -50,7 +50,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
   const page = usePage(noteId), look = page?.presentation, pageTitle = page?.label, openThreads = useComments(noteId).filter(thread => !thread.resolved && thread.kind !== 'page').length, simple = embedded || !noteId;
   const bridge = useRef<Bridge>(null!); bridge.current ||= { noteId, simple }; bridge.current.noteId = noteId; bridge.current.simple = simple; bridge.current.openNote = id => { if (latest.current.onOpenNote) latest.current.onOpenNote(id); else window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })); };
   useEffect(() => { let live = true; void loadPeople(); void aiEnabled().then(value => { if (live) setAi(value); }); return () => { live = false; }; }, []);
-  const editorRef = useRef<Editor | null>(null);
+  const editorRef = useRef<Editor | null>(null), pressed = useRef({ x: 0, y: 0 });
   const editor = useEditor({
     immediatelyRender: false, editable,
     extensions: [...noteExtensions(id => bridge.current.openNote!(id), bridge.current), BlockKeys, Triggers, Find, Suggest],
@@ -70,6 +70,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         const files = [...(event.dataTransfer?.files || [])]; if (!files.length) return false; event.preventDefault(); const at = blockNear(editorRef.current!, event.clientX, event.clientY); if (at !== null) selectBlocks(editorRef.current!, [at]); void uploadFiles(files); return true;
       },
       handleDOMEvents: {
+        mousedown: (_view, event) => { pressed.current = { x: event.clientX, y: event.clientY }; return false; },
         dragstart: (view, event) => { const found = view.posAtCoords({ left: event.clientX, top: event.clientY }), node = found && found.inside >= 0 ? view.state.doc.nodeAt(found.inside) : null; if (!view.editable || !node?.isAtom || node.isInline) return false; startDrag(editorRef.current!, event, found!.inside); return true; },
         contextmenu: (view, event) => {
           const target = event.target as HTMLElement; if (!view.editable || target.closest('.noteNested,input,textarea')) return false; const { selection } = view.state; if (!selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof BlockSelection)) return false;
@@ -80,7 +81,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
           if (target.closest('[data-node-view-wrapper] .noteMediaFrame')) return false;
           if (href?.startsWith('localflow-note:')) { event.preventDefault(); const id = href.replace(/^localflow-note:\/\//, ''); if (event.metaKey || event.ctrlKey) window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id, newTab: true } })); else bridge.current.openNote!(id); return true; }
           if (href?.startsWith('localflow-asset:')) { event.preventDefault(); void window.localflow.notesOpenAsset(href); return true; } if (href) return false;
-          const thread = target.closest<HTMLElement>('[data-comment-thread]')?.dataset.commentThread, suggestion = target.closest<HTMLElement>('[data-suggestion]')?.dataset.suggestion; if (window.getSelection()?.isCollapsed === false) return false; return suggestion ? open({ suggestion }) : thread ? open({ thread }) : false;
+          const thread = target.closest<HTMLElement>('[data-comment-thread]')?.dataset.commentThread, suggestion = target.closest<HTMLElement>('[data-suggestion]')?.dataset.suggestion; if (Math.hypot(event.clientX - pressed.current.x, event.clientY - pressed.current.y) > 4) return false; return suggestion ? open({ suggestion }) : thread ? open({ thread }) : false;
         },
       },
     },
@@ -114,7 +115,9 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
     return {
       aiAvailable: ai, hasPage: Boolean(noteId), noteId, media: kind => show({ kind: 'media', media: kind }), table: () => show({ kind: 'table' }), pageLink: () => show({ kind: 'page-link' }), linkedDatabase: () => show({ kind: 'linked' }), move: () => show({ kind: 'move' }), pageIn: () => show({ kind: 'page-in' }), comment: () => show({ kind: 'comment' }), emoji: () => show({ kind: 'emoji' }), ai: prompt => show({ kind: 'ai', prompt }),
       math: inline => { const { selection, doc } = now().state; show({ kind: 'math', inline, latex: inline ? doc.textBetween(selection.from, selection.to, ' ') : '', from: selection.from, to: selection.to }); },
-      page: turn => run(async () => { const editor = now(), filled = targetBlocks(editor.state).some(pos => editor.state.doc.nodeAt(pos)!.textContent.trim()); if (turn && filled) { await pagesFromBlocks(editor, noteId); return; } const page = await window.localflow.notesCreate({ label: 'Untitled', parentId: noteId }); insertBlocks(editor, [editor.schema.nodes.pageLink.create({ id: page.id, label: page.label })]); openPage(editor, page.id); }),
+      page: turn => run(async () => { const editor = now(), filled = targetBlocks(editor.state).some(pos => editor.state.doc.nodeAt(pos)!.textContent.trim()); if (turn && filled) { await pagesFromBlocks(editor, noteId); return; } const page = await window.localflow.notesCreate({ label: 'Untitled', parentId: noteId }); insertBlocks(editor, [editor.schema.nodes.pageLink.create({ id: page.id, label: page.label })]);
+        // The tree around the page learns about the new one first.
+        await allPages(); setTimeout(() => openPage(editor, page.id), 150); }),
       synced: turn => run(async () => { const editor = now(), filled = targetBlocks(editor.state).some(pos => editor.state.doc.nodeAt(pos)!.textContent.trim()); if (!turn && filled) insertBlocks(editor, [editor.schema.nodes.paragraph.create()]); await syncBlocks(editor); }),
       createPage: (title, choose) => { if (choose) { show({ kind: 'create', title }); return; } run(async () => { const page = await window.localflow.notesCreate({ label: title.slice(0, 300), parentId: noteId }); now().chain().focus().insertContent([{ type: 'mention', attrs: { kind: 'page', id: page.id, label: page.label } }, { type: 'text', text: ' ' }]).run(); }); },
       database: (view?: ViewType) => run(async () => {

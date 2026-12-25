@@ -54,7 +54,7 @@ function SuggestionCard({ editor, pageId, suggestion, thread, show }: { editor: 
 export function InlineThread({ editor, pageId, target, close, onOpenNote }: { editor: Editor; pageId?: string; target: { thread?: string; suggestion?: string; anchor: Anchor }; close: () => void; onOpenNote?: (id: string) => void }) {
   const threads = useComments(pageId), thread = threads.find(value => target.thread ? value.id === target.thread : value.suggestion === target.suggestion), suggestion = useEditorState({ editor, selector: ({ editor }) => target.suggestion ? suggestionsOf(editor.state.doc).find(value => value.id === target.suggestion) : undefined });
   const gone = target.suggestion ? !suggestion : thread?.resolved || threads.length > 0 && !thread; useEffect(() => { if (gone) close(); }, [gone]); if (gone) return null;
-  return <Popover anchor={target.anchor} label={target.suggestion ? 'Suggested edit' : 'Discussion'} className="noteThreadPopover" focus={false} close={close}>{suggestion ? <SuggestionCard editor={editor} pageId={pageId} suggestion={suggestion} thread={thread}/> : thread && pageId ? <ThreadView pageId={pageId} thread={{ ...thread, quote: undefined }} autoReply onOpenNote={onOpenNote}/> : <p>Loading…</p>}</Popover>;
+  return <Popover anchor={target.anchor} label={target.suggestion ? 'Suggested edit' : 'Discussion'} className="noteThreadPopover" focus={false} close={close}>{suggestion ? <SuggestionCard editor={editor} pageId={pageId} suggestion={suggestion} thread={thread}/> : thread && pageId ? <ThreadView pageId={pageId} thread={thread} showQuote={false} autoReply onOpenNote={onOpenNote}/> : <p>Loading…</p>}</Popover>;
 }
 
 /** All discussions and suggestions of the page beside the text. */
