@@ -7,16 +7,9 @@ import TaskItem from '@tiptap/extension-task-item';
 import { TableKit } from '@tiptap/extension-table';
 
 const manager = new MarkdownManager({ extensions: [StarterKit.configure({ link: { protocols: ['localflow-note', 'localflow-asset'] } }), TaskList, TaskItem.configure({ nested: true }), TableKit] });
-// Nodes this file cannot write as Markdown again. A page holding one keeps its document and is changed in place.
-const plain = new Set(['doc', 'paragraph', 'text', 'heading', 'bulletList', 'orderedList', 'listItem', 'taskList', 'taskItem', 'blockquote', 'codeBlock', 'horizontalRule', 'hardBreak', 'table', 'tableRow', 'tableCell', 'tableHeader', 'image']);
 
 export const parseMarkdown = text => (manager.parse(text).content || []).map(node => ({ ...node, attrs: { ...node.attrs, blockId: randomUUID() } }));
 export const serializeNodes = nodes => manager.serialize({ type: 'doc', content: nodes });
-/** Names of blocks that a rewrite as Markdown would lose. */
-export function richBlocks(document) {
-  const found = new Set(), visit = node => { if (node?.type && !plain.has(node.type)) found.add(node.type); (node?.content || []).forEach(visit); };
-  visit(document); return [...found];
-}
 
 /** Replaces `find` inside single text blocks and keeps every other block, mark and attribute. */
 export function replaceInDocument(document, find, replacement) {

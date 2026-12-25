@@ -8,7 +8,7 @@ import { Card, useRowColor } from './Card';
 import { reorder, side, startDrag } from './drag';
 import { calculationText, groupValue } from './engine';
 import { useMenus } from './menus';
-import { aggregationShort, plainText, titleOf } from './model';
+import { aggregationShort } from './model';
 import { GroupLabel } from './TableView';
 import { anchorOf } from './ui';
 import { useDb, type RowGroup } from './useDatabase';
@@ -43,4 +43,3 @@ export function BoardView({ scroller }: { scroller: RefObject<HTMLDivElement | n
     {lanes ? lanes.map(lane => { const key = `lane\u0000${lane.key}`, closed = collapsed.includes(key), sub = db.database.properties.find(value => value.id === view.subgroup!.property); return <section key={lane.key} className="dbLane"><header><button type="button" aria-expanded={!closed} aria-label={`${closed ? 'Open' : 'Close'} group ${lane.label || 'without a value'}`} onClick={() => db.collapseGroup(key, !closed)}>{closed ? <ChevronRight size={15}/> : <ChevronDown size={15}/>}</button><GroupLabel group={lane} property={sub}/><small>{lane.count}</small></header>{!closed && <div className="dbColumns">{shown.map(group => collapsed.includes(group.key) ? <div key={group.key} className="dbColumn" data-closed/> : cell(group, group.subgroups?.find(value => value.key === lane.key)?.rows || [], lane.key))}</div>}</section>; }) : <div className="dbColumns">{shown.map(group => collapsed.includes(group.key) ? <div key={group.key} className="dbColumn" data-closed/> : cell(group, group.rows))}</div>}
     {!open.length && <p className="dbHint">All columns are closed or hidden.</p>}</div>;
 }
-export const rowName = (db: ReturnType<typeof useDb>, row: DatabaseRow) => plainText(row.values[titleOf(db.database).id]) || 'Untitled';

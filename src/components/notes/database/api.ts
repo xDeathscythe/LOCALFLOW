@@ -22,9 +22,6 @@ export function openPage(id: string, mode: OpenMode, fallback?: (id: string) => 
 }
 
 /** The view a link asked for; the database reads it when it opens. */
-const requested = new Map<string, string>();
-export function requestView(databaseId: string, viewId: string) { requested.set(databaseId, viewId); window.dispatchEvent(new CustomEvent('localflow-open-view', { detail: { databaseId, viewId } })); }
-export const requestedView = (databaseId: string) => { const viewId = requested.get(databaseId); requested.delete(databaseId); return viewId; };
 export const viewLink = (databaseId: string, viewId: string) => `localflow-note://${databaseId}?view=${viewId}`;
 export const pageLink = (id: string) => `localflow-note://${id}`;
 

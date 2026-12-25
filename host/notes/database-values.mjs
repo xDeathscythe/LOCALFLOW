@@ -164,7 +164,6 @@ export function formatNumber(value, name = 'plain', decimals, locale = 'en-US') 
   return numbers.get(key).format(number);
 }
 /** Share of a bar or ring, 0 to 1. */
-export const numberShare = (property, value) => { const by = Number(property.display?.divideBy) || (property.numberFormat === 'percent' ? 1 : 100); return Math.max(0, Math.min(1, Number(value) / by || 0)); };
 export const roundNumber = (value, places = 0) => { const n = Number(value), p = Math.max(-15, Math.min(15, Math.trunc(Number(places) || 0))); if (!Number.isFinite(n) || !n) return n; const shift = (x, by) => { const [base, power = 0] = String(x).split('e'); return Number(`${base}e${Number(power) + by}`); }; return Math.sign(n) * shift(Math.round(shift(Math.abs(n), p)), -p) || 0; };
 
 // ---------- showing a value ----------

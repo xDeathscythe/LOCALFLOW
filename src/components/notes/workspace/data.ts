@@ -28,7 +28,6 @@ export const saveWorkspace = async (patch: WorkspacePatch) => {
   const { settings, ...rest } = patch; publish({ ...current, ...rest, settings: settings ? { ...current.settings, ...settings, user: { ...current.settings.user, ...settings.user }, backup: { ...current.settings.backup, ...settings.backup } } : current.settings });
   try { publish(await window.localflow.notesCall('workspaceSave', patch)); } catch (error) { await loadWorkspace(); throw error; }
 };
-export const workspaceNow = () => current;
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (!stop) { stop = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && (event.tree !== false || event.ids?.includes('workspace'))) void loadWorkspace().catch(console.error); }); if (!loaded) void loadWorkspace().catch(console.error); }

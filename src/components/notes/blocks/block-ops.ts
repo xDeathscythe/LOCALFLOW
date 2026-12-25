@@ -176,7 +176,6 @@ export function targetBlocks(state: EditorState): number[] {
   return outermost(doc, allBlocks(doc).filter(pos => pos >= first && pos <= last));
 }
 const $atStart = ($pos: ResolvedPos) => $pos.parentOffset === 0;
-export const blockNodes = (state: EditorState) => targetBlocks(state).map(pos => state.doc.nodeAt(pos)!);
 export function selectBlocks(editor: Editor, positions: number[], anchor?: number, head?: number) { const selection = BlockSelection.create(editor.state.doc, positions, anchor, head); if (selection) editor.view.dispatch(editor.state.tr.setSelection(selection).setMeta('addToHistory', false)); return Boolean(selection); }
 /** Shift with arrows or click: everything between the first and the last block. */
 export function extendBlocks(editor: Editor, anchor: number, head: number) { const [from, to] = anchor < head ? [anchor, head] : [head, anchor]; return selectBlocks(editor, allBlocks(editor.state.doc, true).filter(pos => pos >= from && pos <= to), anchor, head); }
@@ -225,7 +224,6 @@ function partsOf(node: ProseNode): Parts | null {
   }
 }
 const plainText = (fragment: Fragment, children: ProseNode[]) => [fragment.textBetween(0, fragment.size, '\n', leaf => leaf.type.name === 'hardBreak' ? '\n' : leaf.attrs.latex || ''), ...children.map(child => child.textBetween(0, child.content.size, '\n', '\n'))].filter((line, index) => index === 0 || line).join('\n');
-export const wrappers = ['callout', 'blockquote', 'details'];
 
 /** Turns every target block into `kind`: paragraph, h1–h6, bulletList, orderedList, taskList, details, toggle1–4, blockquote, callout, codeBlock, blockMath or columns2–5. */
 export function turnBlocks(editor: Editor, kind: string): boolean {
@@ -294,12 +292,6 @@ function keepCaret(editor: Editor, positions: number[], tr: Transaction | null) 
   if (!tr) return false; const { selection } = editor.state;
   if (selection instanceof TextSelection && tr.selection instanceof BlockSelection) { const moved = tr.selection.positions[0], wrap = tr.doc.nodeAt(moved)!.nodeSize - editor.state.doc.nodeAt(positions[0])!.nodeSize, shift = moved - positions[0] + Math.max(0, wrap / 2); tr.setSelection(TextSelection.between(tr.doc.resolve(Math.min(selection.anchor + shift, tr.doc.content.size)), tr.doc.resolve(Math.min(selection.head + shift, tr.doc.content.size)))); }
   commit(editor, tr); return true;
-}
-/** Selects the text of a block, for actions on its words. */
-export function selectBlockText(editor: Editor) {
-  const positions = targetBlocks(editor.state); if (!positions.length) return; const last = positions.at(-1)!, { doc } = editor.state;
-  const start = TextSelection.near(doc.resolve(positions[0] + 1), 1), end = TextSelection.near(doc.resolve(last + doc.nodeAt(last)!.nodeSize - 1), -1);
-  editor.view.dispatch(editor.state.tr.setSelection(TextSelection.between(doc.resolve(start.from), doc.resolve(Math.max(start.from, end.to)))));
 }
 
 const emptyText = (node: ProseNode) => node.type.name === 'paragraph' && !node.content.size;

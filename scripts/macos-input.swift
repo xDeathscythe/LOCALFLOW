@@ -153,7 +153,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     return Unmanaged.passUnretained(event)
 }
 
-// Runs lines of key events ("down 45", "up 45", "flags 59 <flags>", "wait 0.3") through the callback without
+// Runs lines of key and mouse events ("down 45", "up 45", "flags 59 <flags>", "mouse down 3", "wait 0.3") through the callback without
 // posting them, for tests/macos-input.test.cjs. Needs no privacy permission.
 if CommandLine.arguments.contains("--replay") {
     func replay() {
@@ -161,6 +161,15 @@ if CommandLine.arguments.contains("--replay") {
         let words = line.split(separator: " ").map(String.init)
         if words[0] == "wait" {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double(words[1])!, execute: replay)
+            return
+        }
+        // "mouse down 3" / "mouse up 3": a side button (3 back, 4 forward, 2 middle).
+        if words[0] == "mouse" {
+            let type: CGEventType = words[1] == "down" ? .otherMouseDown : .otherMouseUp
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .center)!
+            event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(words[2])!)
+            emit(["type": "replayed", "line": line, "passed": callback(CGEventTapProxy(bitPattern: 1)!, type, event, nil) != nil])
+            DispatchQueue.main.async(execute: replay)
             return
         }
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(words[1])!, keyDown: words[0] != "up")!
