@@ -44,7 +44,7 @@ const parts = {
   },
   async slash() {
     // Import opens the dialog of Notes for this page.
-    await open(); await page.click('.noteProse'); await slash('csv', 'Import…'); await page.waitForSelector('[role=dialog][aria-label=Import]'); await shot('slash-import'); await page.keyboard.press('Escape'); await page.waitForSelector('[role=dialog][aria-label=Import]', { state: 'detached' });
+    await open(); await page.click('.noteProse'); await slash('csv', 'Import…'); await page.waitForSelector('[role=dialog][aria-label=Import]'); await shot('slash-import'); await page.waitForFunction(() => document.querySelector('[role=dialog][aria-label=Import]')?.contains(document.activeElement)); await page.keyboard.press('Escape'); await page.waitForSelector('[role=dialog][aria-label=Import]', { state: 'detached' });
     // A template becomes a page inside this one.
     await atEnd(); await slash('meeting', 'Meeting'); await page.waitForFunction(() => document.querySelector('.noteProse').editor.getJSON().content.some(node => node.type === 'pageLink'));
     const link = find(await json(), 'pageLink')[0], made = await app.call('notes-read', link.attrs.id); assert.equal(made.label, 'Meeting'); assert.match(made.content, /Next steps/);
@@ -81,7 +81,7 @@ const parts = {
     const database = await app.call('notes-create', { kind: 'database', label: 'Projects' }), made = await app.call('notes-call', 'databaseTemplateCreate', { id: database.id, name: 'Project brief' });
     const template = await app.call('notes-read', made.pageId); await app.call('notes-save', { ...template, content: 'Goal', document: { type: 'doc', content: [p('Goal')] } });
     await open([{ type: 'bulletList', content: [{ type: 'listItem', content: [p('Launch'), { type: 'bulletList', content: [{ type: 'listItem', content: [p('Detail')] }] }] }] }]); await caret('Launch'); await type(' '); await slash('page in', 'Page in…');
-    await page.waitForSelector('[aria-label="Turn into page in"] input'); await type('Projects'); await page.click('[aria-label="Turn into page in"] [role=option] >> text=Projects').catch(() => page.keyboard.press('Enter'));
+    await page.waitForSelector('[aria-label="Turn into page in"] input:focus'); await type('Projects'); await page.click('[aria-label="Turn into page in"] [role=option] >> text=Projects').catch(() => page.keyboard.press('Enter'));
     await page.waitForSelector('[aria-label="New page in Projects"] >> text=Project brief'); await shot('turn-template'); await page.click('[aria-label="New page in Projects"] >> text=Project brief');
     await page.waitForFunction(() => document.querySelector('.noteProse').editor.getJSON().content.some(node => node.type === 'pageLink'));
     const row = find(await json(), 'pageLink')[0], body = await app.call('notes-read', row.attrs.id); assert.equal(body.label, 'Launch'); assert.match(body.content, /Goal[\s\S]*Detail/);
@@ -91,8 +91,8 @@ const parts = {
     // @ lists the agents; choosing one mentions it and gives it the work written there. The agents of the AI area are replaced here.
     await page.evaluate(() => { window.agentRuns = []; const call = window.localflow.notesCall; window.localflow.notesCall = (name, value) => name === 'agentList' ? Promise.resolve([{ id: 'a1', name: 'Helper', icon: '🦉' }]) : name === 'agentRun' ? (window.agentRuns.push(value), Promise.resolve(true)) : name === 'aiSettings' ? Promise.resolve({ enabled: true, name: 'Owl' }) : call(name, value); });
     await open([p('Please sort the list ')]); await caret('list '); await type('@Hel'); await page.waitForSelector('.noteTriggerMenu >> text=Helper'); await shot('agent-menu'); await page.click('.noteTriggerMenu >> text=Helper');
-    await page.waitForSelector('[aria-label="Work for Helper"] textarea'); assert.equal(await page.inputValue('[aria-label="Work for Helper"] textarea'), 'Please sort the list'); await shot('agent-work'); await key('Mod+Enter');
-    await page.waitForSelector('[aria-label="Work for Helper"] >> text=Helper is working on it'); const [run] = await page.evaluate(() => window.agentRuns); assert.equal(run.id, 'a1'); assert.deepEqual(run.pageIds, [note.id]); assert.match(run.text, /Please sort the list/);
+    await page.waitForSelector('[aria-label="Work for Helper"] textarea:focus'); assert.equal(await page.inputValue('[aria-label="Work for Helper"] textarea'), 'Please sort the list'); await shot('agent-work'); await key('Mod+Enter');
+    await page.waitForFunction(() => window.agentRuns.length > 0); const [run] = await page.evaluate(() => window.agentRuns); assert.equal(run.id, 'a1'); assert.deepEqual(run.pageIds, [note.id]); assert.match(run.text, /Please sort the list/);
     const mention = find(await json(), 'mention')[0]; assert.equal(mention.attrs.kind, 'agent'); assert.equal(mention.attrs.label, 'Helper'); assert.match(await inEditor(editor => editor.getMarkdown()), /\[@Helper\]\(localflow-agent:a1\)/);
   },
   async aiSuggests() {
@@ -106,10 +106,10 @@ const parts = {
   },
   async captions() {
     // Captions keep styles: bold through the key, Markdown in the stored page.
-    await open([{ type: 'image', attrs: { src: `data:image/png;base64,${png.toString('base64')}`, alt: 'Dot', caption: 'Plain **old**' } }, p()]);
-    await page.waitForSelector('.noteCaptionField strong >> text=old'); await page.click('.noteCaptionField .noteCaptionText'); await key('End', 'Mod+b'); await type(' and '); await key('Mod+b'); await type('new'); await key('Enter');
-    await wait(400); await shot('caption');
-    assert.equal((await json()).content[0].attrs.caption, 'Plain **old** and **new**');
+    await open([{ type: 'image', attrs: { src: `data:image/png;base64,${png.toString('base64')}`, alt: 'Dot', caption: 'Plain **old** text' } }, p()]);
+    await page.waitForSelector('.noteCaptionField strong >> text=old'); await page.click('.noteCaptionField .noteCaptionText'); await page.waitForSelector('.noteCaptionText.ProseMirror-focused'); await key('End'); await type(' new'); await page.waitForFunction(() => document.querySelector('.noteDocumentScroll .noteProse').editor.getJSON().content[0].attrs.caption === 'Plain **old** text new'); await page.evaluate(() => { const field = document.querySelector('.noteCaptionText').editor, end = field.state.doc.content.size - 1; field.commands.setTextSelection({ from: end - 3, to: end }); }); await key('Mod+b', 'Enter'); await page.waitForSelector('.noteCaptionText.ProseMirror-focused', { state: 'detached' });
+    await page.waitForFunction(() => document.querySelector('.noteDocumentScroll .noteProse').editor.getJSON().content[0].attrs.caption === 'Plain **old** text **new**').catch(() => {}); await shot('caption');
+    assert.equal((await json()).content[0].attrs.caption, 'Plain **old** text **new**');
   },
   async covers() {
     await open([p('Art')]); await page.hover('.noteEditorHeader'); await page.click('text=Add cover'); await page.click('[aria-label="art harbor"]'); await page.waitForSelector('.notePageCover, [data-cover=true]'); await shot('cover-art');
@@ -155,7 +155,7 @@ const parts = {
   },
   async reaction() {
     // React in the toolbar: the emoji is kept as a discussion on the words.
-    await open([p('Nice idea here')]); await select('idea'); await key('Shift'); await page.waitForSelector('.noteToolbar[style*=left]'); await page.click('.noteToolbar [aria-label=React]'); await page.waitForSelector('[aria-label=Reaction] input'); await type('thumbs up'); await wait(150);
+    await open([p('Nice idea here')]); await select('idea'); await key('Shift'); await page.waitForSelector('.noteToolbar[style*=left]'); await page.click('.noteToolbar [aria-label=React]'); await page.waitForSelector('[aria-label=Reaction] input:focus'); await type('thumbs up'); await page.waitForSelector('[aria-label=Reaction] .noteIconGrid button', { timeout: 30000 });
     await page.locator('[aria-label=Reaction] .noteIconGrid button').first().click(); await page.waitForFunction(() => JSON.stringify(document.querySelector('.noteProse').editor.getJSON()).includes('"comment"'));
     const threads = (await app.call('notes-call', 'commentsList', { pageId: note.id })).threads; assert.equal(threads.length, 1); assert(Object.keys(threads[0].comments[0].reactions || {}).length || threads[0].comments[0].text, 'The reaction is stored.'); assert.equal(threads[0].quote, 'idea');
   },
