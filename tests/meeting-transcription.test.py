@@ -91,16 +91,19 @@ class Canary:
     def recognize(self, _audio, sample_rate, language, target_language, pnc):
         assert language == target_language, "A meeting is never translated by the recognizer"
         codes.append(language)
-        return SimpleNamespace(text=f"{language} text", logprobs=[-0.03 if language == "hr" else -0.2] * 5)
+        return SimpleNamespace(text=f"{language} text", logprobs=[-0.03 if language == spoken_code else -0.2] * 5)
 path = Path("chunk.wav")
 onnx_stt.decode_audio = lambda _path: (np.zeros(64_000, np.float32), 4.0)
 meeting_speech.speech = lambda audio: [(0, 32_000)]
-codes = []
+codes, spoken_code = [], "hr"
 result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, ["sr", "en"], [], {}, lambda: None)
 assert codes == ["hr", "en"] and result["segments"][0]["language"] == "sr" and result["segments"][0]["text"] == "hr text"
 codes = []
 result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, [], ["en", "sr"], {"sr": 100.0}, lambda: None)
 assert sorted(codes) == ["en", "hr"] and result["language"] == "sr", "auto is not English"
+codes, spoken_code = [], "de"
+result = onnx_stt.transcribe_meeting(Canary(), "nemo-canary-1b-v2", path, [], ["en", "sr"], {}, lambda: None)
+assert result["segments"][0]["text"] == "de text" and len(codes) == len(onnx_stt.CANARY_LANGUAGES), "Other languages are tried when the usual ones do not fit"
 parakeet = SimpleNamespace(recognize=lambda audio, sample_rate: " Zdravo ")
 result = onnx_stt.transcribe_meeting(parakeet, "nemo-parakeet-tdt-0.6b-v3", path, [], [], {}, lambda: None)
 assert result["segments"] == [{"start": 0.0, "end": 2.0, "text": "Zdravo", "language": "auto"}]
