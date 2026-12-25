@@ -10,6 +10,7 @@ import { createComments } from './comments.mjs';
 import { createPageVersions } from './page-versions.mjs';
 import { createPageBlocks } from './page-blocks.mjs';
 import { createDatabaseFeatures } from './database-features.mjs';
+import { createDatabaseLook } from './database-look.mjs';
 export const features = [
-  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures,
+  createImports, createContentIndex, createReminders, createWorkspace, createExportStore, createComments, createPageVersions, createPageBlocks, createDatabaseFeatures, createDatabaseLook,
 ];

@@ -274,7 +274,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
         }
         "open-url" => {
             let url = text(first)?;
-            if !["https:", "http:", "mailto:"]
+            if !["https:", "http:", "mailto:", "tel:"]
                 .iter()
                 .any(|prefix| url.starts_with(prefix))
             {
