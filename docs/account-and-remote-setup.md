@@ -74,9 +74,9 @@ The public listener accepts at most two concurrent requests, 60 requests per ten
 
 ## Sync between computers
 
-**Sync my notes** in Account & connections keeps the notes of the owner's computers the same; [sync.md](sync.md) describes how. It uses the listener and tunnel of this page, whether or not **Remote Notes** is on: with only the sync on, a signed-in device may use the sync operations and read notes, not change them through Remote Notes. Signing out turns the sync off and leaves the notes.
+**Sync my notes** in Account & connections keeps the notes of the owner's computers the same; [sync.md](sync.md) describes how. It uses the listener and tunnel of this page, whether or not **Remote Notes** is on: with only the sync on, a signed-in device may use the sync operations, not Remote Notes. Signing out turns the sync off and leaves the notes.
 
-Requests of the sync are named `replica-*` (hello, pull, push, docs, push-docs, wait, files, file, file-have, file-put). They need a session with write permission. Messages above 1 KB are compressed before encryption when both sides can read it (`compression` in the session answer, `typ: localflow+gzip`). `replica-wait` holds a request for up to 25 seconds and does not count against the two parallel requests.
+Requests of the sync are named `replica-*` (spaces, hello, pull, push, docs, push-docs, wait, files, file, file-have, file-put, browse); `space` names the workspace, `ai` the AI entries. They need a session with write permission. Messages above 1 KB are compressed before encryption when both sides can read it (`compression` in the session answer, `typ: localflow+gzip`). `replica-wait` holds a request for up to 25 seconds and does not count against the two parallel requests.
 
 **Connect directly in the home network** opens a second listener on all network addresses (a fixed port, stored in the account settings) while it is on. It answers the same encrypted requests. A session there starts with `/v1/session/direct`: a message encrypted for the host's key, signed with a secret both computers exchanged in an earlier session through the account. Windows asks once whether the program may use the network, macOS asks for the local network. The account service is still asked at every request; only while it cannot be reached, a computer it confirmed within the last day may go on.
 

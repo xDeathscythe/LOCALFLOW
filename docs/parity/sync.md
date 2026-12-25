@@ -2,7 +2,8 @@
 
 Written 25 December 2026 on branch t3/notion-parity-sync. IDs are those of docs/notion-features-raw.md. All tests ran on macOS
 with a made-up owner, the account broker of this repository and a stand-in for the tunnel. A real sign-in, a real tunnel between
-two computers, and everything on Windows are not verified.
+two computers, and everything on Windows are not verified. All workspaces sync, not only the first one, and AI skills, agents and
+chats with a switch of their own (`tests/sync-workspaces.test.mjs`).
 
 | id | status | where and proof, or what is missing |
 | --- | --- | --- |
