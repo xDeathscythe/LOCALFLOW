@@ -4,3 +4,7 @@
 /* The search preview needs room: a narrow window shows the results alone. */
 @media (max-width: 899px) { .wsPalette .wsPreview { display: none; } }
 .wsPreview .markdownBody ul { list-style: disc; } .wsPreview .markdownBody ol { list-style: decimal; }
+/* Each block takes its direction from its own first letters: Hebrew or Arabic runs from the right, the rest from the left. */
+.noteProse :is(p, h1, h2, h3, h4, h5, h6, li, blockquote, summary, td, th, figcaption) { unicode-bidi: plaintext; text-align: start; }
+/* Ask AI stays on one line in a narrow window; the path beside it gives way. */
+.askToggle { white-space: nowrap; flex-shrink: 0; }
