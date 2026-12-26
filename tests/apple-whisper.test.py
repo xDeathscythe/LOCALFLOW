@@ -11,15 +11,16 @@ import worker
 
 with patch.object(sys, "platform", "darwin"), patch("platform.machine", return_value="arm64"), \
      patch("platform.mac_ver", return_value=("15.2", (), "")):
-    assert whisper_runtime.use_metal("auto", "auto")
+    assert whisper_runtime.use_metal("large-v3", "auto", "auto")
+    assert not whisper_runtime.use_metal("base", "auto", "auto")
     for settings in [("cpu", "auto"), ("auto", "int8")]:
-        assert not whisper_runtime.use_metal(*settings)
+        assert not whisper_runtime.use_metal("small", *settings)
     with patch("platform.machine", return_value="x86_64"):
-        assert not whisper_runtime.use_metal("auto", "auto")
+        assert not whisper_runtime.use_metal("large-v3", "auto", "auto")
     with patch("platform.mac_ver", return_value=("13.6", (), "")):
-        assert not whisper_runtime.use_metal("auto", "auto")
+        assert not whisper_runtime.use_metal("large-v3", "auto", "auto")
 with patch.object(sys, "platform", "win32"):
-    assert not whisper_runtime.use_metal("auto", "auto")
+    assert not whisper_runtime.use_metal("large-v3", "auto", "auto")
 
 # Run real selection and recovery with a fake binary extension on both CI platforms.
 for fail_at in (None, "load", "warmup"):

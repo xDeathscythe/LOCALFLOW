@@ -623,6 +623,7 @@ export function App() {
       if (generation !== recordingGeneration.current) return;
       mediaRecorderRef.current = null;
       cleanupRecordingResources();
+      stateRef.current = "saving";
       setState("saving");
       setStatus("Saving local recording");
       const buffer = await blob.arrayBuffer();
@@ -676,7 +677,6 @@ export function App() {
   };
 
   const stopRecording = () => {
-    hotkeyStopRequestedRef.current = false;
     if (mediaRecorderRef.current) {
       setStatus("Stopping");
       mediaRecorderRef.current.stop();
@@ -685,9 +685,9 @@ export function App() {
   };
 
   const stopHotkeyRecording = () => {
-    // Release can arrive while the microphone is still opening.
+    // Remember release through microphone startup and the final dataavailable event.
+    hotkeyStopRequestedRef.current = true;
     if (mediaRecorderRef.current) stopRecording();
-    else hotkeyStopRequestedRef.current = true;
   };
 
   useEffect(() => {

@@ -24,7 +24,11 @@ try {
     };
     Object.assign(window.localflow, {
       saveAudioBuffer: async () => 'synthetic.wav',
-      transcribeFile: async () => ({ rawText: 'Blue notebook', polishedText: '' }),
+      transcribeFile: async () => {
+        window.transcriptions = (window.transcriptions || 0) + 1;
+        return { rawText: 'Blue notebook', polishedText: '' };
+      },
+      pasteAudio: async path => { window.audioPasted = path; },
       pasteText: async text => { window.pasted = text; },
     });
   });
@@ -35,6 +39,15 @@ try {
     return window.capturing;
   }), false);
   await page.waitForFunction(() => window.pasted === 'Blue notebook');
+  // A paste-audio shortcut during the recorder's final flush still overrides dictation.
+  await app.emit('dictation-hotkey', { event: 'pressed' });
+  await page.waitForFunction(() => window.capturing);
+  await page.evaluate(() => {
+    window.__harnessSend('dictation-hotkey', { event: 'released' });
+    window.__harnessSend('dictation-hotkey', { action: 'paste-audio', event: 'pressed' });
+  });
+  await page.waitForFunction(() => window.audioPasted === 'synthetic.wav');
+  assert.equal(await page.evaluate(() => window.transcriptions), 1);
   assert.deepEqual(app.errors, []);
   console.log('DICTATION_RELEASE_AND_PASTE_OK', platform);
 } finally {

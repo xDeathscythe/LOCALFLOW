@@ -77,9 +77,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("model", default="large-v3", nargs="?")
     parser.add_argument("--language", default="auto")
+    parser.add_argument("--seconds", type=int, choices=(5, 10, 15, 60), nargs="+",
+                        default=(10, 5, 15, 60))
     parser.add_argument("--clips", type=Path, help="Keep generated files here for identical replay")
     args = parser.parse_args()
-    if sys.platform != "darwin" and (not args.clips or not (args.clips / "en10.wav").exists()):
+    if sys.platform != "darwin" and (not args.clips or any(
+            not (args.clips / f"{lang}{seconds}.wav").exists()
+            for seconds in args.seconds for lang in SAMPLES)):
         parser.error("Supply --clips with the WAVs generated on macOS.")
     os.environ["LOCALFLOW_WHISPER_MODEL"] = args.model
     runtime = {}
@@ -92,7 +96,7 @@ def main():
         folder = args.clips or Path(folder)
         folder.mkdir(exist_ok=True)
         clips = [(lang, *synthesize(folder, lang, seconds))
-                 for seconds in (10, 5, 15, 60) for lang in SAMPLES]
+                 for seconds in args.seconds for lang in SAMPLES]
         start = time.perf_counter()
         worker.warmup_model("bench")
         load = time.perf_counter() - start

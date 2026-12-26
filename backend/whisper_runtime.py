@@ -32,8 +32,9 @@ class MetalInference:
         return self._run(self.engine.generate, *args, **kwargs)
 
 
-def use_metal(device, compute_type):
-    return (sys.platform == "darwin" and platform.machine() == "arm64"
+def use_metal(requested, device, compute_type):
+    # Keep Base on CPU. Both Metal precisions lost Croatian words in the replay.
+    return (requested != "base" and sys.platform == "darwin" and platform.machine() == "arm64"
             and device == compute_type == "auto"
             and int(platform.mac_ver()[0].split(".")[0] or 0) >= 15)
 
@@ -58,7 +59,7 @@ def load_profile(requested, device, compute_type, download_root, bundled_root, p
 
     source = whisper_path(requested, download_root, bundled_root)
     model = None
-    if use_metal(device, compute_type):
+    if use_metal(requested, device, compute_type):
         try:
             import ctranslate2
             if ctranslate2.get_mps_device_count() > 0:
