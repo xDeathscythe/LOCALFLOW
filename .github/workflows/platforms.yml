@@ -50,8 +50,6 @@ jobs:
   tests:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
-    # macOS runs at most five jobs at once and drops one that waits 15 minutes for a computer, so it has four groups
-    # beside the shell job; two of them do the work of two.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -63,14 +61,10 @@ jobs:
           - { os: windows-latest, name: Windows, group: workspace }
           - { os: windows-latest, name: Windows, group: databases }
           - { os: windows-latest, name: Windows, group: input }
-          - { os: macos-latest, name: macOS, group: host and input }
-          - { os: macos-latest, name: macOS, group: store and databases }
-          - { os: macos-latest, name: macOS, group: pages }
-          - { os: macos-latest, name: macOS, group: workspace }
     defaults:
       run:
         shell: bash
-    steps:
+    steps: &steps
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
       - uses: actions/setup-node@v5
@@ -175,6 +169,25 @@ jobs:
         run: |
           npm install -g @anthropic-ai/claude-code
           node tests/claude-installed.mjs
+
+  tests-macos:
+    name: ${{ matrix.name }} · ${{ matrix.group }}
+    runs-on: ${{ matrix.os }}
+    # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { os: macos-latest, name: macOS, group: host and input }
+          - { os: macos-latest, name: macOS, group: store and databases }
+          - { os: macos-latest, name: macOS, group: pages }
+          - { os: macos-latest, name: macOS, group: workspace }
+    defaults:
+      run:
+        shell: bash
+    steps: *steps
 
   shell:
     needs: changes
