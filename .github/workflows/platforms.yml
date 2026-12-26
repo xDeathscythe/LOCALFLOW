@@ -144,7 +144,7 @@ jobs:
         if: matrix.group == 'input'
         run: |
           python -m pip install --quiet numpy
-          for test in meetings meeting-host meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
+          for test in meetings meeting-host meeting-abilities meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
           python tests/meeting-transcription.test.py
       - name: Install the Claude add-on on Windows
         if: matrix.group == 'input' && runner.os == 'Windows'

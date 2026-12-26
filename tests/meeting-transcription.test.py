@@ -113,6 +113,26 @@ worker.load_onnx_model, os.environ["LOCALFLOW_WHISPER_MODEL"] = lambda *_args: p
 for written, familiar, expected in (("Онда смо се договорили.", ["en", "sr"], "Onda smo se dogovorili."), ("Мы договорились.", ["en", "sr"], "Мы договорились."), ("Онда смо се договорили.", ["en"], "Онда смо се договорили.")):
     parakeet.recognize = lambda audio, sample_rate: written
     assert real_meeting("latin", __file__, {"familiar": familiar})["text"] == expected
+# An uploaded recording is read in parts that end at a pause; the worker reports the length of the whole file.
+RATE = meeting_speech.RATE
+long = np.zeros(1_000 * RATE, np.float32)
+part, whole = meeting_speech.window(long, 0, 600, find=lambda audio: [(0, 590 * RATE), (601 * RATE, 605 * RATE), (607 * RATE, 619 * RATE)])
+assert whole == 1_000 and len(part) == 606 * RATE, "The part ends in the middle of the first pause after 10 minutes"
+part, _ = meeting_speech.window(long, 0, 600, find=lambda audio: [(0, 619 * RATE)])
+assert len(part) == 619.5 * RATE, "Speech until the end of the slack ends in the silence after it"
+part, _ = meeting_speech.window(long, 0, 600, find=lambda audio: [])
+assert len(part) == 600 * RATE, "Silence is cut where planned"
+part, whole = meeting_speech.window(long, 900, 600, find=lambda audio: (_ for _ in ()).throw(AssertionError("The last part needs no pause")))
+assert len(part) == 100 * RATE and whole == 1_000
+windows = []
+original_window = meeting_speech.window
+meeting_speech.window = lambda audio, start, *rest: windows.append(start) or (audio[:RATE], 1_000.0)
+parakeet.recognize = lambda audio, sample_rate: "Part"
+meeting_speech.speech = lambda audio: [(0, RATE // 2)]
+result = real_meeting("upload", __file__, {"window": {"start": 600}})
+assert windows == [600.0] and result["fileDuration"] == 1_000.0 and result["duration"] == 1.0
+assert "fileDuration" not in real_meeting("chunk", __file__, {})
+meeting_speech.window = original_window
 meeting_speech.speech = original[0]
 assert math.isclose(sum(SERBIAN.values()), 0.96)
-print("MEETING_ASR_OK: language per stretch, related languages, chosen and usual languages, one decode per run, silence, Canary and Parakeet, no cleanup")
+print("MEETING_ASR_OK: language per stretch, related languages, chosen and usual languages, one decode per run, silence, Canary and Parakeet, no cleanup, uploaded files in parts that end at pauses")
