@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Meetings on Windows and macOS group speakers locally after calls and uploads. Select a transcript heading to name a
+  voice across the meeting, choose an attendee or merge speakers. Unclear lines stay unnamed. Switch separation off
+  in Meeting settings or run it later on saved audio.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

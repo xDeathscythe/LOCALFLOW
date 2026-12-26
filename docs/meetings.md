@@ -44,6 +44,16 @@ Measured with `tests/meeting-speech-benchmark.py` on public FLEURS voices and sy
 
 Silence and noise gave no invented text. On the processor of a busy M1 Pro the new code reaches 0.24 to 0.29 times real time (before 0.44 to 0.70), so a transcript is finished after the meeting; Metal (`LOCALFLOW_WHISPER_DEVICE=mps`) is several times faster with matching results, but its support in the library is experimental. If neither the user nor the system names Serbian, Serbian can be labelled Croatian, with the same words. A Croatian meeting needs Croatian chosen when the system language is Serbian. Canary and Parakeet make more errors in mixed speech, and Parakeet reports no language.
 
+## Speakers
+
+**Separate speakers** in Meeting settings is on for new calls and uploads. While recording you still see You and Others. After transcription finishes, a separate local process groups voices on the call side or throughout an upload, leaving the microphone alone. A new recording interrupts this pass and the pass restarts later. If it fails, the transcript and summary are still available. Earlier meetings keep their current labels until you choose **Separate speakers** in Transcript, which requires the saved audio.
+
+Select a speaker heading in Transcript, type a name or choose an attendee, then **Save name**. **Merge into** combines all turns under the selected speaker. These edits apply to one meeting and survive audio deletion. Calendar names are suggestions only. Summary citations and speaker references follow edits locally. **Write the summary again** also supplies the current labels to Codex. No account is needed for separating, naming or merging voices.
+
+Both packages include the [WeSpeaker VoxCeleb ResNet34 ONNX model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34) (26.5 MB, Apache 2.0). For a development checkout run `npm run stage:speakers` once. The build verifies a pinned SHA-256. During use no download or server is needed. Silero finds speech and WeSpeaker compares voices across the meeting. Only timing and meeting-local speaker numbers are saved from the model. Voice vectors are discarded when the process exits.
+
+Very short replies, overlap, noise and similar voices can confuse the model. A line without a clear match says **Speaker unclear**. The transcript keeps the original words and times. If the recognizer grouped two voices into one line, LocalFlow cannot tell which words belong to whom. It uses a dominant voice only when it covers at least three quarters of the detected speech in the line.
+
 ## Summary and translation
 
 Both send the text, never the audio, to Codex with the account of LocalFlow, in a session without tools. The summary is written in the language that was spoken most, or in the one chosen in the settings. Every point names its place in the transcript. A translation is stored next to the original and can be made for one meeting or for all. Without Codex the transcript is complete and the summary can be written later.
@@ -80,6 +90,7 @@ There is no LocalFlow phone app yet. Meeting notes are ordinary Notes pages, so 
 
 - `npm run test:meetings`: host, transcript, summary, translation, calls, language decisions, and the abilities above (`tests/meeting-abilities.test.mjs`).
 - `npm run build:release && npm run test:meeting-ui`: the interface against the real host in a hidden browser, also the meeting block, skills, uploads, joining, filters and settings in the Mac and the Windows form (`tests/meeting-block-ui.test.mjs`).
+- `npm run test:meeting-speakers` checks host behavior. After the release UI build, `npm run test:meeting-speakers:ui` checks both interface forms and all four themes. With the Python speech environment active, `npm run test:meeting-speakers:model` checks CPU inference and silence. On macOS `npm run benchmark:meeting-speakers` measures synthetic voices.
 - `cargo test --manifest-path src-tauri/Cargo.toml meeting`: recorder and detection.
 - `python tests/meeting-speech-benchmark.py`: language, words, invented text and speed on known speech.
 - Windows: `npm run test:native:meetings`. macOS: `npm run test:native:meetings:mac -- <speech.wav>` runs a whole meeting with a stand-in call and a hidden main window.

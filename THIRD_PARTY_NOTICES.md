@@ -3,6 +3,11 @@
 LocalFlow's original code is released under the [MIT license](LICENSE). This
 does not replace the licenses of dependencies, fonts, model weights or voices.
 
+## Meeting speaker separation
+
+The Windows and macOS packages include the unmodified [WeSpeaker VoxCeleb ResNet34 ONNX model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34/tree/ff1ac5bca8ef11e90662b879aa923979e0bd277b)
+from the WeSpeaker project under the [Apache License 2.0](licenses/wespeaker-Apache-2.0.txt).
+
 ## Adapted Niwa modules and skills
 
 The local agent modules were adapted from the project owner's Niwa Code 0.3.1.

@@ -9,7 +9,7 @@ const markdown = new MarkdownManager({ extensions: [StarterKit.configure({ link:
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([key, item]) => item !== null && !(Array.isArray(item) && !item.length) && !(key === 'target' && item === '_blank') && !(key === 'rel' && item === 'noopener noreferrer nofollow')).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : value;
 const normalize = value => JSON.stringify(canonical(value));
 const escape = value => String(value ?? '').replace(/[\r\n]+/g, ' ').replace(/[\\`*_{}\[\]<>#!|+.()-]/g, '\\$&');
-export const meetingActionId = action => createHash('sha256').update(JSON.stringify([action.text, [...new Set(action.evidence)].sort()])).digest('hex');
+export const meetingActionId = action => createHash('sha256').update(JSON.stringify([action.templateText || action.text, [...new Set(action.evidence)].sort()])).digest('hex');
 export const timecode = ms => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -40,7 +40,7 @@ export function meetingMarkdown(session, transcript, summary) {
     }
   } else if (session.summaryState === 'pending' || session.summaryState === 'running') lines.push('', '> AI summary pending. The transcript is saved locally.');
   lines.push('', `## ${escape(labels.transcript)}`, '');
-  for (const segment of transcript) lines.push(`### ${timecode(segment.startMs)} · ${escape(labels[segment.source])}`, '', escape(segment.text), '');
+  for (const segment of transcript) lines.push(`### ${timecode(segment.startMs)} · ${escape(segment.speaker || (segment.speakerUncertain ? 'Speaker unclear' : labels[segment.source]))}`, '', escape(segment.text), '');
   return lines.join('\n').trim();
 }
 

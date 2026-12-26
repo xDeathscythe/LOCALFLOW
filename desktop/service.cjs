@@ -86,7 +86,8 @@ async function getHistory() { return history ||= (await import('../host/history-
 async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
-    meetings = await createMeetingService({ directory, notes:(await getNotes()).meetings, transcription, native,
+    const { separateSpeakers } = await import('../host/meetings/speakers.mjs');
+    meetings = await createMeetingService({ separateSpeakers, directory, notes:(await getNotes()).meetings, transcription, native,
       binary:runtime.resolveNiwaCodexBinary, getSettings:async () => (await getAgent()).snapshot().settings,
       // The Notes agent chosen in Meeting settings, after a meeting's notes are written.
       runAgent:value => notesHost.agentRun(value),
