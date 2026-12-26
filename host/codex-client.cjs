@@ -16,7 +16,7 @@ class CodexClient extends EventEmitter {
     this.child.stderr.on('data', () => {});
     this.child.stdin.on('error', error => this.fail(error));
     this.child.on('error', error => this.fail(error));
-    this.child.on('exit', () => this.fail(new Error('Codex service stopped. Reconnect Niwa.')));
+    this.child.on('exit', () => this.fail(new Error('The Codex service stopped. Connect Codex again in Settings → Niwa & AI.')));
     createInterface({ input: this.child.stdout }).on('line', line => {
       let packet;
       try { packet = JSON.parse(line); } catch { return; }

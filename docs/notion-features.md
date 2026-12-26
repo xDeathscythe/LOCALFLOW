@@ -331,7 +331,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | comment.reactions | Emoji reactions on comments | 2022-08 | people | done | Comments.tsx, comments.mjs; editor-store, `ui-editor` comments. Attaching files, editing, deleting and the copied link were not clicked in a test |
 | comment.mute | Mute replies in a discussion | 2026-04 | people | not applicable | Other people |
 | comment.unread | Mark comments unread, go to newest comments | 2025-11 | people | not applicable | Other people |
-| suggest.edits | Suggest edits mode: additions and removals shown, accept or reject, talk about each (text, to-do, headings, lists) | 2024-07 | people | done | suggest.ts; `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
+| suggest.edits | Suggest edits mode: additions and removals shown, accept or reject, talk about each (text, to-do, headings, lists) | 2024-07 | people | done | suggest.ts; turned on from the block menu or the page menu (“Suggest edits”; the AI version is “Suggest edits with AI…”); `ui-editor` suggestions. New blocks and block types change at once and are not tracked |
 | suggest.by-agent | Agent suggests edits, you accept one by one | 2026-08 | hosted | done | Ask AI › Suggest edits: the answer comes as insertions and deletions by the assistant's name, one per change, accepted one by one (ai-suggest.ts); `ui-editor-finish aiSuggests` with a replaced model |
 
 ## Databases: structure

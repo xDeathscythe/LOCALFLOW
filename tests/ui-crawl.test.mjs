@@ -31,7 +31,7 @@ const seed = profile => {
 
 // Runs in the page. Marks the controls of a scope with data-crawl and returns what it found.
 const inPage = () => {
-  const seen = element => { const box = element.getBoundingClientRect(), style = getComputedStyle(element); return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('[inert],[aria-hidden="true"]'); };
+  const seen = element => { const box = element.getBoundingClientRect(), style = getComputedStyle(element); return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('[inert],[aria-hidden="true"]') && !(element.closest('details:not([open])') && !element.closest('summary')); }; // the inside of a closed details keeps a box in Chromium
   const name = element => (element.getAttribute('aria-label') || [...(element.labels || [])].map(label => label.textContent).join(' ') || element.getAttribute('aria-labelledby')?.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ') || element.textContent || element.title || element.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim();
   const controls = 'button,[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=checkbox],input[type=checkbox],input[type=radio],select,summary,a[href]';
   const fields = 'input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select,[contenteditable=true],[role=combobox],[role=textbox],[role=slider]';
@@ -65,7 +65,7 @@ const inPage = () => {
     markOverlay(from) {
       for (const old of document.querySelectorAll('[data-crawl-item]')) delete old.dataset.crawlItem;
       const open = overlays().slice(from); this.ignore = open; let index = 0; const list = [];
-      for (const overlay of open) for (const element of overlay.querySelectorAll(controls)) { if (!seen(element)) continue; element.dataset.crawlItem = ++index; list.push({ id: index, name: name(element), checked: element.matches('[aria-checked=true],[aria-current=page],[aria-selected=true]'), disabled: element.disabled || element.getAttribute('aria-disabled') === 'true', described: describe(element) }); }
+      for (const overlay of open) for (const element of overlay.querySelectorAll(controls)) { if (!seen(element)) continue; element.dataset.crawlItem = ++index; list.push({ id: index, name: name(element), popup: element.hasAttribute('aria-haspopup') || element.hasAttribute('aria-expanded'), checked: element.matches('[aria-checked=true],[aria-current=page],[aria-selected=true]'), disabled: element.disabled || element.getAttribute('aria-disabled') === 'true', described: describe(element) }); }
       return list;
     },
     state() { const active = document.activeElement; if (active && !this.seenFocus.has(active)) this.seenFocus.set(active, ++this.focusCount); return { focusId: active ? this.seenFocus.get(active) : 0, current: Boolean(active?.closest?.('[aria-current=page],[aria-selected=true]')), mutations: this.mutations, overlays: overlays().length, focus: document.activeElement && document.activeElement !== document.body ? describe(document.activeElement) : '', page: document.querySelector('.workspace')?.dataset.page || '', title: document.querySelector('[aria-label="Note title"]')?.value || '' }; },
@@ -85,7 +85,7 @@ const inPage = () => {
           const hit = document.elementFromPoint(x, y);
           if (hit && hit !== element && !element.contains(hit) && !hit.contains(element) && !hit.closest('label')?.contains(element) && !(element.labels && [...element.labels].some(label => label.contains(hit)))) {
             const scrollParent = (() => { for (let node = element.parentElement; node; node = node.parentElement) { const style = getComputedStyle(node); if (/(auto|scroll|hidden)/.test(style.overflowY) && node.scrollHeight > node.clientHeight) return node; } return null; })();
-            const clip = scrollParent?.getBoundingClientRect(), whole = box.top >= 0 && box.bottom <= innerHeight && (!clip || box.top >= clip.top - 1 && box.bottom <= clip.bottom + 1); if (whole) problems.push(['covered', `${describe(element)} under ${describe(hit)}`]);
+            const clip = scrollParent?.getBoundingClientRect(), whole = box.top >= 0 && box.bottom <= innerHeight && (!clip || box.top >= clip.top - 1 && box.bottom <= clip.bottom + 1); if (whole) problems.push(['covered', `${describe(element)} under ${describe(hit)} at ${Math.round(x)},${Math.round(y)}`]);
           }
         }
       }
@@ -137,7 +137,9 @@ async function round({ platform, theme, viewport, press }) {
   const look = async screen => {
     found.screens++;
     if (shots) await page.screenshot({ path: join(shots, `${tag}-${screen}.png`) });
-    const { problems, low } = await page.evaluate(() => window.__crawl.look('body'));
+    let { problems, low } = await page.evaluate(() => window.__crawl.look('body'));
+    // A panel that is still loading moves things for a moment: what is covered must still be covered a little later.
+    if (problems.some(([kind]) => kind === 'covered')) { await page.waitForTimeout(400); const again = new Set((await page.evaluate(() => window.__crawl.look('body'))).problems.map(([kind, what]) => `${kind}|${what}`)); problems = problems.filter(([kind, what]) => kind !== 'covered' || again.has(`${kind}|${what}`)); }
     for (const [kind, what] of problems) add(kind === 'covered' ? 'covered' : kind === 'cut off' ? 'clipped' : kind === 'no name' ? 'nameless' : kind === 'outside the window' ? 'outside' : 'shortened', `${screen}: ${what}`);
     for (const entry of low) add('contrast', `${screen}: ${entry.ratio} “${entry.text}” ${entry.where} ${entry.size}`);
   };
@@ -162,6 +164,7 @@ async function round({ platform, theme, viewport, press }) {
     await page.waitForTimeout(section === 'notes' ? 700 : 350);
   };
   const state = () => page.evaluate(() => window.__crawl.state());
+  const settle = async (least = 160) => { await page.waitForTimeout(least); let last = (await state()).mutations; for (let waited = least; waited < 1500; waited += 120) { await page.waitForTimeout(120); const now = (await state()).mutations; if (now === last) return; last = now; } };
   const closeTo = async count => {
     for (let index = 0; index < 4 && (await state()).overlays > count; index++) { await page.keyboard.press('Escape'); await page.waitForTimeout(140); }
     for (let index = 0; index < 3 && (await state()).overlays > count; index++) { await page.mouse.click(5, viewport.height - 5); await page.waitForTimeout(140); }
@@ -187,10 +190,11 @@ async function round({ platform, theme, viewport, press }) {
       if (skip.test(control.name)) { add('skipped', `${screen}: ${control.name}`); continue; }
       if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Open profile menu|Back|Forward)$/.test(control.name)) continue;
       const target = await find(control); if (!target) continue;
+      control.pressedBefore = await target.getAttribute('aria-pressed');
       const current = await target.evaluate(element => element.matches('[aria-current=page],[aria-selected=true]')), before = await state(), natives = app.natives.length, calls = app.calls.length, errors = app.errors.length;
       try { await target.click({ timeout: 1500 }); } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)})`); continue; }
       found.pressed++;
-      await page.waitForTimeout(200);
+      await settle();
       const after = await state();
       reportErrors(screen, control.described, errors);
       if (!current && after.mutations === before.mutations && app.natives.length === natives && app.calls.length === calls && after.focus === before.focus) add('dead', `${screen}: ${control.described}`);
@@ -211,14 +215,16 @@ async function round({ platform, theme, viewport, press }) {
           if (!match) continue;
           const itemBefore = await state(), itemNatives = app.natives.length, itemCalls = app.calls.length, itemErrors = app.errors.length;
           try { await page.locator(`[data-crawl-item="${match.id}"]`).first().click({ timeout: 1500 }); } catch (error) { add('covered', `${screen} → ${control.name}: ${item.described} could not be clicked (${why(error)})`); await closeTo(before.overlays); continue; }
-          found.pressed++; await page.waitForTimeout(250);
+          found.pressed++; await settle(200);
           const itemAfter = await state();
           reportErrors(`${screen} → ${control.name}`, item.described, itemErrors);
-          if (itemAfter.mutations === itemBefore.mutations && app.natives.length === itemNatives && app.calls.length === itemCalls && itemAfter.overlays <= itemBefore.overlays && itemAfter.page === itemBefore.page && itemAfter.title === itemBefore.title) add('dead', `${screen} → ${control.name}: ${item.described}`);
+          if (!item.popup && itemAfter.mutations === itemBefore.mutations && app.natives.length === itemNatives && app.calls.length === itemCalls && itemAfter.overlays <= itemBefore.overlays && itemAfter.page === itemBefore.page && itemAfter.title === itemBefore.title) add('dead', `${screen} → ${control.name}: ${item.described}`);
           if (itemAfter.overlays > itemBefore.overlays) { await look(`${screen} → ${control.name.slice(0, 20)} → ${item.name.slice(0, 20)}`); }
           await closeTo(before.overlays);
         }
       }
+      // A side panel that a toggle opened (comments, Ask AI) is closed again, so that it does not lie over the next controls.
+      else if (await target.evaluate(element => element.isConnected && element.getAttribute('aria-pressed') === 'true').catch(() => false) && !current) { const pressed = await target.getAttribute('aria-pressed').catch(() => null); if (pressed === 'true' && control.pressedBefore !== 'true') await target.click({ timeout: 1500 }).catch(() => {}); }
       await restore(section, tab, before);
     }
   };
@@ -256,4 +262,8 @@ for (const found of rounds) {
   console.log(`\n== ${found.tag}: ${found.screens} screens, ${found.pressed} controls pressed`);
   for (const kind of ['errors', 'dead', 'escape', 'covered', 'clipped', 'shortened', 'nameless', 'outside', 'traps', 'focusMarks', 'contrast']) if (found[kind].length) console.log(`${kind} (${found[kind].length}):\n  ${found[kind].slice(0, 40).join('\n  ')}`);
 }
-console.log(`\nUI_CRAWL done in ${Math.round((Date.now() - started) / 1000)} s`);
+// The editor keeps Tab for indenting, as Notion does; Escape and the mouse leave it.
+const accepted = { traps: /“Note content”/ };
+const failures = rounds.flatMap(found => ['errors', 'dead', 'escape', 'covered', 'clipped', 'shortened', 'nameless', 'outside', 'traps', 'focusMarks', 'contrast'].flatMap(kind => found[kind].filter(item => !accepted[kind]?.test(item)).map(item => `${found.tag} ${kind}: ${item}`)));
+if (failures.length && !process.argv.includes('--report-only')) { console.error(`\n${failures.length} findings:\n  ${failures.join('\n  ')}`); process.exit(1); }
+console.log(`\nUI_CRAWL_OK in ${Math.round((Date.now() - started) / 1000)} s: ${rounds.reduce((sum, found) => sum + found.screens, 0)} screens, ${rounds.reduce((sum, found) => sum + found.pressed, 0)} controls pressed${deep ? ' with their menus' : ''}, four themes, Mac and Windows form`);

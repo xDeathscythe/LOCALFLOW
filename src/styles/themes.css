@@ -53,7 +53,7 @@
   --niwa-color-surface-sunken: rgba(0,0,0,.08);
   --niwa-color-text-primary: #f1f1f1;
   --niwa-color-text-secondary: #a0a0a0;
-  --niwa-color-text-tertiary: #8c8c8c;
+  --niwa-color-text-tertiary: #9b9b9b; /* 4.5:1 also on menus and the sidebar */
   --niwa-color-text-inverse: #30332f;
   --niwa-color-text-link: var(--niwa-color-text-primary);
   --niwa-color-border-default: rgba(255,255,255,.06);
@@ -137,7 +137,7 @@
   --niwa-color-primary-active: #383838;
   --niwa-color-text-primary: #171717;
   --niwa-color-text-secondary: #575757;
-  --niwa-color-text-tertiary: #656565;
+  --niwa-color-text-tertiary: #5a5a5a; /* 4.5:1 also on grey menus */
   --niwa-color-text-inverse: #ffffff;
   --niwa-control-hover: #dedede;
 }
