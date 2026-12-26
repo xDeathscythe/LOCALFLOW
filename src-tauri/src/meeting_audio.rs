@@ -171,7 +171,7 @@ impl Stream {
                     microphone(value)
                 } else {
                     probe::enumerator()
-                        .and_then(|manager| manager.GetDefaultAudioEndpoint(eRender, eCommunications))
+                        .and_then(|manager| manager.GetDefaultAudioEndpoint(eRender, eMultimedia))
                 }
                 .map_err(|e| format!("{source} device is unavailable: {e}"))?;
                 (

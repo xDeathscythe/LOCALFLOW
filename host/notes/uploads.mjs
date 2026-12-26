@@ -4,7 +4,7 @@ import { basename, extname, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { convertPicture, needsConversion } from './picture-convert.mjs';
 
-const mimeTypes = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.ico':'image/x-icon','.bmp':'image/bmp','.heic':'image/heic','.heif':'image/heif','.tif':'image/tiff','.tiff':'image/tiff','.pdf':'application/pdf','.mp4':'video/mp4','.m4v':'video/mp4','.mov':'video/quicktime','.webm':'video/webm','.mp3':'audio/mpeg','.m4a':'audio/mp4','.aac':'audio/aac','.flac':'audio/flac','.ogg':'audio/ogg','.wav':'audio/wav','.html':'text/html','.md':'text/markdown','.zip':'application/zip','.txt':'text/plain','.csv':'text/csv'};
+export const mimeTypes = {'.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.gif':'image/gif','.webp':'image/webp','.avif':'image/avif','.svg':'image/svg+xml','.pdf':'application/pdf','.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.wav':'audio/wav','.txt':'text/plain','.csv':'text/csv'};
 export async function storeUploads(root, files) {
   if (!Array.isArray(files) || !files.length || files.length > 30) throw new Error('Choose 1–30 files.');
   let total=0;

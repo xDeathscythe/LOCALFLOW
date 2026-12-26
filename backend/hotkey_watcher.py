@@ -40,6 +40,8 @@ MODIFIER_SIDES = {
 DEFAULT_SHORTCUTS = {
     "select-copy": {"keys": [0x71, 0x72], "label": "F2 + F3"},
     "dictation": {"keys": [0x11, 0x10], "label": "Ctrl + Shift"},
+    "voice-prompt": {"keys": [0x11, 0x77], "label": "Ctrl + F8"},
+    "paste-audio": {"keys": [0x11, 0x78], "label": "Ctrl + F9"},
     "import-audio": {"keys": [0x11, 0x4F], "label": "Ctrl + O"},
     "reset-session": {"keys": [0x11, 0x52], "label": "Ctrl + R"},
     "quick-note": {"keys": [0x11, 0x12, 0x4E], "label": "Ctrl + Alt + N"},
@@ -99,26 +101,19 @@ def tap_key(key: int) -> None:
 def normalize_shortcuts(value: object) -> list[tuple[str, str, tuple[int, ...]]]:
     source = value if isinstance(value, dict) else DEFAULT_SHORTCUTS
     shortcuts: list[tuple[str, str, tuple[int, ...]]] = []
-    actions = list(DEFAULT_SHORTCUTS)
     assigned = [set(binding["keys"]) for binding in source.values() if isinstance(binding, dict) and isinstance(binding.get("keys"), list)]
-    for action in actions:
-        binding = source.get(action) if isinstance(source, dict) else None
-        # The user turned this shortcut off (host/shortcuts.cjs writes false).
-        if binding is False:
-            continue
+    for action, default in DEFAULT_SHORTCUTS.items():
+        binding = source.get(action, default)
         if binding is None:
-            binding = DEFAULT_SHORTCUTS.get(action)
-            # The default of a new action never takes a shortcut the user already assigned.
-            if source is not DEFAULT_SHORTCUTS and set(binding["keys"]) in assigned:
-                continue
+            continue
+        # The default of a new action never takes a shortcut the user already assigned.
+        if action not in source and set(default["keys"]) in assigned:
+            continue
         keys = binding.get("keys") if isinstance(binding, dict) else None
         label = binding.get("label") if isinstance(binding, dict) else None
         if not isinstance(keys, list) or not keys or not all(isinstance(key, int) and 0 < key <= 0xFF for key in keys):
-            if action not in DEFAULT_SHORTCUTS:
-                continue
-            binding = DEFAULT_SHORTCUTS[action]
-            keys = binding["keys"]
-            label = binding["label"]
+            keys = default["keys"]
+            label = default["label"]
         shortcuts.append((action, str(label or action), tuple(dict.fromkeys(keys))))
     return shortcuts
 
@@ -158,6 +153,7 @@ def main() -> None:
     swallowed_keys: set[int] = set()
     state_lock = threading.RLock()
     deferred_copy_keys: set[int] = set()
+    audio_keys: set[int] = set()
     copy_chord_used = False
     text_menu_pressed = False
     capture_mode = threading.Event()
@@ -180,7 +176,7 @@ def main() -> None:
                 continue
             if command.get("type") == "paste":
                 try:
-                    paste_clipboard(LOCALFLOW_INJECTED_MARKER)
+                    paste_clipboard(LOCALFLOW_INJECTED_MARKER, command.get("sequence"))
                     output.put({"type": "paste-result", "id": command.get("id"), "ok": True})
                 except Exception as error:
                     output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "error": str(error)})
@@ -264,8 +260,8 @@ def main() -> None:
                         deferred_copy_keys.add(data.vk_code)
                     physical_keys.add(data.vk_code)
                     update_active()
-                    # The note must not receive the letter that opened it, and neither must the app below.
-                    if active is not None and active[0] in SWALLOWING_ACTIONS and data.vk_code in active[2]:
+                    # The trigger key of these, including repeats, reaches neither the note nor the app below.
+                    if active and active[0] in ("quick-note", "voice-prompt", "paste-audio") and data.vk_code in active[2]:
                         swallowed_keys.add(data.vk_code)
                     if data.vk_code in swallowed_keys:
                         return 1
@@ -357,6 +353,7 @@ if __name__ == "__main__":
         assert configured[-1] == ("niwa-agent", "Ctrl + Caps Lock", (0x11, VK_CAPITAL))
         assert effective_down_keys({0xA2, 0xA0}) >= {VK_CONTROL, VK_SHIFT}
         assert current_action(configured, {VK_XBUTTON1}) == configured[1]
+        assert current_action(normalize_shortcuts({"paste-audio": None}), {VK_CONTROL, 0x78}) is None
         print("hotkey watcher config check passed")
     else:
         main()

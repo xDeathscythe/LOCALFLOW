@@ -2,18 +2,10 @@ const { spawn } = require("child_process");
 const { createInterface } = require("readline");
 const { terminateProcess } = require("./child-process.cjs");
 
-// The last line of a Python failure, said as a sentence a person can act on.
-function exitReason(code, stderr = '') {
-  const last = String(stderr).trim().split('\n').at(-1)?.trim() || '';
-  const missing = last.match(/^(?:ModuleNotFoundError|ImportError): No module named '([^']+)'/);
-  if (missing) return `The speech engine is incomplete: its part “${missing[1].split('.')[0]}” is missing. Install LocalFlow again to repair it.`;
-  if (/^MemoryError\b|out of memory/i.test(last)) return 'There is not enough memory to load the speech model. Close other programs or choose a smaller model in Settings → Dictation.';
-  if (/^(?:FileNotFoundError|OSError).*(model|\.bin|\.pt|ggml)/i.test(last)) return 'The speech model could not be found. Download it again in Settings → Dictation.';
-  return `The speech engine stopped unexpectedly (code ${code})${last ? `: ${last.replace(/^\w+(Error|Exception): /, '')}` : '.'}`;
-}
-
-function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeoutMs = 30 * 60 * 1000 }) {
-  // Keep the loaded model across cancellation; only failures and app exit terminate it.
+function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000 }) {
+  // Keep the loaded model across cancellation. Failures, app exit and a long idle pause terminate it;
+  // the next request starts it again, and recording already warms it up.
+  let idle = null;
   let worker = null;
   let sequence = 0;
   const pending = new Map();
@@ -26,6 +18,7 @@ function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeo
     clearTimeout(request.timer);
     if (error) request.reject(error);
     else request.resolve(data);
+    if (!pending.size) idle = setTimeout(stop, idleMs).unref();
   }
 
   function stop(error = Object.assign(new Error("Transcription cancelled"), { code: "CANCELLED" })) {
@@ -90,6 +83,7 @@ function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeo
   }
 
   function send(action, params = {}, requestId, { owner = 'dictation' } = {}) {
+    clearTimeout(idle);
     const child = ensureWorker();
     const id = requestId || `worker-${++sequence}`;
     if (pending.has(id)) return Promise.reject(new Error("Duplicate transcription request"));

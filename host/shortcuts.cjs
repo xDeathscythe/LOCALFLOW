@@ -1,9 +1,6 @@
 const fs = require("fs");
 const path = require("path");
 
-const SHORTCUT_ACTIONS = new Set(["dictation", "import-audio", "reset-session", "niwa-agent", "select-copy", "quick-note", "command-search", "join-call"]);
-// Actions that can be turned off; the file keeps `false` for them, so their default does not come back.
-const OPTIONAL_ACTIONS = new Set(["quick-note", "command-search", "join-call"]);
 const FORBIDDEN_SHORTCUT_KEYS = new Set([0x01, 0x02, 0x04]);
 const DEFAULT_SHORTCUTS = Object.freeze({
   "select-copy": { keys: [0x71, 0x72], label: "F2 + F3" },
@@ -16,6 +13,8 @@ const DEFAULT_SHORTCUTS = Object.freeze({
   // Opens the video link of the running call, or of the next one today (host/tray-events.cjs).
   "join-call": { keys: [0x11, 0x12, 0x4a], label: process.platform === "darwin" ? "Ctrl + Option + J" : "Ctrl + Alt + J" },
   dictation: { keys: [0x11, 0x10], label: "Ctrl + Shift" },
+  "voice-prompt": { keys: [0x11, 0x77], label: "Ctrl + F8" },
+  "paste-audio": { keys: [0x11, 0x78], label: "Ctrl + F9" },
   "import-audio": { keys: [0x11, 0x4f], label: "Ctrl + O" },
   "reset-session": { keys: [0x11, 0x52], label: "Ctrl + R" },
 });
@@ -44,7 +43,11 @@ function configPath(userDataPath) {
   return path.join(userDataPath, "shortcuts.json");
 }
 
-function isAllowedAction(action) { return SHORTCUT_ACTIONS.has(action); }
+function conflict(config, action, { keys }) {
+  return Object.entries(config).find(([other, binding]) =>
+    other !== action && binding?.keys.length === keys.length && keys.every(key => binding.keys.includes(key))
+  )?.[1];
+}
 
 function readSaved(userDataPath) {
   try { return JSON.parse(fs.readFileSync(configPath(userDataPath), "utf8")); } catch { return null; }
@@ -55,17 +58,12 @@ function offActions(parsed) { return [...OPTIONAL_ACTIONS].filter(action => pars
 function readShortcuts(userDataPath) {
   const defaults = defaultShortcuts();
   try {
-    const parsed = readSaved(userDataPath);
-    if (!parsed) throw new Error("No saved shortcuts.");
-    const saved = new Set();
-    for (const action of offActions(parsed)) delete defaults[action];
-    for (const action of SHORTCUT_ACTIONS) {
-      if (!parsed?.[action]) continue;
-      defaults[action] = normalizeShortcutBinding(parsed[action]);
-      saved.add(signature(defaults[action]));
+    const parsed = JSON.parse(fs.readFileSync(configPath(userDataPath), "utf8"));
+    for (const action of Object.keys(defaults)) {
+      if (parsed?.[action]) defaults[action] = normalizeShortcutBinding(parsed[action]);
     }
     // The default of a new action never takes a shortcut the user already assigned; it stays unassigned.
-    for (const action of SHORTCUT_ACTIONS) if (!parsed?.[action] && defaults[action] && saved.has(signature(defaults[action]))) delete defaults[action];
+    for (const action of Object.keys(defaults)) if (!parsed?.[action] && conflict(defaults, action, defaults[action])) delete defaults[action];
   } catch {
     // Missing or invalid local settings use the working defaults.
   }
@@ -88,22 +86,11 @@ function watcherShortcuts(userDataPath) {
 }
 
 function saveShortcut(userDataPath, action, binding) {
-  if (!isAllowedAction(action)) throw new Error("Unknown shortcut action.");
-  if (binding === null) {
-    if (!OPTIONAL_ACTIONS.has(action)) throw new Error("This shortcut cannot be turned off.");
-    const config = readShortcuts(userDataPath);
-    delete config[action];
-    const saved = readSaved(userDataPath) || {};
-    fs.mkdirSync(userDataPath, { recursive: true });
-    fs.writeFileSync(configPath(userDataPath), `${JSON.stringify({ ...saved, ...config, [action]: false }, null, 2)}\n`, "utf8");
-    return config;
-  }
+  if (!Object.hasOwn(DEFAULT_SHORTCUTS, action)) throw new Error("Unknown shortcut action.");
   const normalized = normalizeShortcutBinding(binding);
   const config = readShortcuts(userDataPath);
-  const conflict = Object.entries(config).find(([otherAction, otherBinding]) => (
-    otherAction !== action && signature(otherBinding) === signature(normalized)
-  ));
-  if (conflict) throw new Error(`That shortcut is already assigned to ${ACTION_NAMES[conflict[0]]}.`);
+  const existing = conflict(config, action, normalized);
+  if (existing) throw new Error(`That shortcut is already assigned to ${existing.label}.`);
   config[action] = normalized;
   const saved = readSaved(userDataPath) || {};
   if (saved[action] === false) delete saved[action];

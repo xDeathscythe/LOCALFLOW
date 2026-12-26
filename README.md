@@ -1,6 +1,6 @@
 # LocalFlow
 
-**0.3.24 · Windows x64 · macOS · MIT**
+**0.5.1 · Windows x64 · macOS · Android · iPhone · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
@@ -11,6 +11,54 @@ Hold the configured dictation shortcut, speak, and release to insert the transcr
 in the foreground application. Notes, databases, page history and conversation
 history persist locally. Optional Codex cleanup, realtime voice, browser use,
 computer tools, MCP connectors and voice-output engines remain available.
+
+## Phone
+
+The phone app (`mobile/`, iOS and Android) carries your pages, databases and gardens and
+uses this computer's Whisper model for voice. Open **Profile > Phone** in LocalFlow, turn
+it on and scan the code with the phone app. Audio and notes travel encrypted between the
+phone and the computer ([protocol](docs/link-protocol.md)). Pages can be read and edited
+without a connection; recordings made offline are written down when the computer is
+reachable again. **Use away from home** adds a Cloudflare tunnel (`cloudflared` must be
+installed). On Android the app also brings **LocalFlow Voice**, a keyboard for dictating
+into any app. Building and running: [mobile/README.md](mobile/README.md).
+
+## Brainstorm space
+
+A raked sand garden you think in out loud ([how it works](docs/garden.md)). Hold **Space**
+and talk: every pause leaves a thought in the sand. Thoughts placed close together share
+their rings and form a group. Pick one to ask Niwa to take it further, challenge it, turn it
+around or ask you something; drop one onto another to combine them. **Step back** names the
+groups, **Write page** turns them into a page in Notes. Nothing is sent to a model until
+you ask. Earlier Brainstorm pages become gardens the first time the space is opened; the
+old file stays in the profile as `niwa/brainstorm-before-garden.json`.
+
+`Ctrl + \` hides and shows the sidebar, `Alt + Left` and `Alt + Right` go back and forward.
+
+## Dictation language
+
+Choose **Srpski + English** in Transcribe for bilingual Whisper dictation.
+LocalFlow checks the language at pauses and compares both readings when
+recognition is uncertain. Serbian appears in Latin script. Choose **Auto detect**
+for other languages or select a single language for the entire recording.
+**Cleanup off** keeps the local transcript. Optional cleanup edits only the current
+recording and treats spoken requests as part of the text.
+
+## Voice prompts
+
+Focus an app that accepts pasted audio attachments. Hold **Ctrl + F8** while
+speaking, then release to paste the recording. In **Press to speak** mode, press
+the shortcut once to record and again to finish. LocalFlow skips transcription
+and leaves the file on the clipboard. Sending the message is up to you.
+
+Use **Ctrl + F9** to paste the latest voice prompt, quick dictation or manual
+recording from Transcribe. Imported files, meetings, Notes and Niwa conversations
+stay separate. A new session clears the shortcut's selection. The recorder uses
+M4A when available. The receiving app decides which files it accepts.
+
+Open **Profile > Settings > Voice shortcuts** to change either shortcut. Click
+**Edit**, press the new combination and click **Save**. The same bindings appear
+under **Profile > Shortcuts**. **Ctrl + Shift** still pastes the transcript.
 
 ## Windows
 
@@ -27,7 +75,7 @@ To install without the script, download every `.zip.*` part and open `.zip.001` 
 
 Release packages are built and tried on GitHub by `.github/workflows/windows-release.yml`.
 
-A local build opens from `release/LocalFlow-0.3.24-Windows-x64/LocalFlow.exe`. Keep the whole directory
+A local build opens from `release/LocalFlow-0.5.1-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
@@ -43,7 +91,7 @@ Command Line Tools, run:
 ```
 
 The installer builds the Tauri shell, packages
-`release/LocalFlow-0.3.24-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
+`release/LocalFlow-0.5.1-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
 keyboard/paste and text-recognition helpers, headless Chromium), prepares Python and
 single-pass Whisper in the profile, and installs and opens **~/Applications/LocalFlow.app**.
 `LOCALFLOW_APPLICATIONS_DIR` selects another folder. Quit LocalFlow first, including the
@@ -83,7 +131,7 @@ external editing rather than editing those retired files.
 
 Optional STT/TTS engines download only after selection and confirmation. Agent
 and realtime services require the account and internet access used by those
-services. A mobile client is not included in this release.
+services.
 
 ## Claude Opus background tasks (optional, local)
 
@@ -123,6 +171,13 @@ Meetings page; they may be mixed in one meeting. Summaries and translations send
 text, never the audio, to Codex. Without a Codex connection the transcript is complete
 and the summary can be written later.
 
+With **Ask when a call starts** on, Windows looks for Zoom, Teams and Webex using the microphone
+and playing sound at the same time. Without a paired extension it also reads the address of the
+open tab in Aera, Chrome, Edge, Brave and Firefox, on this computer only, to find Google Meet,
+Teams, Zoom, Webex and Jitsi Meet rooms. Discord and games are never offered; start those by hand.
+macOS offers every app that listens and plays sound at once. The application that is recorded can
+be changed during the meeting, and a call that stays silent for 15 seconds is reported.
+
 Recording the call needs macOS 14.4 or later, or Windows build 20348 or later for a single
 app; older Windows versions record all computer audio. Use headphones when the microphone
 has no echo cancellation. The optional [browser extension](extensions/meeting-detection/README.md)
@@ -133,7 +188,7 @@ configured in the package. Remote Notes uses an outbound Cloudflare tunnel and
 encrypted requests between signed-in devices and the computer. Service credentials
 are never bundled in the desktop. The current Google project is in Testing for the
 registered owner accounts; public onboarding needs Google verification and production
-Clerk configuration. The mobile protocol is ready; an Android/iOS app is outside this release.
+Clerk configuration.
 See [account setup](docs/account-and-remote-setup.md) and
 [Meetings](docs/meetings.md).
 
@@ -174,6 +229,7 @@ anyway. The rule is in [AGENTS.md](AGENTS.md).
 
 ```powershell
 npm run test:native
+npm run test:native -- --audio-paste
 npm run test:native:meetings
 npm run test:native:glass
 npm run test:native -- --notion-media

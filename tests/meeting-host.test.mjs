@@ -142,6 +142,15 @@ try {
   assert.equal(bare.focus.processId, 0); await call('accept'); assert.deepEqual([captured.processId, captured.loopbackMode], [0, 'system']); await call('stop');
   assert.deepEqual(await call('request-permission', { kind: 'system-audio' }), { kind: 'system-audio' }); await call('open-privacy-settings', { kind: 'microphone' }); assert.deepEqual(calls.at(-1), { action: 'open-privacy-settings', kind: 'microphone' });
 
+  // Windows names the meeting application or the meeting in the open tab; a game or a voice chat has no name and is not offered.
+  detected = [{ callId: 'game-1', processId: 12, application: 'Game', service: null, capture: true, render: true }]; await delay(150);
+  assert.equal((await status()).offer, null, 'A voice chat is not a meeting.');
+  detected = [{ callId: 'tab-1', processId: 13, application: 'Aera', service: 'Google Meet', capture: true, render: true }];
+  assert.equal((await until(status, value => value.offer, 'meeting in a browser tab')).offer.application, 'Google Meet');
+  await call('configure', { automaticOffers: false }); assert.equal((await status()).offer, null, 'Turning the questions off takes the open one back.');
+  await call('configure', { automaticOffers: true }); await until(status, value => value.offer, 'the same call after turning them on'); await call('decline');
+  assert.deepEqual(calls.find(value => value.action === 'detect' && 'browser' in value), { action: 'detect', browser: true });
+
   // An app that is refused twice in a row is left alone until the user allows it again.
   const player = { callId: 'noise-1', processId: 11, application: 'Player', capture: true, render: true };
   for (const callId of ['noise-1', 'noise-2']) { detected = [{ ...player, callId }]; await until(status, value => value.offer?.callId === callId, callId); await call('decline'); }

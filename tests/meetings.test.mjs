@@ -37,6 +37,7 @@ const native = async (method, params) => {
   if (params.action === 'pause') return { state: 'paused' };
   if (params.action === 'resume') return { state: 'recording' };
   if (params.action === 'mute') return { state: 'recording', muted: params.muted };
+  if (params.action === 'set-source') return { state: 'recording', processId: params.processId, loopbackMode: params.loopbackMode, sources: [] };
   throw new Error(`Unknown native fixture action ${params.action}`);
 };
 const transcription = { isBusy: () => false, cancel() {}, async send(action, params, id, options) {
@@ -71,6 +72,13 @@ try {
   assert.equal(jobs.length, 1);
   assert.deepEqual(requests[0].languages, []); assert.deepEqual(requests[0].heard, {}, 'Nothing is known before the first speech.');
   assert.deepEqual((await service.call('status')).active.spoken, [{ language: 'sr', share: 1 }]);
+  // Another source while recording: the meeting, its note and the microphone go on.
+  await assert.rejects(service.call('set-source', { id: 'stale', loopbackMode: 'system' }), /No matching/);
+  await assert.rejects(service.call('set-source', { id, loopbackMode: 'process' }), /Choose the application/);
+  const switched = await service.call('set-source', { id, loopbackMode: 'process', processId: 55, application: 'Meeting app' });
+  assert.deepEqual([switched.active.processId, switched.active.application, switched.active.noteId], [55, 'Meeting app', noteId]);
+  service.nativeEvent({ type: 'process-ended', sessionId: id, processId: 42 });
+  assert.equal((await service.call('status')).active.id, id, 'The application recorded before may quit.');
   const note = await notes.read(noteId);
   await canonicalSave({ ...note, label: 'My handwritten title', content: `${note.content}\n\nUSER PRESERVED`, document: { ...note.document, content: [...note.document.content, { type: 'paragraph', content: [{ type: 'text', text: 'USER PRESERVED', marks: [{ type: 'bold' }] }] }] }, revision: note.revision });
   saveRace = true;
@@ -126,5 +134,10 @@ try {
   assert.throws(() => validateMeetingSummary(validated, [{ id: 'a', text: 'Only evidence' }]), /missing transcript/);
   assert(existsSync(join(directory, 'meetings', recoveredId, 'summary.json')));
   assert(JSON.parse(readFileSync(join(directory, 'meetings', recoveredId, 'session.json'))).noteId === recoveryNoteId);
+  // A meeting of Windows 0.3.27 to 0.4.0: the fourth short part holds the better text of all four.
+  const old = { id: randomUUID(), title: 'Old', state: 'completed', startedAt: 1, elapsedMs: 25_000, summaryState: 'ready', errors: [], chunks: [0, 1, 2, 3, 4].map(index => ({ id: `remote-${index}`, source: 'remote', index, status: 'done', startMs: index * 5000, endMs: (index + 1) * 5000 })) };
+  mkdirSync(join(store.folder(old.id), 'transcript'), { recursive: true });
+  for (const chunk of old.chunks) writeFileSync(join(store.folder(old.id), 'transcript', `${chunk.id}.json`), JSON.stringify({ segments: [{ id: `${chunk.id}-0`, source: 'remote', startMs: chunk.index === 3 ? 0 : chunk.startMs, endMs: chunk.endMs, text: `part ${chunk.index}` }], replaces: chunk.index === 3 ? ['remote-0', 'remote-1', 'remote-2'] : [] }));
+  assert.deepEqual(store.transcript(old).map(segment => segment.text), ['part 3', 'part 4']);
   console.log(`MEETINGS_OK: consent, voice-message suppression, one session/note, pause/mute, two-channel timeline, scoped ASR, Notes revisions and manual edits, crash WAV/partial recovery, offline summary retry, ${summaryRuns} isolated summary fixtures`);
 } finally { await service?.close(); await notes.close(); }

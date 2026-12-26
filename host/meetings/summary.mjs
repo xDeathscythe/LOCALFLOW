@@ -1,5 +1,7 @@
 import { join } from 'node:path';
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { writeRecord } from './store.mjs';
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
 import codex from '../codex-client.cjs';
@@ -75,7 +77,7 @@ export async function askCodex({ directory, binary, settings, signal, payload, i
     if (method === 'error' && !p.willRetry) finish(new Error(p.error?.message || 'Meeting summary failed.'));
   });
   signal?.addEventListener('abort', abort, { once: true });
-  timer = setTimeout(() => { finish(new Error('Meeting summary timed out. Retry when connected.')); client.close(); }, 180_000);
+  timer = setTimeout(() => { finish(new Error('Meeting summary timed out. Retry to resume.')); client.close(); }, 300_000);
   try {
     await client.initialize(); signal?.throwIfAborted();
     if (!(await client.request('account/read', { refreshToken: false })).account) throw new Error('Connect Codex in Settings to summarize this saved transcript.');
@@ -91,7 +93,7 @@ export async function askCodex({ directory, binary, settings, signal, payload, i
     threadId = response.thread.id; signal?.throwIfAborted();
     await assertSummaryIsolation(client, threadId);
     await client.request('turn/start', {
-      threadId, model: model.model, environments: [], effort: model.supportedReasoningEfforts?.some(item => item.reasoningEffort === settings.effort) ? settings.effort : model.defaultReasoningEffort,
+      threadId, model: model.model, environments: [], effort: model.supportedReasoningEfforts?.some(item => item.reasoningEffort === 'low') ? 'low' : model.defaultReasoningEffort,
       outputSchema: schema, input: [{ type: 'text', text: inputText, text_elements: [] }],
     });
     return JSON.parse(await completed);
@@ -114,13 +116,21 @@ export async function summarizeMeeting({ session, segments, summaryLanguage = 'a
     batch.push(segment); size += units;
   }
   if (batch.length) batches.push(batch);
+  // A long meeting takes several turns. Finished ones are kept, so a retry goes on where the last one stopped.
+  const checkpoint = batches.length > 1 && /^[a-f0-9-]{36}$/.test(session.id) ? join(options.directory, 'meetings', session.id, 'summary-progress.json') : null;
+  let progress = {};
+  if (checkpoint && existsSync(checkpoint)) try { progress = JSON.parse(readFileSync(checkpoint, 'utf8')) || {}; } catch { /* An incomplete file is written again. */ }
   const summaries = [];
   const request = async (payload, evidence) => {
+    const key = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    if (progress[key]) try { return validateMeetingSummary(progress[key], evidence); } catch { delete progress[key]; }
     for (let attempt = 0; ; attempt++) {
       options.signal?.throwIfAborted();
       const value = await ask({ ...options, instructions, schema: meetingSummarySchema, payload });
       // A misquoted name is common enough to ask once more before the meeting waits for its next retry.
-      try { return validateMeetingSummary(value, evidence, ownNotes); } catch (error) { if (attempt) throw error; payload = { ...payload, rejectedBecause: error.message }; }
+      try { progress[key] = validateMeetingSummary(value, evidence); } catch (error) { if (attempt) throw error; payload = { ...payload, rejectedBecause: error.message }; continue; }
+      if (checkpoint) writeRecord(checkpoint, progress);
+      return progress[key];
     }
   };
   // The notes go with every part of the transcript; merged summaries already carry what came from them.
@@ -131,5 +141,6 @@ export async function summarizeMeeting({ session, segments, summaryLanguage = 'a
     const supporting = segments.filter(segment => ids.has(segment.id));
     summaries.push(await request({ ...context, verifiedSummaries: group }, supporting));
   }
+  if (checkpoint && existsSync(checkpoint)) unlinkSync(checkpoint);
   return summaries[0];
 }

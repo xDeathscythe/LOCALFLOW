@@ -34,30 +34,60 @@ with patch.dict(os.environ, {'LOCALFLOW_WHISPER_MODEL':'large-v3'}), patch.objec
     assert os.environ['LOCALFLOW_WHISPER_MODEL']=='large-v3'
 print('EXPLICIT_DOWNLOAD_OFFLINE_CACHE_AND_FAILED_SELECTION_OK')
 
-# faster-whisper detects the language first, then reads options when segments are consumed.
+# Check both the call and the options read later by the lazy decoder.
 from types import SimpleNamespace
 from unittest.mock import Mock
 
 for detected in ('sr', 'en', 'ja'):
-    options = SimpleNamespace(initial_prompt=None)
-    info = SimpleNamespace(language=detected, transcription_options=options)
-    model = Mock()
-    model.transcribe.return_value = ((options.initial_prompt for _ in range(1)), info)
-    with patch.object(worker, 'emit'):
-        segments, _, _ = worker.run_whisper_transcription('test', model, Path('speech.wav'), 'auto')
-    model.transcribe.assert_called_once()
-    assert model.transcribe.call_args.kwargs['language'] is None
-    assert next(segments) == worker.WHISPER_INITIAL_PROMPTS.get(detected), detected
+    for language in ('auto', detected):
+        options = SimpleNamespace(initial_prompt=None)
+        info = SimpleNamespace(language=detected, transcription_options=options)
+        model = Mock()
+        model.transcribe.return_value = ((options.initial_prompt for _ in range(1)), info)
+        with patch.object(worker, 'emit'), patch.dict(os.environ, {'LOCALFLOW_WHISPER_VAD_FILTER':'false'}):
+            segments, _, _ = worker.run_whisper_transcription('test', model, Path('speech.wav'), language)
+        model.transcribe.assert_called_once()
+        args = model.transcribe.call_args.kwargs
+        assert args['language'] == (None if language == 'auto' else language)
+        assert args.get('initial_prompt') is None and next(segments) is None
+        assert args['task'] == 'transcribe' and not args['condition_on_previous_text']
+        assert args['vad_filter'] is False
+        assert args['no_repeat_ngram_size'] > 0 and args['repetition_penalty'] > 1
+assert worker.normalize_transcript_text('Ђак чита.', 'auto', 'sr') == 'Đak čita.'
+assert worker.normalize_transcript_text('Ђак чита.', 'sr') == 'Đak čita.'
+print('PROMPT_FREE_TRANSCRIPTION_OK: dictation and files, manual and detected languages, Serbian Latin')
 
-# A transcript that is only the prompt is recognized once more without it; other dictation runs once.
-with TemporaryDirectory() as folder:
-    audio = Path(folder) / 'speech.wav'; audio.write_bytes(b'fixture')
-    for heard, expected in ((['Transcribe it in English without translating it.', 'Hello from the garden.'], [True, False]), (['English speech.'], [True])):
-        runs, texts = [], iter(heard)
-        def run(request, model, path, language, prompted):
-            runs.append(prompted)
-            return [SimpleNamespace(start=0, end=1, text=next(texts))], SimpleNamespace(language='en', duration=1), 0
-        with patch.object(worker, 'emit'), patch.object(worker, 'load_whisper_model'), patch.object(worker, 'check_cancelled'), patch.object(worker, 'run_whisper_transcription', side_effect=run), patch.dict(os.environ, {'LOCALFLOW_WHISPER_MODEL': 'large-v3'}):
-            assert worker.transcribe_audio('test', str(audio), 'auto')['text'] == heard[-1]
-        assert runs == expected
-print('WHISPER_PROMPT_NEVER_BECOMES_DICTATION_OK')
+
+# A weak first guess must not determine the whole recording or select a third language.
+import numpy as np
+import bilingual
+
+model = Mock()
+model.detect_language.side_effect = [
+    ("hr", .36, [("hr", .36), ("en", .21), ("sr", .01)]),
+    ("hr", .90, [("hr", .90), ("sr", .08), ("en", .01)]),
+    ("en", .98, [("en", .98)]),
+    ("sr", .99, [("sr", .99)]),
+]
+calls = []
+def decode(audio, **kwargs):
+    calls.append(kwargs["language"])
+    assert kwargs["task"] == "transcribe" and kwargs["beam_size"] >= 3
+    assert not kwargs["condition_on_previous_text"] and not kwargs.get("initial_prompt")
+    text, score = next(readings)
+    return iter([SimpleNamespace(start=0, end=1, text=text, tokens=[1, 2], avg_logprob=score)]), None
+
+readings = iter([("wrong", -.9), ("One", -.2), ("Ђак", -.1), ("bad", -.8), ("again", -.2), ("чита", -.1)])
+model.transcribe.side_effect = decode
+rate = bilingual.RATE
+with patch.object(worker, "load_whisper_model", return_value=model), patch.object(worker, "emit"), \
+     patch("faster_whisper.audio.decode_audio", return_value=np.zeros(20 * rate)), \
+     patch("faster_whisper.vad.get_speech_timestamps", return_value=[
+         {"start": i * rate, "end": (i + 4) * rate} for i in (0, 5, 10, 15)]):
+    result = worker.transcribe_audio("mixed", __file__, "sr-en")
+    assert result["text"] == "One Đak again čita" and result["language"] == "sr-en"
+    assert [s["start"] for s in result["segments"]] == [0, 5, 10, 15]
+    assert result["duration"] == 20 and calls == ["sr", "en", "sr", "en", "sr", "sr"]
+    with patch("faster_whisper.vad.get_speech_timestamps", return_value=[]):
+        assert worker.transcribe_audio("silent", __file__, "sr-en")["text"] == ""
+print("BILINGUAL_DICTATION_OK: language changes, weak guesses, scores, timestamps and silence")

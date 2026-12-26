@@ -2,8 +2,8 @@ const { randomUUID } = require("node:crypto");
 
 function createPasteHandler({ clipboard, getWorker, timeoutMs = 3000 }) {
   let busy = false;
-  return async function pasteText(text) {
-    if (typeof text !== "string" || !text.trim()) return false;
+  return async function paste(value, format = "text") {
+    if (typeof value !== "string" || !value.trim()) return false;
     if (busy) throw new Error("A paste is already in progress");
     const worker = getWorker();
     if (!worker?.stdin.writable) throw new Error("Keyboard helper is unavailable");
@@ -30,10 +30,14 @@ function createPasteHandler({ clipboard, getWorker, timeoutMs = 3000 }) {
         worker.on("paste-result", onResult);
         worker.once("exit", onExit);
         worker.once("error", finish);
-        const send = () => { if (!settled) worker.stdin.write(`${JSON.stringify({ type: "paste", id })}\n`, error => { if(error)finish(error); }); };
+        const send = result => {
+          if (settled) return;
+          const sequence = format === "audio" ? result : undefined;
+          worker.stdin.write(`${JSON.stringify({ type: "paste", id, sequence })}\n`, error => { if (error) finish(error); });
+        };
         try {
-          const result = clipboard.writeText(text);
-          if (result?.then) result.then(send,finish); else send();
+          const result = format === "audio" ? clipboard.writeAudio(value) : clipboard.writeText(value);
+          if (result?.then) result.then(send, finish); else send(result);
         } catch(error) { finish(error); }
       });
     } finally {

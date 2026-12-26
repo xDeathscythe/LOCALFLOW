@@ -1,9 +1,11 @@
-export async function createAudioRecording(onStream: (stream: MediaStream) => void) {
+export async function createAudioRecording(onStream: (stream: MediaStream) => void, forPaste: boolean) {
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });
   try {
-    const recorder = new MediaRecorder(stream);
+    // Windows browsers classify pasted .webm files as video, even with only an audio track.
+    const mimeType = "audio/mp4;codecs=mp4a.40.2";
+    const recorder = new MediaRecorder(stream, forPaste && MediaRecorder.isTypeSupported(mimeType) ? { mimeType } : {});
     const chunks: BlobPart[] = [];
     const complete = new Promise<Blob>((resolve, reject) => {
       recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
