@@ -75,7 +75,7 @@ export async function openApp({ profile, platform = process.argv.includes('--win
       try {
         // LOCALFLOW_TEST_LATE=300 lets the answers of the host come up to that many milliseconds late, in their order as in the app.
         if (command === 'host_call') calls.push([value.method, value.args?.[0]]);
-        if (command === 'host_call' && late() > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * late()); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
+        if (command === 'host_call' && late() > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * late()); await new Promise(resolve => setTimeout(resolve, Math.max(0, due - Date.now()))); return { value: answer }; }
         if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
         if (command === 'native_call') return { value: native(value.method, value.args || []) };
         if (command === 'upload_note_assets') {
@@ -122,7 +122,8 @@ export async function openApp({ profile, platform = process.argv.includes('--win
       // No flush, blur or graceful shutdown before a forced stop.
       if (crash) await new Promise(resolve => { child.once('exit', resolve); child.kill('SIGKILL'); });
       await browser.close(); server.closeAllConnections(); server.close();
-      if (!crash) await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); if (child.exitCode === null && child.signalCode === null) { const gone = new Promise(resolve => child.once('exit', resolve)); child.kill(); await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 5000))]); }
+      if (!crash) await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000).unref())]);
+      if (child.exitCode === null && child.signalCode === null) { const gone = new Promise(resolve => child.once('exit', resolve)); child.kill(); await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 5000).unref())]); }
       if (temporary) await removeFolder(profile);
     } };
 }

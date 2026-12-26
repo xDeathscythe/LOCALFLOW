@@ -56,12 +56,12 @@ async function restoreField(notes, { id, target, before, value }) {
 }
 
 function databaseDrafts(directory, getNotes) {
-  const folder = path.join(directory, 'note-drafts', 'database'), live = new Set();
+  const folder = path.join(directory, 'note-drafts', 'database'), live = new Set(), pending = new Map();
   const file = token => {
     if (!/^[\da-f-]{36}$/.test(token)) throw new Error('Invalid draft.');
     return path.join(folder, token + '.json');
   };
-  const drop = token => { fs.rmSync(file(token), { force: true }); live.delete(token); return true; };
+  const drop = token => { pending.delete(token); fs.rmSync(file(token), { force: true }); live.delete(token); return true; };
   let recovering;
   async function recover() {
     const result = { restored: 0, review: [] };
@@ -75,7 +75,11 @@ function databaseDrafts(directory, getNotes) {
     await workspaces.within(workspace, async notes => {
       for (const entry of entries.sort((a, b) => b.at - a.at)) {
         const outcome = await restoreField(notes, entry).catch(() => 'review');
-        if (outcome === 'review') result.review.push(entry);
+        if (outcome === 'review') {
+          // Make a conflicting formatted cell easy to copy. Its full contents stay on disk.
+          const value = Array.isArray(entry.value?.rich) ? entry.value.rich.map(part => part.text).join('') : entry.value;
+          result.review.push({ ...entry, value });
+        }
         else { if (outcome === 'restored') result.restored++; drop(entry.token); }
       }
     });
@@ -84,7 +88,11 @@ function databaseDrafts(directory, getNotes) {
   return {
     async databaseDraftKeep(entry) {
       const target = file(entry.token), temporary = target + '.tmp';
+      // A later input or Escape may arrive before workspace initialization finishes.
+      pending.set(entry.token, entry);
       const { workspaces } = await getNotes();
+      if (pending.get(entry.token) !== entry) return true;
+      pending.delete(entry.token);
       fs.mkdirSync(folder, { recursive: true });
       fs.writeFileSync(temporary, JSON.stringify({ ...entry, at: Date.now(), workspace: workspaces.active() }));
       fs.renameSync(temporary, target);

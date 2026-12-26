@@ -31,5 +31,5 @@ export function useFieldDraft() {
     const drop = () => window.localflow.notesCall('databaseDraftDrop', { token: entry.token });
     void (saved ? saved().then(drop) : drop()).catch(() => { /* Keep the draft after a failed write. */ });
   };
-  return { keep, cancel: () => finish(), saved: (cell?: CellAddress) => finish(cell?.saved || db?.whenSaved) };
+  return { keep, cancel: () => finish(), saved: (cell?: Pick<CellAddress, 'saved'>) => finish(cell?.saved || db?.whenSaved) };
 }

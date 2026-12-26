@@ -236,7 +236,7 @@ export function App() {
   });
   const activeSection = navigation.sections[navigation.position];
   const sidebarPane = useRef<HTMLElement>(null), workspacePane = useRef<HTMLElement>(null);
-  const sidebar = useSidebar(sidebarPane, workspacePane);
+  const sidebar = useSidebar(sidebarPane, workspacePane, activeSection === 'notes');
   // Notes hides and shows the sidebar with the same button and keys.
   useEffect(() => { window.addEventListener('localflow-toggle-sidebar', sidebar.toggle); return () => window.removeEventListener('localflow-toggle-sidebar', sidebar.toggle); }, [sidebar.toggle]);
   const setActiveSection = useCallback((section: NavSection) => {

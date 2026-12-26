@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { openApp, removeFolder } from './ui-harness.mjs';
 
-const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-ai-'));
+const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2).filter(value => !['--mac', '--windows'].includes(value)), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-ai-'));
 for (const folder of ['', 'niwa/writing', 'niwa/workspace']) { mkdirSync(join(profile, folder), { recursive: true }); copyFileSync(fileURLToPath(new URL('fixtures/codex-app-server.cjs', import.meta.url)), join(profile, folder, 'app-server')); }
 const app = await openApp({ profile, theme, viewport: { width: Number(width), height: 820 }, env: { LOCALFLOW_NIWA_CODEX_BIN: process.execPath, LOCALFLOW_CODEX_BIN: process.execPath, NODE_NO_WARNINGS: '1' } }), { page } = app;
 const shot = async name => { if (shots) { mkdirSync(shots, { recursive: true }); await page.waitForTimeout(250); await page.screenshot({ path: join(shots, `${name}-${theme}-${width}.png`) }); } };
@@ -37,6 +37,18 @@ try {
   await panel.getByRole('tab', { name: 'Skills' }).click(); await panel.getByRole('button', { name: 'New skill' }).click(); await panel.getByLabel('Name', { exact: true }).fill('Weekly report'); await panel.getByLabel('Instruction', { exact: true }).fill('Turn this into a weekly report.'); await panel.getByRole('button', { name: 'Save', exact: true }).click(); await panel.getByText('Weekly report', { exact: true }).waitFor(); await shot('skills');
   await panel.getByRole('tab', { name: 'Chat' }).click(); await panel.getByRole('textbox', { name: 'Ask AI' }).pressSequentially('/'); await panel.getByRole('option', { name: 'Weekly report' }).click(); await panel.getByRole('button', { name: 'Remove skill Weekly report' }).click();
   await panel.getByRole('textbox', { name: 'Ask AI' }).pressSequentially('@'); await panel.getByRole('combobox', { name: 'Search pages' }).fill('launch'); await page.keyboard.press('Enter'); await page.keyboard.press('Escape'); await panel.getByRole('button', { name: 'Leave out the open page' }).waitFor();
+  // The list requested before creation can arrive after the saved agent event.
+  await page.evaluate(() => {
+    const invoke = window.__harnessInvoke;
+    let release;
+    const saved = new Promise(resolve => { release = resolve; });
+    window.__harnessInvoke = async (command, value) => {
+      const response = await invoke(command, value);
+      if (value?.method === 'notes-call' && value.args[0] === 'agentList') await saved;
+      if (value?.method === 'notes-call' && value.args[0] === 'agentSave') release();
+      return response;
+    };
+  });
   // An agent on one page.
   await panel.getByRole('tab', { name: 'Agents' }).click(); await shot('agents-empty'); await panel.getByRole('button', { name: 'New agent' }).click(); await panel.getByLabel('Name', { exact: true }).fill('Keeper'); await panel.getByLabel('What it does').fill('Read the launch plan.'); await panel.getByLabel('Trigger').selectOption('schedule'); await panel.getByLabel('Unit').selectOption('week'); await panel.getByLabel('Fri').check(); await shot('agent-form'); await panel.getByRole('button', { name: 'Save agent' }).click();
   await panel.getByText(/Every week on Fri at 09:00/).waitFor(); await panel.getByRole('button', { name: 'Run now' }).click(); await panel.getByText(/Done ·/).waitFor(); await shot('agent-run'); assert.equal((await notes('agentList'))[0].pages[0], plan.id);

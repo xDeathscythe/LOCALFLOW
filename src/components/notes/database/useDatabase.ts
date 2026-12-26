@@ -201,13 +201,22 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     const rowIds = result.rowIds || []; if (rowIds.length) record({ label: rowIds.length === 1 ? 'New row' : `${rowIds.length} new rows`, undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds })), redo: () => write(source, async () => store('databaseRowsRestore', { id: source, rowIds })) });
     return rowIds;
   }, [write, record, holder, saved]);
-  const addRow = useCallback(async (options: { label?: string; values?: Record<string, unknown>; group?: string; subgroup?: string; templateId?: string; beforeId?: string; afterId?: string; parentRow?: string; edit?: boolean } = {}) => {
+  const addRow = useCallback(async (options: { label?: string; values?: Record<string, unknown>; group?: string; subgroup?: string; templateId?: string; beforeId?: string; afterId?: string; parentRow?: string; edit?: boolean; cancelled?: () => boolean } = {}) => {
     const now = live.current, current = now.data; if (!current || !saved) return null;
     const source = current.database.id, values = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database), ...options.values };
     const title = titleOf(current.database), label = options.label ?? String(values[title.id] ?? '');
     try {
       const result = await write(source, () => window.localflow.notesDatabasePageAction({ id: source, ...(source !== holder ? { containerId: holder } : {}), viewId: saved.id, action: 'add', label, values, ...(options.group !== undefined ? { group: options.group } : {}), ...(options.subgroup !== undefined ? { subgroup: options.subgroup } : {}), ...(options.templateId ? { templateId: options.templateId } : {}), ...(options.parentRow ? { parentRow: options.parentRow } : {}), ...(options.beforeId ? { beforeId: options.beforeId } : options.afterId ? { afterId: options.afterId } : {}), ...(now.pageId ? { pageId: now.pageId } : {}) }));
       const rowId = result.rowId || result.pageId; if (!rowId) return result;
+      // An early Escape cancels this insertion, even in a filtered or closed view.
+      // It must neither become an undo step nor remove a row edited in another window.
+      if (options.cancelled?.() && !label && !saved.defaultTemplate && !current.database.defaultTemplate) {
+        await write(source, revision => {
+          if (revision !== result.revision) throw new Error('This database changed. The new row was kept.');
+          return store('databaseRowsRemove', { id: source, revision, rowIds: [rowId] });
+        });
+        return null;
+      }
       record({ label: 'New row', undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds: [rowId] })), redo: () => write(source, async () => store('databaseRowsRestore', { id: source, rowIds: [rowId] })) });
       if (options.edit !== false) setFresh(rowId); return { ...result, rowId };
     } catch { return null; }

@@ -153,14 +153,14 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
     const waiting = carry.current = start;
     focusInput();
     if (start.text) keepCarry();
-    void db.addRow({ ...options, edit: false }).then(made => {
-      if (!made?.rowId) { if (carry.current === waiting) carry.current = null; return; }
-      // Escape belongs to this request even if a filter hides the new row or the
-      // user has already left the table. Do not wait for a rendered row to cancel.
-      if (waiting.then?.key === 'Escape' && !waiting.text.trim() && !view.defaultTemplate && !database.defaultTemplate) {
-        if (carry.current === waiting) { carry.current = null; pendingName.cancel(); }
-        void db.removeRows([made.rowId], true);
-      } else if (carry.current === waiting) db.setFresh(made.rowId);
+    const cancelled = () => waiting.then?.key === 'Escape' && !waiting.text.trim();
+    void db.addRow({ ...options, edit: false, cancelled }).then(made => {
+      if (carry.current !== waiting) return;
+      if (made?.rowId) db.setFresh(made.rowId);
+      else {
+        carry.current = null;
+        if (cancelled()) pendingName.cancel();
+      }
     });
   };
   const freshRef = useRef(addFresh); freshRef.current = addFresh;

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Copy, Pause, Pencil, Play, Plus, Square, Trash2 } from 'lucide-react';
 import type { Agent, AgentInput, AgentRun, AgentTrigger } from '../../lib/features-ai';
 import type { Property, Repeat } from '../../lib/database';
@@ -45,9 +45,28 @@ export function AgentsView({ tree, ai, pageId, onSettings }: { tree: Tree; ai: A
   const [agents, setAgents] = useState<Agent[] | null>(null), [draft, setDraft] = useState<AgentInput | null>(null), [openId, setOpenId] = useState(''), [runs, setRuns] = useState<AgentRun[]>([]), [error, setError] = useState(''), [extra, setExtra] = useState('');
   const act = async (work: () => Promise<unknown>) => { try { setError(''); await work(); } catch (failure) { setError(errorText(failure)); } };
   const agent = agents?.find(item => item.id === openId), ready = Boolean(ai.status?.enabled && ai.status.connected);
-  useEffect(() => { void act(async () => setAgents(await window.localflow.notesCall('agentList'))); }, []);
-  useEffect(() => { setRuns([]); setExtra(''); if (openId) void act(async () => setRuns(await window.localflow.notesCall('agentRuns', { id: openId }))); }, [openId]);
+  // A new agent can be saved before the initial list arrives. Merge that
+  // snapshot around newer events, including deletions and completed runs.
+  const touched = useRef(new Set<string>());
+  useEffect(() => {
+    let live = true;
+    void act(async () => {
+      const initial = await window.localflow.notesCall('agentList');
+      if (live) setAgents(current => [...initial.filter(item => !touched.current.has(item.id)), ...(current || [])].sort((a, b) => a.name.localeCompare(b.name)));
+    });
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    let live = true;
+    setRuns([]); setExtra('');
+    if (openId) void act(async () => {
+      const initial = await window.localflow.notesCall('agentRuns', { id: openId });
+      if (live) setRuns(current => [...current, ...initial.filter(item => !current.some(newer => newer.id === item.id))].sort((a, b) => b.startedAt - a.startedAt));
+    });
+    return () => { live = false; };
+  }, [openId]);
   useEffect(() => window.localflow.onNotesAi(event => {
+    if (event.type === 'agent' || event.type === 'agent-removed') touched.current.add(event.type === 'agent' ? event.agent.id : event.id);
     if (event.type === 'agent') setAgents(current => [...(current || []).filter(item => item.id !== event.agent.id), event.agent].sort((a, b) => a.name.localeCompare(b.name)));
     if (event.type === 'agent-removed') { setAgents(current => (current || []).filter(item => item.id !== event.id)); setOpenId(current => current === event.id ? '' : current); }
     if (event.type === 'agent-run' && event.run.agentId === openId) setRuns(current => [event.run, ...current.filter(run => run.id !== event.run.id)].sort((a, b) => b.startedAt - a.startedAt));

@@ -17,7 +17,25 @@ const starts = async turn => {
     await page.locator('.noteProse').first().getByText('Beans').click(); await page.keyboard.press('End');
     for (const [at, words] of [' and peas', ' and corn', ' and kale'].entries()) { await page.keyboard.type(words, { delay: 25 }); await app.call('notes-rename', { id: note.id, label: `Garden ${at}` }); await page.waitForTimeout(300); }
     await until(page, async () => (await app.call('notes-read', note.id)).content === 'Beans and peas and corn and kale', `start ${turn}: all words are saved`); await page.waitForTimeout(900);
-    const saved = await app.call('notes-read', note.id); assert.equal(saved.label, 'Garden 2', 'the new title stays'); assert.deepEqual(app.errors.filter(text => !/Failed to load resource|recorder state/.test(text)), []);
+    const saved = await app.call('notes-read', note.id); assert.equal(saved.label, 'Garden 2', 'the new title stays');
+    if (turn === 1) {
+      // Hold the refresh before it reaches the host, then remove the page under that read.
+      await page.evaluate(id => {
+        const invoke = window.__harnessInvoke;
+        window.__harnessInvoke = async (command, value) => {
+          if (value?.method !== 'notes-read' || value.args[0] !== id || window.resumeRead) return invoke(command, value);
+          await new Promise(resolve => { window.resumeRead = resolve; });
+          try { return await invoke(command, value); } finally { window.readFinished = true; }
+        };
+      }, note.id);
+      await app.call('notes-rename', { id: note.id, label: 'Removed while reading' });
+      await page.waitForFunction(() => !!window.resumeRead);
+      await app.call('notes-remove', note.id);
+      await page.evaluate(() => window.resumeRead());
+      await page.waitForFunction(id => window.readFinished && !document.querySelector(`[data-note-id="${id}"]`), note.id);
+      assert.equal(await page.locator('.errorBox').filter({ hasText: 'Note not found.' }).count(), 0);
+    }
+    assert.deepEqual(app.errors.filter(text => !/Failed to load resource|recorder state/.test(text)), []);
   } finally { await app.close(); }
 };
 // Undoing a paste takes several writes. What is pasted before the last one is through stays, and has its own undo step.

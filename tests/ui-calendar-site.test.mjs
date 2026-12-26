@@ -25,7 +25,8 @@ try {
   const screens = async () => {
     // Calendar: 4 days, second zone, colors, free times.
     await nav('Calendar'); await page.locator('.wsCalendar').waitFor(); await button('4 days', page.locator('.wsSegments')).waitFor(); assert.equal(await page.locator('.wsWeekHead > button').count(), 4); assert(await page.locator('.wsWeek[data-zones="2"] .wsHours em').count() > 20, 'second hour column');
-    assert.equal(await page.locator('.wsEvent[data-color=purple]').filter({ hasText: 'Call the printer' }).count(), 1, 'reminders take their color'); await shot('calendar-days');
+    const reminder = page.locator('.wsEvent').filter({ hasText: 'Call the printer' });
+    await reminder.waitFor(); assert.equal(await reminder.getAttribute('data-color'), 'purple', 'reminders take their color'); await shot('calendar-days');
     await page.locator('.wsCalendar').focus(); await page.keyboard.press('2'); await button('2 days', page.locator('.wsSegments')).waitFor(); assert.equal(await page.locator('.wsWeekHead > button').count(), 2); await page.keyboard.press('4'); await button('4 days', page.locator('.wsSegments')).waitFor();
     await button('Free times').click(); const free = page.getByRole('textbox', { name: 'Free times text' }); await free.waitFor(); assert.match(await free.inputValue(), /\d/); await shot('calendar-free'); await page.keyboard.press('Escape');
     await button('Calendars').click(); await button('Color of Projects').click(); await page.getByRole('menuitemradio', { name: 'orange' }).click(); await page.waitForTimeout(250); assert.equal((await notes('workspaceRead')).calendar.sources[0].color, 'orange'); await shot('calendar-panel'); await page.keyboard.press('Escape');

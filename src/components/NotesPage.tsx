@@ -151,6 +151,20 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     if (!target.view) { const parents = trailOf(itemsRef.current, target.id).slice(0, -1); if (parents.length && parents.every(item => item.kind !== 'database')) expandInTree(parents.map(item => item.id)); } await load(next);
   };
   const go = (by: number) => void run(async () => { const current = tabsRef.current.find(item => item.key === activeRef.current); if (!current) return; const at = current.at + by; if (at < 0 || at >= current.stack.length) return; await flush(); setTabs(list => list.map(item => item.key === current.key ? { ...item, at } : item)); await load(current.stack[at]); });
+  // Give the active tab first use of the history keys. At either end, the
+  // window's own section history can still handle the shortcut on macOS.
+  useEffect(() => {
+    const history = (event: KeyboardEvent) => {
+      if (!visible || !tab || event.defaultPrevented || !modKey(event) || event.altKey || event.shiftKey) return;
+      const by = event.code === 'BracketLeft' || event.key === '[' ? -1 : event.code === 'BracketRight' || event.key === ']' ? 1 : 0;
+      if (!by || !tab.stack[tab.at + by] || document.querySelector('.notesDialogBackdrop,.wsPaletteShade')) return;
+      event.preventDefault();
+      event.stopPropagation();
+      go(by);
+    };
+    document.addEventListener('keydown', history);
+    return () => document.removeEventListener('keydown', history);
+  });
   // Whatever happened in between, the page of the open tab is the page that is shown.
   useEffect(() => { if (!ready || pending || !selectedId || note?.id === selectedId || findNode(items, selectedId)?.kind !== 'note') return; const timer = setTimeout(() => { if (!dirty.current) void load(ref).catch(error => setError(errorText(error))); }, 60); return () => clearTimeout(timer); }, [ready, pending, ref, note?.id, items]);
   // The keys held during a click decide where a link opens, also for links inside the text.
@@ -170,7 +184,13 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     // Without a chosen place the new page asks for one while it is open.
     await open(item.id); if (kind === 'note' && !parentId && !section) setFresh(item.id); if (kind === 'folder' && !label) setRenaming({ id: item.id, label: '' });
   });
-  useEffect(() => { if (!note || focusTitle.current !== note.id) return; focusTitle.current = ''; const timer = setTimeout(() => { titleInput.current?.focus(); titleInput.current?.select(); }, 30); return () => clearTimeout(timer); }, [note?.id]);
+  // Enter must already have somewhere to move the caret when a new title is selected.
+  const editorReady = () => {
+    if (!note || focusTitle.current !== note.id) return;
+    focusTitle.current = '';
+    titleInput.current?.focus();
+    titleInput.current?.select();
+  };
   const move = (ids: string[], parentId?: string, beforeId?: string) => void run(async () => {
     await flush(); const { undo } = await window.localflow.notesCall('pagesMove', { ids, parentId, beforeId }); await list(); await reread();
     showToast({ text: `${ids.length > 1 ? `${ids.length} pages` : `“${findNode(itemsRef.current, ids[0])?.label || 'Page'}”`} moved${parentId ? ` to “${findNode(itemsRef.current, parentId)?.label}”` : ''}`, action: { label: 'Undo', run: async () => { await window.localflow.notesCall('pagesPlace', { places: undo }); await list(); } } });
@@ -283,7 +303,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       if (action === 'suggesting') { if (node?.presentation?.locked) { showToast({ text: 'This page is locked. Unlock it to suggest edits.' }); return; } if (id !== selectedId) await open(id); requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('localflow-suggest-page', { detail: { id }, cancelable: true }))); return; }
       const value = await window.localflow.notesRead(id);
       if (['history', 'ai', 'suggest', 'translate'].includes(action)) { setTool({ kind: action as PageTool, note: value }); return; }
-      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') requestAnimationFrame(() => { const event = new CustomEvent('localflow-present-page', { detail: { id }, cancelable: true }); if (window.dispatchEvent(event)) setPresenting(true); }); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
+      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') setPresenting(true); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
       if (action === 'copy') { await window.localflow.copyText(value.content); showToast({ text: 'Markdown copied' }); }
     });
   };
@@ -313,7 +333,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       // Text selected in the editor turns Mod+K into a link; that belongs to the editor.
       if (!event.shiftKey && letter('k')) { const selection = getSelection(); if (target.closest?.('.noteProse') && selection && !selection.isCollapsed) return; return take(() => setPalette('open')); }
       if (event.shiftKey) { if (letter('p') && selectedId) take(() => command(selectedId, 'move')); else if (letter('n')) take(() => selectedId ? openWindow(selectedId) : undefined); else if (letter('t')) take(() => tabAction('', 'reopen')); else if (letter('u')) take(() => { if (owner) select(owner.id); }); else if (letter('l')) take(toggleTheme); return; }
-      if (letter('p')) take(() => setPalette('open')); else if (letter('n')) take(() => create()); else if (letter('t')) take(openTab); else if (letter('s')) take(() => void run(flush)); else if (letter('w')) take(() => tabAction(activeKey, 'close')); else if (event.key === '[' || code === 'BracketLeft') take(() => go(-1)); else if (event.key === ']' || code === 'BracketRight') take(() => go(1)); else if (event.key === '\\' || code === 'Backslash') take(toggleSidebar);
+      if (letter('p')) take(() => setPalette('open')); else if (letter('n')) take(() => create()); else if (letter('t')) take(openTab); else if (letter('s')) take(() => void run(flush)); else if (letter('w')) take(() => tabAction(activeKey, 'close')); else if (event.key === '\\' || code === 'Backslash') take(toggleSidebar);
       else if (letter('l') && selectedId && !target.closest?.('.wsPalette')) take(() => command(selectedId, 'link')); else if (letter('d') && selectedId && !typing) take(() => command(selectedId, 'duplicate')); else if (letter('r')) take(() => void flush().then(() => location.reload()).catch(error => setError(errorText(error)))); else if (/^[1-9]$/.test(event.key)) take(() => { const next = event.key === '9' ? tabs.at(-1) : tabs[Number(event.key) - 1]; if (next) void run(() => activate(next.key)); });
       else if (event.key === '=' || event.key === '+' || event.key === '-' || event.key === '0') take(() => void saveWorkspace({ settings: { zoom: event.key === '0' ? 1 : Math.max(.5, Math.min(2, Number(((settings.zoom || 1) + (event.key === '-' ? -.1 : .1)).toFixed(1)))) } }));
     };
@@ -340,7 +360,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       <PageMeta noteId={note.id} value={note.presentation} revision={note.revision} editable={editable} change={presentation => change({ presentation })} onOpenNote={id => select(id)}/>
       {note.presentation?.wiki && <WikiContents noteId={note.id} children={shownNodes(selected?.children || [])} select={select}/>}
       <MeetingNoteView key={`meeting-${note.id}`} noteId={note.id} revision={note.revision} visible={visible} editable={editable} beforeChange={flush} editorRequest={null} blockTarget={blockTarget}>
-        <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}>{visited && <NoteEditor key={note.id} noteId={note.id} loadVersion={loadVersion} blockTarget={blockTarget} editable={editable} historyTarget={historyTarget} content={note.content} document={note.document} html={note.html} onOpenNote={id => select(id)} onChange={editorChanged}/>}</Suspense>
+        <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}>{visited && <NoteEditor key={note.id} noteId={note.id} onReady={editorReady} presentPage={presenting ? () => setPresenting(false) : undefined} loadVersion={loadVersion} blockTarget={blockTarget} editable={editable} historyTarget={historyTarget} content={note.content} document={note.document} html={note.html} onOpenNote={id => select(id)} onChange={editorChanged}/>}</Suspense>
       </MeetingNoteView>
       {selected && shownNodes(selected.children || []).length ? <details className="noteChildPages"><summary>Pages inside · {shownNodes(selected.children || []).length}</summary><nav className="noteSubpages">{shownNodes(selected.children || []).map(child => <button key={child.id} onClick={event => select(child.id, event.ctrlKey || event.metaKey)} onContextMenu={event => { event.preventDefault(); showMenu(child.id, event.clientX, event.clientY); }}>{child.kind === 'database' ? <Database size={15}/> : <FilePlus2 size={15}/>}{child.label}</button>)}</nav></details> : null}
     </div> : selected?.kind === 'folder' ? <div className="notesFolderView">

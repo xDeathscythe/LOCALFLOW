@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AssistantFace } from './AssistantFace';
 import { ArrowUp, AtSign, Check, ChevronRight, CircleStop, Clipboard, Download, FileText, Globe, ListPlus, Paperclip, Pencil, RotateCcw, Sparkles, TextSelect, ThumbsDown, ThumbsUp, Undo2, X, Hammer, User, CalendarDays, Plug, Star, Info } from 'lucide-react';
-import type { AiApproval, AiChat, AiMessage, ChatMode } from '../../lib/features-ai';
+import type { AiApproval, AiChat, AiMessage, AiEvent, ChatMode } from '../../lib/features-ai';
 import { MarkdownContent } from '../MarkdownContent';
 import { BuildDialog } from './BuildDialog';
 import { AnswerCharts } from './AnswerCharts';
@@ -69,16 +69,33 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
   const [quoted, setQuoted] = useState(''), log = useRef<HTMLDivElement>(null), follow = useRef(true), input = useRef<HTMLTextAreaElement>(null), current = useRef(chatId), handled = useRef(0); current.current = chatId;
   const page = tree.byId.get(pageId), selected = quoted || selection, running = Boolean(chat?.running) || messages.at(-1)?.status === 'running', ready = Boolean(ai.status?.enabled && ai.status.connected), skill = ai.prompts.find(item => item.id === skillId);
   useEffect(() => { if (ai.settings) { setWeb(ai.settings.web); setChange(ai.settings.approval); setModel(ai.settings.model); setEffort(ai.settings.effort); } }, [ai.settings?.web, ai.settings?.approval, ai.settings?.model, ai.settings?.effort]);
-  const load = async (id: string) => { try { const value = await window.localflow.notesCall('aiChatRead', { id }); if (current.current !== id) return; setMessages(value.messages); setApprovals(value.approvals); } catch (failure) { setError(errorText(failure)); } };
-  useEffect(() => { setMessages([]); setApprovals([]); setError(''); setEditing(null); follow.current = true; if (chatId) void load(chatId); }, [chatId]);
-  useEffect(() => window.localflow.onNotesAi(event => {
-    if (!('chatId' in event) || event.chatId !== current.current) return;
-    if (event.type === 'reload') void load(event.chatId);
+  // Replies and approvals can arrive before an older history read finishes.
+  // Show each event immediately and replay it over the snapshot in arrival order.
+  const pending = useRef<AiEvent[] | null>(null);
+  const applyEvent = (event: AiEvent) => {
     if (event.type === 'message') { setMessages(value => value.some(item => item.id === event.message.id) ? value.map(item => item.id === event.message.id ? event.message : item) : [...value, event.message]); if (event.message.status && event.message.status !== 'running') setApprovals([]); }
     if (event.type === 'delta') setMessages(value => value.map(item => item.id === event.messageId ? { ...item, text: event.text } : item));
     if (event.type === 'step') setMessages(value => value.map(item => item.id === event.messageId ? { ...item, steps: [...(item.steps || []).filter(step => step.id !== event.step.id), event.step] } : item));
-    if (event.type === 'approval') setApprovals(value => [...value, event.approval]);
+    if (event.type === 'approval') setApprovals(value => [...value.filter(item => item.id !== event.approval.id), event.approval]);
     if (event.type === 'approval-resolved') setApprovals(value => value.filter(item => item.id !== event.id));
+  };
+  const load = async (id: string) => {
+    if (current.current !== id) return;
+    const events: AiEvent[] = pending.current = [];
+    try {
+      const value = await window.localflow.notesCall('aiChatRead', { id });
+      if (current.current !== id || pending.current !== events) return;
+      setMessages(value.messages); setApprovals(value.approvals);
+      events.forEach(applyEvent);
+    } catch (failure) { if (current.current === id && pending.current === events) setError(errorText(failure)); }
+    finally { if (pending.current === events) pending.current = null; }
+  };
+  useEffect(() => { setMessages([]); setApprovals([]); setError(''); setEditing(null); follow.current = true; if (chatId) void load(chatId); }, [chatId]);
+  useEffect(() => window.localflow.onNotesAi(event => {
+    if (!('chatId' in event) || event.chatId !== current.current) return;
+    if (event.type === 'reload') return void load(event.chatId);
+    pending.current?.push(event);
+    applyEvent(event);
   }), []);
   useLayoutEffect(() => { if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, approvals]);
   useLayoutEffect(() => { const element = input.current; if (element) { element.style.height = '0px'; element.style.height = `${Math.min(200, Math.max(40, element.scrollHeight))}px`; } }, [text]);
@@ -88,7 +105,7 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
       await saveDraft();
       if (model === 'claude') { const task = await window.localflow.notesCall('aiHandOver', { text: [skill?.prompt, value.text.trim(), selected && `Selected text:\n${selected}`].filter(Boolean).join('\n\n'), pageIds: [...new Set([target, ...pages].filter(Boolean) as string[])] }); setText(''); setPages([]); setSkillId(''); setNotice(`Claude works on “${task.title}”. Follow it under Brainstorm space → Chat → Background tasks.`); return; }
       const result = await window.localflow.notesCall('aiChatSend', { chatId: chatId || undefined, text: value.text.trim() || skill?.name || 'Do this', skillId: value.skillId || skillId || undefined, mode: value.mode || mode, pageId: target, pageIds: pages, people, dates: days, connectors, browser, selection: (value.selection ?? selected) || undefined, files, web, write: change !== 'read', approval: change === 'auto' ? 'auto' : 'ask', model: model || undefined, effort: effort || undefined });
-      setText(''); setPages([]); setPeople([]); setDays([]); setFiles([]); setSkillId(''); setQuoted(''); clearSelection(); if (result.chatId === chatId) void load(chatId); else setChatId(result.chatId);
+      setText(now => now === text ? '' : now); setPages([]); setPeople([]); setDays([]); setFiles([]); setSkillId(''); setQuoted(''); clearSelection(); if (result.chatId === chatId) void load(chatId); else setChatId(result.chatId);
     } catch (failure) { setError(errorText(failure)); }
   };
   useEffect(() => {

@@ -51,11 +51,9 @@ const aiEnabled = () => aiSwitch ||= callNotes<{ enabled?: boolean }>('aiSetting
 /** The line after a table or picture is there from the start; adding it on the first click would count as an edit. */
 const addTail = (editor: Editor) => { const { doc, tr, schema } = editor.state; if (doc.lastChild?.type.name !== 'paragraph') editor.view.dispatch(tr.insert(doc.content.size, schema.nodes.paragraph.create()).setMeta('preventUpdate', true).setMeta('addToHistory', false)); };
 
-export function NoteEditor({ content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; /** a small field inside a form */ embedded?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
+export function NoteEditor({ onReady, presentPage, content, document: noteDocument, html, loadVersion, noteId, blockTarget, historyTarget, editable = true, embedded = false, onChange, onOpenNote }: { onReady?: () => void; presentPage?: () => void; content: string; document?: JSONContent; html?: string; loadVersion: number; noteId?: string; blockTarget?: string; historyTarget?: HTMLElement | null; editable?: boolean; /** a small field inside a form */ embedded?: boolean; onChange: (read: () => { content: string; document?: JSONContent }) => void; onOpenNote?: (id: string) => void }) {
   const [source, setSource] = useState<string | null>(null), [error, setError] = useState(''), [uploading, setUploading] = useState(false), [panel, setPanel] = useState<Panel | null>(null), [offer, setOffer] = useState<PasteOffer | null>(null);
   const [handle, setHandle] = useState<{ from: number; x: number; y: number } | null>(null), [drop, setDrop] = useState<{ left: number; top: number; width: number; height: number } | null>(null), [finding, setFinding] = useState(false), [comments, setComments] = useState(false), [presenting, setPresenting] = useState(false), [ai, setAi] = useState(true), whole = useRef(false);
-  // "Present" of the page menu shows the whole page as slides, from its title.
-  useEffect(() => { const present = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail || {}; if (!id || id !== noteId || embedded || event.defaultPrevented) return; /* the page may be open twice (side peek, split view): one presentation */ event.preventDefault(); whole.current = true; setPresenting(true); }; window.addEventListener('localflow-present-page', present); return () => window.removeEventListener('localflow-present-page', present); }, [noteId, embedded]);
   const container = useRef<HTMLDivElement>(null), loadedVersion = useRef(loadVersion), editableRef = useRef(editable), latest = useRef({ onChange, onOpenNote }); editableRef.current = editable; latest.current = { onChange, onOpenNote };
   const page = usePage(noteId), look = page?.presentation, pageTitle = page?.label, openThreads = useComments(noteId).filter(thread => !thread.resolved && thread.kind !== 'page').length, simple = embedded || !noteId;
   const bridge = useRef<Bridge>(null!); bridge.current ||= { noteId, simple }; bridge.current.noteId = noteId; bridge.current.simple = simple; bridge.current.openNote = id => { if (latest.current.onOpenNote) latest.current.onOpenNote(id); else window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })); };
@@ -171,6 +169,15 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
   useEffect(() => { const root = container.current, prose = editor?.view.dom, scroller = prose?.parentElement; if (!root || !prose || !scroller || simple) return; const measure = () => { const style = getComputedStyle(prose), content = prose.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight); root.style.setProperty('--note-margin', `${Math.max(0, Math.floor((scroller.clientWidth - content) / 2 - 28))}px`); }; const observer = new ResizeObserver(measure); observer.observe(scroller); observer.observe(prose); measure(); return () => observer.disconnect(); }, [editor, simple]);
   // Cmd/Ctrl+F also works while the title or nothing has the focus.
   useEffect(() => { if (simple) return; const key = (event: KeyboardEvent) => { if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'f' && !event.defaultPrevented) { const root = container.current; if (!root?.offsetParent || root.closest('.noteNested') || document.querySelector('[aria-modal=true]')) return; const focused = document.activeElement; if (focused && focused !== document.body && !root.closest('.noteDocumentScroll,.notePageBody')?.contains(focused)) return; event.preventDefault(); bridge.current.command!('find'); } }; window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key); }, [simple]);
+  useEffect(() => { if (editor && !editor.isDestroyed) onReady?.(); }, [editor]);
+  // A page may still be loading when Present is clicked. Only its main editor
+  // receives the request, even if another copy is visible in a split or peek.
+  useEffect(() => {
+    if (!editor || !presentPage) return;
+    whole.current = true;
+    setPresenting(true);
+    presentPage();
+  }, [editor, Boolean(presentPage)]);
   if (!editor || editor.isDestroyed) return null;
 
   // A panel that closes with the focus in it gives it to the page at once: keys typed right after a choice go into the text, not into the leaving panel.
