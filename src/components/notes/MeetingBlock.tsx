@@ -43,7 +43,7 @@ function Empty({ title, editable, onLinked }: { title: string; editable: boolean
         <button className="meetingPrimary" disabled={busy || !state || sources?.supported === false} onClick={() => void start()}><MeetingIcon size={16} />Start transcribing</button></>}
       {!!earlier.length && <label className="meetingPick"><Link2 size={15} /><span>Link a meeting</span><ChevronDown size={13} />
         <select value="" aria-label="Link a meeting" onChange={event => { if (event.target.value) onLinked(event.target.value); }}><option value="">Choose a meeting</option>{earlier.map(session => <option key={session.id} value={session.id}>{session.title} · {new Date(session.startedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</option>)}</select></label>}
-      <MeetingConsent text={state?.consent} />
+      <MeetingConsent meeting={state} />
     </div>
     {[error, problem, ...(sources?.warnings || [])].filter(Boolean).map((message, index) => <p className="meetingProblem" role="alert" key={index}>{message}</p>)}
   </div>;
@@ -98,7 +98,7 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
       {session && recording && editable && <span className="meetingBlockControls">
         {session.state === 'paused' ? <button className="meetingButton" disabled={busy} onClick={() => control('resume')}><Play size={14} />Resume</button> : <button className="meetingIconButton" title="Pause" aria-label="Pause" disabled={busy || session.state !== 'recording'} onClick={() => control('pause')}><Pause size={15} /></button>}
         <button className="meetingIconButton" aria-pressed={session.muted} title={session.muted ? 'Unmute' : 'Mute me'} aria-label={session.muted ? 'Unmute' : 'Mute me'} disabled={busy} onClick={() => control('mute', { muted: !session.muted })}>{session.muted ? <MicOff size={15} /> : <Mic size={15} />}</button>
-        <MeetingConsent text={state?.consent} label="Notice" />
+        <MeetingConsent meeting={state} label="Notice" />
         <button className="meetingPrimary" disabled={busy || session.state === 'stopping'} onClick={() => control('stop')}>Finish</button></span>}
       {id && <span className="meetingLanguageMenu"><button className="meetingIconButton" aria-label="Meeting block options" aria-expanded={menu} onClick={() => setMenu(!menu)}><MoreHorizontal size={16} /></button>
         {menu && <div role="menu" aria-label="Meeting block options">

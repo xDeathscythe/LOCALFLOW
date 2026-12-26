@@ -18,7 +18,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 
 // Controls the crawl does not press: they end the made-up data the later screens need, leave the app, or start
 // microphone, model or network work. Each of them has its own test (named in docs/audit.md).
-const skip = /^(delete|remove|clear|empty|reset|sign (in|out)|log ?out|disconnect|forget|revoke|uninstall|quit|download|install|update now|restart|delete…|clear all|move to trash|delete for good|record|start recording|start meeting|join|talk|send|stop|retry|transcribe again|new session|import|choose|transcribe to this page|add files|back up now|restore|publish|minimi[sz]e|maximi[sz]e|restore down|close window|hide window|close localflow)\b/i;
+const skip = /^(say it|delete|remove|clear|empty|reset|sign (in|out)|log ?out|disconnect|forget|revoke|uninstall|quit|download|install|update now|restart|delete…|clear all|move to trash|delete for good|record|start recording|start meeting|join|talk|send|stop|retry|transcribe again|new session|import|choose|transcribe to this page|add files|back up now|restore|publish|minimi[sz]e|maximi[sz]e|restore down|close window|hide window|close localflow)\b/i;
 const sections = ['niwa', 'notes', 'transcribe', 'meetings', 'files', 'history', 'account', 'settings', 'shortcuts', 'about', 'scrub'];
 const settingsTabs = ['General', 'Dictation', 'Niwa & AI', 'Notes', 'Connections'];
 

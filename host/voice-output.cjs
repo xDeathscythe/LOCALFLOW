@@ -127,7 +127,7 @@ function inspectVoiceOutputModels() {
   };
 }
 
-function createVoiceOutputManager(appRoot, { startupTimeoutMs = 120000, speechTimeoutMs = 360000, idleTimeoutMs = 300000 } = {}) {
+function createVoiceOutputManager(appRoot, { language, startupTimeoutMs = 120000, speechTimeoutMs = 360000, idleTimeoutMs = 300000 } = {}) {
   let worker = null;
   let workerEngine = null;
   let workerBuffer = "";
@@ -226,7 +226,10 @@ function createVoiceOutputManager(appRoot, { startupTimeoutMs = 120000, speechTi
     });
     const child = spawn(option.python, ["-u", script, "--engine", engine], {
       cwd: appRoot,
-      env: { ...process.env, PYTHONPATH: "" },
+      env: { ...process.env, PYTHONPATH: "", ...(language ? {
+        LOCALFLOW_XTTS_LANGUAGE: language === "zh" ? "zh-cn" : language,
+        LOCALFLOW_OMNIVOICE_LANGUAGE: new Intl.DisplayNames(["en"], { type: "language" }).of(language),
+      } : {}) },
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });

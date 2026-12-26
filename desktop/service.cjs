@@ -87,6 +87,13 @@ async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
     meetings = await createMeetingService({ directory, notes:(await getNotes()).meetings, transcription, native,
+      announce: async (text, signal) => {
+        const { speakNotice } = await import('../host/meetings/notice.mjs');
+        return speakNotice(text, signal, voiceModel(), language => {
+          getVoice(); // Resolve the packaged voice directory. Notice cancellation owns only its own worker.
+          return require('../host/voice-output.cjs').createVoiceOutputManager(runtime.resourcesRoot(), { language });
+        });
+      },
       binary:runtime.resolveNiwaCodexBinary, getSettings:async () => (await getAgent()).snapshot().settings,
       // The Notes agent chosen in Meeting settings, after a meeting's notes are written.
       runAgent:value => notesHost.agentRun(value),

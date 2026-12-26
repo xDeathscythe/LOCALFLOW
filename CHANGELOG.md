@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Meetings on Windows and macOS can read your notice aloud through speakers. Choose **Say it** or turn on playback at recording start in Meeting settings. With headphones, use **Copy notice** and paste it in chat.
 - Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
   Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow

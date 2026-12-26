@@ -58,6 +58,7 @@
 .meetingPick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .meetingStartLanguages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--color-border); color: var(--color-text-soft); font-size: 12.5px; }
 .meetingStart > .meetingProblem { margin-top: 12px; }
+.meetingNoticeHint { margin-top: 10px; color: var(--color-text-soft); font-size: 12.5px; line-height: 1.5; }
 .meetingStartMore { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
 .meetingStartMore .meetingButton { height: 28px; padding: 0 12px; border-radius: 14px; font-size: 12.5px; }
 .meetingPermissions { display: grid; gap: 14px; margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--color-border); }
