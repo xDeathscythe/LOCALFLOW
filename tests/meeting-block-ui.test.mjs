@@ -230,6 +230,8 @@ try {
   await page.getByLabel('Show', { exact: true }).selectOption('all'); await page.getByLabel('Group').selectOption('app');
   assert.deepEqual(await page.locator('.meetingHistory > section > h2').allInnerTexts().then(names => names.map(name => name.replace(/\d+$/, '').trim()).sort()), ['All computer audio', 'Fixture call', 'Uploaded recordings']);
   await page.getByLabel('Show', { exact: true }).selectOption('open');
+  // The summary of any of them may be the last to come.
+  await page.waitForFunction(() => document.querySelectorAll('.meetingRow').length === 4, null, { timeout: 15_000 }).catch(() => {});
   assert.equal(await page.locator('.meetingRow').count(), 4, 'Every meeting here has an open action item.');
   await page.getByLabel('Time').selectOption('week'); await page.getByLabel('Group').selectOption('week');
   await page.getByRole('heading', { name: /This week/ }).waitFor();
