@@ -31,7 +31,10 @@ body[data-meeting]:not([data-mode=controls], [data-mode=offerCompact]) .controls
 .levels i:nth-child(4) { animation-delay: -630ms; }
 .levels i:nth-child(5) { animation-delay: -840ms; }
 output { position: absolute; bottom: 3px; left: 0; right: 0; font-size: 7px; line-height: 8px; font-variant-numeric: tabular-nums; text-align: center; }
-.busy:not(.listening) button[data-action=agent] svg { animation: star-orbit 4200ms linear infinite, star-breath 1400ms ease-in-out infinite; }
+/* While Niwa works its two stars twinkle in turn. */
+[data-action=agent] path { transform-box: fill-box; transform-origin: center; }
+.busy:not(.listening) [data-action=agent] path { animation: star-breath 1400ms ease-in-out infinite; }
+.busy:not(.listening) [data-action=agent] path + path { animation-delay: -700ms; }
 .listening button[data-action=agent] svg { animation: star-listen 900ms ease-in-out infinite; }
 .listening button[data-action=agent]::after { content: ''; position: absolute; inset: 5px 1px; border: 1px solid currentColor; border-radius: 50%; pointer-events: none; animation: listening-ripple 1200ms ease-out infinite; }
 .handle { position: absolute; right: 0; top: 98.5px; width: 2px; height: 38px; border-radius: 3px 0 0 3px; background: var(--ink); }
@@ -71,8 +74,7 @@ body[data-meeting=error]:is([data-theme=light], [data-theme=static-white]) .acce
 .ghost[aria-pressed=true] { background: color-mix(in srgb, var(--warm) 24%, transparent); color: var(--warm); }
 @keyframes light { 50% { filter: opacity(.35); } }
 @keyframes recording-wave { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(.9); } }
-@keyframes star-orbit { to { rotate: 90deg; } }
-@keyframes star-breath { 0%, 100% { scale: .88; opacity: .7; } 50% { scale: 1.08; opacity: 1; } }
+@keyframes star-breath { 0%, 100% { scale: .72; opacity: .55; } 50% { scale: 1.06; opacity: 1; } }
 @keyframes star-listen { 0%, 100% { scale: .8; opacity: .65; } 50% { scale: 1; opacity: 1; } }
 @keyframes listening-ripple { from { transform: scale(.55); opacity: .8; } to { transform: scale(1.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; } .recording .levels i { transform: scaleY(.6); } }
