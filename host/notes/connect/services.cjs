@@ -9,7 +9,7 @@ const { MAX_PAGES, MAX_ITEMS, clean, day, trimSlash, hostOf, list, issueColumns,
 
 // ── GitHub ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const github = {
-  name: 'GitHub', kind: 'tracker',
+  name: 'GitHub', kind: 'tracker', group: 'work',
   fields: [{ key: 'token', label: 'Personal access token', secret: true, optional: true, placeholder: 'github_pat_…' }, { key: 'base', label: 'GitHub Enterprise address', optional: true, placeholder: 'https://github.example.com' }],
   help: 'Save without a key to show public repositories. For private ones make a fine-grained token at github.com → Settings → Developer settings → Personal access tokens, with read access to Issues, Pull requests and Metadata of the chosen repositories.',
   api: settings => settings.base ? `${trimSlash(settings.base)}/api/v3` : 'https://api.github.com',
@@ -87,7 +87,7 @@ const github = {
 
 // ── GitLab ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const gitlab = {
-  name: 'GitLab', kind: 'tracker',
+  name: 'GitLab', kind: 'tracker', group: 'work',
   fields: [{ key: 'token', label: 'Personal access token', secret: true, placeholder: 'glpat-…' }, { key: 'base', label: 'GitLab address', optional: true, placeholder: 'https://gitlab.com' }],
   help: 'Make a personal access token at GitLab → Preferences → Access tokens with the scope read_api. For your own GitLab server enter its address.',
   base: settings => trimSlash(settings.base) || 'https://gitlab.com',
@@ -121,7 +121,7 @@ const gitlab = {
 
 // ── Jira ────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const jira = {
-  name: 'Jira', kind: 'tracker',
+  name: 'Jira', kind: 'tracker', group: 'work',
   fields: [{ key: 'base', label: 'Jira address', placeholder: 'https://your-team.atlassian.net' }, { key: 'email', label: 'Mail address of the account (Jira Cloud)', optional: true, placeholder: 'name@example.org' }, { key: 'token', label: 'API token', secret: true }],
   help: 'Jira Cloud: make an API token at id.atlassian.com → Security → API tokens and enter it with the mail address of your account. Jira Server or Data Center: make a personal access token in your profile and leave the mail address empty.',
   base: settings => { const base = trimSlash(settings.base); if (!base) throw new ServiceError('Enter the address of your Jira.'); return base; },
@@ -189,7 +189,7 @@ const jira = {
 // ── Linear ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const linearIssue = 'identifier title url priorityLabel createdAt updatedAt dueDate state { name type } assignee { name } team { key name } labels(first: 20) { nodes { name } }';
 const linear = {
-  name: 'Linear', kind: 'tracker',
+  name: 'Linear', kind: 'tracker', group: 'work',
   fields: [{ key: 'token', label: 'Personal API key', secret: true, placeholder: 'lin_api_…' }],
   help: 'Make a personal API key in Linear → Settings → Security & access → Personal API keys, with read access.',
   endpoint: 'https://api.linear.app/graphql',

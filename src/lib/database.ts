@@ -28,6 +28,7 @@ export type Property = {
   dateFormat?: 'full' | 'short' | 'mdy' | 'dmy' | 'ymd' | 'relative'; timeFormat?: '12' | '24' | 'hidden';
   prefix?: string; // unique_id
   fullUrl?: boolean; // url: the whole address instead of a short one
+  liveState?: false; // url: no live state from Settings → Connections in the cell
   expression?: string;
   target?: string; /** property id in `target` that mirrors this relation */ inverse?: string; limit?: 'one'; shownProperties?: string[];
   relation?: string; targetProperty?: string; aggregation?: Aggregation | string; groupValues?: string[];
