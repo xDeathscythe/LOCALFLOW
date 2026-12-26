@@ -2,9 +2,9 @@
 // one layout to the next, so the resting handle, the buttons and every meeting state are the same object in another shape.
 (() => {
   const { Motion, springs } = window.LocalFlowSpring;
-  // Heights are those of the body. It meets the screen edge with a small flare above and below, like the notch of a Mac.
-  // The window sizes in src-tauri/src/edge.rs are the same plus the flares and a margin for the springs' overshoot.
-  const size = { rest: 3.35, restHeight: 70, pill: 31, rail: 38, railHeight: 124, card: 236, cardHeight: 192, flare: 7, margin: 3 };
+  // Heights are those of the body. It meets the screen edge with a round curve above and below.
+  // The window sizes in src-tauri/src/edge.rs are the same plus those curves and a margin for the springs' overshoot.
+  const size = { rest: 3.35, restHeight: 63, restFlare: 10.7, pill: 31, rail: 38, railHeight: 124, card: 236, cardHeight: 192, flare: 18.5, foot: 15.5, margin: 3 };
   // The buttons are one STEP apart and stay in their place when a card opens beside them. The selection is a standing pill.
   const SLOT = 24, TALL = 32, STEP = 37, PAD = 18, WIDE = size.card - PAD - size.rail - 8, middle = size.margin + size.flare + size.cardHeight / 2;
   const $ = selector => document.querySelector(selector);
@@ -23,25 +23,28 @@
   const accents = Object.fromEntries([...parts.accent.children].map(button => [button.dataset.meeting, button]));
   const columns = ['agent', 'microphone', 'transcribe'];
 
-  // The outline from the top right corner down to the bottom right one, as points and Bézier segments: a flare at the
-  // screen edge, a straight side and a smooth corner. The proportions are those of Veylit's island, turned to the side.
+  // The outline from the top right corner down to the bottom right one, as points and Bézier segments: a round curve from
+  // the screen edge, a straight side and a round corner. Both curves are smaller on the resting handle.
+  const CURVE = .5523;
   function outline(depth, height) {
     const mix = (from, to, amount) => from + (to - from) * amount, part = (from, to) => Math.min(1, Math.max(0, (depth - from) / (to - from)));
-    const flare = mix(2.5, size.flare, part(size.rest, size.pill)), radius = Math.min(mix(mix(4, 13, part(size.rest, size.pill)), 24, part(size.rail, 110)), Math.max(0, depth - Math.min(flare, depth / 3)) / 1.05, height / 2.1);
-    const reach = Math.min(radius * 1.18, height / 2), bend = radius * .34, foot = Math.min(flare, Math.max(0, depth - reach)), top = middle - height / 2, x = inset => right - inset;
+    const open = part(size.rest, size.pill), wide = part(40, size.card);
+    const flare = mix(size.restFlare, size.flare, open), foot = Math.min(size.foot, depth / 2);
+    const cornerX = Math.min(18 + 4 * wide, depth - foot), cornerY = Math.min(mix(size.restFlare, 18.5 + 3.5 * wide, open), height / 2);
+    const top = middle - height / 2, x = inset => right - inset;
     const upper = [
       [x(0), top - flare],
-      [x(0), top - flare / 3, x(foot / 3), top, x(foot), top],
-      [x(depth - Math.min(reach, depth)), top],
-      [x(depth - Math.min(bend, depth)), top, x(depth), top + bend, x(depth), top + reach],
+      [x(0), top - flare * (1 - CURVE), x(foot * (1 - CURVE)), top, x(foot), top],
+      [x(depth - cornerX), top],
+      [x(depth - cornerX * (1 - CURVE)), top, x(depth), top + cornerY * (1 - CURVE), x(depth), top + cornerY],
     ];
     // The lower half mirrors the upper half.
     const flip = value => 2 * middle - value;
     const lower = [
-      [x(depth), flip(top + reach)],
-      [x(depth), flip(top + bend), x(depth - Math.min(bend, depth)), flip(top), x(depth - Math.min(reach, depth)), flip(top)],
+      [x(depth), flip(top + cornerY)],
+      [x(depth), flip(top + cornerY * (1 - CURVE)), x(depth - cornerX * (1 - CURVE)), flip(top), x(depth - cornerX), flip(top)],
       [x(foot), flip(top)],
-      [x(foot / 3), flip(top), x(0), flip(top - flare / 3), x(0), flip(top - flare)],
+      [x(foot * (1 - CURVE)), flip(top), x(0), flip(top - flare * (1 - CURVE)), x(0), flip(top - flare)],
     ];
     return [...upper, ...lower];
   }
