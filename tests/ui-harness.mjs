@@ -11,6 +11,8 @@ import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
+// LOCALFLOW_TEST_LATE=300, or --late for 200 ms: see where it is used below.
+const late = () => Number(process.env.LOCALFLOW_TEST_LATE) || (process.argv.includes('--late') ? 200 : 0);
 if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, 'runtime/browsers'))) process.env.PLAYWRIGHT_BROWSERS_PATH = path.join(root, 'runtime/browsers');
 const { chromium } = await import('playwright');
 const { storeUploads } = await import('../host/notes/uploads.mjs');
@@ -73,7 +75,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
       try {
         // LOCALFLOW_TEST_LATE=300 lets the answers of the host come up to that many milliseconds late, in their order as in the app.
         if (command === 'host_call') calls.push([value.method, value.args?.[0]]);
-        if (command === 'host_call' && Number(process.env.LOCALFLOW_TEST_LATE) > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * Number(process.env.LOCALFLOW_TEST_LATE)); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
+        if (command === 'host_call' && late() > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * late()); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
         if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
         if (command === 'native_call') return { value: native(value.method, value.args || []) };
         if (command === 'upload_note_assets') {

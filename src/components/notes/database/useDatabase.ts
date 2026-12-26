@@ -27,6 +27,10 @@ async function loadPeople() {
 /** One page of the settings panel. */
 export type SettingsPane = { pane: 'view' | 'layout' | 'visibility' | 'filter' | 'sort' | 'group' | 'subitems' | 'colors' | 'automations' | 'templates' | 'source' | 'properties' | 'property' | 'database' | 'sprints' | 'deleted' | 'history' | 'archived' | 'archive' | 'form' | 'chart' | 'rowlayout'; id?: string };
 export type DatabaseProps = { id: string; open: (id: string) => void; embedded?: boolean; pageId?: string; viewIds?: string[]; /** a dashboard widget or a page tab shows exactly this view */ fixedView?: string; /** filter of the dashboard around it */ extraFilter?: Condition; viewId?: string };
+/** Calls `work` at once, or after the undo that is under way. */
+function useAfterUndo<A extends unknown[], R>({ busy, turn }: { busy: () => boolean; turn: { current: Promise<void> } }, work: (...args: A) => R): (...args: A) => R {
+  return useCallback((...args: A) => busy() ? turn.current.then(() => work(...args)) as R : work(...args), [work]);
+}
 export function useDatabase({ id, open: openProp, embedded = false, pageId, viewIds, fixedView, extraFilter, viewId: startView }: DatabaseProps) {
   const [viewId, chooseView] = useState(() => fixedView || startView || readStore<string>(LAST)[id] || ''), [search, setSearch] = useState(''), [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [data, setData] = useState<Loaded | null>(null), [error, setError] = useState(''), [loading, setLoading] = useState(true), [saving, setSaving] = useState(false);
@@ -117,15 +121,16 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     try { await work(); } finally { collecting.current = null; }
     if (entries.length) record({ label, undo: async () => { for (const entry of [...entries].reverse()) await entry.undo(); }, redo: async () => { for (const entry of entries) await entry.redo(); } });
   }, []);
-  const record = useCallback((entry: Undo) => { if (quiet.current) return; if (collecting.current) { collecting.current.push(entry); return; } past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
+  const record = useCallback((entry: Undo) => { if (collecting.current) { collecting.current.push(entry); return; } past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
   // One step after the other, and never before the changes on their way are stored: undo pressed right after an edit takes
   // back that edit, and redo pressed right after undo finds it.
   const turn = useRef<Promise<void>>(Promise.resolve());
-  const step = useCallback((kind: 'undo' | 'redo') => turn.current = turn.current.then(async () => {
+  const steps = useRef(0), step = useCallback((kind: 'undo' | 'redo') => { steps.current++; return turn.current = turn.current.then(async () => {
     for (let at; at !== chain.current || collecting.current;) { at = chain.current; await at; await new Promise(resolve => setTimeout(resolve)); }
-    const entry = (kind === 'undo' ? past : future).current.pop(); if (!entry) return; quiet.current = true;
-    try { await entry[kind](); (kind === 'undo' ? future : past).current.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
-  }), []);
+    const entry = (kind === 'undo' ? past : future).current.pop(); if (!entry) return; quiet.current = true; const at = past.current.length, later = future.current;
+    // An edit made meanwhile has its own step: it stays the newest one, and what was undone before it cannot be redone over it.
+    try { await entry[kind](); if (kind === 'redo') past.current.splice(at, 0, entry); else if (future.current === later) later.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
+  }).finally(() => { steps.current--; }); }, []);
   const undo = useCallback(() => step('undo'), [step]), redo = useCallback(() => step('redo'), [step]);
 
   const showRows = (change: (row: DatabaseRow) => DatabaseRow) => setData(current => current && { ...current, rows: current.rows.map(change), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.map(change)])), database: { ...current.database, rows: current.database.rows.map(change) } });
@@ -276,9 +281,12 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   }, [container?.locked, grouping, saveView, view?.group?.collapsed]);
   const toggleGroups = useCallback(() => { const keys = live.current.data?.groups?.filter(group => !group.hidden).map(group => group.key) || [], closed = keys.every(key => (view?.group?.collapsed || []).includes(key)); if (!grouping || !keys.length) return; if (container?.locked) setFolded(closed ? [] : keys); else void saveView(stored => ({ group: { ...groupingOf(stored)!, collapsed: closed ? [] : keys } })); }, [grouping, container?.locked, saveView, view?.group?.collapsed]);
   const openRow = useCallback((row: DatabaseRow, mode?: OpenMode) => { if (!row.pageId) return; const how = mode || view?.openIn || (view && ['board', 'gallery', 'calendar', 'timeline'].includes(view.type) ? 'center' : 'side'); if (how === 'side' || how === 'center') setPeek({ rowId: row.id, pageId: row.pageId, mode: how }); else { setPeek(null); openPage(row.pageId, how, open); } }, [view?.openIn, view?.type, open]);
-  return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, runButton, saveOptions, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
+  // An undo can take several writes. What the user does before it is through waits for it, else its last write would put an
+  // older value over the new one. The steps of the undo itself use the functions above directly.
+  const waiting = { busy: () => steps.current > 0 && !collecting.current /* the parts of a paste that began before go on */, turn }, after = { edit: useAfterUndo(waiting, edit), addRow: useAfterUndo(waiting, addRow), addRows: useAfterUndo(waiting, addRows), batch: useAfterUndo({ busy: () => steps.current > 0 /* a new paste is no part of the one that is being undone */, turn }, batch), removeRows: useAfterUndo(waiting, removeRows), duplicateRows: useAfterUndo(waiting, duplicateRows), moveRows: useAfterUndo(waiting, moveRows), placeRow: useAfterUndo(waiting, placeRow), run: useAfterUndo(waiting, run), runButton: useAfterUndo(waiting, runButton), saveOptions: useAfterUndo(waiting, saveOptions) };
+  return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
     draft, dirty, setDraft, saveDraft, resetDraft, search, setSearch, range, setRange, error, setError, loading, saving, ready, loadMore, setWanted, fresh, setFresh, people: persons, me: localUser, locked: Boolean(container?.locked || database?.locked),
-    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, addRows, batch, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
+    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, editViews, saveView, editSource, saveProperty, patchStructure, ...after, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
 }
 export type DatabaseApi = ReturnType<typeof useDatabase>;
 /** The same api once the database is loaded. */

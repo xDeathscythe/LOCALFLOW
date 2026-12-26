@@ -29,7 +29,7 @@ try {
   const names = async id => (await rows(id)).map(row => row.values.title).sort().join(' | ');
   await until(async () => await names(companies.id) === 'Acme Test | Globex Test | Initech Test', 'Escape keeps the typed name of a new row');
   await page.locator('.dbNewRow').getByRole('button', { name: 'New row' }).click(); await page.keyboard.press('Escape');
-  await page.waitForTimeout(400); assert.equal((await rows(companies.id)).length, 3, 'an empty new row still goes with Escape');
+  await page.waitForTimeout(400); await until(async () => (await rows(companies.id)).length === 3, 'an empty new row still goes with Escape');
   const deals = await newDatabase('Deals'); await addProperty('Company', 'relation'); await page.getByRole('button', { name: 'Relation database' }).click(); await page.getByRole('menuitemcheckbox', { name: 'Companies' }).click();
   await page.getByRole('switch', { name: /Show in both databases/ }).click(); await until(async () => (await meta(companies.id)).properties.some(property => property.type === 'relation'), 'the relation is two-way');
   await page.getByRole('button', { name: 'Close edit property' }).click(); await addProperty('Amount', 'number'); await page.keyboard.press('Escape');
@@ -151,8 +151,7 @@ try {
   await page.keyboard.press(`${mod}+z`); await until(async () => (await app.call('notes-databaseRow', { id, rowId: mover.id })).rows[0].values.status === 'Not started', 'and undo moves it back');
 
   // Feed: the text of a post starts under its title. Chart: three bars in a wide chart are bars, not hairlines.
-  await db.view('Feed'); await page.locator('.dbFeed article .ProseMirror').first().waitFor(); const indent = await page.locator('.dbFeed article').first().evaluate(article => article.querySelector('.ProseMirror p, .ProseMirror > *').getBoundingClientRect().left - article.querySelector('.dbFeedTitle').getBoundingClientRect().left);
-  assert(Math.abs(indent) < 4, `the text of a post is ${indent}px off its title`);
+  await db.view('Feed'); await page.locator('.dbFeed article .ProseMirror').first().waitFor(); let indent; await until(async () => { indent = await page.locator('.dbFeed article').first().evaluate(article => article.querySelector('.ProseMirror p, .ProseMirror > *').getBoundingClientRect().left - article.querySelector('.dbFeedTitle').getBoundingClientRect().left); return Math.abs(indent) < 4; }, 'the text of a post starts under its title').catch(error => { error.message += ` (${indent}px off)`; throw error; });
   await db.view('Cost'); await page.locator('.dbMark path').first().waitFor(); const thickest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.dbMark path')].map(path => path.getBoundingClientRect().width))); assert(thickest > 36, `bars are ${thickest}px wide`);
 
   // Opening a view loads its rows once.
