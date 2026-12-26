@@ -76,7 +76,8 @@ async function start() {
   await until('main', () => Boolean(document.querySelector('.navList')), null, 'The main window starts', 90_000);
   await evaluate('main', () => {
     window.__test = { errors: [], violations: [], messages: [] };
-    addEventListener('error', event => window.__test.errors.push(String(event.message)));
+    // WebKit reports a size measurement that it delivers one frame later as an error event. Nothing is lost by it.
+    addEventListener('error', event => { if (event.message !== 'ResizeObserver loop completed with undelivered notifications.') window.__test.errors.push(String(event.message)); });
     addEventListener('unhandledrejection', event => window.__test.errors.push(String(event.reason?.message || event.reason)));
     document.addEventListener('securitypolicyviolation', event => window.__test.violations.push({ directive: event.effectiveDirective || event.violatedDirective, uri: event.blockedURI }));
     addEventListener('message', event => window.__test.messages.push(event.data));
