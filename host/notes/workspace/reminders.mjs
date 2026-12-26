@@ -17,7 +17,7 @@ export const createReminders = context => {
   return { methods: {
     reminderList({ from = 0, to = Number.MAX_SAFE_INTEGER, pageId, limit = 500 } = {}) {
       context.contentIndex.work(200); const own = db.prepare('SELECT * FROM reminders WHERE done=0 AND at BETWEEN ? AND ? ORDER BY at LIMIT ?').all(from, to, limit).map(row => ({ id: row.id, pageId: row.page, blockId: row.block || undefined, property: row.property || undefined, at: row.at, text: row.text, repeat: row.repeat ? JSON.parse(row.repeat) : undefined }));
-      const dated = db.prepare('SELECT * FROM page_reminders WHERE at BETWEEN ? AND ? ORDER BY at LIMIT ?').all(from, to, limit).map(row => ({ pageId: row.page, blockId: row.block || undefined, property: row.key.startsWith('property:') ? row.key.slice(9) : undefined, at: row.at, text: row.text, date: row.date }));
+      const dated = db.prepare('SELECT * FROM page_reminders WHERE at BETWEEN ? AND ? ORDER BY at LIMIT ?').all(from, to, limit).map(row => ({ pageId: row.page, blockId: row.block || undefined, property: row.key.startsWith('property:') ? row.key.slice(9).split('#')[0] : undefined, at: row.at, text: row.text, date: row.date }));
       return [...own, ...dated].filter(entry => (!pageId || entry.pageId === pageId) && visible(entry.pageId)).sort((a, b) => a.at - b.at).slice(0, limit).map(entry => ({ ...entry, title: find(entry.pageId).label, ...context.contentIndex.looks(find(entry.pageId)) }));
     },
     reminderSave({ id, pageId, blockId, property, at, text = '', repeat }) {

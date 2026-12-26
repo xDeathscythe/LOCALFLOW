@@ -35,5 +35,11 @@ try {
   assert.deepEqual([standup.occurrence, standup.end, standup.location, standup.description, standup.guests, standup.color, standup.reminder, standup.repeat, standup.seriesStart], ['2027-01-18', '2027-01-18T09:45', 'Room 4, Main Street 1', 'Plans for the week', 'Ana, Ben', 'red', 10, { every: 1, unit: 'week', until: undefined }, '2027-01-04T09:30']);
   assert.equal(titled('Review')[0].color, 'green', 'An option named like a calendar colour gives that colour.');
   assert.deepEqual(titled('Older repeat').map(entry => entry.start), ['2027-01-25'], 'A series that began months earlier shows in later months.');
+  // A repeating date with a reminder rings before each repeat (here: the coming weeks from today).
+  const soon = new Date(Date.now() + 2 * 86_400_000), key = `${soon.getFullYear()}-${String(soon.getMonth() + 1).padStart(2, '0')}-${String(soon.getDate()).padStart(2, '0')}`;
+  await add('Weekly call', { when: { start: `${key}T15:00`, reminder: { minutesBefore: 30 }, repeat: { every: 1, unit: 'week' } } });
+  const rings = (await notes.call('reminderList', { from: Date.now(), to: Date.now() + 30 * 86_400_000 })).filter(item => item.title === 'Weekly call');
+  assert(rings.length >= 4, `A reminder before every repeat: ${JSON.stringify(rings)}`); assert(rings.every(item => item.property === 'when'), 'The property is named without the day.');
+  assert.equal(new Date(rings[1].at).getTime() - new Date(rings[0].at).getTime(), 7 * 86_400_000, 'One week apart.');
   console.log('CALENDAR_EVENTS_OK: repeats, skipped days, details, colours and reminders of database events');
 } finally { notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }

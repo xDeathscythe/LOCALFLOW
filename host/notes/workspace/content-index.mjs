@@ -2,7 +2,10 @@
 // page changed; the work happens in small steps before a search or in the background.
 import { displayValue } from '../database-engine.mjs';
 import { fold, marksIn, parseQuery, plainText, snippetOf, spread } from './words.mjs';
-import { reminderAt } from './dates.mjs';
+import { dayKey, reminderAt } from './dates.mjs';
+import { occurrences } from './calendar-events.mjs';
+/** Reminders of a date property; a repeating date reminds before each repeat of the coming year (key property:id#day). */
+const dateReminders = (property, value) => (value?.repeat && value.reminder ? occurrences(value, dayKey(Date.now() - 86_400_000), dayKey(Date.now() + 400 * 86_400_000)).slice(0, 120).map(at => [`property:${property}#${at.occurrence}`, reminderAt({ ...value, start: at.start }), at.start]) : [[`property:${property}`, reminderAt(value), value?.start]]).filter(([, time]) => Number.isFinite(time));
 
 const link = /localflow-note:\/\/([\w-]{1,100})(?:#block-([\w-]{1,100}))?/g;
 export const createContentIndex = context => {
@@ -52,7 +55,7 @@ export const createContentIndex = context => {
       for (const url of new Set([...entry.content.matchAll(/localflow-asset:\/\/[a-f0-9]{32}\/[^\s)"'<>]+\.pdf/gi)].map(match => match[0]))) { statements.attach.run(url, id); const text = statements.file.get(url)?.text; if (text) parts.push(text); }
     }
     if (parent?.kind === 'database') {
-      const row = statements.row.get(parent.id, id); if (row) { const { values } = JSON.parse(row.payload); for (const property of propertiesOf(parent.id)) { const value = values[property.id]; if (value === undefined || value === null || property.type === 'title') continue; if (property.type === 'relation') { for (const target of Array.isArray(value) ? value : []) if (find(target)) { statements.link.run(id, target, null, 'relation', property.name); parts.push(find(target).label); } } else { for (const part of Array.isArray(value?.rich) ? value.rich : []) if (part.mention?.page && find(part.mention.page)) statements.link.run(id, part.mention.page, null, 'mention', property.name); const text = displayValue(value); if (text && property.type !== 'checkbox') parts.push(text); if (property.type === 'date') { const time = reminderAt(value); if (Number.isFinite(time)) statements.remind.run(id, `property:${property.id}`, time, value.start, property.name, null); } } } }
+      const row = statements.row.get(parent.id, id); if (row) { const { values } = JSON.parse(row.payload); for (const property of propertiesOf(parent.id)) { const value = values[property.id]; if (value === undefined || value === null || property.type === 'title') continue; if (property.type === 'relation') { for (const target of Array.isArray(value) ? value : []) if (find(target)) { statements.link.run(id, target, null, 'relation', property.name); parts.push(find(target).label); } } else { for (const part of Array.isArray(value?.rich) ? value.rich : []) if (part.mention?.page && find(part.mention.page)) statements.link.run(id, part.mention.page, null, 'mention', property.name); const text = displayValue(value); if (text && property.type !== 'checkbox') parts.push(text); if (property.type === 'date') { for (const [key, time, start] of dateReminders(property.id, value)) statements.remind.run(id, key, time, start, property.name, null); } } } }
     }
     if (item.kind === 'database') for (const property of propertiesOf(id)) parts.push(property.name);
     const rowid = known || Number(statements.add.run(id).lastInsertRowid); statements.text.run(rowid, spread(item.label), spread(parts.join('\n').slice(0, 1_000_000)));
