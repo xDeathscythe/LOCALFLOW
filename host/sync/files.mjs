@@ -20,7 +20,7 @@ export function createFileStore({ directory }) {
     const { file: target, id } = assetTarget(root, url), hash = createHash('sha256'); for await (const chunk of createReadStream(file)) hash.update(chunk); const digest = hash.digest('hex').slice(0, 32);
     await mkdir(dirname(target), { recursive: true }); await rename(file, target);
     // A folder this address was mapped to on another disk may be gone; the file counts from here on.
-    const map = join(root, 'imports', 'locations.json'); try { const locations = JSON.parse(await readFile(map, 'utf8')); if (locations[id]) { try { await stat(locations[id]); } catch { delete locations[id]; await writeFile(map, JSON.stringify(locations)); } } } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    const map = join(root, 'imports', 'locations.json'); try { const locations = JSON.parse(await readFile(map, 'utf8')); if (locations[id]) { try { await stat(locations[id]); } catch { delete locations[id]; await writeFile(`${map}.tmp`, JSON.stringify(locations)); await rename(`${map}.tmp`, map); } } } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
     return { done: true, verified: digest === id };
   }
   return {

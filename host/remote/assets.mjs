@@ -13,7 +13,7 @@ export async function readNoteAsset({ directory, notes, noteId, url, ...rest }) 
 export async function readAsset({ directory, url, offset = 0, etag: expected }) {
   const root = join(directory, 'notes'), parsed = new URL(url), file = assetPaths.resolveAsset(root, url);
   let locations = {};
-  try { locations = JSON.parse(await readFile(join(root, 'imports', 'locations.json'), 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  try { locations = JSON.parse(await readFile(join(root, 'imports', 'locations.json'), 'utf8')); } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error; }
   const base = await realpath(resolve(locations[parsed.hostname] || join(root, 'imports', parsed.hostname))), resolved = await realpath(file), rel = relative(base, resolved);
   if (!rel || isAbsolute(rel) || rel.split(sep).includes('..')) throw new Error('Asset is outside its imported directory.');
   const info = await stat(resolved), etag = createHash('sha256').update(`${info.size}:${info.mtimeMs}:${info.ino}`).digest('hex');

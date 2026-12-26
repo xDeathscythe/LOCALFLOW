@@ -70,7 +70,11 @@ export const createImports = context => {
       };
       const target = parent ? (parent.children ||= []) : state.items; for (const item of items) { const known = Boolean(find(item.id)), node = visit(item, target); if (node) result.roots.push({ id: node.id, label: node.label, known }); }
       // A page that came back through the import cannot be restored a second time.
-      state.trash = (state.trash || []).filter(entry => !seen.has(entry.item.id));
+      // What was inside it in the Trash and did not come back stays there, as its own entry.
+      const left = [], keep = (item, parentId, entry) => { if (seen.has(item.id)) { for (const child of item.children || []) keep(child, item.id, entry); return; } item.children = lift(item.children || [], entry); left.push({ ...entry, item, parentId, row: undefined }); };
+      const lift = (children, entry) => children.flatMap(child => { if (!seen.has(child.id)) { child.children = lift(child.children || [], entry); return [child]; } for (const inner of child.children || []) keep(inner, child.id, entry); return []; });
+      for (const entry of state.trash || []) { if (seen.has(entry.item.id)) { for (const child of entry.item.children || []) keep(child, entry.item.id, entry); continue; } entry.item.children = lift(entry.item.children || [], entry); left.push(entry); }
+      state.trash = left;
       state.imports ||= {}; state.imports[sourceId] = now; clear.run(job); const summary = { ...report, warnings, ...result };
       db.prepare('INSERT INTO import_log(at,label,report) VALUES(?,?,?)').run(now, String(label || 'Import').slice(0, 300), JSON.stringify(summary)); db.exec('DELETE FROM import_log WHERE id NOT IN (SELECT id FROM import_log ORDER BY id DESC LIMIT 20)');
       commit([...seen]);

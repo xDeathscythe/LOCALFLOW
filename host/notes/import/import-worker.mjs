@@ -46,7 +46,7 @@ async function run() {
     for (const name of assets) { const path = join(target, assetPath(name)); if (!same(name, path)) await files.save(name, path); progress({ phase: 'Copying files', done: ++done, total }); }
     for (const [name, data] of extra) { const path = join(target, name); mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, data); progress({ phase: 'Copying files', done: ++done, total }); }
     const file = join(notesRoot, 'imports', 'locations.json'); mkdirSync(dirname(file), { recursive: true });
-    const locations = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}; if (locations[source] !== target) { writeFileSync(`${file}.tmp`, JSON.stringify({ ...locations, [source]: target })); renameSync(`${file}.tmp`, file); }
+    let locations = {}; try { if (existsSync(file)) locations = JSON.parse(readFileSync(file, 'utf8')) || {}; } catch { /* A damaged map is written again whole. */ } if (locations[source] !== target) { writeFileSync(`${file}.tmp`, JSON.stringify({ ...locations, [source]: target })); renameSync(`${file}.tmp`, file); }
   }
   files.close();
   let batch = [], units = 0, sent = 0; const send = async () => { parentPort.postMessage({ batch }); batch = []; units = 0; await wait(); };

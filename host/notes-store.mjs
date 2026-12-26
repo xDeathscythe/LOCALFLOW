@@ -111,6 +111,8 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
         const db = storage.database.metadata(parent.id);
         methods.databasePatch({id:parent.id,revision:db.revision,insertRows:[entry.row || {id,pageId:id,values:{[db.properties.find(p=>p.type==='title').id]:entry.item.label}}]});
       }
+      // A sub-page that is in the tree again by now (an import brought it back) is not put there twice; its own sub-pages stay.
+      const unique = children => children.flatMap(child => find(child.id) ? unique(child.children || []) : [{ ...child, children: unique(child.children || []) }]); entry.item.children = unique(entry.item.children || []);
       (parent ? (parent.children ||= []) : state.items).push(entry.item);
       state.trash = state.trash.filter(value => value !== entry); commit(); if (entry.template) engine.restoreTemplate(entry); return list();
     },
@@ -208,6 +210,9 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   return { ...Object.fromEntries(Object.entries(methods).map(([name,method]) => [name, (...args) => {
     if (reads.has(name)) return storage.transaction(() => method.apply(methods,args),false);
     try { const value=storage.transaction(() => { const result=method.apply(methods,args);context.capture?.();return result; }); for(const event of events)changed(event);events=[];return value; }
-    catch(error) { events=[];state=storage.readState();indexTree();throw error; }
+    catch(error) { events=[];state=storage.readState();indexTree();
+      // Work that must outlast the refused change, such as keeping a draft that could not be saved.
+      if (typeof error?.afterRollback === 'function') { try { storage.transaction(error.afterRollback); } catch (kept) { console.error('notes: could not keep a refused change', kept); } }
+      throw error; }
   }])), close:storage.close };
 }

@@ -97,6 +97,7 @@ jobs:
           npm run test:editor
           npm run test:import
           npm run test:export
+          npm run test:data-safety
           npm run test:workspace-notes
           npm run test:tabs
           npm run test:calendar-site
