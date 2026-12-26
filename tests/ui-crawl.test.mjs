@@ -50,6 +50,7 @@ const inPage = () => {
     for (const layer of layers.reverse()) result = blend(layer, result); return result;
   };
   window.__crawl = {
+    pauses: [],
     mutations: 0, ignore: [], ids: new Map(), seenFocus: new WeakMap(), focusCount: 0,
     mark(scope) {
       for (const old of document.querySelectorAll('[data-crawl]')) delete old.dataset.crawl;
@@ -120,6 +121,7 @@ const inPage = () => {
   // Changes inside a menu that is being left, its removal and the state of its button are not an effect of a menu item.
   const ignored = record => { const ignore = window.__crawl.ignore; if (!ignore.length) return false; return ignore.some(element => element.contains(record.target) && record.target !== element.parentElement || [...record.removedNodes].some(node => node === element || node.contains?.(element))) || record.type === 'attributes' && /^(aria-expanded|data-state|aria-activedescendant)$/.test(record.attributeName); };
   new MutationObserver(records => { window.__crawl.mutations += records.filter(record => !(record.target instanceof Element && record.target.closest?.('.recordingOverlay,.meetingMeter,canvas')) && !ignored(record)).length; }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+  new PerformanceObserver(list => { for (const { startTime, duration } of list.getEntries()) if (duration > 200) window.__crawl.pauses.push([Math.round(startTime), Math.round(duration)]); }).observe({ type: 'longtask', buffered: true });
 };
 
 async function round({ platform, theme, viewport, press }) {
@@ -179,6 +181,8 @@ async function round({ platform, theme, viewport, press }) {
   };
   const why = error => (error.message.split('\n').reverse().find(line => /intercepts|not stable|outside of the viewport|not visible|detached|not enabled/.test(line)) || error.message.split('\n')[0]).trim().slice(0, 160);
   const reportErrors = (screen, what, from) => { for (const error of app.errors.slice(from)) add('errors', `${screen}: after ${what}: ${error.split('\n')[0].slice(0, 200)}`); };
+  // For a control that did not answer: how long the page takes to answer now, its longest pauses, and what became of the control.
+  const still = async control => { const start = Date.now(); const value = await page.evaluate(id => { const element = document.querySelector(`[data-crawl="${id}"]`); return { there: Boolean(element), shown: Boolean(element?.offsetParent), page: document.querySelector('.workspace')?.dataset.page, pauses: window.__crawl.pauses.slice(-6).map(([at, long]) => `${long} ms at ${at}`), now: Math.round(performance.now()) }; }, control.id).catch(error => error.message.split('\n')[0]); return `answered in ${Date.now() - start} ms: ${JSON.stringify(value)}`; };
   // Presses every control of the screen once and looks at what follows; with --deep also every item of the menus they open.
   const crawl = async (screen, section, tab) => {
     await go(section, tab);
@@ -189,13 +193,13 @@ async function round({ platform, theme, viewport, press }) {
       if (control.disabled) continue;
       if (skip.test(control.name)) { add('skipped', `${screen}: ${control.name}`); continue; }
       if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Open profile menu|Back|Forward)$/.test(control.name)) continue;
-      // A control can be drawn anew or go away by itself between two looks: “Write page” opens its page a moment later. Go back and look once more.
-      const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]') }), null, { timeout: 1500 }).catch(() => ({ gone: true })) }; };
+      // A control can be drawn anew or go away by itself between two looks, or its screen can be left late. Go back and look once more.
+      const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]') }), null, { timeout: 1500 }).catch(async error => ({ gone: `${why(error)}; ${await still(control)}` })) }; };
       let now = await read(); if (now?.gone) now = await read(); if (!now) continue;
-      if (now.gone) { add('covered', `${screen}: ${control.described} could not be read`); continue; }
+      if (now.gone) { add('covered', `${screen}: ${control.described} could not be read (${now.gone})`); continue; }
       let { target } = now; control.pressedBefore = now.pressed;
       const current = now.current, before = await state(), natives = app.natives.length, calls = app.calls.length, errors = app.errors.length;
-      try { await target.click({ timeout: 1500 }).catch(async error => { if (await target.count() && await target.isVisible()) throw error; await restore(section, tab, before); await closeTo(before.overlays); target = await find(control); if (target) await target.click({ timeout: 1500 }); }); if (!target) continue; } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)})`); continue; }
+      try { await target.click({ timeout: 1500 }).catch(async error => { if (await target.count() && await target.isVisible()) throw error; await restore(section, tab, before); await closeTo(before.overlays); target = await find(control); if (target) await target.click({ timeout: 1500 }); }); if (!target) continue; } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)}; ${await still(control)})`); continue; }
       found.pressed++;
       await settle();
       const after = await state();
