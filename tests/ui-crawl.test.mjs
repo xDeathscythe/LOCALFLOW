@@ -189,13 +189,13 @@ async function round({ platform, theme, viewport, press }) {
       if (control.disabled) continue;
       if (skip.test(control.name)) { add('skipped', `${screen}: ${control.name}`); continue; }
       if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Open profile menu|Back|Forward)$/.test(control.name)) continue;
-      const target = await find(control); if (!target) continue;
-      // A control can go away by itself between the two looks, such as a message that closes after a few seconds.
-      const now = await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]') }), null, { timeout: 1500 }).catch(() => null);
-      if (!now) { if (await find(control)) add('covered', `${screen}: ${control.described} could not be read`); continue; }
-      control.pressedBefore = now.pressed;
+      // A control can be drawn anew or go away by itself between two looks, such as after another garden has loaded: look once more.
+      const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]') }), null, { timeout: 1500 }).catch(() => ({ gone: true })) }; };
+      let now = await read(); if (now?.gone) now = await read(); if (!now) continue;
+      if (now.gone) { add('covered', `${screen}: ${control.described} could not be read`); continue; }
+      let { target } = now; control.pressedBefore = now.pressed;
       const current = now.current, before = await state(), natives = app.natives.length, calls = app.calls.length, errors = app.errors.length;
-      try { await target.click({ timeout: 1500 }); } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)})`); continue; }
+      try { await target.click({ timeout: 1500 }).catch(async error => { if (await target.count()) throw error; target = await find(control); if (target) await target.click({ timeout: 1500 }); }); if (!target) continue; } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)})`); continue; }
       found.pressed++;
       await settle();
       const after = await state();

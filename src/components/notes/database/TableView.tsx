@@ -25,7 +25,7 @@ type Column = { property: Property; width: number; frozen?: number; number?: boo
 /** Rich values of the last copy, so that a paste inside LocalFlow keeps options, dates and links. */
 let copied: { text: string; cells: { property: Property; value: unknown }[][] } | null = null;
 /** Keys typed while a new row is still being made: its name, then maybe Enter, Tab or Escape and what follows. */
-type Carry = { text: string; then?: { key: 'Enter' | 'Tab' | 'Escape'; rest: Carry } };
+type Carry = { text: string; /** The row is there and only waits to be drawn. */ arrived?: boolean; then?: { key: 'Enter' | 'Tab' | 'Escape'; rest: Carry } };
 const GUTTER = 58, heights = { small: 30, medium: 34, large: 56 };
 
 export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | null> }) {
@@ -150,13 +150,13 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
     pendingName.keep('New row', '', fields.join('\t'));
   };
   const addFresh = (options: Parameters<typeof db.addRow>[0], start: Carry = { text: '' }) => {
-    const waiting = carry.current = start;
+    const waiting = carry.current = start; freshRow.current = null;
     focusInput();
     if (start.text) keepCarry();
     const cancelled = () => waiting.then?.key === 'Escape' && !waiting.text.trim();
     void db.addRow({ ...options, edit: false, cancelled }).then(made => {
       if (carry.current !== waiting) return;
-      if (made?.rowId) db.setFresh(made.rowId);
+      if (made?.rowId) { waiting.arrived = true; db.setFresh(made.rowId); }
       else {
         carry.current = null;
         if (cancelled()) pendingName.cancel();
@@ -185,7 +185,7 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
         handled(); tail.then = { key, rest: { text: '' } };
         // The request still owns this buffer, but the cancelled row no longer
         // owns the keyboard while we wait for the host to remove it.
-        if (key === 'Escape' && tail === carry.current && !tail.text.trim() && !db.fresh && !view.defaultTemplate && !database.defaultTemplate) {
+        if (key === 'Escape' && tail === carry.current && !tail.text.trim() && !tail.arrived && !view.defaultTemplate && !database.defaultTemplate) {
           carry.current = null;
           pendingName.cancel();
         }
@@ -193,6 +193,11 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
       return;
     }
     if (mod && key.toLowerCase() === 'z') { handled(); void (event.shiftKey ? db.redo() : db.undo()); return; } if (mod && !isMac && key.toLowerCase() === 'y') { handled(); void db.redo(); return; }
+    if (key === 'Escape' && freshRow.current) {
+      // The new row has just been drawn and its name is about to be typed: Escape still takes it back while it is empty.
+      const item = rowItems.find(item => item.row.id === freshRow.current); freshRow.current = null;
+      if (item && !valueOfRow(item.row, properties)) { handled(); setTyping(null); void db.removeRows([item.row.id], true); return; }
+    }
     if (!active) { if (key.startsWith('Arrow') || key === 'Tab' || key === 'Home') { handled(); step(0, 0); } return; } const item = itemOf(active), property = propertyOf(active);
     if (key.startsWith('Arrow')) { handled(); if (event.altKey && item && (key === 'ArrowUp' || key === 'ArrowDown')) { const other = rowItems[(position.get(active.key) ?? 0) + (key === 'ArrowUp' ? -1 : 1)]; if (other) placeRow(item, other, key === 'ArrowUp' ? 'before' : 'after'); return; } step(key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0, key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0, event.shiftKey, mod); }
     else if (key === 'Home' || key === 'End') { handled(); step(mod ? key === 'Home' ? -1 : 1 : 0, key === 'Home' ? -1 : 1, event.shiftKey, true); }
