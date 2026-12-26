@@ -11,6 +11,9 @@
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.
 - Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.
+- Phone changes now build a Release app for the iPhone simulator and an installable Android APK.
+  Windows release drafts include the development-signed Android APK for testing.
+- The phone status bar stays readable when the app theme differs from the system theme.
 
 - On iOS and Android, unfinished database text and number edits stay available for review after restarting.
 - Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,

@@ -65,9 +65,39 @@ npx expo prebuild
 npx expo run:android      # or: npx expo run:ios, on a Mac
 ```
 
-On Windows, `scripts/build-android.ps1` makes the installable app, `dist/LocalFlow-<version>.apk` (`-Architectures arm64-v8a` for phones only). It needs CMake 3.31.6 from the Android SDK and long paths turned on in Windows. The app is signed with a development key; publishing it in a store needs a key of your own. After a change in `app.json` run `npx expo prebuild --platform android --clean` first.
+### Native Release builds
 
-An iPhone app can only be built on a Mac or with [EAS Build](https://docs.expo.dev/build/introduction/), and needs an Apple Developer account. Without either, open the project in Expo Go.
+Use Node 24 and `npm ci` in this folder. Both native projects are generated and ignored by Git.
+After changing app configuration or native dependencies, regenerate with
+`npx expo prebuild --clean --platform android --no-install` or the equivalent for `ios`.
+
+For Android, install JDK 17 or 21 and the Android SDK with CMake 3.31.6. Set `JAVA_HOME` and
+`ANDROID_HOME`. Enable long paths on Windows. Run one of the following from `mobile/`.
+
+| Build computer | Command | Arm64 phones only |
+| --- | --- | --- |
+| Windows | `./scripts/build-android.ps1` | add `-Architectures arm64-v8a` |
+| macOS or Linux | `./scripts/build-android.sh` | add `arm64-v8a` |
+
+The default `dist/LocalFlow-<version>.apk` supports arm64-v8a phones and x86_64 emulators.
+Install with `adb install -r dist/LocalFlow-<version>.apk`. The development signing key is public.
+Use this APK only for testing. For a private local build, both scripts accept a `LOCALFLOW_KEYSTORE`
+path with a password file at `<keystore>.pass`. Keep both files outside the repository.
+
+On a Mac with Xcode, an installed iOS Simulator runtime and CocoaPods, run
+`./scripts/build-ios-simulator.sh`. It prints the path to a Release app for the simulator.
+You can pass an absolute temporary DerivedData directory as the first argument.
+Local ad hoc signing preserves the simulator entitlements needed for secure storage. No Apple account is needed for the simulator. TestFlight or App Store distribution requires an
+Apple Developer Program team, access to App Store Connect, a distribution signing identity and
+provisioning profiles for the app and sharing extension with the shared App Group
+`group.app.localflow.mobile`. Configure these in Xcode or [EAS Build](https://docs.expo.dev/build/introduction/).
+The simulator app cannot be installed on a physical iPhone.
+
+The **Windows and macOS** workflow compares `mobile/` and `host/link/` against the last green run.
+Select **Only build and test Android and iPhone** for a manual phone-only run. It keeps the development
+APK and screenshots. Android opens the first screen and pairs with a temporary host to fetch a test note.
+The iPhone job checks for the welcome button on a new simulator using on-device text recognition. The **Windows release** workflow includes
+`LocalFlow-<version>-Android-development.apk` in the same draft and checksum list as Windows.
 
 On the computer turn on **Profile > Phone** and scan the code it shows.
 

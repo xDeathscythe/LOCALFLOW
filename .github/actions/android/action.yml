@@ -1,0 +1,22 @@
+name: Build LocalFlow for Android
+description: Build an installable development-signed release APK for phones and emulators.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+    - uses: actions/setup-java@v5
+      with: { distribution: temurin, java-version: 21 }
+    - uses: gradle/actions/setup-gradle@v4
+    - shell: bash
+      run: |
+        "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'cmake;3.31.6'
+        npm ci --prefix mobile
+        mobile/scripts/build-android.sh
+        version=$(node -p "require('./mobile/app.json').expo.version")
+        mv "mobile/dist/LocalFlow-$version.apk" "mobile/dist/LocalFlow-$version-Android-development.apk"
+    - uses: actions/upload-artifact@v4
+      with:
+        name: LocalFlow-Android
+        path: mobile/dist/*-Android-development.apk
+        if-no-files-found: error

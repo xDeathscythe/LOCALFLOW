@@ -8,6 +8,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      phones_only:
+        description: Only build and test Android and iPhone
+        type: boolean
+        default: false
       graphical:
         description: Run the tests that open real windows even if nothing graphical changed
         type: boolean
@@ -29,6 +33,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       graphical: ${{ steps.decide.outputs.graphical }}
+      phones: ${{ steps.decide.outputs.phones }}
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 0 }
@@ -40,14 +45,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ github.head_ref || github.ref_name }}
           FIRST: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PHONES_ONLY: ${{ inputs.phones_only }}
           LOCALFLOW_GRAPHICAL: ${{ inputs.graphical && '1' || '' }}
         run: |
-          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/platforms.yml/runs?branch=$BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/platforms.yml/runs?branch=$BRANCH&event=${{ github.event_name }}&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
           # After a force push the green commit may be gone; the start of the branch is compared then.
           git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null || green=$(git merge-base "$FIRST" HEAD 2>/dev/null || true)
+          if [[ "$PHONES_ONLY" = true || -z "$green" ]] || ! git diff --quiet --no-renames "$green" HEAD -- mobile/ host/link/; then
+            echo "phones=true" >> "$GITHUB_OUTPUT"
+          fi
           node scripts/graphical-tests.mjs --check ${green:+--base "$green"}
 
   tests:
+    if: ${{ !inputs.phones_only }}
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
@@ -196,6 +206,7 @@ jobs:
           node tests/claude-installed.mjs
 
   tests-macos:
+    if: ${{ !inputs.phones_only }}
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
     # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
@@ -216,6 +227,7 @@ jobs:
     steps: *steps
 
   shell:
+    if: ${{ !inputs.phones_only }}
     needs: changes
     name: ${{ matrix.name }} · shell and package
     runs-on: ${{ matrix.os }}
@@ -311,3 +323,58 @@ jobs:
             runtime/native-notes-*/*.pdf
             runtime/native-notes-*/host.log
           if-no-files-found: ignore
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.phones == 'true'
+    name: Android APK and emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/android
+      - run: npm ci
+      - name: Allow the runner to use KVM
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: mobile/scripts/smoke-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Android-screens, path: mobile/dist/*.png }
+
+  iphone:
+    needs: changes
+    if: needs.changes.outputs.phones == 'true'
+    name: iPhone simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci --prefix mobile
+      - run: mobile/scripts/build-ios-simulator.sh "$RUNNER_TEMP/DerivedData"
+      - name: Launch on a new iPhone
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | test("[.]iOS-\\d+-\\d+$"))] | last.identifier')
+          phone=$(xcrun simctl create LocalFlow com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
+          trap 'xcrun simctl delete "$phone"' EXIT
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/LocalFlow.app"
+          xcrun simctl launch "$phone" app.localflow.mobile
+          xcrun swiftc mobile/tests/check-welcome.swift -o "$RUNNER_TEMP/check-welcome"
+          for attempt in {1..12}; do
+            sleep 3
+            xcrun simctl io "$phone" screenshot welcome.png
+            if "$RUNNER_TEMP/check-welcome" welcome.png; then exit 0; fi
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iPhone-screen, path: welcome.png }
