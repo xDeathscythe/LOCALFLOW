@@ -25,6 +25,9 @@ revision `846d9a32dfa0167da57b59ecd236b13457ae5195`, copyright 2026 Lucas Marque
 Its SVG geometry and animation core retain the [MIT license](licenses/hairline.txt).
 LocalFlow adds real folder entries, captions, navigation and multiple trays.
 
+The outline of the notch and its springs follow the island of [Veylit](https://veylit.app), under the
+[MIT license](licenses/veylit.txt).
+
 ## Manrope
 
 The Manrope fonts in `src/assets/fonts` and the design prototype retain the

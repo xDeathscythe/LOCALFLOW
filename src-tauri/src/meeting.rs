@@ -1,30 +1,77 @@
 use serde_json::{json, Value};
+use std::{
+    collections::HashMap,
+    sync::{Mutex, OnceLock},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+};
 
-#[cfg(windows)]
-#[path = "meeting_audio.rs"]
+#[cfg_attr(windows, path = "meeting_audio.rs")]
+#[cfg_attr(target_os = "macos", path = "meeting_audio_macos.rs")]
 mod audio;
-#[cfg(windows)]
-#[path = "meeting_probe.rs"]
+#[cfg(target_os = "macos")]
+#[path = "meeting_coreaudio.rs"]
+mod coreaudio;
+#[cfg_attr(windows, path = "meeting_probe.rs")]
+#[cfg_attr(target_os = "macos", path = "meeting_probe_macos.rs")]
 mod probe;
 #[path = "meeting_wav.rs"]
-#[cfg_attr(not(windows), allow(dead_code))]
 mod wav;
 
-#[cfg(windows)]
+/// Gives every call of an application its own id, although the systems only tell who uses the microphone now.
+#[derive(Default)]
+struct Calls(HashMap<u32, Call>);
+struct Call {
+    id: String,
+    missing: Option<Instant>,
+}
+impl Calls {
+    /// An application that changes its device lets go of the microphone for a moment; that is still the same call.
+    const PAUSE: Duration = Duration::from_secs(6);
+
+    fn update(&mut self, now: Instant, pids: &[u32]) -> Vec<String> {
+        for (pid, call) in &mut self.0 {
+            if !pids.contains(pid) {
+                call.missing.get_or_insert(now);
+            }
+        }
+        self.0.retain(|_, call| call.missing.is_none_or(|since| now - since < Self::PAUSE));
+        pids.iter()
+            .map(|pid| {
+                let started = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis();
+                let new = || Call { id: format!("{pid}:{started}"), missing: None };
+                let call = self.0.entry(*pid).or_insert_with(new);
+                call.missing = None;
+                call.id.clone()
+            })
+            .collect()
+    }
+}
+fn calls(pids: &[u32]) -> Vec<String> {
+    static CALLS: OnceLock<Mutex<Calls>> = OnceLock::new();
+    CALLS.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner()).update(Instant::now(), pids)
+}
+
+/// Applications that record and play at once; that alone does not prove a call.
+fn audible(mut candidates: Vec<Value>) -> Vec<Value> {
+    candidates.retain(|candidate| candidate["render"] == true);
+    for candidate in &mut candidates {
+        candidate["confirmedCall"] = json!(false);
+        candidate["confidence"] = json!("audio-activity");
+    }
+    candidates
+}
+
 mod controller {
     use super::*;
     use std::{
         path::PathBuf,
-        sync::{mpsc, Arc, Mutex, OnceLock},
+        sync::{mpsc, Arc},
         thread::{self, JoinHandle},
-        time::{Duration, Instant},
     };
-    use tauri::Manager;
-    use windows::Win32::{
-        Foundation::WAIT_OBJECT_0,
-        Media::Audio::{eCapture, eRender},
-        System::Threading::*,
-    };
+    use tauri::{Emitter, Manager};
+    use tauri_plugin_opener::OpenerExt;
+
+    const SOURCES: [&str; 2] = ["microphone", "remote"];
 
     type Reply = mpsc::Sender<Result<Value, String>>;
     struct Command(Value, Reply);
@@ -97,8 +144,25 @@ mod controller {
             .as_str()
             .ok_or("Missing meeting action.")?
             .to_owned();
-        if matches!(action.as_str(), "probe" | "sources") {
-            return probe::probe();
+        match action.as_str() {
+            "probe" | "sources" => return probe::probe(),
+            "detect" => return probe::detect(),
+            "request-permission" | "open-privacy-settings" => {
+                let kind = value["kind"]
+                    .as_str()
+                    .filter(|kind| matches!(*kind, "microphone" | "system-audio"))
+                    .ok_or("Unknown recording permission.")?;
+                if action == "request-permission" {
+                    return probe::request_permission(kind);
+                }
+                app.opener()
+                    .open_url(probe::settings_url(kind), None::<&str>)
+                    .map_err(|e| e.to_string())?;
+                return Ok(Value::Null);
+            }
+            // The system's question about the microphone comes before the recording, not during it.
+            "start" => drop(probe::request_permission("microphone")),
+            _ => {}
         }
         let mut manager = recorder().lock().map_err(|e| e.to_string())?;
         if action == "status" {
@@ -141,11 +205,6 @@ mod controller {
                     return Err("The selected application is no longer available.".into());
                 }
             }
-            let seconds = value["chunkSeconds"].as_u64().unwrap_or(15);
-            if !(5..=30).contains(&seconds) {
-                return Err("Meeting chunks must be between 5 and 30 seconds.".into());
-            }
-            value["chunkSeconds"] = json!(seconds);
             value["loopbackMode"] = json!(mode);
             let path = directory(&value)?;
             value["directory"] = json!(path);
@@ -225,17 +284,19 @@ mod controller {
         paused: bool,
         muted: bool,
         origin: u64,
-        start: Instant,
         fatal: bool,
     }
     impl Runtime {
+        fn elapsed_ms(&self) -> u64 {
+            audio::now().unwrap_or(self.origin).saturating_sub(self.origin) / 10_000
+        }
         fn snapshot(&self, state: &str) -> Value {
-            json!({"sessionId":self.config["sessionId"],"state":state,"elapsedMs":self.start.elapsed().as_millis() as u64,
+            json!({"sessionId":self.config["sessionId"],"state":state,"elapsedMs":self.elapsed_ms(),
                 "muted":self.muted,"microphoneDeviceId":self.streams[0].as_ref().and_then(|s|s.device_id.clone()),
                 "processId":self.config["processId"],"loopbackMode":self.config["loopbackMode"],"directory":self.directory,
                 "errors":self.errors.iter().flatten().collect::<Vec<_>>(),
-                "sources":([0,1].map(|index| json!({"source":if index==0 {"microphone"} else {"remote"},"available":self.streams[index].is_some(),
-                    "peak":self.streams[index].as_ref().map(|s|s.peak).unwrap_or(0.0),"error":self.errors[index],
+                "sources":([0,1].map(|index| json!({"source":SOURCES[index],"available":self.streams[index].is_some(),
+                    "peak":self.streams[index].as_ref().map(|s|s.writer.peak).unwrap_or(0.0),"error":self.errors[index],
                     "echoCancellation":self.streams[index].as_ref().map(|s|s.echo_cancellation)})))})
         }
         fn events(&mut self, app: &tauri::AppHandle, events: Vec<Value>) {
@@ -261,8 +322,8 @@ mod controller {
             } else {
                 Ok(Vec::new())
             };
-            let chunk = stream.finish();
-            self.indices[index] = stream.index();
+            let chunk = stream.writer.finish();
+            self.indices[index] = stream.writer.index();
             if let Ok(packets) = packets.as_ref() {
                 self.events(app, packets.clone());
             }
@@ -277,27 +338,42 @@ mod controller {
             let _ = self.finish_source(app, index, false);
             self.fatal |= self.streams[index]
                 .as_ref()
-                .is_some_and(|stream| stream.storage_failed);
+                .is_some_and(|stream| stream.writer.storage_failed);
             self.streams[index] = None;
             if self.errors[index].as_ref() != Some(&error) {
-                self.events(app, vec![json!({"type":"source-error","source":if index==0 {"microphone"} else {"remote"},"message":error,"error":error,"fatal":self.fatal,"startMs":self.start.elapsed().as_millis() as u64})]);
+                self.errors[index] = Some(error);
+                self.report_error(app, index);
             }
-            self.errors[index] = Some(error);
+        }
+        fn report_error(&mut self, app: &tauri::AppHandle, index: usize) {
+            let error = &self.errors[index];
+            let event = json!({"type":"source-error","source":SOURCES[index],"message":error,"error":error,"fatal":self.fatal,"startMs":self.elapsed_ms()});
+            self.events(app, vec![event]);
         }
         fn reconnect(&mut self, app: &tauri::AppHandle, index: usize) {
-            let source = if index == 0 { "microphone" } else { "remote" };
+            let source = SOURCES[index];
             match audio::Stream::open(&self.config, &self.directory, source) {
                 Ok(mut stream) => {
-                    stream.set_index(self.indices[index]);
+                    stream.writer.set_index(self.indices[index]);
                     if let Err(error) = if self.paused { Ok(()) } else { stream.start() } {
                         self.source_error(app, index, error);
                         return;
                     }
                     self.streams[index] = Some(stream);
                     self.errors[index] = None;
-                    self.events(app, vec![json!({"type":"source-restored","source":source,"startMs":self.start.elapsed().as_millis() as u64})]);
+                    self.events(app, vec![json!({"type":"source-restored","source":source,"startMs":self.elapsed_ms()})]);
                 }
                 Err(error) => self.source_error(app, index, error),
+            }
+        }
+        /// The loudness both windows draw; zeros end the movement when nothing is recorded.
+        fn show_level(&mut self, app: &tauri::AppHandle, recording: bool) {
+            let [microphone, remote] = self.streams.each_mut().map(|stream| {
+                let peak = stream.as_mut().map_or(0.0, |s| std::mem::take(&mut s.writer.level_peak));
+                if recording { wav::level(peak) } else { 0.0 }
+            });
+            for window in ["edge", "main"] {
+                let _ = app.emit_to(window, "meeting-level", json!({"microphone":microphone,"remote":remote}));
             }
         }
         fn command(&mut self, app: &tauri::AppHandle, value: &Value) -> Result<Value, String> {
@@ -317,10 +393,11 @@ mod controller {
                         }
                     }
                     self.paused = true;
+                    self.show_level(app, false);
                 }
                 "resume" if self.paused => {
                     for index in 0..2 {
-                        if let Some(stream) = &self.streams[index] {
+                        if let Some(stream) = &mut self.streams[index] {
                             if let Err(error) = stream.start() {
                                 self.source_error(app, index, error);
                             }
@@ -334,6 +411,7 @@ mod controller {
                             self.source_error(app, index, error);
                         }
                     }
+                    self.show_level(app, false);
                     let mut state = self.snapshot("stopped");
                     state["chunks"] = json!(self.chunks);
                     return Ok(state);
@@ -353,31 +431,37 @@ mod controller {
         status: Arc<Mutex<Value>>,
     ) {
         let initialized = (|| -> Result<_, String> {
-            let com = probe::Com::new()?;
-            // Open both streams before starting either; no successful partial start is reported.
-            let microphone = audio::Stream::open(&config, &directory, "microphone")?;
-            let remote = audio::Stream::open(&config, &directory, "remote")?;
-            let origin = audio::qpc_100ns()?;
-            microphone.start()?;
-            remote.start()?;
+            let system = probe::init()?;
+            // Open both streams before starting either, so they begin together.
+            let mut opened = SOURCES.map(|source| audio::Stream::open(&config, &directory, source));
+            let origin = audio::now()?;
+            for stream in &mut opened {
+                if let Err(error) = stream.as_mut().map_or(Ok(()), |stream| stream.start()) {
+                    *stream = Err(error);
+                }
+            }
+            // One source is enough: the other one is reported and joins as soon as it opens.
+            if let [Err(microphone), Err(remote)] = &opened {
+                return Err(format!("{microphone} {remote}"));
+            }
+            let errors = [0, 1].map(|index| opened[index].as_ref().err().cloned());
             Ok((
-                com,
+                system,
                 Runtime {
                     config: config.clone(),
                     directory,
-                    streams: [Some(microphone), Some(remote)],
+                    streams: opened.map(Result::ok),
                     indices: [0, 0],
-                    errors: [None, None],
+                    errors,
                     chunks: Vec::new(),
                     paused: false,
                     muted: false,
                     origin,
-                    start: Instant::now(),
                     fatal: false,
                 },
             ))
         })();
-        let (_com, mut runtime) = match initialized {
+        let (_system, mut runtime) = match initialized {
             Ok(value) => value,
             Err(error) => {
                 let state =
@@ -398,17 +482,18 @@ mod controller {
             &app,
             json!({"type":"state","sessionId":config["sessionId"],"state":"recording","status":state}),
         );
-        let process = config["processId"].as_u64().and_then(|pid| unsafe {
-            OpenProcess(
-                PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
-                false,
-                pid as u32,
-            )
-            .ok()
-            .map(probe::Handle)
-        });
+        for index in 0..2 {
+            if runtime.errors[index].is_some() {
+                runtime.report_error(&app, index);
+            }
+        }
+        let process = config["processId"]
+            .as_u64()
+            .filter(|_| config["loopbackMode"] == "process")
+            .and_then(|pid| probe::Process::open(pid as u32));
         let mut process_ended = false;
         let mut reported = Instant::now();
+        let mut levels_shown = Instant::now();
         let mut devices_checked = Instant::now();
         loop {
             while let Ok(Command(value, reply)) = commands.try_recv() {
@@ -448,27 +533,19 @@ mod controller {
                 );
                 return;
             }
-            if devices_checked.elapsed() >= Duration::from_secs(2) {
-                // Process loopback follows output changes itself; endpoint streams must be reopened.
-                for (index, flow) in [(0, eCapture), (1, eRender)] {
-                    let follows_default = if index == 0 {
-                        config["microphoneDeviceId"].as_str().is_none()
-                    } else {
-                        config["loopbackMode"] == "system"
-                    };
-                    if follows_default {
-                        if let Ok(current) = unsafe { probe::default_id(flow) } {
-                            if runtime.streams[index]
-                                .as_ref()
-                                .is_some_and(|stream| stream.device_id.as_ref() != Some(&current))
-                            {
-                                if let Err(error) = runtime.finish_source(&app, index, true) {
-                                    runtime.source_error(&app, index, error);
-                                }
-                                runtime.streams[index] = None;
-                                runtime.events(&app, vec![json!({"type":"gap","source":if index==0 {"microphone"} else {"remote"},"reason":"default-device-changed","startMs":runtime.start.elapsed().as_millis() as u64})]);
-                            }
+            if !runtime.paused && levels_shown.elapsed() >= Duration::from_millis(60) {
+                runtime.show_level(&app, true);
+                levels_shown = Instant::now();
+            }
+            if audio::changed() || devices_checked.elapsed() >= Duration::from_secs(2) {
+                for index in 0..2 {
+                    let reason = runtime.streams[index].as_mut().and_then(|stream| stream.outdated(&config));
+                    if let Some(reason) = reason {
+                        if let Err(error) = runtime.finish_source(&app, index, !runtime.paused) {
+                            runtime.source_error(&app, index, error);
                         }
+                        runtime.streams[index] = None;
+                        runtime.events(&app, vec![json!({"type":"gap","source":SOURCES[index],"reason":reason,"startMs":runtime.elapsed_ms()})]);
                     }
                 }
                 for index in 0..2 {
@@ -476,13 +553,9 @@ mod controller {
                         runtime.reconnect(&app, index);
                     }
                 }
-                if !process_ended
-                    && process.as_ref().is_some_and(|handle| unsafe {
-                        WaitForSingleObject(handle.0, 0) == WAIT_OBJECT_0
-                    })
-                {
+                if !process_ended && process.as_ref().is_some_and(|process| process.ended()) {
                     process_ended = true;
-                    runtime.events(&app, vec![json!({"type":"process-ended","processId":config["processId"],"startMs":runtime.start.elapsed().as_millis() as u64})]);
+                    runtime.events(&app, vec![json!({"type":"process-ended","processId":config["processId"],"startMs":runtime.elapsed_ms()})]);
                 }
                 devices_checked = Instant::now();
             }
@@ -499,41 +572,44 @@ mod controller {
                 );
                 reported = Instant::now();
             }
-            let handles: Vec<_> = runtime
-                .streams
-                .iter()
-                .flatten()
-                .map(|stream| stream.event.0)
-                .collect();
-            if runtime.paused || handles.is_empty() {
+            if runtime.paused {
                 thread::sleep(Duration::from_millis(40));
             } else {
-                unsafe {
-                    WaitForMultipleObjects(&handles, false, 40);
-                }
+                audio::wait(&runtime.streams);
             }
         }
     }
 }
 
 pub async fn dispatch(app: &tauri::AppHandle, value: Value) -> Result<Value, String> {
-    #[cfg(windows)]
-    {
-        let app = app.clone();
-        tauri::async_runtime::spawn_blocking(move || controller::dispatch(app, value))
-            .await
-            .map_err(|e| e.to_string())?
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || controller::dispatch(app, value))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_keeps_its_id_until_the_microphone_is_free() {
+        let (mut calls, start) = (Calls::default(), Instant::now());
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let first = calls.update(at(0), &[7]);
+        assert_eq!(calls.update(at(4), &[7, 8])[0], first[0]);
+        // One missed poll is a change of device, two are the end of the call.
+        assert_eq!(calls.update(at(8), &[8]).len(), 1);
+        assert_eq!(calls.update(at(12), &[7, 8])[0], first[0]);
+        calls.update(at(16), &[8]);
+        calls.update(at(20), &[8]);
+        std::thread::sleep(Duration::from_millis(2));
+        assert_ne!(calls.update(at(24), &[7])[0], first[0]);
     }
-    #[cfg(not(windows))]
-    {
-        let _ = app;
-        if matches!(value["action"].as_str(), Some("probe" | "sources")) {
-            Ok(json!({"supported":false,"devices":[],"sessions":[],"candidates":[],"warnings":["Meeting audio recording is available only on Windows for now. Saved meetings, notes and summaries still work."]}))
-        } else if value["action"] == "status" {
-            // Nothing can be recording here, so startup recovery has nothing to resume.
-            Ok(json!({"state":"idle"}))
-        } else {
-            Err("Native meeting recording currently requires Windows.".into())
-        }
+
+    #[test]
+    fn only_applications_that_also_play_audio_may_be_calls() {
+        let result = audible(vec![json!({"processId":1,"render":false}), json!({"processId":2,"render":true})]);
+        assert_eq!(result, [json!({"processId":2,"render":true,"confirmedCall":false,"confidence":"audio-activity"})]);
     }
 }

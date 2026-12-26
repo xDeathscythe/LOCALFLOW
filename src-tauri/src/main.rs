@@ -132,9 +132,12 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     if window.label() != "main" {
         return Err("Invalid startup window.".into());
     }
-    window.show().map_err(|e| e.to_string())?;
-    window.set_focus().map_err(|e| e.to_string())?;
-    window.as_ref().set_focus().map_err(|e| e.to_string())?;
+    // Tests that need only the notch and the recorder leave the screen and the keyboard to the user.
+    if std::env::var_os("LOCALFLOW_TEST_BACKGROUND").is_none() {
+        window.show().map_err(|e| e.to_string())?;
+        window.set_focus().map_err(|e| e.to_string())?;
+        window.as_ref().set_focus().map_err(|e| e.to_string())?;
+    }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         let result = handle

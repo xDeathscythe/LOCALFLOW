@@ -73,7 +73,8 @@ async function getMeetings() {
       binary:runtime.resolveNiwaCodexBinary, getSettings:async () => (await getAgent()).snapshot().settings,
       notify:value => {
         notify('meeting-event', value);
-        if (value.type === 'meeting-state') void native('meeting-state', value).catch(report);
+        // The notch needs only the running recording and what it shows, not every saved meeting each second.
+        if (value.type === 'meeting-state') void native('meeting-state', { active:value.active && { state:value.active.state, elapsedMs:value.active.elapsedMs }, focus:value.focus || null }).catch(report);
       },
     });
     return meetings;

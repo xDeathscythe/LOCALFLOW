@@ -1,0 +1,41 @@
+// The stored chunks stay as recognized. This is the readable timeline built from them.
+const words = text => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '').match(/[\p{L}\p{N}]+/gu) || [];
+
+/** How many words of the first list appear in the second one in the same order. */
+function common(first, second) {
+  let row = new Array(second.length + 1).fill(0);
+  for (const word of first) {
+    const next = [0];
+    for (let at = 1; at <= second.length; at++) next[at] = word === second[at - 1] ? row[at - 1] + 1 : Math.max(row[at], next[at - 1]);
+    row = next;
+  }
+  return row[second.length];
+}
+
+/** Speakers play the call into the room, so the microphone hears it again at the same moment. */
+export function withoutEcho(segments) {
+  const remote = segments.filter(segment => segment.source === 'remote').map(segment => ({ ...segment, words: words(segment.text) }));
+  return segments.filter(segment => {
+    if (segment.source !== 'microphone') return true;
+    const own = words(segment.text);
+    // Only what was heard in the same moment counts; a person may repeat a sentence later on purpose.
+    const heard = remote.filter(value => value.startMs < segment.endMs + 1500 && value.endMs > segment.startMs - 1500).flatMap(value => value.words);
+    if (!own.length || !heard.length) return true;
+    // A lone "yes" is easily said by both sides.
+    return common(own, heard) < (own.length < 3 ? Infinity : Math.max(2, own.length * 0.6));
+  });
+}
+
+/** Recognition splits speech at every breath. A paragraph keeps the ID of its first part, which evidence points to. */
+export function mergeNeighbours(segments) {
+  const result = [];
+  for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id))) {
+    const last = result.at(-1);
+    if (last && last.source === segment.source && last.language === segment.language && segment.startMs - last.endMs < 1500 && segment.endMs - last.startMs < 40_000) {
+      last.text += ` ${segment.text}`; last.endMs = Math.max(last.endMs, segment.endMs);
+    } else result.push({ ...segment });
+  }
+  return result;
+}
+
+export const readableTranscript = segments => mergeNeighbours(withoutEcho(segments));

@@ -1,38 +1,81 @@
-import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { createMeetingStore } from './store.mjs';
 import { createMeetingNotes, meetingActionId } from './notes.mjs';
 import { summarizeMeeting } from './summary.mjs';
+import { translateMeeting, currentTranslation } from './translation.mjs';
+import { isLanguage, systemLanguages } from './languages.mjs';
 import { createBrowserBridge } from './browser-bridge.mjs';
 
 const activeStates = new Set(['starting', 'recording', 'paused', 'stopping']);
 const finalState = session => session.captureFailed ? 'error' : session.interrupted ? 'interrupted' : 'completed';
 const shortText = (value, maximum = 300) => typeof value === 'string' ? value.trim().slice(0, maximum) : '';
+const languageList = value => {
+  if (!Array.isArray(value) || value.length > 20 || !value.every(isLanguage)) throw new Error('Choose the languages spoken in your meetings.');
+  return [...new Set(value)];
+};
+const FINISHED_MS = 20_000;
 const failureText = error => shortText(error?.message || String(error), 1000);
 
-export async function createMeetingService({ directory, notes, transcription, native, binary, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting }) {
+export async function createMeetingService({ directory, notes, transcription, native, binary, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting, translate = translateMeeting, familiar = systemLanguages(), pollMs = 4000 }) {
   const store = createMeetingStore(directory);
-  const settings = { automaticOffers: true, retainAudio: true, summaryLanguage: 'auto', ...store.readSettings() };
+  const settings = { automaticOffers: true, retainAudio: true, summaryLanguage: 'auto', languages: [], translateTo: null, ...store.readSettings() };
   const persistSettings = () => store.saveSettings(settings);
   const writer = createMeetingNotes({ notes, store, settings, persistSettings });
   let activeId = null, offer = null, capabilities = null, candidates = [], calendarEvents = [], closing = false, browser = null;
-  let actions = Promise.resolve(), draining = null, summarizing = null, timer, currentJob = null, summaryAbort = null;
+  let actions = Promise.resolve(), draining = null, summarizing = null, timer, currentJob = null, working = null, published = '';
   const suppressed = new Map();
+  // Applications that use the microphone now, by how many polls in a row they were seen (or missed).
+  let detected = new Map(), detecting = null, watchedCall = null, watchedMissing = 0;
+  // Only for the pill: meetings of this app run, when their processing ended and which ones were waved away.
+  const recordedNow = new Set(), finished = new Map(), dismissed = new Set(), digests = new Map();
   const active = () => activeId ? store.get(activeId) : null;
+  const chosenLanguages = session => session.languages || settings.languages;
+  const digest = session => {
+    if (!digests.has(session.id)) {
+      const summary = store.readSummary(session.id), first = shortText(summary?.overview?.[0]?.text, 1000);
+      const sentence = first.match(/^.*?[.!?…。！？](?=\s|$)/su)?.[0] || first;
+      digests.set(session.id, { excerpt: sentence.length > 200 ? `${sentence.slice(0, 199)}…` : sentence, actions: (summary?.actions || []).map(meetingActionId) });
+    }
+    const { excerpt, actions } = digests.get(session.id);
+    return { excerpt, actionCount: actions.length, openActionCount: actions.filter(id => !session.completedActions?.[id]).length };
+  };
   const publicSession = session => {
-    const { chunks, directory: privateDirectory, noteCreate, ...value } = session;
-    return { ...value, chunkCount: chunks.length, processedChunks: chunks.filter(chunk => chunk.status === 'done').length, pendingChunks: chunks.filter(chunk => ['pending', 'processing'].includes(chunk.status)).length, failedChunks: chunks.filter(chunk => chunk.status === 'error').length };
+    const { chunks, directory: privateDirectory, noteCreate, readable, ...value } = session;
+    return { ...value, ...digest(session), chunkCount: chunks.length, processedChunks: chunks.filter(chunk => chunk.status === 'done').length, pendingChunks: chunks.filter(chunk => ['pending', 'processing'].includes(chunk.status)).length, failedChunks: chunks.filter(chunk => chunk.status === 'error').length };
   };
-  const detail = session => {
-    const summary = store.readSummary(session.id);
-    return { session: publicSession(session), summary, transcript: store.transcript(session), actionStatus: (summary?.actions || []).map(action => session.completedActions?.[meetingActionId(action)] === true) };
+  const detail = (session, language) => {
+    const summary = store.readSummary(session.id), transcript = store.transcript(session);
+    const translation = language && session.translations?.[language] ? { language, state: session.translations[language].state, segments: currentTranslation(store.readTranslation(session.id, language), transcript) } : null;
+    return { session: publicSession(session), summary, translation, transcript, actionStatus: (summary?.actions || []).map(action => session.completedActions?.[meetingActionId(action)] === true) };
   };
-  const status = () => ({ active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null,
+  /** The one thing the pill shows. */
+  function focus() {
+    const now = active(), about = session => ({ id: session.id, title: session.title, application: session.application });
+    if (now) return { kind: now.state === 'paused' ? 'paused' : now.state === 'stopping' ? 'saving' : 'recording', ...about(now), elapsedMs: now.elapsedMs, muted: now.muted === true, callEnded: now.callEnded === true, starting: now.state === 'starting', sources: now.sources || [] };
+    if (offer) return { kind: 'offer', ...about(offer), offerKind: offer.kind, processId: offer.processId || 0 };
+    const recent = [...recordedNow].map(id => store.sessions.get(id)).filter(session => session && !dismissed.has(session.id)).sort((a, b) => b.startedAt - a.startedAt);
+    for (const session of recent) if (!finished.has(session.id)) {
+      const waiting = session.chunks.some(chunk => ['pending', 'processing'].includes(chunk.status));
+      return { kind: 'processing', ...about(session), noteId: session.noteId, stage: waiting ? 'transcribing' : 'summarizing', ...(waiting ? { progress: Math.round(session.chunks.filter(chunk => !['pending', 'processing'].includes(chunk.status)).length / session.chunks.length * 100) / 100 } : {}) };
+    }
+    for (const session of recent) if (Date.now() - finished.get(session.id) < FINISHED_MS) {
+      const message = session.captureFailed ? session.errors.at(-1) : session.summaryError || session.chunks.find(chunk => chunk.status === 'error')?.error;
+      return { kind: message ? 'error' : 'ready', ...about(session), noteId: session.noteId, ...(message ? { message } : {}) };
+    }
+    return null;
+  }
+  const status = () => ({ active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null, focus: focus(),
     sessions: [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 100).map(publicSession), settings: { ...settings }, capabilities, candidates, browser: browser?.status() || null, errors: store.errors });
-  const publish = () => { if (!closing) notify({ type: 'meeting-state', ...status() }); };
+  const publish = () => {
+    if (closing) return;
+    const value = status(), text = JSON.stringify(value);
+    if (text !== published) { published = text; notify({ type: 'meeting-state', ...value }); }
+  };
   const recordError = (session, error) => { session.errors ||= []; const message = failureText(error); if (!session.errors.includes(message)) { session.errors.push(message); store.save(session); } };
   const syncNote = async (session, summary = store.readSummary(session.id)) => {
+    if (session.deleted) return;
     try { await writer.sync(session, store.transcript(session), summary); }
     catch (error) { session.noteError = failureText(error); store.save(session); }
   };
@@ -46,7 +89,7 @@ export async function createMeetingService({ directory, notes, transcription, na
         if (chunk?.type === 'chunk') try { store.addChunk(session, chunk); } catch (error) { recordError(session, error); }
       }
       for (const chunk of session.chunks) {
-        if (existsSync(join(store.folder(session.id), 'transcript', `${chunk.id}.json`))) chunk.status = 'done';
+        if (!chunk.again && existsSync(join(store.folder(session.id), 'transcript', `${chunk.id}.json`))) chunk.status = 'done';
         else if (chunk.status === 'processing') chunk.status = 'pending';
       }
     } else store.recover(session);
@@ -62,7 +105,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   if (!capture || !['idle', 'starting', 'recording', 'paused', 'stopping', 'stopped', 'error'].includes(capture.state)) throw new Error('The native meeting recorder state could not be verified. Audio recovery has not started.');
   const attached = store.sessions.get(capture.sessionId);
   if (attached && ['recording', 'paused'].includes(capture.state)) {
-    activeId = attached.id; attached.state = capture.state; attached.summaryState = 'waiting';
+    recordedNow.add(attached.id); activeId = attached.id; attached.state = capture.state; attached.summaryState = 'waiting';
     delete attached.endedAt; delete attached.interrupted; attached.nextSummaryRetryAt = null;
     if (Number.isFinite(capture.elapsedMs)) attached.elapsedMs = Math.max(attached.elapsedMs || 0, capture.elapsedMs);
     if (typeof capture.muted === 'boolean') attached.muted = capture.muted;
@@ -74,38 +117,56 @@ export async function createMeetingService({ directory, notes, transcription, na
   }
   for (const session of store.sessions.values()) recover(session);
 
+  /** Everything that can be done now is done; the pill shows the result for a moment. */
+  const finish = session => { finished.set(session.id, Date.now()); store.save(session); publish(); };
+  const runningTranslations = session => Object.entries(session.translations || {}).filter(([, value]) => value.state === 'running').map(([language]) => language);
+  function requestTranslation(session, language) {
+    session.translations = { ...session.translations, [language]: { state: 'running', done: 0, total: 0 } }; store.save(session);
+  }
   async function finishSession(session) {
-    if (session.chunks.some(chunk => chunk.status === 'error')) { session.state = 'error'; store.save(session); return; }
     const segments = store.transcript(session);
-    if (!segments.length) { session.summaryState = 'empty'; session.state = finalState(session); await syncNote(session); return; }
-    if (session.summaryState === 'ready') { session.state = finalState(session); store.save(session); return; }
-    if (session.nextSummaryRetryAt > Date.now()) return;
+    if (!segments.length) { await syncNote(session); session.summaryState = 'empty'; session.state = finalState(session); finish(session); return; }
     session.summaryState = 'running'; store.save(session); publish();
-    const controller = summaryAbort = new AbortController();
+    const { controller } = working = { id: session.id, controller: new AbortController() };
     try {
-      const summary = await summarize({ directory, binary, settings: await getSettings(), session, segments, summaryLanguage: settings.summaryLanguage, signal: controller.signal });
-      if (closing) return;
-      store.saveSummary(session.id, summary);
-      session.summaryState = 'ready'; session.summaryError = null; session.nextSummaryRetryAt = null;
-      session.state = finalState(session);
+      const summary = await summarize({ directory, binary, settings: await getSettings(), session, segments, summaryLanguage: settings.summaryLanguage, usualLanguages: chosenLanguages(session).length ? chosenLanguages(session) : await familiar, signal: controller.signal });
+      if (closing || session.deleted || session.summaryState !== 'running') return;
+      store.saveSummary(session.id, summary); digests.delete(session.id);
+      session.summaryError = null; session.nextSummaryRetryAt = null;
       await syncNote(session, summary);
-      if (!settings.retainAudio && !session.noteError) {
-        for (const chunk of session.chunks) try { unlinkSync(chunk.path); } catch (error) { if (error.code !== 'ENOENT') recordError(session, error); }
-        session.audioRetained = false;
-      }
-      store.save(session);
+      if (session.deleted || session.summaryState !== 'running') return;
+      if (!settings.retainAudio && !session.noteError) { store.removeAudio(session.id); session.audioRetained = false; }
+      // Whoever sees "ready" opens the note, so the note comes first.
+      session.summaryState = 'ready'; session.state = finalState(session);
+      if (settings.translateTo && settings.translateTo !== session.spoken?.[0]?.language && !session.translations?.[settings.translateTo]) requestTranslation(session, settings.translateTo);
+      finish(session);
     } catch (error) {
+      if (closing || session.deleted || session.summaryState !== 'running') return;
       session.summaryState = 'pending'; session.summaryError = failureText(error);
       session.summaryAttempts = (session.summaryAttempts || 0) + 1;
       session.nextSummaryRetryAt = Date.now() + Math.min(60 * 60_000, 60_000 * 2 ** Math.min(session.summaryAttempts - 1, 6));
       store.save(session);
-      if (!closing) await syncNote(session);
-    } finally { if (summaryAbort === controller) summaryAbort = null; publish(); }
+      await syncNote(session); finish(session);
+    } finally { if (working?.controller === controller) working = null; publish(); }
+  }
+  async function translateSession(session, language) {
+    const segments = store.transcript(session), { controller } = working = { id: session.id, controller: new AbortController() };
+    const current = session.translations[language], total = segments.length;
+    // Changed languages, a deleted meeting or a new request replace this record.
+    const stale = () => closing || session.deleted || session.translations?.[language] !== current;
+    try {
+      await translate({ directory, binary, settings: await getSettings(), segments, language, saved: store.readTranslation(session.id, language), signal: controller.signal,
+        save: (value, done) => { if (stale()) return controller.abort(); store.saveTranslation(session, language, value); Object.assign(current, { done, total }); store.save(session); publish(); } });
+      if (!stale()) Object.assign(current, { state: 'ready', done: total, total });
+    } catch (error) {
+      if (!stale()) Object.assign(current, { state: 'error', error: failureText(error) });
+    } finally { if (working?.controller === controller) working = null; if (!closing) store.save(session); publish(); }
   }
 
   async function drain() {
     while (!closing) {
-      const session = [...store.sessions.values()].find(value => value.chunks.some(chunk => chunk.status === 'pending'));
+      const waiting = [...store.sessions.values()].filter(value => value.chunks.some(chunk => chunk.status === 'pending'));
+      const session = waiting.find(value => value.id === activeId) || waiting[0];
       if (!session) break;
       // Yield the warm worker between meeting chunks to interactive dictation.
       if (transcription.isBusy?.('dictation')) break;
@@ -113,7 +174,9 @@ export async function createMeetingService({ directory, notes, transcription, na
       chunk.status = 'processing'; store.save(session);
       const id = currentJob = `meeting:${session.id}:${chunk.id}`;
       try {
-        const result = await transcription.send('transcribe', { path: chunk.path, options: { transcriptOnly: true, language: 'auto', cleanupLevel: 'none' } }, id, { owner: 'meeting' });
+        const options = { transcriptOnly: true, cleanupLevel: 'none', languages: chosenLanguages(session), familiar: await familiar, heard: store.heard(session) };
+        const result = await transcription.send('transcribe', { path: chunk.path, options }, id, { owner: 'meeting' });
+        if (session.deleted) continue;
         store.completeChunk(session, chunk, result);
         // Notes receive regular durable checkpoints; audio and transcript chunks are already saved.
         if (!session.lastNoteAt || Date.now() - session.lastNoteAt > 30_000) { await syncNote(session); session.lastNoteAt = Date.now(); store.save(session); }
@@ -127,8 +190,12 @@ export async function createMeetingService({ directory, notes, transcription, na
     for (const session of store.sessions.values()) {
       if (closing) return;
       if (activeStates.has(session.state) || session.chunks.some(chunk => ['pending', 'processing'].includes(chunk.status)) || ['ready', 'empty', 'running', 'error'].includes(session.summaryState) || session.nextSummaryRetryAt > Date.now()) continue;
-      if (session.chunks.some(chunk => chunk.status === 'error')) { session.state = 'error'; session.summaryState = 'error'; store.save(session); await syncNote(session); publish(); continue; }
+      if (session.chunks.some(chunk => chunk.status === 'error')) { await syncNote(session); session.state = 'error'; session.summaryState = 'error'; finish(session); continue; }
       await syncNote(session); if (!closing) await finishSession(session);
+    }
+    for (const session of [...store.sessions.values()]) {
+      if (activeStates.has(session.state) || session.chunks.some(chunk => ['pending', 'processing'].includes(chunk.status))) continue;
+      for (const language of runningTranslations(session)) if (!closing) await translateSession(session, language);
     }
   }
   function wake() {
@@ -146,6 +213,8 @@ export async function createMeetingService({ directory, notes, transcription, na
   function suppress(value) {
     const now = Date.now(), until = value.calendarEvent?.endMs > now ? value.calendarEvent.endMs + 5 * 60_000 : now + 30 * 60_000;
     if (value.callId) suppressed.set(value.callId, now + 24 * 60 * 60_000);
+    // The same call can be known from the browser extension and from the system; whole-computer recording covers every call.
+    for (const call of detected.values()) if (value.processId && call.processId === value.processId || value.loopbackMode === 'system') suppressed.set(call.callId, now + 24 * 60 * 60_000);
     if (value.calendarEvent?.id) suppressed.set(`calendar:${value.calendarEvent.id}`, until);
     if (value.conferenceId) suppressed.set(`conference:${value.conferenceId}`, until);
   }
@@ -159,6 +228,36 @@ export async function createMeetingService({ directory, notes, transcription, na
     offer = { id: offer?.conferenceId === conferenceId && conferenceId ? offer.id : randomUUID(), callId, conferenceId, kind, confirmedCall: kind === 'call', createdAt: Date.now(), title: shortText(value.title || calendarEvent?.title), application: shortText(value.application), processId: value.processId, microphoneDeviceId: value.microphoneDeviceId, calendarEvent };
     publish(); return status();
   }
+  /** Polls the applications that use the microphone: a call is offered, and the end of the recorded one is noticed. */
+  async function detect() {
+    const seen = await native('meeting-call', { action: 'detect' });
+    const now = Array.isArray(seen?.candidates) ? seen.candidates.filter(value => typeof value.callId === 'string') : [];
+    // Playing sound while listening makes a call; a voice message only listens.
+    const next = new Map(now.map(value => [value.callId, { ...value, calls: value.capture && value.render ? (detected.get(value.callId)?.calls || 0) + 1 : 0, missing: 0 }]));
+    for (const [callId, value] of detected) if (!next.has(callId) && value.missing < 1) next.set(callId, { ...value, calls: 0, missing: value.missing + 1 });
+    if (offer && detected.has(offer.callId) && !next.has(offer.callId)) { offer = null; publish(); }
+    detected = next;
+    const session = active();
+    if (!session) {
+      const call = settings.automaticOffers && (!offer || offer.kind === 'calendar') && now.find(value => !(settings.declined?.[value.application] >= 2) && detected.get(value.callId).calls >= 2 && !suppressed.has(value.callId));
+      if (call) {
+        const time = Date.now(), planned = calendarEvents.filter(event => event.startMs - 5 * 60_000 <= time && event.endMs > time);
+        const event = offer?.calendarEvent || (planned.length === 1 ? planned[0] : undefined);
+        if (!event || !suppressed.has(`calendar:${event.id}`)) makeOffer({ ...call, title: offer?.title || event?.title, calendarEvent: event }, 'call');
+      }
+      return;
+    }
+    const recorded = now.find(value => value.callId === watchedCall) || (session.processId && now.find(value => value.processId === session.processId));
+    if (recorded) {
+      watchedCall = recorded.callId; watchedMissing = 0; suppressed.set(recorded.callId, Date.now() + 24 * 60 * 60_000);
+      if (session.callEnded) { session.callEnded = false; store.save(session); publish(); }
+    } else if (watchedCall && ++watchedMissing === 2) { session.callEnded = true; store.save(session); publish(); }
+  }
+  function poll() {
+    if (closing || detecting || !settings.automaticOffers && !active()) return;
+    // An older native shell or a denied permission only means that nothing is offered.
+    detecting = detect().catch(() => {}).finally(() => { detecting = null; });
+  }
   function reminders() {
     if (!settings.automaticOffers || active() || offer) return;
     const now = Date.now();
@@ -169,19 +268,22 @@ export async function createMeetingService({ directory, notes, transcription, na
 
   async function start(value = {}) {
     if (active()) return status();
+    if (Object.hasOwn(value, 'languages') && value.languages !== undefined) value = { ...value, languages: languageList(value.languages) };
     const loopbackMode = value.loopbackMode === 'system' ? 'system' : 'process';
     if (loopbackMode === 'process' && (!Number.isSafeInteger(value.processId) || value.processId < 1)) throw new Error('Choose the application whose call audio should be recorded.');
     const id = randomUUID(), now = Date.now();
-    const session = { id, title: shortText(value.title) || `Meeting ${new Date(now).toLocaleString()}`, application: shortText(value.application), callId: shortText(value.callId, 500), conferenceId: shortText(value.conferenceId || value.calendarEvent?.conferenceId, 500), calendarEvent: value.calendarEvent,
+    const session = { id, title: shortText(value.title) || (shortText(value.application) ? `${shortText(value.application, 100)} call` : 'Meeting'), application: shortText(value.application), callId: shortText(value.callId, 500), conferenceId: shortText(value.conferenceId || value.calendarEvent?.conferenceId, 500), calendarEvent: value.calendarEvent,
       startedAt: now, state: 'starting', elapsedMs: 0, muted: false, processId: value.processId || 0, loopbackMode, microphoneDeviceId: value.microphoneDeviceId,
-      summaryState: 'waiting', errors: [], chunks: [], audioRetained: true };
-    mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session); activeId = id; offer = null;
+      summaryState: 'waiting', errors: [], chunks: [], audioRetained: true, readable: true, ...(value.languages ? { languages: value.languages } : {}) };
+    mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session); activeId = id; offer = null; recordedNow.add(id);
+    watchedCall = [...detected.values()].find(call => call.callId === session.callId || session.processId && call.processId === session.processId)?.callId || null; watchedMissing = 0;
     suppress(session);
     publish();
     try {
-      await writer.ensure(session); await syncNote(session);
-      const capture = await native('meeting-call', { action: 'start', sessionId: id, directory: store.audioDirectory(id), processId: session.processId, microphoneDeviceId: session.microphoneDeviceId, loopbackMode, chunkSeconds: 15 });
-      session.state = capture.state || 'recording'; session.sources = capture.sources || []; store.save(session);
+      // The recorder comes first: the note can be written a moment later, a spoken word cannot be recorded again.
+      const capture = await native('meeting-call', { action: 'start', sessionId: id, directory: store.audioDirectory(id), processId: session.processId, microphoneDeviceId: session.microphoneDeviceId, loopbackMode });
+      session.state = capture.state || 'recording'; session.sources = capture.sources || []; store.save(session); publish();
+      await syncNote(session);
     } catch (error) {
       await native('meeting-call', { action: 'stop', sessionId: id }).catch(() => {});
       session.state = 'error'; session.captureFailed = true; session.endedAt = Date.now(); session.summaryState = 'pending'; activeId = null; recordError(session, error); await syncNote(session); wake(); throw error;
@@ -205,10 +307,30 @@ export async function createMeetingService({ directory, notes, transcription, na
     await syncNote(session); publish(); wake(); return status();
   }
 
+  /** A meeting that is not recording and whose text can be worked on again. */
+  const settled = id => { const session = store.get(id); if (session.id === activeId || activeStates.has(session.state)) throw new Error('Stop this meeting first.'); return session; };
+  const interrupt = session => {
+    if (currentJob?.startsWith(`meeting:${session.id}:`)) transcription.cancel(currentJob);
+    if (working?.id === session.id) working.controller.abort();
+  };
+  const reopen = session => {
+    // Costs nothing when the text stays the same: only changed parts are translated again.
+    for (const language of Object.keys(session.translations || {})) requestTranslation(session, language);
+    session.summaryState = 'pending'; session.nextSummaryRetryAt = null; session.summaryError = null; session.state = 'processing';
+    finished.delete(session.id); dismissed.delete(session.id); store.save(session); publish(); wake();
+  };
+
   const methods = {
-    status, list: () => [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).map(publicSession), sources: probe, offer: value => makeOffer(value, value.kind === 'calendar' ? 'calendar' : 'manual'), start,
-    read: value => detail(store.get(value.id)),
-    'read-note': value => { if (typeof value.noteId !== 'string') throw new Error('Choose a meeting note.'); const session = [...store.sessions.values()].find(session => session.noteId === value.noteId); return session ? detail(session) : null; },
+    status, list: () => [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).map(publicSession), sources: probe, start,
+    offer: async value => {
+      if (value.processId || value.callId) return makeOffer(value, value.kind === 'calendar' ? 'calendar' : 'manual');
+      const found = (await native('meeting-call', { action: 'detect' }).catch(() => null))?.candidates || [];
+      const call = found.find(candidate => candidate.capture && candidate.render) || found[0];
+      // Asked for by hand, so a call that was declined earlier is no obstacle.
+      return makeOffer({ ...(call && { application: call.application, processId: call.processId, microphoneDeviceId: call.microphoneDeviceId }), ...value }, value.kind === 'calendar' ? 'calendar' : 'manual');
+    },
+    read: value => detail(store.get(value.id), value.language),
+    'read-note': value => { if (typeof value.noteId !== 'string') throw new Error('Choose a meeting note.'); const session = [...store.sessions.values()].find(session => session.noteId === value.noteId); return session ? detail(session, value.language) : null; },
     'action-check': async value => {
       const session = store.get(value.id), summary = store.readSummary(session.id);
       if (!Number.isSafeInteger(value.index) || value.index < 0 || typeof value.checked !== 'boolean' || !summary?.actions[value.index] || summary.actions[value.index].text !== value.text) throw new Error('This meeting action changed. Reload its summary before updating the checklist.');
@@ -219,20 +341,71 @@ export async function createMeetingService({ directory, notes, transcription, na
     'browser-status': () => browser?.status() || null,
     'browser-pair': () => { if (!browser) throw new Error('Browser detection is unavailable. Restart LocalFlow.'); return browser.pair(); },
     'browser-disconnect': () => { browser?.disconnect(); publish(); return status(); },
-    accept: value => { const selected = offer ? { ...offer, ...value } : value; return start(selected); },
-    decline: () => { if (offer) suppress(offer); offer = null; publish(); return status(); },
+    accept: value => {
+      const selected = offer ? { ...offer, ...value } : value;
+      if (settings.declined?.[offer?.application]) methods.configure({ askAgain: offer.application });
+      return start(offer && !selected.processId ? { ...selected, processId: 0, loopbackMode: 'system' } : selected);
+    },
+    dismiss: value => { if (offer?.id === value.id) return methods.decline(); dismissed.add(store.get(value.id).id); publish(); return status(); },
+    decline: () => {
+      // Some apps listen and play sound without a call. After two refusals in a row LocalFlow stops asking for that app.
+      if (offer?.kind === 'call' && offer.application) { settings.declined = { ...settings.declined, [offer.application]: (settings.declined?.[offer.application] || 0) + 1 }; persistSettings(); }
+      if (offer) suppress(offer);
+      offer = null; publish(); return status();
+    },
     stop,
     configure: value => {
       if (Object.hasOwn(value, 'automaticOffers')) { if (typeof value.automaticOffers !== 'boolean') throw new Error('Invalid meeting notification setting.'); settings.automaticOffers = value.automaticOffers; }
       if (Object.hasOwn(value, 'retainAudio')) { if (typeof value.retainAudio !== 'boolean') throw new Error('Invalid audio retention setting.'); settings.retainAudio = value.retainAudio; }
       if (Object.hasOwn(value, 'summaryLanguage')) { if (typeof value.summaryLanguage !== 'string' || !/^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/.test(value.summaryLanguage)) throw new Error('Choose a language code.'); settings.summaryLanguage = value.summaryLanguage; }
+      if (typeof value.askAgain === 'string') { const { [value.askAgain]: _, ...others } = settings.declined || {}; settings.declined = others; }
+      if (Object.hasOwn(value, 'languages')) settings.languages = languageList(value.languages);
+      if (Object.hasOwn(value, 'translateTo')) { if (value.translateTo !== null && !isLanguage(value.translateTo)) throw new Error('Choose a language code.'); settings.translateTo = value.translateTo; }
       persistSettings(); publish(); return status();
     },
+    'set-languages': value => {
+      const languages = languageList(value.languages);
+      if (!value.retranscribe) { const session = store.get(value.id); session.languages = languages; store.save(session); publish(); return status(); }
+      const session = settled(value.id);
+      if (session.audioRetained === false || !session.chunks.length || !session.chunks.every(chunk => existsSync(chunk.path))) throw new Error('The audio of this meeting was not kept, so its speech cannot be recognized again.');
+      session.languages = languages; session.readable = true;
+      interrupt(session);
+      // The old text stays readable until each part is replaced.
+      for (const chunk of session.chunks) { chunk.status = 'pending'; chunk.again = true; delete chunk.error; }
+      delete session.translations; store.removeTranslations(session.id);
+      reopen(session); return status();
+    },
+    translate: value => {
+      const session = store.get(value.id);
+      if (!isLanguage(value.language)) throw new Error('Choose a language code.');
+      if (session.translations?.[value.language]?.state !== 'running') requestTranslation(session, value.language);
+      publish(); wake(); return status();
+    },
+    rename: async value => {
+      const session = store.get(value.id), title = shortText(value.title);
+      if (!title) throw new Error('Enter a title.');
+      session.title = title; session.titleEdited = true; store.save(session);
+      if (session.noteId) await notes.rename({ id: session.noteId, label: title });
+      publish(); return status();
+    },
+    delete: value => {
+      const session = settled(value.id);
+      if (value.audioOnly) {
+        if (session.chunks.some(chunk => chunk.status !== 'done')) throw new Error('This audio is still needed: not all of it is transcribed yet.');
+        store.removeAudio(session.id); session.audioRetained = false; store.save(session);
+      } else {
+        store.remove(session); digests.delete(session.id); recordedNow.delete(session.id);
+        interrupt(session);
+      }
+      publish(); return status();
+    },
+    'request-permission': value => native('meeting-call', { action: 'request-permission', kind: value.kind }),
+    'open-privacy-settings': value => native('meeting-call', { action: 'open-privacy-settings', kind: value.kind }),
     retry: async value => {
       const session = value.id ? store.get(value.id) : [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).find(value => !activeStates.has(value.state));
       if (!session || activeStates.has(session.state)) throw new Error('Finish a meeting before retrying its processing.');
       store.recover(session); for (const chunk of session.chunks) if (chunk.status === 'error') { chunk.status = 'pending'; delete chunk.error; }
-      session.summaryState = 'pending'; session.nextSummaryRetryAt = null; session.summaryError = null; session.state = 'processing'; store.save(session); publish(); wake(); return status();
+      reopen(session); return status();
     },
     'open-note': value => { const session = value.id ? store.get(value.id) : active() || [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt)[0]; if (!session?.noteId) throw new Error('This meeting has no note yet.'); notify({ type: 'meeting-open-note', noteId: session.noteId }); return { noteId: session.noteId }; },
     'calendar-events': value => { calendarEvents = (Array.isArray(value.events) ? value.events : []).filter(event => typeof event.id === 'string' && Number.isFinite(event.startMs) && Number.isFinite(event.endMs) && event.endMs > event.startMs).map(event => ({ id: shortText(event.id, 500), title: shortText(event.title), startMs: event.startMs, endMs: event.endMs, conferenceId: shortText(event.conferenceId, 500), calendarId: shortText(event.calendarId, 500) })); reminders(); return status(); },
@@ -292,7 +465,9 @@ export async function createMeetingService({ directory, notes, transcription, na
   }
   try { browser = await createBrowserBridge({ directory, onEvent: nativeEvent, getSources: probe }); }
   catch (error) { store.errors.push({ message: `Browser detection: ${failureText(error)}` }); }
-  timer = setInterval(() => { reminders(); wake(); }, 2000); timer.unref?.();
+  // publish() is silent unless something changed, such as a finished meeting leaving the pill.
+  timer = setInterval(() => { reminders(); wake(); publish(); }, 2000); timer.unref?.();
+  const pollTimer = setInterval(poll, pollMs); pollTimer.unref?.();
   wake();
   return {
     call(method, params = {}) {
@@ -304,8 +479,8 @@ export async function createMeetingService({ directory, notes, transcription, na
     nativeEvent,
     async close() {
       if (closing) return;
-      closing = true; clearInterval(timer); summaryAbort?.abort(); if (currentJob) transcription.cancel(currentJob);
-      await browser?.close(); await actions;
+      closing = true; clearInterval(timer); clearInterval(pollTimer); working?.controller.abort(); if (currentJob) transcription.cancel(currentJob);
+      await browser?.close(); await actions; await detecting;
       if (active()) await stop();
       await draining; await summarizing; store.saveSettings(settings);
     },

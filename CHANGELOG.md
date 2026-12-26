@@ -2,8 +2,22 @@
 
 ## Unreleased
 
+- Meetings, redone on Windows and macOS (`docs/meetings.md`). The notch itself changes shape through
+  the offer, recording, paused, working and finished states: its green part is always the same
+  element, the clock and both level meters travel with it. One click starts, without opening the app.
+- The language is decided for every stretch of speech from what the meeting has shown so far and the
+  languages chosen in Meetings, instead of once per 15 s chunk. Chunks end at a pause, not mid-word.
+- A finished transcript can be translated, or transcribed again with other languages.
+- New Meetings page, live view, meeting note, transcript and settings in all four themes.
+- macOS records meetings: the microphone and the audio of the call app or of the whole computer
+  (macOS 14.4 or later; earlier versions record the microphone). macOS asks for both permissions once.
+- LocalFlow offers to record when an app uses the microphone and plays sound at the same time, on
+  both systems. Voice messages only use the microphone and are never offered.
+- If the audio of the call is unavailable, the microphone is still recorded and the notch says so.
 - Note anywhere: Control + Option + N (macOS) or Ctrl + Alt + N (Windows) opens a small note above
   any app, including full-screen apps. It is saved in the normal Notes store. See `docs/note-anywhere.md`.
+- The notch has a new shape: meetings open a nearly square card, and it meets the screen edge with small flares like the notch of a Mac. Icons are smaller and the selection is a pill.
+  Niwa, dictation and meetings have new icons and stay in the same place in every open state.
 - The notch moves with springs instead of fixed easing. An interrupted movement keeps its speed.
 - macOS: hovering opens the notch. WebKit follows the pointer only in the key window, which the
   notch never is.

@@ -13,7 +13,7 @@ sys.path.insert(0, sys.argv[1])
 import worker
 model=object()
 worker.load_whisper_model=lambda request: model
-def inference(request, selected, path, language):
+def inference(request, selected, path, language, prompted):
     assert selected is model
     def segments():
         for i in range(30 if request=='cancelled' else 1):

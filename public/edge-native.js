@@ -11,6 +11,8 @@ window.edge = {
   region: value => navigator.platform.startsWith('Mac') ? undefined : call('edge-region', value),
   // macOS reports the pointer natively: [x, y] in the page, or null when it leaves.
   onPointer: callback => { void listen('edge-pointer', event => callback(event.payload)); },
+  // Loudness of the microphone and the call while a meeting is recorded.
+  onLevel: callback => { void listen('meeting-level', event => callback(event.payload)); },
   onState: callback => { void listen('edge-state', event => callback(event.payload)).then(() => call('edge-ready', null)); },
 };
 })();
