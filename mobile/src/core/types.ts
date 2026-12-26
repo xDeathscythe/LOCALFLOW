@@ -1,0 +1,123 @@
+// The contract between the app's core (link, storage, sync, voice) and its screens.
+// Screens import hooks and functions from `@/core`; nothing in the core imports a screen.
+
+export type NodeKind = 'folder' | 'note' | 'database';
+/** Mirrors PagePresentation in the desktop's src/lib/workspace.ts. */
+export type Presentation = {
+  font?: 'default' | 'serif' | 'mono'; small?: boolean; locked?: boolean; wiki?: boolean; wide?: boolean;
+  cover?: string; icon?: string; iconText?: string; coverPosition?: number;
+};
+export type NoteNode = {
+  id: string; kind: NodeKind; label: string; updatedAt?: string; icon?: string; sourceUrl?: string;
+  presentation?: Presentation; parentId?: string; children: NoteNode[];
+};
+export type Page = Omit<NoteNode, 'children'> & {
+  content: string;            // Markdown
+  document?: unknown;         // Tiptap JSON; absent for pages that only exist as Markdown
+  html?: string;
+  revision: string;           // '' until the computer has accepted the page
+  unsent: boolean;            // edited here and not on the computer yet
+  conflict?: { label: string; content: string; document?: unknown; html?: string; revision: string; updatedAt?: string };
+};
+
+export type LinkState = {
+  phase: 'unpaired' | 'connecting' | 'online' | 'offline';
+  computer?: string;          // its name
+  via?: 'home' | 'away';      // home network or tunnel
+  model?: string;             // speech model in use there
+  ai?: boolean;               // Niwa's model connection is available there
+  error?: string;             // a sentence the user can act on
+};
+export type SyncState = { phase: 'idle' | 'syncing' | 'waiting'; done: number; total: number; unsent: number; conflicts: number; lastSync?: number };
+
+export type Cleanup = 'none' | 'light' | 'medium' | 'high';
+export type Settings = {
+  theme: 'system' | 'night' | 'day';
+  backdrop: string;           // the picture behind the menus, a name from src/ui/backdrops.ts; '' for none
+  language: string;           // '' uses the computer's setting; otherwise 'auto', 'sr-en' or a language code
+  cleanup: Cleanup;
+  haptics: boolean;
+  favorites: string[];        // page ids
+};
+
+export type Phrase = { id: string; text?: string; state: 'sending' | 'done' | 'waiting' | 'failed' };
+export type VoiceState = {
+  phase: 'idle' | 'starting' | 'listening' | 'finishing';
+  seconds: number;
+  phrases: Phrase[];          // one per pause, in spoken order, filled in while you talk
+  text: string;               // the finished phrases joined
+  error?: string;
+};
+export type Recording = {
+  id: string; createdAt: number; seconds: number; text: string; title?: string;
+  source: 'voice' | 'shared'; state: 'transcribing' | 'waiting' | 'done' | 'failed'; error?: string;
+  audio?: string;             // file URI, kept until the text is safe, or longer when the user keeps it
+};
+
+/** Same shapes as src/lib/database.ts on the desktop. */
+export type DatabaseProperty = { id: string; name: string; type: string; options?: { id?: string; name: string; color?: string }[]; [key: string]: unknown };
+export type DatabaseView = { id: string; name: string; type: string; [key: string]: unknown };
+export type DatabaseRow = { id: string; pageId?: string; values: Record<string, unknown> };
+export type DatabaseResult = {
+  database: { id: string; revision: string; properties: DatabaseProperty[]; views: DatabaseView[] };
+  rows: DatabaseRow[]; total: number; viewId?: string; loading: boolean; error?: string; cachedAt?: number;
+};
+
+export type SearchHit = { id: string; kind: NodeKind; label: string; quote: string; path: string; updatedAt?: string };
+
+export interface CoreHooks {
+  useLink(): LinkState;
+  useSync(): SyncState;
+  useSettings(): Settings;
+  /** The page tree. Works offline. */
+  useTree(): { items: NoteNode[]; ready: boolean };
+  useNode(id: string): NoteNode | undefined;
+  /** The page and its text. Loads from the computer when it is not on the phone yet. */
+  usePage(id: string): { page?: Page; loading: boolean; error?: string };
+  useRecent(limit?: number): NoteNode[];
+  /** Instant and offline; asks the computer as well when it is reachable. */
+  useSearch(query: string): { hits: SearchHit[]; searching: boolean };
+  useVoice(): VoiceState;
+  useRecordings(): Recording[];
+  useDatabase(id: string, options?: { viewId?: string; search?: string; month?: string }): DatabaseResult & { more(): void; refresh(): void };
+  useTrash(): { id: string; label: string; kind: NodeKind; deletedAt: string }[];
+}
+
+export interface CoreActions {
+  start(): Promise<void>;     // open storage, restore the pairing, connect; called once by the root layout
+  pair(code: string): Promise<{ computer: string }>;   // the QR text
+  unpair(): Promise<void>;    // keeps the pages on the phone
+  reconnect(): void;
+  setSettings(patch: Partial<Settings>): void;
+
+  createPage(value: { label?: string; parentId?: string; content?: string; kind?: NodeKind }): Promise<string>;
+  /** `revision` is the `page.revision` these words were written on; with it, a newer version from the computer is never overwritten. */
+  savePage(value: { id: string; label: string; content: string; document?: unknown; html?: string; presentation?: Presentation; revision?: string }): Promise<void>;
+  appendToPage(id: string, markdown: string): Promise<void>;
+  renameNode(id: string, label: string): Promise<void>;
+  moveNode(id: string, parentId?: string, beforeId?: string): Promise<void>;
+  removeNode(id: string): Promise<void>;
+  restoreNode(id: string): Promise<void>;
+  resolveConflict(id: string, keep: 'mine' | 'theirs' | 'both'): Promise<void>;
+  /** A local file URI for an image or attachment in a page; downloads it once. */
+  assetFile(noteId: string, url: string): Promise<string>;
+  uploadAsset(file: { uri: string; name: string; mime: string }): Promise<{ name: string; url: string; mime: string; size: number }>;
+
+  /** Resolves when the microphone is open. */
+  startVoice(options?: { keepAudio?: boolean }): Promise<void>;
+  /** Resolves with the finished recording. Offline it resolves at once with state 'waiting'. */
+  stopVoice(): Promise<Recording>;
+  cancelVoice(): Promise<void>;
+  /** 0–1 loudness about 30 times a second while listening; for the sand and the meter. */
+  onLevel(listener: (level: number) => void): () => void;
+  importAudio(file: { uri: string; mime?: string; name?: string }): Promise<Recording>;
+  retryRecording(id: string): Promise<void>;
+  removeRecording(id: string): Promise<void>;
+
+  patchRow(databaseId: string, rowId: string, values: Record<string, unknown>): Promise<void>;
+  addRow(databaseId: string, label?: string, values?: Record<string, unknown>): Promise<string>;
+
+  /** docs/garden.md. Opening and editing work offline; Niwa's actions need the computer. */
+  garden<T = unknown>(action: string, value?: unknown): Promise<T>;
+  onGarden(listener: (change: { id: string; origin?: string; garden: unknown }) => void): () => void;
+}

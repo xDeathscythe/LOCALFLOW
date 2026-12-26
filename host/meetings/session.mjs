@@ -118,6 +118,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     if (Number.isFinite(capture.elapsedMs)) attached.elapsedMs = Math.max(attached.elapsedMs || 0, capture.elapsedMs);
     if (typeof capture.muted === 'boolean') attached.muted = capture.muted;
     if (Array.isArray(capture.sources)) attached.sources = capture.sources;
+    if (capture.loopbackMode) { attached.loopbackMode = capture.loopbackMode; attached.processId = capture.processId; }
   } else if (activeStates.has(capture.state)) {
     const stopped = await native('meeting-call', { action: 'stop', ...(capture.sessionId ? { sessionId: capture.sessionId } : {}) });
     if (!stopped || !['idle', 'stopped', 'error'].includes(stopped.state)) throw new Error('The unrecognized meeting recorder did not confirm stopping. Audio recovery has not started.');
@@ -264,8 +265,9 @@ export async function createMeetingService({ directory, notes, transcription, na
   }
   /** Polls the applications that use the microphone: a call is offered, and the end of the recorded one is noticed. */
   async function detect() {
-    const seen = await native('meeting-call', { action: 'detect' });
-    const now = Array.isArray(seen?.candidates) ? seen.candidates.filter(value => typeof value.callId === 'string') : [];
+    // A paired browser extension knows its calls better than the address of the open tab.
+    const seen = await native('meeting-call', { action: 'detect', browser: !browser?.status().paired });
+    const now = Array.isArray(seen?.candidates) ? seen.candidates.filter(value => typeof value.callId === 'string').map(value => ({ ...value, application: value.service || value.application })) : [];
     // Playing sound while listening makes a call; a voice message only listens.
     const next = new Map(now.map(value => [value.callId, { ...value, calls: value.capture && value.render ? (detected.get(value.callId)?.calls || 0) + 1 : 0, missing: 0 }]));
     for (const [callId, value] of detected) if (!next.has(callId) && value.missing < 1) next.set(callId, { ...value, calls: 0, missing: value.missing + 1 });
@@ -273,7 +275,8 @@ export async function createMeetingService({ directory, notes, transcription, na
     detected = next;
     const session = active();
     if (!session) {
-      const call = settings.automaticOffers && (!offer || offer.kind === 'calendar') && now.find(value => !(settings.declined?.[value.application] >= 2) && detected.get(value.callId).calls >= 2 && !suppressed.has(value.callId));
+      // Windows tells which of them is a meeting; games and voice chats are not offered.
+      const call = settings.automaticOffers && (!offer || offer.kind === 'calendar') && now.find(value => value.service !== null && !(settings.declined?.[value.application] >= 2) && detected.get(value.callId).calls >= 2 && !suppressed.has(value.callId));
       if (call) {
         const time = Date.now(), planned = calendarEvents.filter(event => event.startMs - 5 * 60_000 <= time && event.endMs > time);
         const event = offer?.calendarEvent || (planned.length === 1 ? planned[0] : undefined);
@@ -323,6 +326,16 @@ export async function createMeetingService({ directory, notes, transcription, na
       session.state = 'error'; session.captureFailed = true; session.endedAt = Date.now(); session.summaryState = 'pending'; activeId = null; recordError(session, error); await syncNote(session); wake(); throw error;
     } finally { publish(); }
     return status();
+  }
+  /** Another application, without a pause for the microphone. */
+  async function setSource(value) {
+    const session = active();
+    if (!session || session.id !== value.id || !['recording', 'paused'].includes(session.state)) throw new Error('No matching recording.');
+    const loopbackMode = value.loopbackMode === 'system' ? 'system' : 'process';
+    if (loopbackMode === 'process' && (!Number.isSafeInteger(value.processId) || value.processId < 1)) throw new Error('Choose the application whose call audio should be recorded.');
+    const result = await native('meeting-call', { action: 'set-source', sessionId: session.id, loopbackMode, processId: loopbackMode === 'system' ? 0 : value.processId });
+    Object.assign(session, { loopbackMode: result.loopbackMode, processId: result.processId, sources: result.sources || [], application: loopbackMode === 'system' ? '' : shortText(value.application), callId: '', callEnded: false });
+    watchedCall = null; watchedMissing = 0; store.save(session); publish(); return status();
   }
   async function stop() {
     const session = active(); if (!session) return status();
@@ -449,7 +462,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (offer) suppress(offer);
       offer = null; publish(); return status();
     },
-    stop,
+    stop, 'set-source': setSource,
     configure: value => {
       if (Object.hasOwn(value, 'automaticOffers')) { if (typeof value.automaticOffers !== 'boolean') throw new Error('Invalid meeting notification setting.'); settings.automaticOffers = value.automaticOffers; }
       if (Object.hasOwn(value, 'retainAudio')) { if (typeof value.retainAudio !== 'boolean') throw new Error('Invalid audio retention setting.'); settings.retainAudio = value.retainAudio; }
@@ -457,6 +470,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (typeof value.askAgain === 'string') { const { [value.askAgain]: _, ...others } = settings.declined || {}; settings.declined = others; }
       if (Object.hasOwn(value, 'languages')) settings.languages = languageList(value.languages);
       if (Object.hasOwn(value, 'translateTo')) { if (value.translateTo !== null && !isLanguage(value.translateTo)) throw new Error('Choose a language code.'); settings.translateTo = value.translateTo; }
+      if (!settings.automaticOffers && offer?.kind !== 'manual') offer = null;
       if (Object.hasOwn(value, 'consentText')) { if (typeof value.consentText !== 'string' || value.consentText.length > 2000) throw new Error('The notice can be at most 2000 characters long.'); settings.consentText = value.consentText.trim() === DEFAULT_CONSENT ? '' : value.consentText.trim(); }
       if (Object.hasOwn(value, 'summaryKind')) { if (!summaryKinds.includes(value.summaryKind)) throw new Error('Choose a kind of summary.'); settings.summaryKind = value.summaryKind; }
       if (Object.hasOwn(value, 'summaryInstructions')) { if (typeof value.summaryInstructions !== 'string' || value.summaryInstructions.length > 2000) throw new Error('Own instructions can be at most 2000 characters long.'); settings.summaryInstructions = value.summaryInstructions.trim(); }
@@ -590,7 +604,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       recordError(session, new Error(event.message || event.error || `${event.source || 'Audio'}: ${event.reason || 'capture interruption'}`));
     }
     if (event.type === 'source-restored') { session.sources = (session.sources || []).map(value => value.source === event.source ? { ...value, available: true, error: null } : value); }
-    if (event.type === 'process-ended' && activeId === session.id) {
+    if (event.type === 'process-ended' && activeId === session.id && event.processId === session.processId) {
       session.callEnded = true; store.save(session);
       const operation = actions.then(stop); actions = operation.catch(error => recordError(session, error));
     }

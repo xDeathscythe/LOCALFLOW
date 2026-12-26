@@ -20,12 +20,12 @@ export function RecordingClock({ startedAt, seconds }: { startedAt: number; seco
 export function RecordingOverlay({ startedAt, seconds, section, ...state }: Omit<RecordingOverlayState, 'elapsedSeconds' | 'selected'> & { startedAt: number; seconds: number; section: string }) {
   const elapsedSeconds = useElapsedSeconds(startedAt, seconds);
   const previousSection = useRef<string | null>(null);
-  const { recording, starting, agentListening, recordingTarget } = state;
+  const { recording, starting, agentListening, recordingTarget, audioOnly } = state;
   useEffect(() => {
     const changed = previousSection.current !== section;
     previousSection.current = section;
     const selected = section === 'niwa' ? 'agent' : section === 'meetings' ? 'transcribe' : section === 'transcribe' ? 'microphone' : undefined;
-    window.localflow.setRecordingOverlayState({ recording, starting, agentListening, recordingTarget, elapsedSeconds, selected: changed ? selected : undefined });
-  }, [recording, starting, agentListening, recordingTarget, elapsedSeconds, section]);
+    window.localflow.setRecordingOverlayState({ recording, starting, agentListening, recordingTarget, audioOnly, elapsedSeconds, selected: changed ? selected : undefined });
+  }, [recording, starting, agentListening, recordingTarget, audioOnly, elapsedSeconds, section]);
   return null;
 }

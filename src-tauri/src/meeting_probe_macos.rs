@@ -211,7 +211,7 @@ fn candidates(activity: &BTreeMap<u32, Activity>) -> Vec<Value> {
         .collect()
 }
 
-pub fn detect() -> Result<Value, String> {
+pub fn detect(_: bool) -> Result<Value, String> {
     autoreleasepool(|_| {
         // Asking which process records is far cheaper than finding out who all of them are.
         let recording = processes()

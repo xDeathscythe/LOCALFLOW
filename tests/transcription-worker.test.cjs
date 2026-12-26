@@ -52,9 +52,14 @@ async function main() {
     worker.stop();
     mock.timers.enable({ apis: ["setTimeout"] });
     const idleFirst = await worker.send("warmup");
+    mock.timers.tick(9 * 60 * 1000);
+    assert.equal((await worker.send("transcribe")).pid, idleFirst.pid, "A short pause keeps the loaded model");
+    mock.timers.tick(9 * 60 * 1000);
+    const busy = worker.send("transcribe", {}, "busy");
+    mock.timers.tick(9 * 60 * 1000);
+    assert.equal((await busy).pid, idleFirst.pid, "A running request is never idle");
     mock.timers.tick(10 * 60 * 1000);
-    const idleNext = await worker.send("transcribe");
-    assert.equal(idleNext.pid, idleFirst.pid, "A pause must not discard the loaded model");
+    assert.notEqual((await worker.send("transcribe")).pid, idleFirst.pid, "Ten idle minutes release the model and the next request starts it again");
     mock.timers.reset();
     console.log("Worker reuse, cancellation, timeout, crash and spawn recovery passed");
   } finally {
