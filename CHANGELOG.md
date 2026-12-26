@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
+  Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
+  A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow
+  restores the previous clipboard unless you copied something else.
+- macOS packages sign the app and bundled programs with the same identity across updates.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

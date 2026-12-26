@@ -28,6 +28,7 @@ import { ProfileMenu } from "./components/ProfileMenu";
 import { PanelResize } from "./components/PanelResize";
 import { RecordingOverlay } from './components/RecordingStatus';
 import { AppearanceSettings } from "./components/AppearanceSettings";
+import { InputNotice, InputSettings, useInputAccess } from './components/InputAccess';
 import { ShellSettings } from "./components/ShellSettings";
 import { TranscribePage } from "./components/TranscribePage";
 import { FilesPage, HistoryPage } from "./components/HistoryPage";
@@ -270,6 +271,8 @@ export function App() {
   const [notesOpened, setNotesOpened] = useState(false);
   const [openMeetingNote, setOpenMeetingNote] = useState<{id:string;request:number} | null>(null);
   const [exportedPath, setExportedPath] = useState("");
+  const inputAccess = useInputAccess();
+  const [pasteFailure, setPasteFailure] = useState('');
   const [error, setError] = useState("");
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
   const [askOpen, setAskOpen] = useState(false);
@@ -630,8 +633,17 @@ export function App() {
       if (completedMode === "paste" && data) {
         const text = data.polishedText || data.rawText;
         if (text) {
-          await window.localflow.pasteText(text);
-          setStatus("Pasted transcript");
+          setPasteFailure('');
+          try {
+            const pasted = await window.localflow.pasteText(text);
+            if (pasted && generation === recordingGeneration.current) setStatus("Pasted transcript");
+          } catch (error) {
+            if (generation === recordingGeneration.current) {
+              setPasteFailure(error instanceof Error ? error.message : String(error));
+              setStatus("Transcript ready");
+            }
+          }
+          if (generation !== recordingGeneration.current) return;
         }
       } else if (completedMode === 'niwa' && data) {
         const text = data.polishedText || data.rawText;
@@ -890,6 +902,7 @@ export function App() {
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>History</strong><span>Turn saving on or off and choose how long recordings are kept.</span></div><button onClick={() => setActiveSection('history')}>Open history<ChevronRight size={14} /></button></div>
             </>}
             {settingsTab === "dictation" && <>
+            <InputSettings access={inputAccess} />
             <div className="settingsGroup">
               <div className="settingsGroupHeading">
                 <strong>Transcription language</strong>
@@ -1121,6 +1134,8 @@ export function App() {
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
       {!isMac && <WindowControls />}
+      <InputNotice access={inputAccess} failure={pasteFailure} clear={() => setPasteFailure('')}
+        hidden={Boolean(error || agentNotice) || (!pasteFailure && activeSection === 'settings' && settingsTab === 'dictation')} />
       {error && activeSection !== "transcribe" && <div className="appNotice" role="alert"><p>{error}</p><button aria-label="Dismiss message" title="Dismiss" onClick={() => setError("")}><X size={14} /></button></div>}
       {agentNotice && !error && <div className="appNotice" role="status"><p>The agent “{agentNotice}” needs your answer.</p><button className="appNoticeAction" onClick={() => { setAgentNotice(''); window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { view: 'agents' } })); }}>Open</button><button aria-label="Dismiss message" title="Dismiss" onClick={() => setAgentNotice('')}><X size={14} /></button></div>}
       <aside className="sidebar">

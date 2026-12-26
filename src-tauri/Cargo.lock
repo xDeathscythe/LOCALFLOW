@@ -2089,6 +2089,7 @@ version = "0.3.24"
 dependencies = [
  "base64 0.22.1",
  "block2",
+ "clipboard-win",
  "dunce",
  "image",
  "libc",

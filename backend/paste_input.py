@@ -37,4 +37,4 @@ def paste_clipboard(marker: int) -> None:
         for key, flags in keys
     ])
     if user32.SendInput(len(events), events, ctypes.sizeof(Input)) != len(events):
-        raise RuntimeError("Windows could not deliver paste input to the active window")
+        raise RuntimeError("Windows blocked paste in this window. Try a window running without administrator privileges.")

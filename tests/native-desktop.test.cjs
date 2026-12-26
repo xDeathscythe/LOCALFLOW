@@ -173,8 +173,11 @@ async function run() {
     assert.equal(foreground.status,0,foreground.stderr);
     assert.equal(Number(foreground.stdout),processHandle.pid,'Only paste into the owned test application.');
     try{
+      await page.evaluate(()=>window.localflow.copyText('Previous clipboard'));
       assert.equal(await page.evaluate(()=>window.localflow.pasteText('日本語 مرحبا Živeli')),true);
       await page.waitForFunction(()=>document.querySelector('#native-paste-proof').value==='日本語 مرحبا Živeli');
+      const restored=spawnSync('powershell.exe',['-NoProfile','-Command','[Console]::Write([string](Get-Clipboard -Raw))'],{windowsHide:true,encoding:'utf8'});
+      assert.equal(restored.stdout,'Previous clipboard');
     }finally{
       if(oldClipboard.status===0)await page.evaluate(text=>window.localflow.copyText(text),Buffer.from(oldClipboard.stdout.trim(),'base64').toString('utf8'));
       await page.evaluate(()=>document.querySelector('#native-paste-proof').remove());

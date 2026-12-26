@@ -179,11 +179,15 @@ def main() -> None:
             if not isinstance(command, dict):
                 continue
             if command.get("type") == "paste":
+                change = command.get("change")
+                if change is not None and user32.GetClipboardSequenceNumber() & 0xFFFFFFFF != change:
+                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "clipboardChanged": True, "error": "Clipboard changed before paste. Your new copy was kept."})
+                    continue
                 try:
                     paste_clipboard(LOCALFLOW_INJECTED_MARKER)
                     output.put({"type": "paste-result", "id": command.get("id"), "ok": True})
                 except Exception as error:
-                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "error": str(error)})
+                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "blocked": True, "error": str(error)})
             if isinstance(command.get("shortcuts"), dict):
                 shortcuts = normalize_shortcuts(command["shortcuts"])
             if isinstance(command.get("capture"), bool):
@@ -320,18 +324,18 @@ def main() -> None:
 
     module = kernel32.GetModuleHandleW(None)
     keyboard_handle = user32.SetWindowsHookExW(WH_KEYBOARD_LL, keyboard_hook, module, 0)
-    if not keyboard_handle:
-        raise ctypes.WinError(ctypes.get_last_error())
     # The editor must receive side buttons before any mouse shortcut is assigned.
     mouse_handle = user32.SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, module, 0)
-    if not mouse_handle:
-        user32.UnhookWindowsHookEx(keyboard_handle)
-        raise ctypes.WinError(ctypes.get_last_error())
 
     try:
         threading.Thread(target=write_events, daemon=True).start()
+        # SendInput is independent of either hook. Its result depends on the active window.
+        output.put({"type": "ready", "access": {
+            "listen": "ready" if keyboard_handle else "blocked",
+            "mouse": "ready" if mouse_handle else "blocked",
+            "post": "unknown",
+        }})
         threading.Thread(target=read_commands, daemon=True).start()
-        output.put({"type": "ready"})
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(message))
@@ -339,7 +343,8 @@ def main() -> None:
     finally:
         if mouse_handle:
             user32.UnhookWindowsHookEx(mouse_handle)
-        user32.UnhookWindowsHookEx(keyboard_handle)
+        if keyboard_handle:
+            user32.UnhookWindowsHookEx(keyboard_handle)
 
 
 if __name__ == "__main__":

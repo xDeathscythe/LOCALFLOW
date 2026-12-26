@@ -8,6 +8,7 @@ mod edge;
 mod edge_region;
 mod meeting;
 mod native;
+mod paste;
 mod notes_shell;
 mod paths;
 #[cfg(target_os = "macos")]
