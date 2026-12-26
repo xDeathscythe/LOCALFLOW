@@ -90,6 +90,13 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | `notes.readMany` | `{ ids }` (at most 200) | `{ notes, missing, remaining }`; stops near 4 MB |
 | `notes.trash` | | `{ items: [{ id, label, kind, deletedAt }] }`, newest first |
 | `notes.search` | `{ query, limit? }` | `{ results: [{ id, label, quote, updatedAt, path }] }` |
+| `notes.activity` | | `{ items, reminders }` — the newest 1,000 inbox entries across all filters and up to 500 upcoming page and row reminders |
+| `notes.inbox` | `{ id, action, until? }` for one item. Actions are read, unread, archive, restore and later (until in Unix milliseconds) | `{ unread }` |
+| `notes.comments` | `{ pageId }` | open comments as `[{ id, by, text }]` |
+| `notes.comment` | `{ pageId, id, text }` with a stable random thread ID | `{ id }` — creates a page thread once, preserving any subsequent replies on retry |
+| `notes.chats` | | `{ enabled, chats: [{ id, title, running }] }` from Notes AI |
+| `notes.chat` | `{ id }` | `{ id, title, running, messages: [{ id, role, text, status?, error? }] }` |
+| `notes.ask` | `{ text, chatId? }` | `{ chatId }` — omit the ID to start a conversation, then read it while running |
 | `notes.asset` | `{ noteId, url, offset?, etag? }` | `{ name, mime, size, etag, offset, nextOffset }` + bytes |
 | `notes.upload` | `{ name, mime }` + bytes | `{ name, url, mime, size }` |
 | `database.page` / `database.row` / `database.patch` / `database.addRow` / `database.options` | as `notesDatabase*` in `src/types.ts`; `database.options` takes `{ id }` | the same results |
@@ -117,6 +124,14 @@ computer's setting for that recording. Phone audio is never pasted into an appli
 the computer.
 
 ## Notes compatibility
+
+The activity, inbox, comment and chat calls are optional. Older computers return `unknown`.
+The phone keeps pending actions and comments separately for each host and retries them
+after page sync. A question requires a live connection and is never queued. Chat history
+belongs to the computer's Notes AI. Phone questions use Ask with read-only access to
+the first workspace, web search off and no connector, browser or file arguments.
+Local notifications are scheduled by the phone from the latest reminder snapshot.
+No notification token is exchanged.
 
 The phone connects to the first workspace, even when another workspace is open on the computer.
 The full snapshot participates in revision checks. The phone hides archived branches and database

@@ -4,6 +4,26 @@ You talk, and the text is written down by your own computer. The phone also carr
 
 Built with Expo SDK 58, React Native 0.88 and expo-router. It uses LocalFlow on the computer through the encrypted link in [`docs/link-protocol.md`](../docs/link-protocol.md).
 
+## Inbox, chats and reminders
+
+Use the bottom bar for Home, AI chats, Meetings, Inbox, Search and New page.
+In Inbox, swipe right to mark an item read or unread, left to archive or restore.
+Hold a row or tap its menu to open it or bring it back in an hour. Inbox changes
+and page comments wait on this device until the paired computer reconnects.
+Ask a question in a new or existing Notes AI chat with LocalFlow running on your
+computer. Previously opened conversations stay readable offline.
+
+Tap in the page body for the keyboard toolbar. Scroll it for more tools.
+Use @ to mention a synced page, the speech bubble for page comments, and the
+three dots to colour, move, duplicate or delete the current block.
+
+The first upcoming reminder for a synced page or row triggers the notification
+permission request. The phone schedules the next 56 local alerts from the last
+sync. They can appear with the app closed. Delivery time depends on system
+settings. Tap to open the page, choose Done to dismiss this alert or Later
+to repeat it on this phone in an hour. Reopen the app to refresh the schedule.
+Other people's updates arrive on sync. There is no remote push service.
+
 ## Room meetings
 
 Pair once, then choose **Record a meeting** in a page’s **More actions** or in **Recordings**. You can also hold the Recordings icon in the open side notch. Tell everyone what you plan to record and wait for their agreement. The phone uses its microphone for people in the room. It cannot capture the other side of a phone call or a call in another app.
@@ -60,6 +80,7 @@ npx expo-doctor
 node ../tests/mobile-ui.test.mjs     # the logic behind the screens
 # From the repository root, with both npm dependency trees installed
 npm run test:mobile
+npm run test:mobile:meeting-preview && npm run test:mobile:activity-preview
 npm run build:release && npm run test:mobile:desktop
 ```
 

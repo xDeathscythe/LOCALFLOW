@@ -36,7 +36,7 @@ const labels = {
 };
 
 export function MeetingPill() {
-  const current = useMeetings().find(liveMeeting), path = usePathname(), colors = useColors(), bottom = useSafeAreaInsets().bottom + 12;
+  const current = useMeetings().find(liveMeeting), path = usePathname(), colors = useColors(), bottom = useSafeAreaInsets().bottom + (['/', '/chats', '/inbox'].includes(path) ? 74 : 12);
   if (!current || path === '/recordings') return null;
   return <Press style={[styles.pill, { bottom, backgroundColor: colors.ink }]} onPress={() => router.push('/recordings')}>
     <T variant="label" tone="ground">{labels[current.state]} · {clock(current.seconds)}</T>

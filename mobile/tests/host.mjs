@@ -15,7 +15,7 @@ export async function until(check, what, seconds = 20) {
   throw new Error(`Timed out: ${typeof what === "function" ? what() : what}`);
 }
 
-export async function createHost({ makeMeetings } = {}) {
+export async function createHost({ makeMeetings, ai } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'lf-phone-')), sent = [], phones = [];
   let link, saved = null, count = 0;
   const speech = { sent, slow: 0, fail: null, busy: false };
@@ -33,7 +33,7 @@ export async function createHost({ makeMeetings } = {}) {
   const gardens = createGardens({ directory, notes, generate: async () => { throw new Error('No model in this test.'); }, notify: value => link?.notice('garden-state', value) });
   const meetings = await makeMeetings?.({ directory, notes, transcription });
   link = createLinkService({
-    getMeetings: meetings && (async () => meetings),
+    ai, getMeetings: meetings && (async () => meetings),
     directory, notes, transcription, garden: gardens.call, version: '0.4.0', name: () => 'Studio', firewall: null,
     vault: { read: async () => saved && structuredClone(saved), write: async value => { saved = structuredClone(value); } },
     status: async () => ({ speech: { model: 'large-v3', language: 'auto', ready: true }, ai: true }),

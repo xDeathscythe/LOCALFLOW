@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 837 done, 8 partial, 0 missing, 50 needs, 81 not applicable, 0 open.
+976 abilities: 840 done, 8 partial, 0 missing, 47 needs, 81 not applicable, 0 open.
 
 ## Workspace and sidebar
 
@@ -936,7 +936,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | notif.inbox-actions | Mark read/unread, archive one, all, or only read ones; reply in place | 2020-03 | local | done | read, unread, archive one or all read, snooze, undo; tab Comments answers and resolves threads in place (InboxComments.tsx). ui-calendar-site.test, notes-calendar-site.test |
 | notif.reminders | Reminder notices in inbox, desktop and phone | pre-2020 | local | done | on pages, on dates in properties and text, repeating. notes-workspace.test, ui-workspace.test step reminder |
 | notif.desktop | Desktop notifications and app badge | pre-2020 | local | done | notes_shell.rs: UNUserNotificationCenter on macOS (asks at the first notice), toast on Windows, both open the page; badge on the Dock, dot on the taskbar. Settings choose the kinds that also notify (quietKinds, notes-calendar-site.test). Compiled for both systems, not run |
-| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | needs | the phone app and a push service |
+| notif.push | Phone notifications with reply, archive, mark read | 2024-02 | account | needs | Local alerts for synced page and row reminders support open, Done and Later. Remote push from other people and its reply, archive and read actions require a server and developer accounts. |
 | notif.email | Mail notifications, always send option, digests | 2020-06 | hosted | not applicable | hosted |
 | notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | not applicable | people |
 | notif.slack | Notices in Slack | 2023-04 | account | not applicable | account |
@@ -1118,15 +1118,15 @@ The abilities and their sources are in `notion-features-raw.md`.
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
 | mob.apps | iPhone, iPad, Android phone and tablet apps | pre-2020 | account | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.home | Home, chats, meetings, inbox by swipe; bottom bar with search and new page | 2026-05 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.toolbar | Toolbar over the keyboard: blocks, mention, comment, image, indent, colour, move, duplicate, delete, undo | 2021-07 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.home | Home, chats, meetings, inbox by swipe; bottom bar with search and new page | 2026-05 | local | done | The phone bar opens Home, Notes AI chats, Meetings, Inbox, search and new page. Questions go to the paired computer. Opened conversations and the inbox are cached offline. |
+| mob.toolbar | Toolbar over the keyboard: blocks, mention, comment, image, indent, colour, move, duplicate, delete, undo | 2021-07 | local | done | The keyboard toolbar adds page mentions, shared comments and images. Its block menu handles colour, move, duplicate and delete alongside formatting, list indentation and undo/redo. |
 | mob.widgets | Home screen widgets: page, favourites, recents, AI | 2020-11 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.quick-note | Android quick note widget and app icon shortcuts | 2021-03 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.share-sheet | Save web pages, photos, files from the system share sheet | pre-2020 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.shortcuts | iOS Shortcuts: create page, search, add text to page, open page; Siri; action button | 2021-09 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.spotlight | Pages in iPhone search | 2021-09 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.live-text | Text, links, QR codes in images (iOS) | 2022-10 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.swipe | Swipe and long-press actions in inbox | 2025-02 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.swipe | Swipe and long-press actions in inbox | 2025-02 | local | done | Swipe right to read or unread, left to archive or restore. Hold or use the menu to open, change status or snooze for an hour. Edits queue offline. |
 | mob.tablet | Tablet: sidebar, columns, keyboard shortcuts, drag, split view | 2020-04 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.agents-app | Separate Notion Agents app for iPhone | 2026-07 | hosted | not applicable | A second phone app only for agents; the phone app itself is still missing. |
 | mob.layouts | Phone: edit database views, filters, layouts | 2025-07 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |

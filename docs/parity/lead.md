@@ -48,15 +48,15 @@
 | mail.auto-label | needs | Needs mailbox access: a Google project with the restricted Gmail permission, which requires a yearly paid security assessment before other people may use it. Notion itself closed this app on 22 September 2026. |
 | mail.schedule | needs | Needs mailbox access: a Google project with the restricted Gmail permission, which requires a yearly paid security assessment before other people may use it. Notion itself closed this app on 22 September 2026. |
 | mob.apps | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.home | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.toolbar | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.home | done | The phone bar opens Home, Notes AI chats, Meetings, Inbox, search and new page. Questions go to the paired computer. Opened conversations and the inbox are cached offline. |
+| mob.toolbar | done | The keyboard toolbar adds page mentions, shared comments and images. Its block menu handles colour, move, duplicate and delete alongside formatting, list indentation and undo/redo. |
 | mob.widgets | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.quick-note | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.share-sheet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.shortcuts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.spotlight | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.live-text | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.swipe | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.swipe | done | Swipe right to read or unread, left to archive or restore. Hold or use the menu to open, change status or snooze for an hour. Edits queue offline. |
 | mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.agents-app | not applicable | A second phone app only for agents; the phone app itself is still missing. |
@@ -76,7 +76,7 @@
 | btn.action.notify | done | notice and inbox on the owner's computers; notices to other people need accounts of others |
 | auto.action.notify | done | notice and inbox on the owner's computers; notices to other people need accounts of others |
 | ws.multi-account | needs | one profile belongs to one owner by design; a second account needs a second profile |
-| notif.push | needs | the phone app and a push service |
+| notif.push | needs | Local alerts for synced page and row reminders support open, Done and Later. Remote push from other people and its reply, archive and read actions require a server and developer accounts. |
 | set.open-links-app | not applicable | localflow-note links always open the app; there is no browser version to choose |
 | set.beta-channel | not applicable | LocalFlow has one release line |
 | int.zapier | needs | these services cannot reach a home computer; a public server is needed. Webhooks from LocalFlow can call their addresses |

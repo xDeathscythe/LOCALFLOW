@@ -11,7 +11,7 @@ const { store, actions }: { store: Store; actions: CoreActions } = process.env.E
 
 export const { useLink, useSync, useSettings, useTree, useNode, usePage, useRecent, useSearch, useVoice, useMeetings, useRecordings, useDatabase, useTrash } = createHooks(store);
 export const {
-  start, pair, unpair, reconnect, setSettings,
+  activity, start, pair, unpair, reconnect, setSettings,
   createPage, savePage, appendToPage, renameNode, moveNode, removeNode, restoreNode, resolveConflict, assetFile, uploadAsset,
   startMeeting, pauseMeeting, resumeMeeting, stopMeeting, retryMeeting,
   startVoice, stopVoice, cancelVoice, onLevel, importAudio, retryRecording, removeRecording,

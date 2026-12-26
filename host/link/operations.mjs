@@ -1,11 +1,13 @@
+import { activityOperations } from './activity.mjs';
 import { extname, join } from 'node:path';
 import { mimeTypes, storeUploads } from '../notes/uploads.mjs';
 import { readNoteAsset } from '../remote/assets.mjs';
 import { linkError } from './errors.mjs';
 
 // Everything a phone can do. There is no way from here to settings, a shell or a path.
-export function createOperations({ directory, notes, garden, status, transcriber, meetings, events }) {
+export function createOperations({ directory, ai, notes, garden, status, transcriber, meetings, events }) {
   const operations = {
+    ...activityOperations(notes, ai),
     status,
     'meeting.upload': (args, call) => meetings.upload(args, call),
     transcribe: transcriber.start, 'transcribe.wait': transcriber.wait, 'transcribe.cancel': transcriber.cancel, upload: transcriber.upload,
