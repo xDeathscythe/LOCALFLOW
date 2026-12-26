@@ -8,6 +8,7 @@ import { applyColor, lastColor } from './colors';
 import { emojiNow, loadEmoji, rememberEmoji, searchEmoji, withTone, type Emoji } from './emoji';
 import { customEmojiNow } from './custom-emoji';
 import { isMac } from './platform';
+import { repairCaret } from './caret-repair';
 
 /** Opens every toggle of the page, or closes all when all are open. */
 export function toggleAll(editor: Editor) {
@@ -114,7 +115,7 @@ export const BlockKeys = Extension.create({
     return [new Plugin({
       key: new PluginKey('blockKeys'),
       props: {
-        handleKeyDown: (_view, event) => { if (event.isComposing) return false; if (bridgeOf(editor).menuKey?.(event)) { event.preventDefault(); return true; } return editor.state.selection instanceof BlockSelection && blockKeys(editor, event); },
+        handleKeyDown: (view, event) => { if (event.isComposing) return false; repairCaret(view, event); if (bridgeOf(editor).menuKey?.(event)) { event.preventDefault(); return true; } return editor.state.selection instanceof BlockSelection && blockKeys(editor, event); },
         decorations: state => {
           const { selection, doc } = state, list: Decoration[] = [];
           if (selection instanceof BlockSelection) for (const pos of selection.positions) list.push(Decoration.node(pos, pos + doc.nodeAt(pos)!.nodeSize, { class: 'noteBlockSelected' }));

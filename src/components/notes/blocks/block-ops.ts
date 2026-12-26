@@ -1,4 +1,5 @@
 import type { Editor } from '@tiptap/core';
+import { settleCaret } from './caret-repair';
 import { Fragment, Slice, type Node as ProseNode, type NodeType, type ResolvedPos } from '@tiptap/pm/model';
 import { NodeSelection, Selection, SelectionRange, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state';
 import { ReplaceAroundStep, type Mappable } from '@tiptap/pm/transform';
@@ -305,7 +306,7 @@ export function insertBlocks(editor: Editor, content: ProseNode[], side: 'after'
   if (node.isTextblock) inside = start + 1; else if (!node.isAtom) node.descendants((child, offset) => { if (inside < 0 && child.isTextblock) inside = start + 2 + offset; return inside < 0; });
   if (inside >= 0) tr.setSelection(TextSelection.create(tr.doc, inside));
   else { const end = tr.mapping.slice(steps).map(starts.at(-1)!, 1), after = end + (tr.doc.nodeAt(end)?.nodeSize || 0), $after = tr.doc.resolve(after); if (!$after.nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph.create()); tr.setSelection(TextSelection.create(tr.doc, after + 1)); }
-  commit(editor, tr); editor.view.focus(); return true;
+  commit(editor, tr); editor.view.focus(); if (content.some(node => node.isAtom && !node.isInline)) settleCaret(editor.view); return true;
 }
 /** An empty line below (or above) a block, with the caret. */
 export function insertLine(editor: Editor, pos: number, above = false) {
