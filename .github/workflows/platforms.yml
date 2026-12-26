@@ -195,7 +195,7 @@ jobs:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
     # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
-    # They run on Intel Macs, which have a queue of their own; the app itself is built and tried on Apple silicon.
+    # They run on Intel Macs, which have a queue of their own; the app itself is built for Apple silicon on main.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -221,7 +221,9 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-latest }
+          - name: macOS
+            # Exercise Intel on PRs and build for Apple Silicon on main.
+            os: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-latest' }}
     defaults:
       run:
         shell: bash
@@ -236,7 +238,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: runtime/browsers
-          key: package-browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: package-browsers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Build the interface
         run: npm run build:release
@@ -264,7 +266,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS'
         with:
-          name: LocalFlow-macOS
+          name: LocalFlow-macOS-${{ runner.arch }}
           path: release/LocalFlow-*-macOS-*.zip
           if-no-files-found: error
       # From here on real windows open: only after a graphical change.
