@@ -45,7 +45,7 @@ try {
   await panel.getByRole('group', { name: 'Page to watch' }).getByRole('option', { name: /Work/ }).click();
   await panel.getByRole('combobox', { name: /^Property/ }).selectOption('state');
   await panel.getByLabel('Is a task when').selectOption('Ready');
-  const worker = panel.getByLabel('Worker', { exact: true });
+  const worker = panel.getByRole('combobox', { name: 'Worker', exact: true });
   assert.equal(await worker.inputValue(), '');
   await action('Check installed agents').click();
   await worker.locator('option[value=cursor]:enabled').waitFor({ state: 'attached' });
