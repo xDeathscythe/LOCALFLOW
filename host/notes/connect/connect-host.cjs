@@ -1,23 +1,28 @@
-// Connections with the user's own keys: GitHub, GitLab, Jira, Linear, Slack, mail (SMTP), calendar subscriptions (ICS)
-// and tables from an address. Everything is off until a key or an address is entered; no server of LocalFlow is used.
+// Connections with the user's own keys: GitHub, GitLab, Jira, Linear, Asana, Trello, Zendesk, Salesforce, Figma,
+// Dropbox, Box, Confluence, monday.com, Slack, mail (SMTP), calendar subscriptions (ICS) and tables from an address.
+// Zoom links are recognised without a key and without a request. Everything is off until a key or an address is entered; no server of LocalFlow is used.
 // Keys, calendar addresses and table addresses live encrypted in <profile>/connections/keys.json through
 // host/account/secure-store.mjs (DPAPI on Windows, the Keychain on macOS); never in the notes, logs, backups or sync.
 // <profile>/connections/state.json keeps what is not secret: results of the last test, refresh times, calendar events.
 const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
-const { services, trackers, tableFrom } = require('./services.cjs');
+const { createHash } = require('node:crypto');
+const { services, trackers, recognisers, tableFrom } = require('./services.cjs');
+const { normal } = require('./common.cjs');
 const { icsEvents } = require('./ics.cjs');
 const { sendMail } = require('./smtp.cjs');
 const { checkUrl } = require('./net.cjs');
 
+const IMPORTS = ['asana', 'trello', 'jira', 'monday', 'confluence'];
 const REFRESH = 15 * 60_000, PREVIEW_CACHE = 3 * 60_000, MAX_BACKOFF = 4 * 3600_000, DAY = 86_400_000;
 const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'red', 'yellow', 'brown', 'gray'];
 const text = (value, limit = 2000) => String(value ?? '').trim().slice(0, limit);
 
 /**
- * options (tests): vault { read, write }, endpoints { slack, linear } for stand-in servers, ca for a stand-in mail
- * server, now(), interval (ms of the refresh check, 0 = none).
+ * options (tests): vault { read, write }, endpoints { slack, linear, asana, trello, figma, dropbox, box, monday } for
+ * stand-in servers, ca for a stand-in mail server, now(), interval (ms of the refresh check, 0 = none), pushDelay (ms
+ * from a change in a two-way synced database to sending it, default 2500).
  */
 function createConnectHost(context, options = {}) {
   const { directory, getNotes, report = () => {} } = context, folder = path.join(directory, 'connections'), stateFile = path.join(folder, 'state.json');
@@ -39,10 +44,10 @@ function createConnectHost(context, options = {}) {
     return {
       loaded: Boolean(secrets),
       services: Object.fromEntries(Object.entries(services).map(([id, service]) => { const values = saved.services[id] || {}, status = state.services[id] || {}; return [id, {
-        name: service.name, help: service.help, sourceHelp: service.sourceHelp, tracker: trackers.includes(id),
+        name: service.name, help: service.help, sourceHelp: service.sourceHelp, tracker: trackers.includes(id), group: service.group || 'messages', writable: service.writable, importable: IMPORTS.includes(id),
         fields: service.fields.map(field => ({ ...field, ...(field.secret ? { set: Boolean(values[field.key]) } : { value: values[field.key] || '' }) })),
         configured: Boolean(saved.services[id]) /* GitHub may be saved without a key: public repositories only */, ok: status.ok, account: status.account, detail: status.detail, error: status.error, testedAt: status.testedAt }]; })),
-      syncs: saved.syncs.map(sync => ({ id: sync.id, kind: sync.kind, label: sync.label, source: sync.kind === 'table' ? { url: masked(sync.source.url), key: sync.source.key } : sync.source, databaseId: sync.databaseId, rule: sync.rule, ...state.syncs[sync.id] && (({ lastSync, error, nextAt, counts }) => ({ lastSync, error, nextAt, counts }))(state.syncs[sync.id]) })),
+      syncs: saved.syncs.map(sync => ({ id: sync.id, kind: sync.kind, label: sync.label, source: sync.kind === 'table' ? { url: masked(sync.source.url), key: sync.source.key } : sync.source, databaseId: sync.databaseId, rule: sync.rule, writeBack: sync.writeBack, ...state.syncs[sync.id] && (({ lastSync, error, nextAt, counts, writeError, sentAt, sent }) => ({ lastSync, error, nextAt, counts, writeError, sentAt, sent }))(state.syncs[sync.id]) })),
       calendars: saved.calendars.map(calendar => ({ id: calendar.id, name: calendar.name || state.calendars[calendar.id]?.name || 'Calendar', color: calendar.color, address: masked(calendar.url), lastSync: state.calendars[calendar.id]?.lastSync, error: state.calendars[calendar.id]?.error, count: state.calendars[calendar.id]?.events?.length || 0 })),
     };
   }
@@ -60,9 +65,11 @@ function createConnectHost(context, options = {}) {
   const previews = new Map();
   async function preview({ url }) {
     let address; try { address = new URL(String(url)); } catch { return null; }
+    // Links that need no key (Zoom): read from the address alone, no request.
+    for (const [id, recogniser] of Object.entries(recognisers)) { const ref = recogniser.match(address); if (ref) return { ...recogniser.preview(address, ref), service: id, checkedAt: new Date(now()).toISOString() }; }
     const saved = (await read()).services; let failure = null;
-    for (const id of ['github', 'gitlab', 'jira', 'linear', 'slack']) {
-      const settings = saved[id]; if (!settings) continue; // Off until set up: no address leaves before.
+    for (const id of Object.keys(services)) {
+      const settings = saved[id]; if (!settings || !services[id].match || !services[id].preview) continue; // Off until set up: no address leaves before.
       const ref = services[id].match(address, settings); if (!ref) continue;
       const key = `${id}\n${address.href}`, cached = previews.get(key); if (cached && cached.at > now() - PREVIEW_CACHE) return cached.card;
       // Two services on one server (a GitLab and a Jira of the same company): the next one may know the link.
@@ -102,12 +109,19 @@ function createConnectHost(context, options = {}) {
     const job = (async () => {
       const record = state.syncs[sync.id] ||= {};
       try {
+        if (sync.writeBack) await pushChanges(sync).catch(error => { record.writeError = error.message; });
         const { columns, items, key } = await rowsOf(sync), notes = await getNotes();
-        const label = sync.label || (sync.kind === 'table' ? 'Synced table' : `${services[sync.kind].name} issues`);
+        // Two-way: what the service holds is the new common ground; a change here that could not be sent stays here.
+        if (sync.writeBack && services[sync.kind].writable) {
+          const fields = services[sync.kind].writable; record.base = Object.fromEntries(items.map(item => [String(item.key), Object.fromEntries(fields.map(field => [field, normal(field, item[field])]))]));
+          for (const item of items) { const kept = record.pending?.[item.key]; if (kept) Object.assign(item, kept); }
+        }
+        const label = sync.label || (sync.kind === 'table' ? 'Synced table' : `${services[sync.kind].name} ${{ asana: 'tasks', trello: 'cards', zendesk: 'tickets', salesforce: 'records', figma: 'files' }[sync.kind] || 'issues'}`);
         const result = await notes.call('connectSyncApply', { databaseId: sync.databaseId, parentId: sync.parentId, label, columns: columns.map(({ key: column, name, type }) => ({ key: column, name, type })), items, key, mapping: sync.mapping || {},
           description: `Synced from ${sync.kind === 'table' ? 'a table address' : services[sync.kind].name} every 15 minutes while LocalFlow runs. Rows removed there are archived; properties you add stay yours.` });
         if (result.id !== sync.databaseId || JSON.stringify(result.mapping) !== JSON.stringify(sync.mapping)) { sync.databaseId = result.id; sync.mapping = result.mapping; await write(); }
         if (sync.rule && sync.kind === 'github') await moveTasks(sync, items, record, notes);
+        if (sync.writeBack && !record.base) record.base = {};
         Object.assign(record, { lastSync: new Date(now()).toISOString(), error: undefined, failures: 0, retryAfter: undefined, counts: { rows: items.length, added: result.added, updated: result.updated, archived: result.archived } });
         record.nextAt = due(record); changed(); return { ok: true, ...record.counts, databaseId: result.id };
       } catch (error) {
@@ -126,7 +140,79 @@ function createConnectHost(context, options = {}) {
       for (const taskId of ids) updates.push({ taskId, status, url: item.link });
     }
     if (updates.length) { const { moved } = await notes.call('connectTaskStatus', { databaseId: rule.databaseId, idProperty: rule.idProperty, statusProperty: rule.statusProperty, linkProperty: rule.linkProperty, updates }); record.moved = moved.length; }
+    if (rule.activity) await pullActivity(sync, items, record, notes);
   }
+  /** Comments and reviews of a pull request become comments on the task it names, once each, newest pull requests first. */
+  async function pullActivity(sync, items, record, notes) {
+    const settings = await settingsOf('github'), read = record.activity ||= {}, entries = []; let asked = 0;
+    for (const item of items.filter(entry => entry.pull).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))) {
+      const ids = [...new Set((item.title.match(/\b[A-Za-z][A-Za-z0-9]{0,9}-\d{1,7}\b/g) || []).map(id => id.toUpperCase()))]; if (!ids.length || read[item.key] === item.updatedAt) continue;
+      if (++asked > 20) break; // The next refresh reads the rest.
+      const said = await services.github.activity(settings, item);
+      for (const taskId of ids) {
+        entries.push({ taskId, id: `gh-${createHash('sha256').update(`${item.key}\0state\0${item.state}`).digest('hex').slice(0, 24)}`, by: 'GitHub', text: `Pull request ${item.key} ${{ Open: 'is open', Draft: 'is a draft', Merged: 'was merged', Closed: 'was closed without merging' }[item.state] || item.state}: ${item.title}\n${item.link}`, createdAt: item.updatedAt, resolved: true });
+        for (const entry of said) entries.push({ taskId, id: `${entry.id}-${taskId}`, by: `${entry.by} (GitHub)`, text: `On ${item.key}: ${entry.text}${entry.url ? `\n${entry.url}` : ''}`, createdAt: entry.at });
+      }
+      read[item.key] = item.updatedAt;
+    }
+    if (entries.length) { const { added } = await notes.call('connectRowNotes', { databaseId: sync.rule.databaseId, idProperty: sync.rule.idProperty, entries }); record.comments = (record.comments || 0) + added; }
+  }
+
+  // ── Two-way syncs (Jira, GitHub, Asana): changes made in LocalFlow go back to the service. ──
+  // record.base holds what the service had at the last refresh. A field that differs here was changed here: if the
+  // service still has the old value it is sent; if the service changed it too, the service wins, the value from here is
+  // kept as a comment on the row and a notice says so. A change that cannot be sent stays here, with a notice once.
+  const pushes = new Map(), pushTimers = new Map();
+  async function notice(sync, text, pageId) {
+    const value = { kind: 'automation', title: `${services[sync.kind].name} sync`, text, ...(pageId ? { pageId } : {}) };
+    try { if (context.inbox) await context.inbox(value); else await (await getNotes()).call('inboxAdd', value); } catch (error) { report(error); }
+  }
+  async function pushChanges(sync) {
+    const service = services[sync.kind]; if (!sync.writeBack || !service.write || !sync.databaseId || !sync.mapping) return { sent: 0, conflicts: 0, failed: 0 };
+    if (pushes.has(sync.id)) return pushes.get(sync.id);
+    const job = (async () => {
+      const record = state.syncs[sync.id] ||= {}, base = record.base || {}, pending = record.pending ||= {}, told = record.told ||= {}, notes = await getNotes(), settings = await settingsOf(sync.kind);
+      const fields = (sync.writeBack.fields || []).filter(field => service.writable.includes(field)), result = { sent: 0, conflicts: 0, failed: 0 }; if (!fields.length) return result;
+      const rows = await notes.call('connectSyncLocal', { databaseId: sync.databaseId, mapping: sync.mapping, fields }), restore = [];
+      for (const row of rows) {
+        const before = base[row.key]; if (!before) continue; // A row added here is not created at the service.
+        const changed = fields.filter(field => normal(field, row.values[field]) !== before[field]); if (!changed.length) { delete pending[row.key]; continue; }
+        let remote; try { remote = await service.current(settings, row.key, endpoints); } catch (error) { result.failed++; record.writeError = `${row.key}: ${error.message}`; if (error.status === 429 || error.retryAfter) break; continue; }
+        const send = {}, clashes = [];
+        for (const field of changed) {
+          const mine = normal(field, row.values[field]), theirs = normal(field, remote[field]);
+          if (theirs === mine) before[field] = mine; else if (theirs !== before[field]) { clashes.push({ field, mine, theirs }); before[field] = theirs; } else send[field] = mine;
+        }
+        if (clashes.length) {
+          result.conflicts++; const names = { state: 'State', title: 'Name', assignees: 'Assignees', due: 'Due' }, words = clashes.map(clash => `${names[clash.field]}: ${service.name} has “${clash.theirs || 'empty'}”, here it was “${clash.mine || 'empty'}”`).join('; ');
+          restore.push({ key: row.key, ...Object.fromEntries(clashes.map(clash => [clash.field, clash.theirs])) });
+          await notes.call('connectRowNotes', { databaseId: sync.databaseId, mapping: sync.mapping, entries: [{ key: row.key, id: `wb-${createHash('sha256').update(`${row.key}\0${JSON.stringify(clashes)}`).digest('hex').slice(0, 24)}`, by: 'LocalFlow', text: `Changed in ${service.name} and here at the same time. ${service.name}'s value was kept. ${words}.`, createdAt: new Date(now()).toISOString() }] });
+          await notice(sync, `${row.key} was changed in ${service.name} and here at the same time; ${service.name}'s value was kept. ${words}.`, row.pageId);
+        }
+        if (!Object.keys(send).length) { if (!clashes.length) delete pending[row.key]; continue; }
+        try { await service.write(settings, row.key, send, endpoints); Object.assign(before, send); delete pending[row.key]; result.sent++; record.sentAt = new Date(now()).toISOString(); record.sent = (record.sent || 0) + 1; }
+        catch (error) {
+          result.failed++; pending[row.key] = { ...pending[row.key], ...send }; record.writeError = `${row.key}: ${error.message}`;
+          const signature = createHash('sha256').update(`${row.key}\0${JSON.stringify(send)}\0${error.message}`).digest('hex').slice(0, 16);
+          if (!told[signature]) { told[signature] = now(); await notice(sync, `Not sent to ${service.name}: ${row.key}. ${error.message} The change stays here.`, row.pageId); }
+          if (error.status === 429 || error.retryAfter) { if (error.retryAfter) record.retryAfter = error.retryAfter; break; }
+        }
+      }
+      if (restore.length) await notes.call('connectSyncPatch', { databaseId: sync.databaseId, mapping: sync.mapping, columns: fields, items: restore });
+      if (!result.failed) record.writeError = undefined;
+      for (const [signature, at] of Object.entries(told)) if (at < now() - 7 * DAY) delete told[signature];
+      record.base = base; changed(); return result;
+    })().finally(() => pushes.delete(sync.id));
+    pushes.set(sync.id, job); return job;
+  }
+  // A change in a two-way synced database is sent a moment later, not at the next refresh.
+  const pushDelay = options.pushDelay ?? 2500;
+  context.onNotesChanged?.(change => {
+    if (!secrets || stopped) return;
+    for (const sync of secrets.syncs) if (sync.writeBack && sync.databaseId && change.ids?.includes(sync.databaseId) && !syncing.has(sync.id)) {
+      clearTimeout(pushTimers.get(sync.id)); const timer = setTimeout(() => { pushTimers.delete(sync.id); void pushChanges(sync).catch(error => report(error)); }, pushDelay); timer.unref?.(); pushTimers.set(sync.id, timer);
+    }
+  });
 
   // ── Calendar subscriptions ──
   const calendarJobs = new Map();
@@ -157,7 +243,10 @@ function createConnectHost(context, options = {}) {
   }
   const interval = options.interval ?? 60_000;
   context.onReady?.(() => { if (stopped || !interval) return; const start = setTimeout(() => void tick(), 8000); start.unref?.(); timer = setInterval(() => void tick(), interval); timer.unref?.(); });
-  context.onClose?.(() => { stopped = true; clearInterval(timer); });
+  context.onClose?.(() => { stopped = true; clearInterval(timer); for (const pending of pushTimers.values()) clearTimeout(pending); });
+  // For the importer (import-host.cjs): the saved settings of a service, or null. Not a method: the keys never reach the interface.
+  context.connectSettings = async id => Object.hasOwn(services, id) ? (await read()).services[id] || null : null;
+  context.connectEndpoints = endpoints;
 
   const methods = {
     async connectState() { await read().catch(error => { report(error); }); return publicState(); },
@@ -165,7 +254,7 @@ function createConnectHost(context, options = {}) {
     async connectSave({ service: id, values = {}, clear = [] }) {
       const service = serviceOf(id), saved = await read(), next = { ...(saved.services[id] || {}) };
       for (const field of service.fields) { const value = text(values[field.key], 4000); if (clear.includes(field.key)) delete next[field.key]; else if (value) next[field.key] = value; else if (!field.secret && field.key in values) delete next[field.key]; }
-      if (next.base) checkUrl(next.base, { privateOk: true }); if (next.webhook) checkUrl(next.webhook, { privateOk: true });
+      if (next.base) checkUrl(next.base, { privateOk: true }); if (next.webhook) checkUrl(next.webhook, { privateOk: true }); if (/^https?:/i.test(next.subdomain || '')) checkUrl(next.subdomain, { privateOk: true });
       if (next.port && !/^\d{1,5}$/.test(next.port)) throw new Error('The port is a number such as 465 or 587.'); if (next.security && !['tls', 'starttls'].includes(next.security)) throw new Error('Choose TLS or STARTTLS.');
       saved.services[id] = next; previews.clear(); await write(); const result = await test(id); return { state: publicState(), test: result };
     },
@@ -191,12 +280,23 @@ function createConnectHost(context, options = {}) {
     },
     async connectSyncRun({ id }) { const sync = (await read()).syncs.find(item => item.id === id); if (!sync) throw new Error('This synced database is gone.'); return runSync(sync); },
     async connectSyncRemove({ id }) { const saved = await read(); saved.syncs = saved.syncs.filter(item => item.id !== id); delete state.syncs[id]; await write(); changed(); return publicState(); },
+    /** Two-way: fields (state, title, assignees, due) changed here go back to Jira, GitHub or Asana. fields [] or null switches it off. */
+    async connectSyncWriteBack({ id, fields }) {
+      const saved = await read(), sync = saved.syncs.find(item => item.id === id); if (!sync) throw new Error('This synced database is gone.');
+      const writable = services[sync.kind]?.writable; if (!writable) throw new Error(`${sync.kind === 'table' ? 'A table address' : services[sync.kind].name} takes no changes from LocalFlow.`);
+      const chosen = (Array.isArray(fields) ? fields : []).filter(field => writable.includes(field));
+      sync.writeBack = chosen.length ? { fields: [...new Set(chosen)] } : undefined;
+      const record = state.syncs[id] ||= {}; delete record.pending; delete record.told; record.writeError = undefined; if (!sync.writeBack) delete record.base;
+      await write(); changed(); if (sync.writeBack) await runSync(sync); return publicState();
+    },
+    /** Sends the changes of a two-way synced database now. */
+    async connectSyncPush({ id }) { const sync = (await read()).syncs.find(item => item.id === id); if (!sync) throw new Error('This synced database is gone.'); return pushChanges(sync); },
     /** GitHub: pull requests that name a task ID move the status of that task. rule null switches it off. */
     async connectSyncRule({ id, rule }) {
       const saved = await read(), sync = saved.syncs.find(item => item.id === id); if (!sync || sync.kind !== 'github') throw new Error('Choose a synced GitHub database.');
       if (rule && (!rule.databaseId || !rule.idProperty || !rule.statusProperty)) throw new Error('Choose the task database, its ID and its status.');
-      sync.rule = rule ? { databaseId: rule.databaseId, idProperty: rule.idProperty, statusProperty: rule.statusProperty, linkProperty: rule.linkProperty || undefined, open: text(rule.open, 100) || undefined, merged: text(rule.merged, 100) || undefined, closed: text(rule.closed, 100) || undefined } : undefined;
-      if (state.syncs[id]) delete state.syncs[id].pulls; await write(); changed(); if (sync.rule) await runSync(sync); return publicState();
+      sync.rule = rule ? { databaseId: rule.databaseId, idProperty: rule.idProperty, statusProperty: rule.statusProperty, linkProperty: rule.linkProperty || undefined, open: text(rule.open, 100) || undefined, merged: text(rule.merged, 100) || undefined, closed: text(rule.closed, 100) || undefined, activity: rule.activity ? true : undefined } : undefined;
+      if (state.syncs[id]) { delete state.syncs[id].pulls; delete state.syncs[id].activity; } await write(); changed(); if (sync.rule) await runSync(sync); return publicState();
     },
     async connectCalendarAdd({ url, name, color }) {
       const saved = await read(); if (saved.calendars.length >= 30) throw new Error('At most 30 calendar subscriptions.');

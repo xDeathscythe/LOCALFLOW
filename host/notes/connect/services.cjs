@@ -1,20 +1,11 @@
 // The services LocalFlow reaches with the user's own key, straight from this computer. No server of LocalFlow is between.
 // Issue trackers share one adapter: { match(url, settings) → reference, preview(settings, reference) → card,
-// test(settings) → { ok, detail }, issues(settings, source) → { columns, items, key } }.
+// test(settings) → { ok, detail }, issues(settings, source) → { columns, items, key } }. Two-way ones also have
+// writable (fields), current(settings, key) → { title, state, assignees, due } and write(settings, key, changes).
+// Each further service has its own file next to this one.
 const { request, ServiceError } = require('./net.cjs');
 
-const MAX_PAGES = 30, MAX_ITEMS = 5000;
-const clean = (value, limit = 300) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, limit);
-const day = value => value ? String(value).slice(0, 10) : '';
-const trimSlash = value => String(value || '').trim().replace(/\/+$/, '');
-const hostOf = value => { try { return new URL(value).host.toLowerCase(); } catch { return ''; } };
-const list = text => String(text || '').split(/[\n,]+/).map(item => item.trim()).filter(Boolean);
-
-// The columns of a synced issue database. 'key' identifies a row; the title is the name of the issue.
-const issueColumns = extra => [
-  { key: 'title', name: 'Name', type: 'title' }, { key: 'key', name: 'ID', type: 'text' }, { key: 'state', name: 'State', type: 'select' }, ...extra,
-  { key: 'assignees', name: 'Assignees', type: 'multi_select' }, { key: 'labels', name: 'Labels', type: 'multi_select' }, { key: 'created', name: 'Created', type: 'date' }, { key: 'updated', name: 'Updated', type: 'date' }, { key: 'link', name: 'Link', type: 'url' },
-];
+const { MAX_PAGES, MAX_ITEMS, clean, day, trimSlash, hostOf, list, issueColumns, normal } = require('./common.cjs');
 
 // ── GitHub ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 const github = {
@@ -23,8 +14,8 @@ const github = {
   help: 'Save without a key to show public repositories. For private ones make a fine-grained token at github.com → Settings → Developer settings → Personal access tokens, with read access to Issues, Pull requests and Metadata of the chosen repositories.',
   api: settings => settings.base ? `${trimSlash(settings.base)}/api/v3` : 'https://api.github.com',
   web: settings => settings.base ? hostOf(settings.base) : 'github.com',
-  async call(settings, path) {
-    return (await request(`${github.api(settings)}${path}`, { headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(settings.token ? { Authorization: `Bearer ${settings.token}` } : {}) }, privateOk: Boolean(settings.base), json: true }));
+  async call(settings, path, { method, body } = {}) {
+    return (await request(`${github.api(settings)}${path}`, { method, body, headers: { Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(settings.token ? { Authorization: `Bearer ${settings.token}` } : {}) }, privateOk: Boolean(settings.base), json: true }));
   },
   match(url, settings) {
     if (url.host.toLowerCase() !== github.web(settings)) return null;
@@ -61,12 +52,36 @@ const github = {
           const pull = Boolean(item.pull_request); if (source.only === 'issues' && pull) continue; if (source.only === 'pulls' && !pull) continue;
           items.push({ title: clean(item.title), key: `${owner}/${repo}#${item.number}`, state: pull ? (item.pull_request.merged_at ? 'Merged' : item.state === 'closed' ? 'Closed' : item.draft ? 'Draft' : 'Open') : item.state === 'closed' ? 'Closed' : 'Open',
             type: pull ? 'Pull request' : 'Issue', repository: `${owner}/${repo}`, author: item.user?.login || '', assignees: (item.assignees || []).map(person => person.login).join(', '), labels: (item.labels || []).map(label => clean(label.name, 60).replace(/,/g, ' ')).join(', '),
-            created: day(item.created_at), updated: day(item.updated_at), link: item.html_url, pull });
+            created: day(item.created_at), updated: day(item.updated_at), link: item.html_url, pull, owner, repo, number: item.number, updatedAt: item.updated_at });
         }
         if (json.length < 100 || items.length >= MAX_ITEMS) break;
       }
     }
     return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'repository', name: 'Repository', type: 'select' }, { key: 'author', name: 'Author', type: 'text' }]) };
+  },
+  // Two-way: the name, Open or Closed and the people of an issue (the token needs write access to Issues).
+  writable: ['state', 'title', 'assignees'],
+  path(key) { const match = /^([^/\s]+)\/([^#\s]+)#(\d+)$/.exec(String(key)); if (!match) throw new ServiceError(`“${key}” is not owner/name#number.`); return `/repos/${encodeURIComponent(match[1])}/${encodeURIComponent(match[2])}/issues/${match[3]}`; },
+  async current(settings, key) {
+    const { json: item } = await github.call(settings, github.path(key)), pull = item.pull_request;
+    return { title: clean(item.title), state: pull ? (pull.merged_at ? 'Merged' : item.state === 'closed' ? 'Closed' : item.draft ? 'Draft' : 'Open') : item.state === 'closed' ? 'Closed' : 'Open', assignees: normal('assignees', (item.assignees || []).map(person => person.login)) };
+  },
+  async write(settings, key, changes) {
+    if (!settings.token) throw new ServiceError('Changes go to GitHub only with a token that may write Issues.');
+    const body = {};
+    if ('title' in changes) { if (!changes.title) throw new ServiceError('GitHub needs a name.'); body.title = changes.title; }
+    if ('state' in changes) { const state = changes.state.toLowerCase(); if (!['open', 'closed'].includes(state)) throw new ServiceError(`GitHub knows only Open and Closed, not “${changes.state}”.`); body.state = state; }
+    if ('assignees' in changes) body.assignees = changes.assignees ? changes.assignees.split(',').map(name => name.trim()).filter(Boolean) : [];
+    await github.call(settings, github.path(key), { method: 'PATCH', body });
+  },
+  /** What happened on a pull request: comments and reviews, oldest first. */
+  async activity(settings, { owner, repo, number }) {
+    const base = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+    const [{ json: comments }, { json: reviews }] = await Promise.all([github.call(settings, `${base}/issues/${number}/comments?per_page=100`), github.call(settings, `${base}/pulls/${number}/reviews?per_page=100`)]);
+    const said = { APPROVED: 'approved', CHANGES_REQUESTED: 'asked for changes', COMMENTED: 'reviewed', DISMISSED: 'review dismissed' };
+    return [...comments.map(entry => ({ id: `ghc-${entry.id}`, by: entry.user?.login || 'GitHub', text: String(entry.body || '').slice(0, 20000), at: entry.created_at, url: entry.html_url })),
+      ...reviews.filter(entry => entry.state !== 'PENDING' && (entry.body || entry.state !== 'COMMENTED')).map(entry => ({ id: `ghr-${entry.id}`, by: entry.user?.login || 'GitHub', text: `${said[entry.state] || 'reviewed'}${entry.body ? `: ${String(entry.body).slice(0, 20000)}` : ''}`, at: entry.submitted_at, url: entry.html_url }))]
+      .filter(entry => entry.text.trim()).sort((a, b) => String(a.at).localeCompare(String(b.at)));
   },
 };
 
@@ -111,9 +126,9 @@ const jira = {
   help: 'Jira Cloud: make an API token at id.atlassian.com → Security → API tokens and enter it with the mail address of your account. Jira Server or Data Center: make a personal access token in your profile and leave the mail address empty.',
   base: settings => { const base = trimSlash(settings.base); if (!base) throw new ServiceError('Enter the address of your Jira.'); return base; },
   cloud: settings => /\.atlassian\.net$/i.test(hostOf(jira.base(settings))),
-  async call(settings, path) {
+  async call(settings, path, { method, body } = {}) {
     const auth = settings.email ? `Basic ${Buffer.from(`${settings.email}:${settings.token || ''}`).toString('base64')}` : `Bearer ${settings.token || ''}`;
-    return request(`${jira.base(settings)}${path}`, { headers: { Authorization: auth }, privateOk: true, json: true });
+    return request(`${jira.base(settings)}${path}`, { method, body, headers: { Authorization: auth }, privateOk: true, json: !method || method === 'GET' });
   },
   match(url, settings) {
     if (!settings.base || url.host.toLowerCase() !== hostOf(settings.base)) return null;
@@ -139,6 +154,35 @@ const jira = {
       if (!(json.issues || []).length || items.length >= MAX_ITEMS || (jira.cloud(settings) ? json.isLast !== false || !token : start >= (json.total ?? 0))) break;
     }
     return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'priority', name: 'Priority', type: 'select' }, { key: 'reporter', name: 'Reporter', type: 'text' }, { key: 'due', name: 'Due', type: 'date' }]) };
+  },
+  // Two-way: the status goes through the transitions of the workflow, the other fields are edited.
+  writable: ['state', 'title', 'assignees', 'due'],
+  async current(settings, key) {
+    const { json } = await jira.call(settings, `/rest/api/2/issue/${encodeURIComponent(key)}?fields=summary,status,assignee,duedate`), fields = json.fields || {};
+    return { title: clean(fields.summary), state: fields.status?.name || '', assignees: normal('assignees', fields.assignee?.displayName || ''), due: day(fields.duedate) };
+  },
+  async write(settings, key, changes) {
+    const issue = `/rest/api/2/issue/${encodeURIComponent(key)}`, fields = {};
+    if ('title' in changes) { if (!changes.title) throw new ServiceError('Jira needs a summary.'); fields.summary = changes.title; }
+    if ('due' in changes) { if (changes.due && !/^\d{4}-\d{2}-\d{2}$/.test(changes.due)) throw new ServiceError('Jira takes a due date as a day.'); fields.duedate = changes.due || null; }
+    if (Object.keys(fields).length) await jira.call(settings, issue, { method: 'PUT', body: { fields } });
+    if ('assignees' in changes) {
+      const name = changes.assignees.split(',').map(part => part.trim()).filter(Boolean); if (name.length > 1) throw new ServiceError('A Jira issue has one assignee.');
+      let body = jira.cloud(settings) ? { accountId: null } : { name: null };
+      if (name.length) {
+        const { json: people } = await jira.call(settings, `/rest/api/2/user/assignable/search?issueKey=${encodeURIComponent(key)}&${jira.cloud(settings) ? 'query' : 'username'}=${encodeURIComponent(name[0])}&maxResults=20`);
+        const wanted = name[0].toLowerCase(), person = (people || []).find(entry => [entry.displayName, entry.emailAddress, entry.name].some(value => String(value || '').toLowerCase() === wanted)) || (people?.length === 1 ? people[0] : null);
+        if (!person) throw new ServiceError(`Jira has nobody called “${name[0]}” who may work on ${key}.`);
+        body = person.accountId ? { accountId: person.accountId } : { name: person.name };
+      }
+      await jira.call(settings, `${issue}/assignee`, { method: 'PUT', body });
+    }
+    if ('state' in changes) {
+      const { json } = await jira.call(settings, `${issue}/transitions`), wanted = changes.state.toLowerCase();
+      const step = (json.transitions || []).find(entry => String(entry.to?.name || '').toLowerCase() === wanted) || (json.transitions || []).find(entry => String(entry.name || '').toLowerCase() === wanted);
+      if (!step) throw new ServiceError(`Jira offers no step to “${changes.state}” for ${key} now${json.transitions?.length ? ` (possible: ${json.transitions.map(entry => entry.to?.name || entry.name).join(', ')})` : ''}.`);
+      await jira.call(settings, `${issue}/transitions`, { method: 'POST', body: { transition: { id: step.id } } });
+    }
   },
 };
 
@@ -242,6 +286,9 @@ async function tableFrom(source) {
   return { columns, items, key: `c${keyIndex >= 0 ? keyIndex : titleIndex}` };
 }
 
-const services = { github, gitlab, jira, linear, slack, mail };
-const trackers = ['github', 'gitlab', 'jira', 'linear'];
-module.exports = { services, trackers, tableFrom, issueColumns };
+const services = { github, gitlab, jira, linear, ...require('./asana.cjs'), ...require('./trello.cjs'), ...require('./zendesk.cjs'), ...require('./salesforce.cjs'), ...require('./figma.cjs'), ...require('./cloud-files.cjs'), ...require('./confluence.cjs'), ...require('./monday.cjs'), slack, mail };
+/** Services with synced databases. */
+const trackers = Object.keys(services).filter(id => services[id].issues);
+/** Links LocalFlow recognises without a key and without a request. */
+const recognisers = { ...require('./zoom.cjs') };
+module.exports = { services, trackers, recognisers, tableFrom, issueColumns };

@@ -75,7 +75,7 @@ async function request(address, options = {}) {
       const words = answer.status === 401 ? 'The key was not accepted. Check it or make a new one.' : answer.status === 403 ? (retryOf(answer.headers) ? 'The service asks to wait before the next request.' : 'The key has no access to this. Check its permissions.') : answer.status === 404 ? 'Not found, or the key cannot see it.' : answer.status === 429 ? 'The service asks to wait before the next request.' : `The service answered with status ${answer.status}.`;
       throw new ServiceError(said && typeof said === 'string' && answer.status !== 401 ? `${words} (${said.slice(0, 200)})` : words, answer.status, retryOf(answer.headers));
     }
-    return { status: answer.status, headers: answer.headers, url: url.href, text, json };
+    return { status: answer.status, headers: answer.headers, url: url.href, text, json, data: answer.data };
   }
   throw new ServiceError('This address redirects too often.');
 }
