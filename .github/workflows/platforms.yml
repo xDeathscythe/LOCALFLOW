@@ -355,8 +355,8 @@ jobs:
       - run: mobile/scripts/build-ios-simulator.sh "$RUNNER_TEMP/DerivedData"
       - name: Launch on a new iPhone
         run: |
-          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | contains(".iOS-"))] | last.identifier')
-          phone=$(xcrun simctl create LocalFlow iPhone-16 "$runtime")
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | test("[.]iOS-\\d+-\\d+$"))] | last.identifier')
+          phone=$(xcrun simctl create LocalFlow com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
           trap 'xcrun simctl delete "$phone"' EXIT
           xcrun simctl boot "$phone"
           xcrun simctl bootstatus "$phone"
