@@ -50,16 +50,23 @@ jobs:
   tests:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
-    # macOS runs at most five jobs at once: five groups and the shell job.
+    # macOS runs at most five jobs at once and drops one that waits 15 minutes for a computer, so it has four groups
+    # beside the shell job; two of them do the work of two.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
-        group: [host, store, pages, workspace, databases, input]
         include:
-          - { os: windows-latest, name: Windows }
-          - { os: macos-latest, name: macOS }
+          - { os: windows-latest, name: Windows, group: host }
+          - { os: windows-latest, name: Windows, group: store }
+          - { os: windows-latest, name: Windows, group: pages }
+          - { os: windows-latest, name: Windows, group: workspace }
+          - { os: windows-latest, name: Windows, group: databases }
+          - { os: windows-latest, name: Windows, group: input }
+          - { os: macos-latest, name: macOS, group: host and input }
+          - { os: macos-latest, name: macOS, group: store and databases }
+          - { os: macos-latest, name: macOS, group: pages }
+          - { os: macos-latest, name: macOS, group: workspace }
     defaults:
       run:
         shell: bash
@@ -81,7 +88,7 @@ jobs:
           # The store group needs no interface.
           if [ "${{ matrix.group }}" != store ]; then npm run build:release; fi
       - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security
-        if: matrix.group == 'host'
+        if: contains(matrix.group, 'host')
         run: |
           npm run test:claude
           npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
@@ -93,7 +100,7 @@ jobs:
           npm run test:ui-ai
           npm run test:ui-audit
       - name: Notes store, editor store, import, export and backup
-        if: matrix.group == 'store'
+        if: contains(matrix.group, 'store')
         run: |
           npm run test:notes-editing
           npm run test:editor
@@ -109,13 +116,13 @@ jobs:
           npm run test:workspace
           npm run test:brainstorm
       - name: Page editor and workspace in the interface
-        if: matrix.group == 'pages'
+        if: contains(matrix.group, 'pages')
         run: |
           node tests/ui-editor.test.mjs
           node tests/ui-editor.test.mjs --windows --light
           node tests/ui-editor-finish.test.mjs
       - name: Workspace, tabs, sync settings and shell settings in the interface
-        if: matrix.group == 'workspace'
+        if: contains(matrix.group, 'workspace')
         run: |
           npm run test:ui:workspace
           npm run test:ui:workspaces
@@ -126,14 +133,14 @@ jobs:
           npm run test:ui:quality
           npm run test:shell
       - name: Databases in the store and in the interface
-        if: matrix.group == 'databases'
+        if: contains(matrix.group, 'databases')
         run: |
           npm run test:notes-databases
           npm run test:database-ui
           npm run test:database-parity
           npm run test:database-quality
       - name: Notch springs, note anywhere and shortcuts
-        if: matrix.group == 'input'
+        if: contains(matrix.group, 'input')
         run: |
           npm run test:edge
           npm run test:quick-note
@@ -142,7 +149,7 @@ jobs:
           python tests/hotkey-watcher.test.py --overlap
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
       - name: Meetings
-        if: matrix.group == 'input'
+        if: contains(matrix.group, 'input')
         run: |
           python -m pip install --quiet numpy
           for test in meetings meeting-host meeting-abilities meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
@@ -150,20 +157,20 @@ jobs:
           node tests/meeting-block-ui.test.mjs --windows
           python tests/meeting-transcription.test.py
       - name: Install the Claude add-on on Windows
-        if: matrix.group == 'input' && runner.os == 'Windows'
+        if: contains(matrix.group, 'input') && runner.os == 'Windows'
         shell: powershell
         run: |
           $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
           & scripts\install-claude-agent-windows.ps1
           "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
       - name: Install the Claude add-on on macOS
-        if: matrix.group == 'input' && runner.os == 'macOS'
+        if: contains(matrix.group, 'input') && runner.os == 'macOS'
         run: |
           export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
           scripts/install-claude-agent-macos.sh
           echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
       - name: Find the installed Claude Code and run a task without a sign-in
-        if: matrix.group == 'input'
+        if: contains(matrix.group, 'input')
         run: |
           npm install -g @anthropic-ai/claude-code
           node tests/claude-installed.mjs
