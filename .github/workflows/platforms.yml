@@ -42,6 +42,15 @@ jobs:
         run: npm run test:claude
       - name: Shared host checks
         run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes
+      - name: Notch springs, note anywhere and shortcuts
+        run: |
+          npx playwright install chromium-headless-shell
+          npm run test:edge
+          npm run test:quick-note
+          node tests/shortcut-config.test.cjs
+          python tests/hotkey-watcher.test.py
+          python tests/hotkey-watcher.test.py --overlap
+          if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
       - name: Install the Claude add-on on Windows
         if: runner.os == 'Windows'
         shell: powershell
@@ -62,3 +71,30 @@ jobs:
       - name: Compile the desktop shell
         if: ${{ !cancelled() }}
         run: cargo build --release --manifest-path src-tauri/Cargo.toml
+      - name: Keyboard hook on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python tests/mouse-shortcut.test.py
+      - name: Prepare the native Windows tests
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          npm run runtime:native
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+      - name: Native notch on Windows
+        if: runner.os == 'Windows'
+        run: npm run test:native:edge
+      - name: Native note on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: npm run test:native:quick-note
+      - name: Keep the pictures of the native Windows note
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-native
+          path: |
+            runtime/native-check-*/*.png
+            runtime/native-check-*/host.log
+          if-no-files-found: ignore

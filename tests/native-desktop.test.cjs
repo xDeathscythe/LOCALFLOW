@@ -28,13 +28,17 @@ const processHandle = spawn(path.resolve(process.argv[2] || 'src-tauri/target/de
 });
 let logs=''; processHandle.stdout.on('data', bytes => { logs+=bytes; }); processHandle.stderr.on('data', bytes => { logs+=bytes; });
 async function run() {
-  let browser;
+  let browser,connectError;
   for(let i=0;i<200;i++) {
     if(processHandle.exitCode!==null)throw new Error('Native app exited: '+logs);
-    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); break; } catch {}
+    try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); break; } catch (error) { connectError=error; }
     await new Promise(resolve => setTimeout(resolve,100));
   }
-  assert(browser,'WebView2 did not start: '+logs);
+  if(!browser) {
+    // Tells a missing debugging port from a web view that never started.
+    const processes=spawnSync('powershell.exe',['-NoProfile','-Command',"Get-CimInstance Win32_Process -Filter \"Name='msedgewebview2.exe'\" | Where-Object { $_.CommandLine -notmatch '--type=' } | ForEach-Object CommandLine"],{windowsHide:true,encoding:'utf8'});
+    assert.fail(`WebView2 is not reachable: ${connectError?.message}\n${processes.stdout||'No WebView2 process'}\n${logs}`);
+  }
   try {
     let page;
     for(let i=0;i<100;i++){page=browser.contexts().flatMap(context=>context.pages()).find(page=>/^https?:\/\/tauri\.localhost\/(index\.html)?$/.test(page.url()));if(page)break;await new Promise(resolve=>setTimeout(resolve,100));}
@@ -59,8 +63,8 @@ async function run() {
     }
     await assert.rejects(()=>page.evaluate(()=>window.localflow.setAppearance('__proto__')),/Unknown appearance/);
     for(const theme of ['light','static-white','dark','static-black','dark'])assert.equal(await page.evaluate(theme=>window.localflow.setAppearance(theme),theme),theme);
-    if(process.argv.includes('--edge-only') || process.argv.includes('--meetings')) {
-      await require(process.argv.includes('--meetings') ? './native-meetings.cjs' : './native-edge.cjs')(page,browser,processHandle.pid,directory);
+    if(process.argv.includes('--edge-only') || process.argv.includes('--quick-note') || process.argv.includes('--meetings')) {
+      await require(process.argv.includes('--quick-note') ? './native-quick-note.cjs' : process.argv.includes('--meetings') ? './native-meetings.cjs' : './native-edge.cjs')(page,browser,processHandle.pid,directory);
       assert(!logs.includes('\n[ui]'),'Edge UI must not report an uncaught execution error.');
       await page.evaluate(()=>window.__TAURI__.core.invoke('native_call',{method:'application-quit',args:[]}));
       for(let i=0;i<100&&processHandle.exitCode===null;i++)await new Promise(resolve=>setTimeout(resolve,100));
@@ -221,5 +225,5 @@ async function run() {
     console.log(JSON.stringify({result:'NATIVE_DESKTOP_OK',version:require('../package.json').version,usableMs:+usableMs.toFixed(1),profile,checks:['real WebView2 UI','rich note save','stale revision rejected','binary audio','audio traversal rejected','native PDF','asset protocol and traversal refusal','native screen capture','hidden WebRTC transport','edge hover/navigation','auxiliary-window permissions','background recording overlay','graceful flush and exit']}));
   } finally { await browser.close(); }
 }
-const timeout=setTimeout(()=>{console.error('Native integration check timed out',logs.slice(-6000));process.exitCode=1;spawnSync('taskkill.exe',['/PID',String(processHandle.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});},process.argv.includes('--inference')?180000:process.argv.includes('--glass')||process.argv.includes('--meetings')?90000:55000);
+const timeout=setTimeout(()=>{console.error('Native integration check timed out',logs.slice(-6000));process.exitCode=1;spawnSync('taskkill.exe',['/PID',String(processHandle.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});},process.argv.includes('--inference')?180000:process.argv.includes('--glass')||process.argv.includes('--quick-note')||process.argv.includes('--meetings')?90000:55000);
 run().catch(error=>{console.error(error,logs.slice(-6000));process.exitCode=1;}).finally(()=>{clearTimeout(timeout);spawnSync('taskkill.exe',['/PID',String(processHandle.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});fs.writeFileSync(path.join(directory,'host.log'),logs);});

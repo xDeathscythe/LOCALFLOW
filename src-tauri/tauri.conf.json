@@ -24,7 +24,8 @@
             "recording",
             "text-menu",
             "text-capture",
-            "text-toast"
+            "text-toast",
+            "quick-note"
           ],
           "permissions": [
             "core:event:default",

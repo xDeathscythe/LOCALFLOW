@@ -72,7 +72,9 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
     // Pasting another file next to a selected image must not replace that image.
     if (editor.state.selection instanceof NodeSelection) insertAfterBlock(editor);
     setError(''); setUploading(true); editor.setEditable(false, false);
-    try { const assets = await load(); if (!editor.isDestroyed && editableRef.current && assets.length) editor.chain().insertContent(assets.map(asset => asset.mime.startsWith('image/') ? { type: 'image', attrs: { src: asset.url, alt: asset.name } } : { type: 'attachment', attrs: { href: asset.url, title: asset.name } })).run(); }
+    try { const assets = await load(); if (!editor.isDestroyed && editableRef.current && assets.length) editor.chain().insertContent(assets.map(asset => asset.mime.startsWith('image/') ? { type: 'image', attrs: { src: asset.url, alt: asset.name } } : { type: 'attachment', attrs: { href: asset.url, title: asset.name } })).run();
+      // Typing continues below the new image instead of replacing it.
+      if (!editor.isDestroyed && editor.state.selection instanceof NodeSelection) insertAfterBlock(editor); }
     catch (e) { setError(String(e)); }
     finally { if (!editor.isDestroyed) { editor.setEditable(editableRef.current, false); if (editableRef.current) editor.commands.focus(); } setUploading(false); }
   };

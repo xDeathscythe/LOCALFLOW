@@ -6,11 +6,20 @@ let activeTarget = null;
 const highlight = () => {
   // ponytail: capture state owns the existing selector; navigation resumes when capture ends.
   controls.dataset.target = activeTarget || hovered || selected;
+  window.edgeShape.select(controls.dataset.target);
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.action === (activeTarget || selected)));
 };
-const trackHover = event => window.edge.hover(event.clientX);
+const trackHover = event => { if (window.edgeShape.contains(event.clientX)) window.edge.hover(event.clientX); };
 document.body.addEventListener('mouseenter', trackHover);
-document.body.addEventListener('mouseleave', () => { hovered = null; highlight(); window.edge.hover(null); });
+document.body.addEventListener('mousemove', trackHover);
+const leave = () => { hovered = null; highlight(); window.edge.hover(null); };
+document.body.addEventListener('mouseleave', leave);
+window.edge.onPointer(point => {
+  if (!point) { leave(); return; }
+  trackHover({ clientX: point[0] });
+  hovered = document.elementFromPoint(...point)?.closest('.controls button')?.dataset.action || null;
+  highlight();
+});
 for (const button of buttons) {
   const preview = () => { hovered = button.dataset.action; highlight(); };
   const restore = () => { hovered = null; highlight(); };
@@ -30,6 +39,7 @@ window.edge.onState(state => {
   document.body.classList.toggle('busy', state.busy);
   selected = state.selected;
   highlight();
+  window.edgeShape.update({ expanded: Boolean(state.expanded), meeting: Boolean(state.meetingExpanded), recording: Boolean(capturing && state.recordingTarget === 'microphone') });
   const microphone = document.querySelector('.microphone');
   const label = state.recording || state.starting ? 'Stop dictation' : 'Start dictation';
   microphone.title = label; microphone.setAttribute('aria-label', label);

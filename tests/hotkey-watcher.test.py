@@ -1,0 +1,119 @@
+"""Drives the Windows keyboard hook on any system, with stand-ins for the Windows libraries."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import threading
+import time
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+hooks, printed, installed, finish = [], [], threading.Event(), threading.Event()
+
+
+class Library:
+    def __getattr__(self, name):
+        def call(*_args):
+            return 1
+        call.argtypes = call.restype = None
+        self.__dict__[name] = call
+        return call
+
+
+user32 = Library()
+CALLED_NEXT = 77
+
+
+def set_hook(kind, callback, _module, _thread):
+    hooks.append(callback)
+    if len(hooks) == 2:
+        installed.set()
+    return kind
+
+
+user32.SetWindowsHookExW = set_hook
+user32.CallNextHookEx = lambda *_args: CALLED_NEXT
+user32.GetMessageW = lambda *_args: 0 if finish.wait(30) else 0
+if sys.platform != "win32":
+    ctypes.WINFUNCTYPE = lambda *_types: lambda function: function
+    ctypes.get_last_error = lambda: 0
+ctypes.WinDLL = lambda name, **_options: user32 if name == "user32" else Library()
+
+CTRL, SHIFT, ALT, ALTGR, CAPS, N, F2, F3 = 0xA2, 0xA0, 0xA4, 0xA5, 0x14, 0x4E, 0x71, 0x72
+config = {"niwa-agent": {"keys": [0x11, 0x12], "label": "Ctrl + Alt"}} if "--overlap" in sys.argv else {}
+os.environ["LOCALFLOW_SHORTCUTS_JSON"] = json.dumps(config)
+os.environ["LOCALFLOW_SHORTCUT_CAPTURE"] = "0"
+sys.stdin = open(os.devnull)
+arguments, sys.argv = sys.argv, ["hotkey_watcher.py"]
+script = Path(__file__).resolve().parents[1] / "backend" / "hotkey_watcher.py"
+module = {}
+
+
+def run():
+    module.update(runpy.run_path(str(script)))
+    module["print"] = None
+    main = module["main"]
+    main.__globals__["print"] = lambda line, **_options: printed.append(json.loads(line))
+    main()
+
+
+threading.Thread(target=run, daemon=True).start()
+assert installed.wait(10)
+KeyboardHookData = module["KeyboardHookData"]
+
+
+def key(code, down, scan=0, system=False):
+    data = KeyboardHookData(code, scan, 0, 0, 0)
+    message = (0x0104 if system else 0x0100) if down else (0x0105 if system else 0x0101)
+    return hooks[0](0, message, ctypes.addressof(data)) == CALLED_NEXT
+
+
+def events():
+    time.sleep(0.03)
+    result = [f'{value["event"]} {value["action"]}' for value in printed if value["type"] == "hotkey"]
+    printed.clear()
+    return result
+
+
+if "--overlap" in arguments:
+    # Ctrl + Alt is the start of Ctrl + Alt + N: the longer one wins, and the shorter one still works.
+    key(CTRL, True); key(ALT, True)
+    assert events() == []
+    assert not key(N, True) and not key(N, False)
+    time.sleep(0.25)
+    assert events() == ["pressed quick-note", "released quick-note"], "Letting go of N must not start the shorter shortcut."
+    key(ALT, False); key(CTRL, False)
+    assert events() == []
+    key(CTRL, True); key(ALT, True); time.sleep(0.25)
+    assert events() == ["pressed niwa-agent"]
+    key(ALT, False); key(CTRL, False)
+    assert events() == ["released niwa-agent"]
+    key(CTRL, True); key(ALT, True); key(ALT, False); key(CTRL, False)
+    assert events() == ["pressed niwa-agent", "released niwa-agent"], "A quick tap is not lost."
+    print("Overlapping shortcuts passed")
+else:
+    key(CTRL, True); key(ALT, True)
+    assert not key(N, True), "The app below must not receive the letter."
+    assert not key(N, True), "Neither must the note while the key repeats."
+    assert events() == ["pressed quick-note"]
+    assert not key(N, False)
+    key(ALT, False); key(CTRL, False)
+    assert events() == ["released quick-note"]
+    assert key(N, True) and key(N, False), "Plain N still types."
+    # AltGr + N types } or ń on many layouts. Windows sends it as a marked left Ctrl followed by the right Alt.
+    assert key(CTRL, True, 0x21D) and key(ALTGR, True, 0x138)
+    assert key(N, True) and key(N, False)
+    key(CTRL, False, 0x21D); key(ALTGR, False, 0x138)
+    assert events() == []
+    # The right Alt is an ordinary Alt together with a real Ctrl.
+    key(CTRL, True, 0x1D); key(ALTGR, True, 0x138); assert not key(N, True); key(N, False); key(ALTGR, False); key(CTRL, False)
+    assert events() == ["pressed quick-note", "released quick-note"]
+    # The other shortcuts still start without a delay.
+    for action, first, second in (("dictation", CTRL, SHIFT), ("niwa-agent", CTRL, CAPS), ("select-copy", F2, F3)):
+        key(first, True); key(second, True)
+        assert events() == [f"pressed {action}"], action
+        key(second, False); key(first, False)
+        assert events() == [f"released {action}"], action
+    print("Quick note chord, AltGr, letter swallowing and existing shortcuts passed")
+finish.set()

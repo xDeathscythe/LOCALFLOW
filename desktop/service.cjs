@@ -155,6 +155,7 @@ function startHotkey() {
     if (value.type === 'paste-result') child.emit('paste-result', value);
     else if (value.type === 'text-selection' && !capture) void native('text-tools-selection', value).catch(report);
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
+    else if (value.type === 'hotkey' && value.action === 'quick-note' && !capture) { if (value.event === 'pressed') void native('quick-note-toggle').catch(report); }
     else if (value.type === 'shortcut-captured' && capture) notify('shortcut-captured', value.binding);
     else if (value.type === 'hotkey' && !capture) notify('dictation-hotkey', value);
   });

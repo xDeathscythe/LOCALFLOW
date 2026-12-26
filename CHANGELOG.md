@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Note anywhere: Control + Option + N (macOS) or Ctrl + Alt + N (Windows) opens a small note above
+  any app, including full-screen apps. It is saved in the normal Notes store. See `docs/note-anywhere.md`.
+- The notch moves with springs instead of fixed easing. An interrupted movement keeps its speed.
+- macOS: hovering opens the notch. WebKit follows the pointer only in the key window, which the
+  notch never is.
+- A shortcut that begins a longer one waits 0.2 s for the rest of it. On macOS this applies to the
+  Niwa shortcut, Ctrl + Option.
+- Windows: AltGr no longer counts as Ctrl + Alt. A shortcut recorded with AltGr in an earlier
+  version has to be recorded again.
+- Notes: text typed right after adding an image goes below it instead of replacing it.
+- The note has the glass of the sidebar in the dark and light themes and is solid in the static ones.
+- Shared files changed (retest on Windows): `backend/hotkey_watcher.py`, `host/shortcuts.cjs`,
+  `desktop/service.cjs`, `public/edge*`, `src-tauri/src/{edge,edge_region,native,main,quick_note}.rs`,
+  `src/components/NoteEditor.tsx`, `src/components/ShortcutEditor.tsx`, `vite.config.ts`.
 - Optional local add-on for Windows (`scripts/install-claude-agent-windows.ps1`) and macOS
   (`scripts/install-claude-agent-macos.sh`): Claude Opus 5.6 as a coding model, run by the
   Claude Code installed and signed in on the computer. Tasks run in the background

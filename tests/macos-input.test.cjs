@@ -1,0 +1,28 @@
+// Replays key events through the macOS keyboard helper without posting them to the system.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const { readShortcuts } = require('../host/shortcuts.cjs');
+if (process.platform !== 'darwin') { console.log('MACOS_INPUT_SKIPPED'); process.exit(0); }
+const helper = path.resolve('runtime/tools/localflow-input');
+const build = spawnSync('swiftc', ['-O', path.resolve('scripts/macos-input.swift'), '-o', helper], { encoding: 'utf8' });
+assert.equal(build.status, 0, build.stderr);
+const shortcuts = readShortcuts('/nonexistent');
+const CTRL = 0x01, OPTION = 0x20, SHIFT = 0x02;
+const ctrl = (flags = CTRL) => `flags 59 ${flags}`, option = flags => `flags 58 ${flags}`;
+function replay(lines, config = shortcuts) {
+  const result = spawnSync(helper, ['--replay'], { input: lines.join('\n') + '\n', encoding: 'utf8', env: { ...process.env, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(config), LOCALFLOW_SHORTCUT_CAPTURE: '0' } });
+  assert.equal(result.status, 0, result.stderr);
+  const output = result.stdout.trim().split('\n').map(line => JSON.parse(line));
+  return { events: output.filter(value => value.type === 'hotkey').map(value => `${value.event} ${value.action}`), passed: output.filter(value => value.type === 'replayed' && !value.line.startsWith('flags')).map(value => value.passed) };
+}
+// Ctrl + Option is Niwa's default and the start of Ctrl + Option + N.
+assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), 'down 45', 'down 45', 'up 45', 'wait 0.3', option(CTRL), ctrl(0), 'wait 0.3']), { events: ['pressed quick-note', 'released quick-note'], passed: [false, false, false] });
+assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), 'wait 0.3', option(CTRL), ctrl(0)]).events, ['pressed niwa-agent', 'released niwa-agent']);
+assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), option(CTRL), ctrl(0), 'wait 0.3']).events, ['pressed niwa-agent', 'released niwa-agent'], 'A quick tap is not lost.');
+assert.deepEqual(replay(['down 45', 'up 45', option(OPTION), 'down 45', 'up 45', option(0)]), { events: [], passed: [true, true, true, true] }, 'N and Option + N still type.');
+assert.deepEqual(replay([ctrl(), `flags 56 ${CTRL | SHIFT}`, `flags 56 ${CTRL}`, ctrl(0)]).events, ['pressed dictation', 'released dictation']);
+// Without a longer shortcut there is nothing to wait for.
+const { 'quick-note': _, ...short } = shortcuts;
+assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), option(CTRL), ctrl(0)], short).events, ['pressed niwa-agent', 'released niwa-agent']);
+console.log('MACOS_INPUT_OK quick note chord, Niwa prefix, tap, letter swallowing, dictation');
