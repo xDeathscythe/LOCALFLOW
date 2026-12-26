@@ -141,6 +141,14 @@ try {
   await page.keyboard.press(`${mod}+Shift+z`); await until(async () => (await read(1)).priority === 'Low' && (await read(1)).ready === true && await projects() === before + 1, 'redo brings both, without a second run');
   await db.patch(id, { metadata: { automations: [] } });
 
+  // Board by keyboard: the arrows go across columns, Alt + right arrow moves a card to the next column and keeps the focus on it.
+  await db.view('Board'); const focused = () => page.evaluate(() => `${document.activeElement?.closest('[data-column-key]')?.dataset.columnKey}:${document.activeElement?.getAttribute('data-row')}`);
+  const mover = (await rows(id)).find(row => row.values.status === 'Not started' && row.values.title !== 'Plain row'); await page.locator(`.databaseCard[data-row="${mover.id}"]`).focus(); await page.keyboard.press('ArrowRight');
+  assert.match(await focused(), /^In progress:/, 'the right arrow goes to the next column'); await page.keyboard.press('ArrowLeft'); assert.match(await focused(), /^Not started:/);
+  await page.locator(`.databaseCard[data-row="${mover.id}"]`).focus(); await page.keyboard.press('Alt+ArrowRight');
+  await until(async () => (await app.call('notes-databaseRow', { id, rowId: mover.id })).rows[0].values.status === 'In progress' && await focused() === `In progress:${mover.id}`, 'the card moved and kept the focus');
+  await page.keyboard.press(`${mod}+z`); await until(async () => (await app.call('notes-databaseRow', { id, rowId: mover.id })).rows[0].values.status === 'Not started', 'and undo moves it back');
+
   // Feed: the text of a post starts under its title. Chart: three bars in a wide chart are bars, not hairlines.
   await db.view('Feed'); await page.locator('.dbFeed article .ProseMirror').first().waitFor(); const indent = await page.locator('.dbFeed article').first().evaluate(article => article.querySelector('.ProseMirror p, .ProseMirror > *').getBoundingClientRect().left - article.querySelector('.dbFeedTitle').getBoundingClientRect().left);
   assert(Math.abs(indent) < 4, `the text of a post is ${indent}px off its title`);
