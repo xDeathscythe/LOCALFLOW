@@ -123,7 +123,7 @@ export async function summarizeMeeting({ session, segments, summaryLanguage = 'a
   const summaries = [];
   const request = async (payload, evidence) => {
     const key = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
-    if (progress[key]) try { return validateMeetingSummary(progress[key], evidence); } catch { delete progress[key]; }
+    if (progress[key]) try { return validateMeetingSummary(progress[key], evidence, ownNotes); } catch { delete progress[key]; }
     for (let attempt = 0; ; attempt++) {
       options.signal?.throwIfAborted();
       const value = await ask({ ...options, instructions, schema: meetingSummarySchema, payload });

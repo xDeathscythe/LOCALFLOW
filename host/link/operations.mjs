@@ -15,7 +15,7 @@ export function createOperations({ directory, notes, garden, status, transcriber
     'notes.readMany': ({ ids }) => notes.syncReadMany({ ids }),
     'notes.apply': (args, { device }) => notes.syncApply({ ...args, deviceId: device.id }),
     'notes.trash': async () => ({ items: (await notes.trash()).reverse() }),
-    'notes.search': ({ query, limit }) => notes.search({ query, limit }),
+    'notes.search': ({ query, limit }) => notes.quickSearch({ query, limit }),
     async 'notes.asset'({ noteId, url, offset, etag }, call) {
       const { data, ...asset } = await readNoteAsset({ directory, notes, noteId, url, offset, etag });
       call.attachment = Buffer.from(data, 'base64');

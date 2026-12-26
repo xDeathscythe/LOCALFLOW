@@ -113,6 +113,7 @@
   Questions to ask, More detail and Make tasks over a meeting; meetings from uploaded recordings; the audio of a meeting
   as one file; a meetings database with date, attendees and series, and Filed in; Join for calendar events; a notice to
   copy into the call; one of your agents after a meeting (off at first); filters and groups on the Meetings page.
+
 ## 0.5.1
 
 - Includes the Windows release installer from 0.3.24 and the mobile app, Garden and meeting updates.

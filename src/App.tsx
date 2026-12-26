@@ -1,5 +1,4 @@
 import {
-  ChevronRight,
   FileAudio,
   FolderOpen,
   History,
@@ -12,6 +11,7 @@ import {
   NotebookPen,
   Settings,
   Sparkles,
+  ChevronRight,
   Smartphone,
   Upload,
   UserRound,
@@ -42,8 +42,8 @@ import { ModelSettings } from './components/ModelSettings';
 import { BrowserConnection } from './components/BrowserConnection';
 import { AskPanel, type AskRequest } from "./components/ai/AskPanel";
 import { AboutPage } from "./components/AboutPage";
-import { ShortcutEditor } from "./components/ShortcutEditor";
 import { ShortcutsPage, voiceShortcutRows } from "./components/ShortcutsPage";
+import { ShortcutEditor } from "./components/ShortcutEditor";
 import type {
   CleanupLevel,
   CleanupAuthStatus,
@@ -153,8 +153,8 @@ const transcriptionLanguageOptions: Array<{
 }> = [
   { id: "sr", label: "Serbian", description: "Serbian speech, written in Latin script." },
   { id: "en", label: "English", description: "English speech and output." },
-  { id: "sr-en", label: "Srpski + English", description: "Whisper detects each language and writes Serbian in Latin script." },
-  { id: "auto", label: "Auto detect", description: "Detect any language the model supports." },
+  { id: "sr-en", label: "Srpski + English", description: "Whisper checks the language for each part of the recording. Serbian is written in Latin script." },
+  { id: "auto", label: "Auto detect", description: "The model picks the language of each recording." },
 ];
 
 const hotkeyModeOptions: Array<{
@@ -239,6 +239,8 @@ export function App() {
   const activeSection = navigation.sections[navigation.position];
   const sidebarPane = useRef<HTMLElement>(null), workspacePane = useRef<HTMLElement>(null);
   const sidebar = useSidebar(sidebarPane, workspacePane);
+  // Notes hides and shows the sidebar with the same button and keys.
+  useEffect(() => { window.addEventListener('localflow-toggle-sidebar', sidebar.toggle); return () => window.removeEventListener('localflow-toggle-sidebar', sidebar.toggle); }, [sidebar.toggle]);
   const setActiveSection = useCallback((section: NavSection) => {
     setNavigation(current => current.sections[current.position] === section ? current : {
       sections: [...current.sections.slice(0, current.position + 1), section],
@@ -1000,9 +1002,9 @@ export function App() {
                   <button
                     key={model.id}
                     aria-pressed={model.id === config.whisperModel} className={model.id === config.whisperModel ? "active" : ""}
-                    disabled={switchingModel || state === "recording"}
+                    disabled={switchingModel || state === "recording" || (config.language === "sr-en" && model.id.startsWith("nemo-"))}
                     onClick={() => switchWhisperModel(model.id)}
-                    title={model.description}
+                    title={config.language === "sr-en" && model.id.startsWith("nemo-") ? "Select a different language mode first." : model.description}
                   >
                     <strong>{model.label}</strong>
                     <span>{model.description}</span>
@@ -1202,9 +1204,9 @@ export function App() {
           <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
         </div>
       </aside>
-      <section className="workspace" ref={workspacePane} data-page={activeSection} data-ask={askLayout || undefined}>
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!isMac && !(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
-        <NiwaAgent openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection("notes"); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
+      <section className="workspace" data-page={activeSection} data-ask={askLayout || undefined} ref={workspacePane}>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
+        <NiwaAgent openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {

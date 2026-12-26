@@ -334,9 +334,12 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
         result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id), start if part else None)
     else:
         from meeting_audio import meeting_audio
-        audio = meeting_audio(path)
+        from meeting_speech import window
+        audio, whole = meeting_audio(path), None
         model = load_whisper_model(request_id)
         emit({"id": request_id, "type": "progress", "stage": "transcribing", "message": "Transcribing meeting"})
+        if part:
+            audio, whole = window(audio, start)
         result = transcribe(model, audio, languages, familiar, heard,
                             env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
         if whole is not None:

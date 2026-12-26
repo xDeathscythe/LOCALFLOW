@@ -105,6 +105,7 @@ XTTS/OmniVoice weights are excluded from the standard package.
 
 The emoji names and search words in `src/assets/emoji.json` come from
 [emojibase-data 18.0.0](https://github.com/milesj/emojibase), Copyright (c) 2017-2019 Miles Johnson, under MIT.
+
 ## Phone app
 
 Icon paths in `mobile/src/ui/icon-paths.ts` come from [Lucide](https://lucide.dev/license)

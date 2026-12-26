@@ -103,8 +103,11 @@ def normalize_shortcuts(value: object) -> list[tuple[str, str, tuple[int, ...]]]
     shortcuts: list[tuple[str, str, tuple[int, ...]]] = []
     assigned = [set(binding["keys"]) for binding in source.values() if isinstance(binding, dict) and isinstance(binding.get("keys"), list)]
     for action, default in DEFAULT_SHORTCUTS.items():
-        binding = source.get(action, default)
-        if binding is None or binding is False:
+        binding = source.get(action, default) if isinstance(source, dict) else default
+        # The user turned this shortcut off (host/shortcuts.cjs writes false).
+        if binding is False:
+            continue
+        if binding is None:
             continue
         # The default of a new action never takes a shortcut the user already assigned.
         if action not in source and set(default["keys"]) in assigned:

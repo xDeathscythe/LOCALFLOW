@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, Mic, MicOff, Pause, Play } from 'lucide-react';
-import { MeetingConsent } from './MeetingConsent';
 import { speakerOf, useMeetingClock, type MeetingDetail, type MeetingRun, type MeetingSegment, type MeetingSession, type MeetingSources } from '../lib/meetings';
+import { MeetingConsent } from './MeetingConsent';
 import { MeetingMeter } from './MeetingMeter';
 
 // The wrong application can be corrected while the microphone goes on.

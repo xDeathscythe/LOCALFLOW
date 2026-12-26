@@ -117,12 +117,10 @@ async function getAccount() {
   })().catch(error => { accountReady = null; throw error; });
   return accountReady;
 }
-// The account state also changes with every sync of the notes; the meetings only want to know about other events.
-let calendarShown = '';
 async function getLink() {
   if (!linkReady) linkReady = (async () => {
     const { createLinkService } = await import('../host/link/index.mjs');
-    link = createLinkService({ directory, notes: await getNotes(), transcription, notify: value => notify('link-state', value), account: () => account?.state(),
+    link = createLinkService({ directory, notes: (await getNotes()).main, transcription, notify: value => notify('link-state', value), account: () => account?.state(),
       name: () => account?.state().name || require('node:os').hostname(), version: require('../package.json').version,
       garden: (action, value) => { if (!handlers['garden-call']) throw new Error('Gardens are not available on this computer.'); return handlers['garden-call'](action, value); },
       status: async () => ({ speech: { model: transcriptionConfig?.whisperModel || process.env.LOCALFLOW_WHISPER_MODEL || '', language: transcriptionConfig?.language || process.env.LOCALFLOW_WHISPER_LANGUAGE || '', ready: Boolean(transcriptionConfig) }, ai: aiConnected ?? await Promise.race([auth.inspect().then(state => state.connected, () => false), new Promise(done => setTimeout(done, 2000, false))]) }) });
@@ -130,6 +128,8 @@ async function getLink() {
   })().catch(error => { linkReady = null; throw error; });
   return linkReady;
 }
+// The account state also changes with every sync of the notes; the meetings only want to know about other events.
+let calendarShown = '';
 async function updateMeetingCalendar(events) {
   const next = JSON.stringify(events || []); if (closing || next === calendarShown) return;
   const { meetingCalendarEvents } = await import('../host/meetings/calendar-events.mjs');
@@ -240,12 +240,10 @@ const handlers = {
   'garden-call': async (action, value) => (await getGardens()).call(action, value),
   'transcribe-file': async value => {
     if (!value || typeof value.path !== 'string' || !path.isAbsolute(value.path) || !fs.statSync(value.path).isFile()) throw new Error('Choose an existing audio file.');
-    if (value.discard === true) {
-      const { discard, ...job } = value;
-      try { return await transcription.send('transcribe', job, job.requestId); }
-      finally { if (path.dirname(path.resolve(job.path)) === path.join(directory, 'runtime', 'temp')) await fs.promises.rm(job.path, { force: true }).catch(report); }
-    }
-    const result = await transcription.send('transcribe', value, value.requestId);
+    const { discard, ...job } = value;
+    // Only the app's own temporary recordings may be thrown away, never a file someone chose.
+    const temporary = discard === true && path.dirname(path.resolve(job.path)) === path.join(directory, 'runtime', 'temp');
+    let result; try { result = await transcription.send('transcribe', job, job.requestId); } catch (error) { if (temporary) await fs.promises.rm(job.path, { force: true }).catch(report); throw error; }
     try {
       const entry = (await getHistory()).add({ id: value.requestId, name: value.name || path.basename(value.path), kind: value.kind, path: value.path, result, model: transcriptionConfig?.whisperModel });
       if (entry.id) notify('history-changed', { id: entry.id });

@@ -54,7 +54,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'voice-prompt' | 'paste-audio' | 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
+export type ShortcutAction = 'dictation' | 'voice-prompt' | 'paste-audio' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
 
 export type ShortcutBinding = {
   keys: number[];
@@ -118,7 +118,7 @@ declare global {
       setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string; microphone?: boolean }) => Promise<string>;
-      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; discard?: boolean; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
+      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind']; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
       historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
       onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
       onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;

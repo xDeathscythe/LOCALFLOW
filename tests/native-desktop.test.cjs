@@ -21,7 +21,6 @@ fs.writeFileSync(path.join(profile, 'niwa/projects.json'), JSON.stringify({
 // then starts without a debugging port at all.
 const port = 0;
 const activePort = () => { try { return Number(fs.readFileSync(path.join(profile, 'webview/EBWebView/DevToolsActivePort'), 'utf8').split('\n')[0]) || 0; } catch { return 0; } };
-if(process.argv.includes('--brainstorm')) require('./brainstorm-fixture.cjs')(profile);
 const launch = performance.now();
 const environment={...process.env,LOCALFLOW_APP_ROOT:path.resolve('.'),LOCALFLOW_DEBUG_BRIDGE:'1',LOCALFLOW_USER_DATA:profile,LOCALFLOW_PACKAGED:'1',LOCALFLOW_TEST_NO_INPUT:'1',LOCALFLOW_TEST_NO_WARMUP:'1',WEBVIEW2_USER_DATA_FOLDER:path.join(directory,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:`--remote-debugging-port=${port} --use-fake-device-for-media-stream --autoplay-policy=no-user-gesture-required`};
 delete environment.WEBVIEW2_USER_DATA_FOLDER; // Exercise native per-window profile selection.
