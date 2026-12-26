@@ -73,7 +73,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: runtime/browsers
-          key: browsers-${{ runner.os }}-${{ matrix.group == 'workspace' && 'full-' || '' }}${{ hashFiles('package-lock.json') }}
+          key: browsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group == 'workspace' && 'full-' || '' }}${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Browser and interface for the tests
         run: |
@@ -174,14 +174,15 @@ jobs:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
     # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
+    # Two groups run on Intel Macs, which have a queue of their own; the app itself is built and tried on Apple silicon.
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
         include:
-          - { os: macos-latest, name: macOS, group: host and input }
-          - { os: macos-latest, name: macOS, group: store and databases }
+          - { os: macos-15-intel, name: macOS, group: host and input }
+          - { os: macos-15-intel, name: macOS, group: store and databases }
           - { os: macos-latest, name: macOS, group: pages }
           - { os: macos-latest, name: macOS, group: workspace }
     defaults:
