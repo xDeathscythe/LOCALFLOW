@@ -25,6 +25,11 @@
 - The tests that open windows run only after a graphical change (`AGENTS.md`, `scripts/graphical-tests.mjs`).
   Interface tests use a hidden browser (`tests/ui-harness.mjs`).
 - New packages: mermaid, pdfjs-dist, prettier, lowlight, unpdf; cloudflared is part of the packages.
+- Meetings, on Windows and macOS: `/meet` puts meeting notes with Summary, Notes and Transcript into any page; kinds of
+  summary (sales call, stand-up, team meeting, own instructions) that also read what you typed; Catch me up, Decisions,
+  Questions to ask, More detail and Make tasks over a meeting; meetings from uploaded recordings; the audio of a meeting
+  as one file; a meetings database with date, attendees and series, and Filed in; Join for calendar events; a notice to
+  copy into the call; one of your agents after a meeting (off at first); filters and groups on the Meetings page.
 - Meetings, redone on Windows and macOS (`docs/meetings.md`). The notch itself changes shape through
   the offer, recording, paused, working and finished states: its green part is always the same
   element, the clock and both level meters travel with it. One click starts, without opening the app.

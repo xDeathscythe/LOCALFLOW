@@ -1,24 +1,27 @@
 # Notion abilities: meetings
 
 Ids from `docs/notion-features-raw.md`. Status on Windows and macOS is the same unless the row says otherwise.
+Tests: `npm run test:meetings` (host, both systems in CI), `npm run test:meeting-ui` (interface in a hidden browser, Mac
+and Windows form). The recorder itself is checked by the native tests in `docs/meetings.md`.
 
 | id | status | where it is, or what it takes |
 | --- | --- | --- |
-| meet.block | partial | Every meeting has its own page in Notes / Meetings. There is no `/meet` block inside another page yet; it needs an editor block that starts a meeting and shows it (NoteEditor belongs to the Notion session). |
-| meet.record | done | Microphone and call audio with pause, resume, mute and finish, on the notch and on the Meetings page. A call known from the browser extension stops the recording when it ends; for other apps the notch says that the call has ended and offers Finish. |
+| meet.block | done | Every meeting has its own page in Notes / Meetings, and `/meet` (Meeting notes) puts a meeting block into any page: it starts a meeting or links an existing one and shows Summary, Notes and Transcript in tabs (`blocks/meeting.tsx`, `MeetingBlock.tsx`). `meeting-block-ui` |
+| block.meeting-notes | done | The same block. The Notes tab holds ordinary blocks of the page; Markdown keeps it as `<div data-type="meeting" data-attrs='{"meetingId":…}'>` around the notes and reads it back unchanged. `meeting-block-ui` |
+| meet.record | done | Microphone and call audio with pause, resume, mute and finish, on the notch, on the Meetings page and in the meeting block. A call known from the browser extension stops the recording when it ends; for other apps the notch says that the call has ended and offers Finish. |
 | meet.transcribe | done | Text appears at every pause in speech, with a new heading when the side changes and the language decided for each stretch. Whisper covers about 100 languages. |
-| meet.summary | partial | Overview, action items, topics, decisions, open questions and next steps from the transcript, in the language of the meeting. Text typed into the note is kept but is not read by the summary. |
-| meet.citations | done | Every point of the summary has the time of its source and opens that place in the transcript. |
-| meet.speakers | partial | You and Others are recorded separately. Naming each other participant needs speaker separation on the call audio, or names from a Zoom or Meet add-on. |
-| meet.instructions | partial | Summary language and Write the summary again. Kinds of summary and own instructions are missing: a setting that is added to the summary request. |
-| meet.upload | partial | The Transcribe page takes audio files, but does not make a meeting with a summary from them. |
-| meet.save-audio | partial | Audio stays on the computer by default and can be deleted per meeting. There is no button that saves it as one file. |
-| meet.consent | missing | A text to copy or a spoken message that says the call is transcribed. |
-| meet.skills | missing | Buttons such as catch me up or recap decisions; each is one request over the transcript through the existing summary path. |
-| meet.database | partial | All meetings are in one folder with title and date. A database with attendees and series is missing. |
-| meet.tab | done | The Meetings page: upcoming events, history grouped by day, search. Filters beyond search are not there. |
-| meet.calendar-link | partial | A calendar event gives the offer and the title of the meeting. A join button is missing. |
+| meet.summary | done | Overview, action items, topics, decisions, open questions and next steps from the transcript, in the language of the meeting. What the user typed into the meeting block or into the meeting page is sent along; points taken from it say "Your notes". `meeting-abilities`, `meeting-block-ui` |
+| meet.citations | done | Every point of the summary has the time of its source and opens that place in the transcript; points from the user's notes are marked as such. |
+| meet.speakers | partial | You and Others are recorded separately; an uploaded recording is one "Recording" side. Naming each other participant needs speaker separation on the call audio, or names from a Zoom or Meet add-on. Calendar attendees are shown and filed, not matched to voices. |
+| meet.instructions | done | Kinds of summary: automatic, sales call, stand-up, team meeting and own instructions (Meeting settings, default for new meetings). Each meeting can be written again in another kind from its page or block. `meeting-abilities` |
+| meet.upload | done | Upload a recording on the Meetings page (WAV, MP3, M4A, MP4, AAC, OGG, Opus, WebM, FLAC): a meeting with transcript and summary, through the same speech worker and language rules; long files are read in parts of about 10 minutes that end at a pause. `meeting-abilities`, `meeting-transcription.test.py` |
+| meet.save-audio | done | Audio stays on the computer by default and can be deleted per meeting. Save the audio (meeting page → More, or the menu in the list) writes both sides as one WAV file on the recording clock; an uploaded recording is saved as it was. `meeting-abilities` |
+| meet.consent | partial | A notice to copy into the chat of the call (Copy notice on the Meetings page, during a recording and in the block), editable in Meeting settings. Playing a spoken message into the call is missing: it needs a virtual microphone driver on both systems. |
+| meet.skills | done | Over the summary and the transcript: Catch me up (also while recording), Decisions, Questions to ask, More detail (on a topic), Make tasks (the action items become pages of a chosen database, each once, linked back). One isolated request each through the summary path; answers can be copied or added to the block's notes. "Finish my action items" is left to the user's own agents (meet.agent-after). |
+| meet.database | done | Meeting settings → Make a meetings database: a Notes database in the Meetings folder with Date, Attendees and Series (from the calendar event and its repetition) and views by series and in a calendar. New meetings can be filed there; Filed in on a meeting page moves any meeting into a folder, page or database. Earlier meetings stay where they are until moved. `meeting-abilities` |
+| meet.tab | done | The Meetings page: upcoming events with Join, history with search, filters (open action items, problems, recorded or uploaded, last 7 or 30 days or 3 months) and groups (day, week, month, series, app, none). `meeting-block-ui` |
+| meet.calendar-link | done | A calendar event gives the offer, the title, the attendees and the series of a meeting. Join opens the event's Meet or video link and offers to transcribe it; nothing is recorded before the user agrees. Needs the Google Calendar connection of the account. |
 | meet.auto-start | not applicable | LocalFlow asks when a scheduled meeting begins, by design: nothing is recorded before the user agrees. |
 | meet.share | needs | Sending notes to participants needs a mail or sharing service. |
 | meet.mobile | missing | There is no LocalFlow phone app on GitHub. A phone can record a meeting in the room; iPhone does not let an app record the audio of other apps' calls. |
-| meet.agent-after | missing | Starting a Niwa task when a meeting ends. |
+| meet.agent-after | done | Meeting settings → After a meeting: one of the user's Notes agents starts once with the meeting note (and the pages of its blocks) when the summary is written; off until chosen. An agent with the trigger "When meeting notes are finished" works as well. `meeting-abilities` |

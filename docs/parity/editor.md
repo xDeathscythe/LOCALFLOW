@@ -92,7 +92,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | block.form | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
 | block.map | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
 | block.dashboard | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
-| block.meeting-notes | missing | Belongs to the meeting session; the meeting page view is unchanged |
+| block.meeting-notes | other area | docs/parity/meetings.md (meet.block): `/meet` makes a meeting block with Summary, Notes and Transcript |
 | block.ai | done | aiBlock with prompt and Update; needs the connected AI account, not run here |
 | block.html | done | blocks/html.tsx, own frame without network; `ui-editor` media |
 | block.custom | not applicable | Hosted code and agents |
@@ -176,7 +176,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | slash.media | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.embeds | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.database | done | catalog.ts, triggers.ts; `ui-editor` slash |
-| slash.advanced | partial | All except /custom (hosted). /meet opens the Meetings section; `ui-editor-finish slash` |
+| slash.advanced | partial | All except /custom (hosted). /meet makes a meeting block, Open Meetings opens the Meetings section; `ui-editor-finish slash` |
 | slash.color | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.turn | done | catalog.ts, triggers.ts; `ui-editor` slash |
 | slash.actions | done | catalog.ts, triggers.ts; `ui-editor` slash |

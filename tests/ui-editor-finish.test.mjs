@@ -50,8 +50,9 @@ const parts = {
     const link = find(await json(), 'pageLink')[0], made = await app.call('notes-read', link.attrs.id); assert.equal(made.label, 'Meeting'); assert.match(made.content, /Next steps/);
     // A database template becomes an inline database.
     await atEnd(); await slash('reading list', 'Reading list'); await page.waitForFunction(() => document.querySelector('.noteProse').editor.getJSON().content.some(node => node.type === 'databaseEmbed'));
-    // Meeting notes open the Meetings section.
-    await atEnd(); await slash('meeting notes', 'Meeting notes'); await page.waitForSelector('.workspace[data-page="meetings"]'); await app.section('notes'); await page.waitForSelector('.notesPageTree');
+    // Meeting notes make a meeting block in the page; Open Meetings opens the Meetings section.
+    await atEnd(); await slash('meeting notes', 'Meeting notes'); await page.waitForSelector('.meetingBlock'); assert.equal(find(await json(), 'meetingBlock').length, 1);
+    await atEnd(); await slash('open meetings', 'Open Meetings'); await page.waitForSelector('.workspace[data-page="meetings"]'); await app.section('notes'); await page.waitForSelector('.notesPageTree');
   },
   async addresses() {
     // A long pasted address is shown short; the first undo brings back the whole address, the menu still offers its choices.
