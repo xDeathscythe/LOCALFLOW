@@ -2,6 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Bold, Code, Italic, Link, Palette, Strikethrough, Underline } from 'lucide-react';
 import type { RichText } from '../../../lib/database';
+import { onFlush } from '../../../lib/pending-edits';
 import { mentionChoices, MentionMenu, usePages, type MentionChoice } from './Mentions';
 import { colorLabel, colors, isRich, keyLabel, modKey, plainText, type Person, type RichPart } from './model';
 import { anchorOf, Menu, type Anchor } from './ui';
@@ -47,6 +48,7 @@ export function RichInput({ label, value, save, done, autoFocus = true, initial,
   };
   useLayoutEffect(() => { const root = ref.current!; root.innerHTML = toHtml(start.current); if (autoFocus) { root.focus(); const size = start.current.reduce((sum, part) => sum + part.text.length, 0); select(root, size, size); } }, []);
   const commit = () => { if (cancelled.current || !ref.current) return; const next = compact(readParts(ref.current)); if (JSON.stringify(next) !== JSON.stringify(callbacks.current.value ?? '')) callbacks.current.save(next); };
+  const commitRef = useRef(commit); commitRef.current = commit; useEffect(() => onFlush(() => commitRef.current()), []);
   useEffect(() => { const root = ref.current; const change = () => { const range = root && offsets(root); setSelected(Boolean(range && range[0] !== range[1])); }; document.addEventListener('selectionchange', change); return () => document.removeEventListener('selectionchange', change); }, []);
   const apply = (range: [number, number] | null, change: (parts: RichPart[]) => (part: RichPart) => RichPart) => { const root = ref.current!; if (!range || range[0] === range[1]) return; const parts = readParts(root), next = restyle(parts, range[0], range[1], change(parts)); root.innerHTML = toHtml(next); root.focus(); select(root, ...range); };
   const covered = (parts: RichPart[], range: [number, number], style: string) => { let at = 0; return parts.every(part => { const from = at, to = at += part.text.length; return to <= range[0] || from >= range[1] || part.styles?.includes(style); }); };

@@ -308,6 +308,19 @@ export function insertBlocks(editor: Editor, content: ProseNode[], side: 'after'
   else { const end = tr.mapping.slice(steps).map(starts.at(-1)!, 1), after = end + (tr.doc.nodeAt(end)?.nodeSize || 0), $after = tr.doc.resolve(after); if (!$after.nodeAfter?.isTextblock) tr.insert(after, state.schema.nodes.paragraph.create()); tr.setSelection(TextSelection.create(tr.doc, after + 1)); }
   commit(editor, tr); editor.view.focus(); if (content.some(node => node.isAtom && !node.isInline)) settleCaret(editor.view); return true;
 }
+/** Blocks that take a moment to make, such as a new or linked database: they go where the caret was when they were
+ *  asked for, and what is typed meanwhile stays below them, with the caret where it is. */
+export async function insertBlocksLater(editor: Editor, make: () => Promise<ProseNode[] | null | undefined>) {
+  const { state } = editor, [first] = targetBlocks(state).slice(-1), block = first === undefined ? null : state.doc.nodeAt(first);
+  let at = first ?? -1; const empty = Boolean(block && emptyText(block)), follow = ({ transaction }: { transaction: Transaction }) => { if (at >= 0) { const mapped = transaction.mapping.mapResult(at, 1); at = mapped.deleted ? -1 : mapped.pos; } };
+  editor.on('transaction', follow);
+  try {
+    const content = await make(); if (!content?.length || editor.isDestroyed) return false;
+    const now = editor.state, current = at >= 0 ? now.doc.nodeAt(at) : null;
+    if (!current || (empty && emptyText(current))) { if (current) editor.commands.setTextSelection(at + 1); return insertBlocks(editor, content); }
+    const tr = now.tr; insertEntries(tr, empty ? at : at + current.nodeSize, content.map(node => ({ node })), true); commit(editor, tr); return true;
+  } finally { editor.off('transaction', follow); }
+}
 /** An empty line below (or above) a block, with the caret. */
 export function insertLine(editor: Editor, pos: number, above = false) {
   const { tr, doc, schema } = editor.state, node = doc.nodeAt(pos); if (!node) return; const item = isItem(node.type.name), line = item ? node.type.create(node.type.name === 'taskItem' ? { checked: false } : null, schema.nodes.paragraph.create()) : schema.nodes.paragraph.create(), at = above ? pos : pos + node.nodeSize;

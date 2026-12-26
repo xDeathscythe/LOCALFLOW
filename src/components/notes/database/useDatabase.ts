@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Condition, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
 import { call, conflict, openPage, errorText, runEffects, store, toast, type OpenMode } from './api';
+import { onFlush } from '../../../lib/pending-edits';
 import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
 
 export type RowGroup = Omit<GroupSummary, 'subgroups'> & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
@@ -67,6 +68,8 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     finally { if (current === sequence.current && mounted.current) setLoading(false); }
   }, [id]);
   const schedule = useCallback((delay = 60) => { clearTimeout(timer.current); timer.current = setTimeout(() => { if (mounted.current) void load(); }, delay); }, [load]);
+  // Before the window closes, the writes on their way are finished (src/lib/pending-edits.ts).
+  useEffect(() => onFlush(() => Promise.resolve().then(() => chain.current)), []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(timer.current); }; }, []);
   const extra = JSON.stringify(extraFilter);
   useEffect(() => { schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);

@@ -28,7 +28,9 @@ export const statusGroups = [{ id: 'todo', label: 'To-do', color: 'gray' }, { id
 export const defaultStatus = (): PropertyOption[] => [{ name: 'Not started', color: 'gray', group: 'todo' }, { name: 'In progress', color: 'blue', group: 'in_progress' }, { name: 'Done', color: 'green', group: 'complete' }];
 export function newProperty(type: PropertyType, database: Pick<NotesDatabase, 'properties'>, name = typeLabels[type]): Property {
   let label = name, count = 1; while (database.properties.some(property => property.name === label)) label = `${name} ${++count}`;
-  return { id: crypto.randomUUID(), name: label, type, ...(type === 'status' ? { options: defaultStatus(), defaultValue: 'Not started' } : ['select', 'multi_select'].includes(type) ? { options: [] } : type === 'button' ? { actions: [], buttonLabel: name } : {}) };
+  // A rollup in a database with one relation can only read that one.
+  const relations = database.properties.filter(property => property.type === 'relation');
+  return { id: crypto.randomUUID(), name: label, type, ...(type === 'status' ? { options: defaultStatus(), defaultValue: 'Not started' } : ['select', 'multi_select'].includes(type) ? { options: [] } : type === 'button' ? { actions: [], buttonLabel: name } : type === 'rollup' && relations.length === 1 ? { relation: relations[0].id } : {}) };
 }
 export const titleOf = (database: Pick<NotesDatabase, 'properties'>) => database.properties.find(property => property.type === 'title')!;
 export const rowTitle = (database: Pick<NotesDatabase, 'properties'>, row: DatabaseRow) => plainText(row.values[titleOf(database).id]);

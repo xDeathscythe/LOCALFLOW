@@ -6,6 +6,8 @@ export { displayValue, isEmpty } from './database-values.mjs';
 // ---------- filters ----------
 const lower = value => displayValue(value).toLocaleLowerCase();
 const listOf = value => value == null || value === '' ? [] : Array.isArray(value) ? value : [value];
+/** A formula or rollup that is not set up yet: its cells stay empty instead of showing an error. */
+const unfinished = message => Object.assign(new Error(message), { unfinished: true });
 const isDate = value => value !== null && typeof value === 'object' && !Array.isArray(value) && 'start' in value;
 const today = context => dayText(new Date(context.now ?? Date.now()));
 const relativeDays = { today: key => key, tomorrow: key => shiftDay(key, 1), yesterday: key => shiftDay(key, -1), week_ago: key => shiftDay(key, -7), week_from_now: key => shiftDay(key, 7), month_ago: key => addDate(key, -1, 'months'), month_from_now: key => addDate(key, 1, 'months') };
@@ -186,14 +188,14 @@ export function createResolver(source) {
   const formulaScope = (db, row) => { const target = database(db); return { now, me: person('me'), page: pageOf(db, row), has: name => target.byName.has(name), prop: name => forFormula(db, row, target.byName.get(name)) }; };
   const withDatabase = (result, depth = 0) => Array.isArray(result) ? result.map(item => withDatabase(item, depth + 1)) : result instanceof FormulaPage ? { page: result.id, name: result.name, db: result.db } : result;
   function runFormula(db, row, property) {
-    if (!property.expression) throw new Error('This formula is still empty.');
+    if (!property.expression) throw unfinished('This formula is still empty.');
     const raw = evaluateFormula(property.expression, formulaScope(db, row), { raw: true });
     if (typeof raw === 'number' && !Number.isFinite(raw)) throw new Error('Formula result is not finite.'); return withDatabase(raw ?? null);
   }
   function runRollup(db, row, property) {
-    const relation = database(db).byId.get(property.relation), target = database(relation?.target); if (!relation || !target) throw new Error('Choose a relation for this rollup.');
+    const relation = database(db).byId.get(property.relation), target = database(relation?.target); if (!relation || !target) throw unfinished('Choose a relation for this rollup.');
     const records = fetch(target.id, listOf(row.values[relation.id])), source = target.byId.get(property.targetProperty), aggregation = property.aggregation;
-    if (aggregation === 'count') return records.length; if (!source) throw new Error('Choose the property to roll up.');
+    if (aggregation === 'count') return records.length; if (!source) throw unfinished('Choose the property to roll up.');
     const values = records.map(entry => { const result = value(target.id, entry.row, source); return source.type === 'relation' && ['show', 'show_unique'].includes(aggregation) ? withDatabase(forFormula(target.id, entry.row, source)) : ['created_by', 'last_edited_by', 'person'].includes(source.type) ? listOf(result) : source.type === 'unique_id' && ['show', 'show_unique'].includes(aggregation) ? uniqueIdText(source, result) : source.type === 'verification' ? verificationState(result, now) : result; });
     return calculate(aggregation, values, source, property);
   }
@@ -214,7 +216,7 @@ export function createResolver(source) {
     now, database, add, fetch, prepare, value, formulaScope, forFormula, title,
     get(db, row, id) { const property = database(db).byId.get(id); if (!property) return undefined; try { return value(db, row, property); } catch { return property.type === 'formula' || property.type === 'rollup' ? row.values[id] : undefined; } },
     label(db, id) { const entry = fetch(db, [id])[0]; return entry ? displayValue(title(db, entry.row)) || 'Untitled' : ''; },
-    row(db, row, properties = database(db).properties) { const values = { ...row.values }, errors = {}; for (const property of properties) try { const result = value(db, row, property); if (result !== undefined) values[property.id] = clean(result); } catch (error) { errors[property.id] = error.message; } return { ...row, values, errors }; },
+    row(db, row, properties = database(db).properties) { const values = { ...row.values }, errors = {}; for (const property of properties) try { const result = value(db, row, property); if (result !== undefined) values[property.id] = clean(result); } catch (error) { if (!error.unfinished) errors[property.id] = error.message; } return { ...row, values, errors }; },
   };
 }
 const clean = value => Array.isArray(value) ? value.map(clean) : value?.page && 'db' in value ? { page: value.page, name: value.name } : value;

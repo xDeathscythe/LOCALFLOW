@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode, SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
+import { onFlush } from '../../../lib/pending-edits';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, X } from 'lucide-react';
 import { reorder, side, startDrag } from './drag';
 import { useOutsideEscape } from '../blocks/escape';
@@ -75,6 +76,7 @@ export function TextInput({ label, value, save, placeholder, multiline, autoFocu
   useEffect(() => setDraft(value), [value]);
   const commit = () => { const now = latest.current; if (now.draft !== now.value) now.save(now.draft); };
   useEffect(() => () => commit(), []);
+  useEffect(() => onFlush(commit), []);
   const props = { 'aria-label': label, placeholder, disabled, className, value: draft, autoFocus, ...(autoFocus ? { 'data-autofocus': true } : {}), onBlur: commit };
   return multiline ? <textarea {...props} rows={3} onChange={event => setDraft(event.target.value)}/> : <input {...props} type={type} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); commit(); } }}/>;
 }

@@ -5,6 +5,7 @@ import type { DateValue, NotesDatabase, PlaceValue, Property, PropertyOption, St
 import { assetUrl } from '../../../lib/asset-url';
 import { DatePicker } from '../DatePicker';
 import { call, errorText, openLink, toast } from './api';
+import { onFlush } from '../../../lib/pending-edits';
 import { addDays, colorLabel, colors, dateKey, dateValue, defaultStatus, list, nextColor, optionOf, parseNumber, people, placeOf, plainText, relatedTitle, sortedOptions, statusGroups, verificationOf, type Person as PersonType } from './model';
 import { Avatar, filesOf, isImage, Tag, type FileValue } from './values';
 import { anchorOf, Dialog, Menu, Popover, SortableList, type Anchor } from './ui';
@@ -33,7 +34,8 @@ const calculate = (text: string) => { const sum = /^=\s*(-?[\d.]+)\s*([-+*/])\s*
 export const inputText = (property: Property, value: unknown) => property.type === 'number' && typeof value === 'number' ? String(value) : plainText(value);
 function TextEditor({ property, value, anchor, save, close, initial }: EditorProps) {
   const [text, setText] = useState(initial ?? inputText(property, value)), over = useRef(false), latest = useRef(text); latest.current = text;
-  const finish = (move: Move) => { if (over.current) return; over.current = true; const next = fromInput(property, latest.current); if (property.type === 'number' && next === null && latest.current.trim()) toast('That is not a number.', true); else if (JSON.stringify(next) !== JSON.stringify(value ?? (property.type === 'number' ? null : ''))) save(next); close(move); };
+  const finishRef = useRef<(move: Move) => void>(() => {}); useEffect(() => onFlush(() => finishRef.current('none')), []);
+  const finish = finishRef.current = (move: Move) => { if (over.current) return; over.current = true; const next = fromInput(property, latest.current); if (property.type === 'number' && next === null && latest.current.trim()) toast('That is not a number.', true); else if (JSON.stringify(next) !== JSON.stringify(value ?? (property.type === 'number' ? null : ''))) save(next); close(move); };
   return <Popover label={property.name} anchor={anchor} close={() => finish('none')} over width={Math.max(200, anchor.right - anchor.left)} className="dbTextPopover"><textarea data-autofocus aria-label={property.name} rows={1} inputMode={property.type === 'number' ? 'decimal' : property.type === 'phone' ? 'tel' : undefined} value={text} onFocus={event => event.currentTarget.setSelectionRange(text.length, text.length)} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); over.current = true; close('none'); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish('down'); } else if (event.key === 'Tab') { event.preventDefault(); finish(event.shiftKey ? 'left' : 'right'); } }}/></Popover>;
 }
 
