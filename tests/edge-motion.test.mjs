@@ -15,7 +15,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch();
 const errors = [];
 async function open(reducedMotion = 'no-preference') {
-  const page = await browser.newPage({ viewport: { width: 244, height: 212 }, reducedMotion });
+  const page = await browser.newPage({ viewport: { width: 244, height: 235 }, reducedMotion });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => {
@@ -34,7 +34,7 @@ async function open(reducedMotion = 'no-preference') {
         const box = document.querySelector('.silhouette path').getBoundingClientRect(), region = window.calls.findLast(call => call.method === 'edge-region');
         const xs = region.value.polygon.map(point => point[0]), ys = region.value.polygon.map(point => point[1]);
         result.push({ time: performance.now() - start, width: innerWidth - box.left, top: box.top, bottom: box.bottom, reach: Math.max(...xs), regionTop: Math.min(...ys), regionBottom: Math.max(...ys),
-          pill: new DOMMatrix(document.querySelector('.accent').style.transform).m42 - 53, controls: Number(document.querySelector('[data-action=agent]').style.opacity), title: Number(document.querySelector('.title').style.opacity), ...window.edgeShape.motion.values() });
+          pill: new DOMMatrix(document.querySelector('.accent').style.transform).m42 - 64.5, controls: Number(document.querySelector('[data-action=agent]').style.opacity), title: Number(document.querySelector('.title').style.opacity), ...window.edgeShape.motion.values() });
       }
       return result;
     };
@@ -48,23 +48,23 @@ const near = (actual, expected, tolerance, message) => assert(Math.abs(actual - 
 function covered(frames, name) {
   for (const frame of frames) {
     assert(frame.reach >= frame.width - 1.5 && frame.regionTop <= frame.top + 1.5 && frame.regionBottom >= frame.bottom - 1.5, `${name}: the region covers the picture ${JSON.stringify(frame)}`);
-    assert(frame.width <= 244.6 && frame.top >= 0 && frame.bottom <= 212, `${name}: the picture stays inside the window ${JSON.stringify(frame)}`);
+    assert(frame.width <= 244.6 && frame.top >= 0 && frame.bottom <= 235, `${name}: the picture stays inside the window ${JSON.stringify(frame)}`);
   }
 }
 try {
   const page = await open();
   const rest = await page.evaluate(() => window.sample(100));
-  near(rest.at(-1).width, 3.35, .1, 'Resting handle'); near(rest.at(-1).bottom - rest.at(-1).top, 75, .3, 'Resting height');
+  near(rest.at(-1).width, 3.35, .1, 'Resting handle'); near(rest.at(-1).bottom - rest.at(-1).top, 84.4, .3, 'Resting height');
   assert.equal(await page.evaluate(() => { const before = window.frames; return new Promise(resolve => setTimeout(() => resolve(window.frames - before), 300)); }), 0, 'No frames while idle.');
 
   const growing = await move(page, { expanded: true }), after = growing.at(-1);
-  near(after.width, 38, .05, 'Rail'); near(after.bottom - after.top, 138, .05, 'Full height'); near(after.reach, 38, .5, 'Region at rest');
+  near(after.width, 38, .05, 'Rail'); near(after.bottom - after.top, 161, .05, 'Full height'); near(after.reach, 38, .5, 'Region at rest');
   assert(growing.some(frame => frame.width > 38.2), 'The surface overshoots a little.'); assert.equal(after.controls, 1);
   covered(growing, 'Grow');
 
-  // The body of a card is close to a square and meets the screen edge with a small flare, like the notch of a Mac.
+  // The body of a card is close to a square and meets the screen edge with one round curve, the same on every open shape.
   const [body, flare] = await page.evaluate(() => { const { outline, size } = window.edgeShape, points = outline(size.card, size.cardHeight), curve = points[1]; return [size.card / size.cardHeight, { long: points[0][0] - curve[4], high: curve[5] - points[0][1] }]; });
-  assert(body < 1.3, `Card ratio ${body}`); assert.deepEqual(flare, { long: 7, high: 7 });
+  assert(body < 1.3, `Card ratio ${body}`); assert.deepEqual(flare, { long: 15.5, high: 18.5 });
   // The selection is a standing pill.
   const chosen = await page.locator('.accent').evaluate(accent => [accent.offsetWidth, accent.offsetHeight, accent.style.borderRadius]); assert.deepEqual(chosen, [24, 32, '12px']);
   // Every open state shows all three buttons, always in the same place.
@@ -138,7 +138,7 @@ try {
   assert(await page.evaluate(() => window.calls.some(call => call.method === 'edge-hover')));
   // The transparent part of a window that is still folding does not open the notch again.
   await page.evaluate(() => { window.calls = window.calls.filter(call => call.method !== 'edge-hover'); });
-  await page.mouse.move(60, 106); await page.waitForTimeout(50);
+  await page.mouse.move(60, 117); await page.waitForTimeout(50);
   assert.equal(await page.evaluate(() => window.calls.filter(call => call.method === 'edge-hover').length), 0);
 
   // macOS sends the pointer natively, because the notch window is never the active one.

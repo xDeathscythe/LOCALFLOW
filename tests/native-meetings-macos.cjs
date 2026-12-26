@@ -28,13 +28,14 @@ fs.writeFileSync(path.join(profile, 'edge-panel.json'), JSON.stringify({ enabled
 fs.mkdirSync(path.join(appRoot, 'runtime/node'), { recursive: true }); 
 // A copy: macOS would ask before the test app may open a Node that lives in Documents.
 fs.copyFileSync(process.execPath, path.join(appRoot, 'runtime/node/node')); fs.chmodSync(path.join(appRoot, 'runtime/node/node'), 0o755);
+// With --states the host's own state stays out, because its first "no meeting" would close the state on show.
 // Stands between the shell and the real host and lets this test send requests to both, as the interface and the host do.
 fs.writeFileSync(path.join(appRoot, 'desktop/service.cjs'), `
 const { spawn } = require('node:child_process'), net = require('node:net'), lines = (stream, take) => require('node:readline').createInterface({ input: stream }).on('line', take);
 const host = spawn(process.execPath, [${JSON.stringify(path.join(root, 'desktop/service.cjs'))}], { stdio: ['pipe', 'pipe', 'inherit'] }), waiting = new Map(); let count = 0;
 const answer = packet => { const reply = waiting.get(packet.id ?? packet.nativeId); if (!reply) return false; waiting.delete(packet.id ?? packet.nativeId); reply(packet); return true; };
 lines(process.stdin, line => { if (!answer(JSON.parse(line))) host.stdin.write(line + '\\n'); }).on('close', () => host.stdin.end());
-lines(host.stdout, line => { let packet; try { packet = JSON.parse(line); } catch { return; } if (packet.event || !answer(packet)) process.stdout.write(line + '\\n'); });
+lines(host.stdout, line => { let packet; try { packet = JSON.parse(line); } catch { return; } ${statesOnly ? `if (packet.native === 'meeting-state') { host.stdin.write(JSON.stringify({ nativeId: packet.nativeId, value: null }) + '\\n'); return; } ` : ''}if (packet.event || !answer(packet)) process.stdout.write(line + '\\n'); });
 host.on('exit', () => process.exit());
 net.createServer(client => lines(client, line => { const { native, method, args } = JSON.parse(line), id = 1e9 + ++count; waiting.set(id, packet => client.write(JSON.stringify({ value: packet.value, error: packet.error }) + '\\n'));
   if (native) process.stdout.write(JSON.stringify({ native: method, nativeId: id, args }) + '\\n'); else host.stdin.write(JSON.stringify({ id, method, args }) + '\\n'); })).listen(${JSON.stringify(socket)});
