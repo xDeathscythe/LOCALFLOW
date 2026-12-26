@@ -96,7 +96,7 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | prop.edited-by | done | stamped on every write path, older rows use the time of their page; `tests/database-upgrade.test.mjs` `tests/database-views.test.mjs` |
 | prop.unique-id | done | numbers are never used twice; `tests/database-features.test.mjs` |
 | prop.button | done | `tests/database-features.test.mjs` |
-| prop.place | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
+| prop.place | done | stored, shown, filtered, grouped; address search (Nominatim, after opt-in) and current location in the place editor, see docs/parity/database-ui.md |
 | prop.verification | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
 | prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). |
 | prop.ai-autofill | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
