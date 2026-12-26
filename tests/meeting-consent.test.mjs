@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createMeetingService, DEFAULT_CONSENT } from '../host/meetings/session.mjs';
@@ -35,9 +35,16 @@ await assert.rejects(interrupted, { name: 'AbortError' });
 assert.equal(played.length, 3, 'cancel must never trigger system speech');
 const directory = mkdtempSync(join(tmpdir(), 'notice-test-'));
 const jobs = [];
+let audioDirectory;
 const service = await createMeetingService({
-  directory, familiar: [], notes: {}, transcription: {}, pollMs: 1e6,
-  native: async (_, { action }) => ({ state: action === 'start' ? 'recording' : action === 'stop' ? 'stopped' : 'idle' }),
+  directory, familiar: [], notes: {}, pollMs: 1e6,
+  transcription: { send: async () => ({ segments: [
+    { start: 0, end: 1, text: french }, { start: 1, end: 2, text: 'Merci à tous.' },
+  ] }) },
+  native: async (_, { action, directory }) => {
+    if (action === 'start') audioDirectory = directory;
+    return { state: action === 'start' ? 'recording' : action === 'stop' ? 'stopped' : 'idle' };
+  },
   announce: (text, signal) => new Promise((resolve, reject) => { jobs.push({ text, signal, resolve, reject }); signal.addEventListener('abort', resolve); }),
 });
 try {
@@ -58,6 +65,12 @@ try {
   await call('stop-notice');
   assert.ok(jobs[1].signal.aborted);
   assert.equal((await call('status')).speakingNotice, false);
+  const { active: { id } } = await call('status');
+  const path = join(audioDirectory, 'microphone-0.wav');
+  writeFileSync(path, '');
+  service.nativeEvent({ type: 'chunk', sessionId: id, source: 'microphone', index: 0, startMs: 0, endMs: 2000, path });
+  for (let i = 0; i < 100 && !(await call('status')).active.processedChunks; i++) await new Promise(resolve => setTimeout(resolve, 20));
+  assert.deepEqual((await call('read', { id })).transcript.map(item => item.text), ['Merci à tous.']);
 } finally { await service.close(); rmSync(directory, { recursive: true, force: true }); }
 const segment = (text, startMs = 0) => ({ text, startMs, endMs: startMs + 500 });
 assert.deepEqual(withoutNotices([segment(french + ' Allons-y.')], [segment(french)]), [segment('Allons-y.')]);
