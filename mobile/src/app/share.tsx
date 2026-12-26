@@ -1,57 +1,65 @@
-import { File, Paths } from 'expo-file-system';
-import { router } from 'expo-router';
-import { useIncomingShare } from 'expo-sharing';
-import { useEffect, useRef } from 'react';
-import { View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { appendToPage, createPage, importAudio, type NoteNode, uploadAsset } from '@/core';
-import { openPage } from '@/pages/actions';
+import { router, useFocusEffect } from 'expo-router';
+import { clearSharedPayloads, getResolvedSharedPayloadsAsync, getSharedPayloads } from 'expo-sharing';
+import { useCallback, useRef, useState } from 'react';
+import { Platform, ScrollView } from 'react-native';
+import { appendToPage, createPage, importAudio, type NoteNode, uploadAsset, useTree } from '@/core';
+import { classifyShare, isWords, saveShare } from '@/core/shared';
 import { PagePicker } from '@/pages/PagePicker';
-import { ActionList } from '@/ui/ActionList';
-import { Notice } from '@/ui/Notice';
+import { Button } from '@/ui/Button';
+import { Glass } from '@/ui/Glass';
 import { openSheet } from '@/ui/sheets';
-import { showError, showToast } from '@/ui/toast';
+import { T } from '@/ui/Text';
+import { showError } from '@/ui/toast';
 import { openResult } from '@/voice/session';
-import { WordShapes } from '@/voice/WordShapes';
 
-/** What another app sent. Audio is written down; text and pictures ask where they should go. */
 export default function Shared() {
-  const { sharedPayloads, resolvedSharedPayloads: items, isResolving, error, clearSharedPayloads } = useIncomingShare(), insets = useSafeAreaInsets(), taken = useRef(false);
-  useEffect(() => {
-    if (isResolving || error || taken.current || (sharedPayloads.length && !items.length)) return;
-    taken.current = true;
-    const take = async () => {
-      // Links and text have no file; everything else does.
-      const sound = items.filter(item => item.contentUri && (item.contentType === 'audio' || item.contentMimeType?.startsWith('audio/') || item.contentMimeType === 'application/ogg'));
-      const pictures = items.filter(item => item.contentUri && item.contentType === 'image'), words = items.filter(item => item.shareType === 'text' || item.shareType === 'url').map(item => item.value).filter(Boolean).join('\n\n');
-      const receive = async () => ({
-        recordings: await Promise.all(sound.map(item => importAudio({ uri: item.contentUri!, mime: item.contentMimeType ?? undefined, name: item.originalName ?? undefined }))),
-        images: await Promise.all(pictures.map(async (item, index) => {
-          const name = item.originalName ?? new File(item.contentUri!).name, copy = new File(Paths.cache, `shared-${Date.now()}-${index}`);
-          await new File(item.contentUri!).copy(copy, { overwrite: true });
-          return { uri: copy.uri, name, mime: item.contentMimeType ?? 'image/jpeg' };
-        })),
-      });
-      // Clearing the share deletes its files, so ours are made first.
-      const { recordings, images } = await receive().catch(() => { throw new Error('This file could not be read. Save it on the phone first, then share it from there.'); }).finally(() => { clearSharedPayloads(); router.replace('/'); });
-      if (!recordings.length && !images.length && !words) { showToast('LocalFlow can take voice messages, text and pictures.'); return; }
-      if (recordings.length === 1) openResult(recordings[0].id); else if (recordings.length) router.push('/recordings');
-      if (!images.length && !words) return;
-      const content = async () => {
-        const made = await Promise.all(images.map(uploadAsset));
-        return [words, ...made.map(asset => `![${asset.name.replace(/[[\]]/g, '')}](${asset.url})`)].filter(Boolean).join('\n\n');
-      };
-      const toPage = async (node?: NoteNode) => { try { if (node) { await appendToPage(node.id, await content()); showToast(`Added to ${node.label}`, { label: 'Open', run: () => openPage(node.id) }); } else openPage(await createPage({ content: await content() })); } catch (problem) { showError(problem); } };
-      openSheet(<ActionList title={images.length ? 'Where should the picture go?' : 'Where should the text go?'} actions={[
-        { icon: 'note', label: 'New page', run: () => void toPage() },
-        { icon: 'plus', label: 'Add to a page', run: () => openSheet(<PagePicker title="Add to a page" notesOnly onPick={node => { if (node) void toPage(node); }} />, { tall: true }) },
-      ]} />);
+  const { ready } = useTree(), [share, setShare] = useState<ReturnType<typeof classifyShare>>();
+  const [error, setError] = useState(''), [busy, setBusy] = useState(false), saving = useRef(false);
+  useFocusEffect(useCallback(() => {
+    let here = true;
+    const read = async () => {
+      const raw = getSharedPayloads();
+      // iOS already copied its files into the app group. Android stream URIs
+      // need resolving to files. Plain links should never cause a network fetch.
+      const items = Platform.OS === 'android' && !raw.every(isWords) ? await getResolvedSharedPayloadsAsync() : raw;
+      if (here) setShare(classifyShare(items));
     };
-    take().catch(showError);
-  }, [clearSharedPayloads, error, isResolving, items, sharedPayloads]);
-  return (
-    <View style={{ flex: 1, paddingTop: insets.top + 60 }}>
-      {error ? <Notice title="This could not be opened" text={error.message} action={{ label: 'Go to pages', run: () => { clearSharedPayloads(); router.replace('/'); } }} /> : <View style={{ paddingHorizontal: 24 }}><WordShapes id="shared" height={18} /></View>}
-    </View>
-  );
+    read().catch(reason => { if (here) setError(reason.message); });
+    return () => { here = false; };
+  }, []));
+  const cancel = () => { clearSharedPayloads(); router.replace('/'); };
+  const save = async (target?: NoteNode, transcribe = false) => {
+    if (!share || saving.current) return;
+    saving.current = true;
+    setBusy(true);
+    try {
+      if (transcribe) {
+        const recordings = await Promise.all(share.files.map(importAudio));
+        clearSharedPayloads();
+        router.replace('/recordings');
+        if (recordings.length === 1) openResult(recordings[0].id);
+      } else {
+        const id = await saveShare({ uploadAsset, appendToPage, createPage }, share, target);
+        // Clear the originals only after all copies and the page are durable.
+        clearSharedPayloads();
+        router.replace({ pathname: '/page/[id]', params: { id } });
+      }
+    } catch (problem) { saving.current = false; setBusy(false); showError(problem); }
+  };
+  const pick = (database: boolean) => openSheet(<PagePicker title={database ? 'Choose a database' : 'Choose a page'}
+    notesOnly={!database} databasesOnly={database} onPick={node => { if (node) void save(node); }} />, { tall: true });
+  const sound = share && !share.words && share.files.every(file => file.mime.startsWith('audio/') || file.mime === 'application/ogg');
+  return <Glass>
+    <ScrollView contentContainerStyle={{ padding: 24, gap: 12 }}>
+      <T variant="display" accessibilityRole="header">Save to LocalFlow</T>
+      <T tone="soft" numberOfLines={5}>{error || (share ? [share.words, ...share.files.map(file => file.name)].filter(Boolean).join('\n') : 'Opening…')}</T>
+      {share && ready && <>
+        <Button label={busy ? 'Saving…' : 'New page'} disabled={busy} onPress={() => void save()} />
+        <Button quiet label="Add to a page" disabled={busy} onPress={() => pick(false)} />
+        <Button quiet label="New database row" disabled={busy} onPress={() => pick(true)} />
+        {sound && <Button quiet icon="mic" label="Transcribe audio" disabled={busy} onPress={() => void save(undefined, true)} />}
+      </>}
+      <Button quiet label="Cancel" disabled={busy} onPress={cancel} />
+    </ScrollView>
+  </Glass>;
 }

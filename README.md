@@ -1,12 +1,12 @@
 # LocalFlow
 
-**0.5.1 · Windows x64 · macOS · Android · iPhone · MIT**
+**0.5.2 · Windows x64 · macOS · Android · iPhone · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
 The React/Tiptap editor is retained; local AI runs in separate feature processes.
 
-Whisper large-v3 runs on the PC, with NVIDIA CUDA when supported and CPU otherwise.
+Whisper Large v3 runs locally on NVIDIA CUDA or Apple Metal where available, with a CPU fallback.
 Hold the configured dictation shortcut, speak, and release to insert the transcript
 in the foreground application. Notes, databases, page history and conversation
 history persist locally. Optional Codex cleanup, realtime voice, browser use,
@@ -75,11 +75,16 @@ To install without the script, download every `.zip.*` part and open `.zip.001` 
 
 Release packages are built and tried on GitHub by `.github/workflows/windows-release.yml`.
 
-A local build opens from `release/LocalFlow-0.5.1-Windows-x64/LocalFlow.exe`. Keep the whole directory
+A local build opens from `release/LocalFlow-0.5.2-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
 `runtime/prerequisites`. No local Python or Node installation is needed.
+
+On both Windows and macOS, dictation restores the previous clipboard after sending
+paste unless you copied something else. If input is blocked, paste the transcript
+manually with Ctrl+V or ⌘V. On Windows, an elevated application may block automatic
+paste. Check the keyboard, mouse and last paste result in **Settings → Dictation**.
 
 ## macOS
 
@@ -91,7 +96,7 @@ Command Line Tools, run:
 ```
 
 The installer builds the Tauri shell, packages
-`release/LocalFlow-0.5.1-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
+`release/LocalFlow-0.5.2-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
 keyboard/paste and text-recognition helpers, headless Chromium), prepares Python and
 single-pass Whisper in the profile, and installs and opens **~/Applications/LocalFlow.app**.
 `LOCALFLOW_APPLICATIONS_DIR` selects another folder. Quit LocalFlow first, including the
@@ -99,20 +104,32 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
-macOS ties privacy permissions to the app's signature. Set
-`LOCALFLOW_CODESIGN_IDENTITY` to a signing identity from `security find-identity -p
-codesigning` to keep them across updates; ad-hoc signed builds (the default) must be
-allowed again after each install. In **System Settings → Privacy & Security**, allow:
+On Apple silicon with macOS 15 or later, Whisper Small, Large v3 and Large v3 Turbo
+use CTranslate2’s Metal backend. Base stays on the CPU for Croatian accuracy.
+Settings → Dictation shows **Apple GPU** when active. Windows keeps CUDA on supported
+NVIDIA hardware. See [speech performance and fallback](docs/speech-performance.md).
 
-- **Microphone** for dictation and Niwa;
-- **Accessibility** and **Input Monitoring** for global shortcuts and pasting
-  (LocalFlow keeps retrying until they are granted);
-- **Screen & System Audio Recording** for Niwa's screen context and Select Copy.
+macOS ties privacy permissions to the app's signature. The installer uses your
+Apple Development identity when there is one name to choose from. To select one
+explicitly, set `LOCALFLOW_CODESIGN_IDENTITY` to a fingerprint from
+`security find-identity -v -p codesigning`. Keep the same identity for updates.
+The app and every bundled native program are signed together. For disposable builds
+without a certificate, set the variable to `-` and expect to renew permissions.
+
+In **System Settings → Privacy & Security**, allow the features you use.
+
+- **Microphone** enables dictation and Niwa.
+- **Input Monitoring** lets LocalFlow hear global shortcuts.
+- **Accessibility** enables automatic paste and lets LocalFlow suppress shortcut keys.
+- **Screen & System Audio Recording** enables Niwa's screen context and Select Copy.
+
+**Settings → Dictation** shows each permission as LocalFlow experiences it.
+If a switch is already on after an update, turn LocalFlow off and back on in
+that pane, or remove and add it again. Return to LocalFlow to recheck access.
 
 **Ctrl + Option + N** (Windows: **Ctrl + Alt + N**) opens a [note above any app](docs/note-anywhere.md).
-The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. On Apple silicon,
-`LOCALFLOW_WHISPER_DEVICE=mps` in the profile's `.env` runs Whisper on Metal. Piper
-voice output runs locally; XTTS and OmniVoice use the CPU and need a reference WAV
+The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. Piper voice output
+runs locally. XTTS and OmniVoice use the CPU and need a reference WAV
 (`LOCALFLOW_XTTS_REFERENCE_AUDIO`, `LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO`). Select Copy
 uses macOS Vision; PDF export uses the bundled headless Chromium. Account credentials
 are encrypted with a key kept in the login Keychain.
@@ -219,17 +236,25 @@ links; changing a build source cannot change an already packaged runtime.
 
 ## Verify
 
+The `test:native` commands open real windows, so they run only when a graphical file changed
+since the last push and otherwise report `GRAPHICAL_TEST_SKIPPED`. Add `-- --force` to run them
+anyway. The rule is in [AGENTS.md](AGENTS.md).
+
 ```powershell
 npm run test:native
 npm run test:native -- --audio-paste
 npm run test:native:meetings
-npm run test:meetings
-npm run test:account
-npm run test:native:inference
 npm run test:native:glass
 npm run test:native -- --notion-media
+npm run test:native:inference
+npm run test:meetings
+npm run test:account
 npm run test:notes-editing
 npm run test:notes-databases
+npm run test:import
+npm run test:export
+npm run test:workspace-notes
+npm run test:ui:workspace
 npm run test:workspace
 npm run test:niwa
 npm run test:niwa-screen

@@ -183,6 +183,18 @@ try {
   await notes.save({ ...await notes.read(page.id), content: 'Promenjeno na računaru' });
   const conflict = await session.call('notes.apply', { operationId: randomUUID(), operation: 'save', value: { ...page, content: 'Promenjeno na telefonu' } });
   assert.equal(conflict.conflict, true); assert.equal(conflict.current.content, 'Promenjeno na računaru');
+  // A matching revision is insufficient if the sender only understands part of the document.
+  const rich = await notes.create({ label: 'Preserve', content: 'Original', document: { type: 'doc', content: [
+    { type: 'callout', attrs: { icon: '💡' }, content: [{ type: 'paragraph' }] },
+    { type: 'paragraph', content: [{ type: 'text', text: 'Original', marks: [{ type: 'comment', attrs: { thread: 't' } }] }] },
+  ] } });
+  const stripped = { ...rich, content: 'Lossy', document: { type: 'doc', content: [{ type: 'paragraph' }] } };
+  for (const schema of [undefined, { nodes: { doc: [], paragraph: [], callout: [], text: [] }, marks: {} },
+    { nodes: { doc: [], paragraph: [], callout: ['icon'], text: [] }, marks: {} }]) {
+    await refused(session.call('notes.apply', { operationId: randomUUID(), operation: 'save', schema, value: stripped }), 'failed');
+    assert.deepEqual((await notes.read(rich.id)).document, rich.document);
+  }
+
   assert.equal((await session.call('notes.apply', { operationId: randomUUID(), operation: 'create', value: { label: 'x' }, treeRevision: 'old' })).conflict, true);
   assert((await session.call('notes.changes', { cursor: snapshot.cursor })).changes.some(change => change.id === page.id));
   const large = await Promise.all(Array.from({ length: 4 }, (_, i) => notes.create({ label: `Large ${i}`, content: 'ž'.repeat(1_900_000) })));

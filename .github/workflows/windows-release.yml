@@ -14,7 +14,18 @@ env:
   # Python, CUDA, Whisper large-v3, the Windows MCP and the Visual C++ runtime are taken unchanged from this release.
   RUNTIMES: 0.3.1
 jobs:
+  android:
+    name: Android development APK
+    runs-on: ubuntu-latest
+    permissions: { contents: read }
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/android
+
   package:
+    needs: android
     name: Windows package
     runs-on: windows-latest
     timeout-minutes: 120
@@ -74,21 +85,27 @@ jobs:
           "Longest path inside the package: $($longest.Maximum)"
           if ($longest.Maximum -gt 180) { throw 'Some paths are too long for a normal Windows folder.' }
           "APP=$app" >> $env:GITHUB_ENV
-          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well. With 0 the web view
+          # names its port in DevToolsActivePort, where tests/native-desktop.test.cjs reads it.
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name 'LocalFlow.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'LocalFlow.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
       - name: Speech recognition in the installed package, offline
         run: node tests/windows-payload.test.cjs "$APP"
       - name: Notch of the installed package
         run: node tests/native-desktop.test.cjs "$APP/LocalFlow.exe" --edge-only --packaged
       - name: Meetings of the installed package
         run: node tests/native-desktop.test.cjs "$APP/LocalFlow.exe" --meetings --packaged
+      - uses: actions/download-artifact@v4
+        with: { name: LocalFlow-Android, path: release }
       - name: Keep the package as a draft release
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           cd release
+          apk="LocalFlow-$VERSION-Android-development.apk"
+          test -s "$apk"
+          sha256sum "$apk" | sed 's/ \*/  /' >> "SHA256SUMS-$VERSION.txt"
           # A draft from an earlier attempt is replaced; a published release never is.
           if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes; fi
-          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "LocalFlow $VERSION" --notes "Draft built from $GITHUB_SHA." \
-            LocalFlow-"$VERSION"-Windows-x64.zip.* LocalFlow-"$VERSION"-Windows-x64-update.zip install-windows.ps1 "SHA256SUMS-$VERSION.txt"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "LocalFlow $VERSION" --notes "Draft built from $GITHUB_SHA. The Android APK uses the public development signing key and is for testing only." \
+            LocalFlow-"$VERSION"-Windows-x64.zip.* LocalFlow-"$VERSION"-Windows-x64-update.zip install-windows.ps1 "$apk" "SHA256SUMS-$VERSION.txt"

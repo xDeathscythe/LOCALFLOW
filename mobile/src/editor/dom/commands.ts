@@ -1,8 +1,7 @@
 import type { Editor } from '@tiptap/react';
 import { DOMSerializer, type Node } from '@tiptap/pm/model';
 import { NodeSelection, Selection } from '@tiptap/pm/state';
-import { currentBlock, moveBlock } from '~/src/components/notes/block-actions';
-import { transformBlock } from '~/src/components/notes/block-transforms';
+import { currentBlock, moveBlock, transformBlock } from './blocks';
 import type { Command, EditorState, ListKind, Mark } from '../contract';
 
 const LISTS: ListKind[] = ['bulletList', 'orderedList', 'taskList'], MARKS: Mark[] = ['bold', 'italic', 'underline', 'strike', 'code'];

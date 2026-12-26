@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
 import { Check } from "lucide-react";
-import type { AppearanceTheme } from "../types";
+import type { AppearanceChoice } from "../types";
 
-const themes: { id: AppearanceTheme; label: string; description: string }[] = [
+const themes: { id: AppearanceChoice; label: string; description: string }[] = [
+  { id: "system", label: "Follow the system", description: "Light or dark, like the system" },
   { id: "dark", label: "Dark glass", description: "Dark, translucent surfaces" },
   { id: "light", label: "Light glass", description: "Light, translucent surfaces" },
   { id: "static-black", label: "Pure black", description: "Solid black. No transparency." },
@@ -10,17 +12,19 @@ const themes: { id: AppearanceTheme; label: string; description: string }[] = [
 ];
 
 export function AppearanceSettings() {
-  const [theme, setTheme] = useState(document.documentElement.dataset.theme || "dark");
+  const [theme, setTheme] = useState<string>(document.documentElement.dataset.theme || "dark");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  // The window shows the theme itself; the saved choice may be "system".
+  useEffect(() => { void invoke<string | null>("native_call", { method: "get-appearance-choice", args: [] }).then(choice => { if (choice) setTheme(choice); }).catch(() => {}); }, []);
 
-  async function selectTheme(next: AppearanceTheme) {
+  async function selectTheme(next: AppearanceChoice) {
     setSaving(true);
     setError("");
     try {
-      const saved = await window.localflow.setAppearance(next);
-      document.documentElement.dataset.theme = saved;
-      setTheme(saved);
+      const shown = await window.localflow.setAppearance(next);
+      document.documentElement.dataset.theme = shown;
+      setTheme(next);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not save appearance");
     } finally { setSaving(false); }

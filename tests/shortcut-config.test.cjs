@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { ensureShortcuts, normalizeShortcutBinding, readShortcuts, saveShortcut } = require('../host/shortcuts.cjs');
+const { ensureShortcuts, normalizeShortcutBinding, readShortcuts, saveShortcut, watcherShortcuts } = require('../host/shortcuts.cjs');
 fs.mkdirSync('runtime/shortcut-check', { recursive: true });
 const directory = fs.mkdtempSync(path.resolve('runtime/shortcut-check/run-'));
 assert.deepEqual(readShortcuts(directory).dictation.keys, [0x11, 0x10]);
@@ -32,6 +32,18 @@ assert.equal(upgraded.dictation.label, 'Mine'); assert.equal(upgraded['quick-not
 assert.throws(() => saveShortcut(directory, 'quick-note', { keys: [0x11, 0x12, 0x4e], label: 'Ctrl + Alt + N' }), /already assigned/);
 saveShortcut(directory, 'quick-note', { keys: [0x71], label: 'F2' });
 assert.equal(readShortcuts(directory)['quick-note'].label, 'F2');
+// Command search: Cmd + Shift + K on macOS, Ctrl + Shift + K on Windows, and it can be turned off for good.
+const fresh = fs.mkdtempSync(path.resolve('runtime/shortcut-check/run-'));
+assert.deepEqual(readShortcuts(fresh)['command-search'], mac ? { keys: [0x5b, 0x10, 0x4b], label: 'Cmd + Shift + K' } : { keys: [0x11, 0x10, 0x4b], label: 'Ctrl + Shift + K' });
+const off = saveShortcut(fresh, 'command-search', null);
+assert.equal(off['command-search'], undefined); assert.equal(readShortcuts(fresh)['command-search'], undefined);
+assert.equal(ensureShortcuts(fresh)['command-search'], undefined, 'Starting again keeps it off.');
+assert.equal(watcherShortcuts(fresh)['command-search'], false, 'The keyboard helpers learn that it is off.');
+assert.throws(() => saveShortcut(fresh, 'dictation', null), /cannot be turned off/);
+saveShortcut(fresh, 'dictation', { keys: [0x71], label: 'F2' });
+assert.equal(readShortcuts(fresh)['command-search'], undefined, 'Saving another shortcut keeps it off.');
+saveShortcut(fresh, 'command-search', { keys: [0x11, 0x20], label: 'Ctrl + Space' });
+assert.equal(readShortcuts(fresh)['command-search'].label, 'Ctrl + Space'); assert.equal(watcherShortcuts(fresh)['command-search'].label, 'Ctrl + Space');
 fs.writeFileSync(path.join(directory, 'shortcuts.json'), JSON.stringify({ dictation: { keys: [120, 17], label: 'F9 + Ctrl' } }));
 assert.equal(ensureShortcuts(directory)['paste-audio'], undefined);
 assert.equal(readShortcuts(directory).dictation.label, 'F9 + Ctrl');

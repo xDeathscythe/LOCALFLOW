@@ -1,0 +1,134 @@
+// Exercise the exported Expo web application with its sample core. No server or microphone.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { chromium } from 'playwright';
+
+const root = resolve(process.argv[2] || 'mobile/web-build');
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+page.setDefaultTimeout(12000);
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+await page.route('**/*', route => {
+  const url = new URL(route.request().url());
+  if (url.host !== 'phone.test') return route.abort();
+  const path = resolve(root, '.' + decodeURIComponent(url.pathname));
+  return route.fulfill({ path: path !== root && existsSync(path) ? path : resolve(root, 'index.html') });
+});
+const text = value => page.getByText(value, { exact: true }).last();
+const tap = value => text(value).click();
+const button = label => page.getByLabel(label, { exact: true }).last();
+const click = label => button(label).click();
+const shot = async name => {
+  if (!process.env.LAYOUT_SHOTS) return;
+  await page.waitForTimeout(450);
+  await page.screenshot({ path: resolve(process.env.LAYOUT_SHOTS, name + '.png') });
+};
+const drag = async (from, to) => {
+  const start = await button('Move ' + from).boundingBox(), end = await button('Move ' + to).boundingBox();
+  assert(start && end);
+  await page.mouse.move(start.x + 12, start.y + 20);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 12, end.y + end.height - 5, { steps: 8 });
+  await page.mouse.up();
+};
+const below = async (a, b) => {
+  const top = async label => (await button('Move ' + label).boundingBox())?.y;
+  for (let i = 0; i < 25; i++) {
+    if (await top(a) > await top(b)) return;
+    await page.waitForTimeout(100);
+  }
+  throw Error(a + ' did not move after ' + b);
+};
+try {
+  await page.goto('https://phone.test/page/tasks-0001');
+  await click('View options');
+  await tap('Add view');
+  await tap('Table');
+  await button('View name').fill('Calls');
+  await tap('＋ Group');
+  await page.getByText('＋ Rule', { exact: true }).first().click();
+  await tap('Priority');
+  await tap('Value');
+  await tap('High');
+  await tap('＋ Add sort');
+  await tap('Task');
+  await shot('phone');
+  await tap('Save');
+  await text('Calls').waitFor();
+  await click('View options');
+  await tap('Duplicate view');
+  await button('View name').fill('Calls today');
+  await tap('Save');
+  await text('Calls today').waitFor();
+  await click('View options');
+  await tap('Delete view');
+  await tap('Delete view');
+  await click('View options');
+  await tap('Manage properties');
+  await tap('Add property');
+  await tap('Select');
+  await button('Property name').fill('Location');
+  await tap('Save');
+  await click('View options');
+  await tap('Manage properties');
+  await tap('Location');
+  await tap('Add option');
+  await button('Option name').fill('Studio');
+  await tap('Save');
+  await click('View options');
+  await tap('Reorder views');
+  await click('Move Calls up');
+  await tap('Save order');
+  await text('Save order').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await click('Open beside · Spring trip to Montenegro');
+  await button('Close second page').waitFor();
+  await shot('tablet');
+  await page.setViewportSize({ width: 580, height: 860 });
+  await button('Close second page').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await click('Close second page');
+  await drag('Repairs', 'Car');
+  await below('Repairs', 'Car');
+  await click('View options');
+  await tap('Edit view');
+  await click('Remove sort by Due');
+  await tap('Save');
+  await button('Move Test the link on the train').waitFor();
+  await drag('Test the link on the train', 'Write the pairing help page');
+  await below('Test the link on the train', 'Write the pairing help page');
+  await page.setViewportSize({ width: 1194, height: 834 });
+  await tap('Board');
+  await button('Move Test the link on the train').waitFor();
+  await drag('Write the pairing help page', 'Test the link on the train');
+  await below('Write the pairing help page', 'Test the link on the train');
+  await shot('board');
+  await page.keyboard.press('Meta+,');
+  await tap('Theme');
+  await tap('Light');
+  await page.keyboard.press('Escape');
+  await click('Back');
+  await click('Open beside · Weekly notes');
+  await text('Next week').waitFor();
+  const left = await text('This week').boundingBox(), right = await text('Next week').boundingBox();
+  assert(left.x < right.x && Math.abs(left.y - right.y) < 2, 'columns beside each other');
+  await shot('light');
+  await click('Close second page');
+  await click('Add a row');
+  await tap('Weekly review');
+
+  await page.waitForURL(/page\/page-/);
+  await text('New row').waitFor({ state: 'hidden' });
+  await button('Page title').waitFor();
+  assert.equal(await button('Page title').inputValue(), 'Weekly review');
+  await page.keyboard.press('Control+k');
+  await page.waitForURL('**/search');
+  assert.deepEqual(errors, []);
+  console.log('Phone layouts and tablet sidebar, second pane, resize and keyboard navigation.');
+} catch (error) {
+  await shot('failure');
+  console.error(errors, (await page.locator('body').innerText()).slice(-1300));
+  throw error;
+} finally { await browser.close(); }

@@ -7,7 +7,7 @@ import * as SecureStore from 'expo-secure-store';
 import { openDatabaseSync } from 'expo-sqlite';
 import { AppState } from 'react-native';
 import { setLink } from '../../../modules/localflow-keyboard';
-import { microphone } from './microphone';
+import { microphone, room } from './microphone';
 import type { Platform } from './types';
 
 const PAIRING = 'localflow.pairing';
@@ -60,7 +60,7 @@ export const expoPlatform: Platform = {
     move: (from, to) => new File(from).move(new File(to), { overwrite: true }),
     remove(uri) { const file = new File(uri); if (file.exists) file.delete(); },
   },
-  microphone,
+  microphone, room,
   onActive(listener) {
     let front = AppState.currentState !== 'background';
     AppState.addEventListener('change', state => { const now = state === 'active' || (front && state === 'inactive'); if (now !== front) { front = now; listener(now); } });

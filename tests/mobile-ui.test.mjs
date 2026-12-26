@@ -3,9 +3,15 @@ import assert from 'node:assert/strict';
 import { flatPages, treeRows } from '../mobile/src/pages/tree-rows.ts';
 import { marks, matches } from '../mobile/src/ui/marks.ts';
 import { ago, clock, dayName } from '../mobile/src/ui/time.ts';
-import { covers, dateOf, dateText, listOf, monthDays, progressOf, stepMonth, telling, textOf, titleOf } from '../mobile/src/database/values.ts';
+import { canEdit, layoutOf, propertyText, covers, dateOf, dateText, listOf, monthDays, progressOf, stepMonth, telling, textOf, titleOf } from '../mobile/src/database/values.ts';
 import { linkWords } from '../mobile/src/settings/link-words.ts';
 
+assert.equal(layoutOf('future'), 'table');
+assert.equal(layoutOf('list'), 'list');
+for (const type of ['unique_id', 'created_by', 'created_time', 'last_edited_by', 'last_edited_time', 'formula', 'rollup', 'future']) assert(!canEdit({ type }));
+assert.equal(propertyText({ type: 'verification' }, { state: 'unverified' }), 'Unverified');
+assert.equal(propertyText({ type: 'place' }, { name: 'Office', address: 'Main Street' }), 'Office, Main Street');
+assert.equal(propertyText({ type: 'rollup' }, [{ name: 'One' }, { name: 'Two' }]), 'One, Two');
 const node = (id, children = []) => ({ id, kind: 'note', label: id, children });
 const tree = [node('a', [node('b', [node('c')]), node('d')]), node('e')];
 assert.deepEqual(treeRows(tree, new Set(['a', 'e'])).map(row => [row.node.id, row.depth, row.open]), [['a', 0, true], ['b', 1, false], ['d', 1, false], ['e', 0, false]]);

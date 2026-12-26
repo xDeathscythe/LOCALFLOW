@@ -12,7 +12,7 @@ module.exports = async (page,browser,directory) => {
   }
   const board=page.locator('.scrubBoardPage');
   const editor=board.locator('.noteProse');
-  await page.getByRole('button',{name:'Scrub board',exact:true}).click();
+  await page.locator('.profileTrigger').click();await page.getByRole('button',{name:'Scrub board',exact:true}).click();
   await editor.fill('日本語 العربية Srpski temporary draft');
   await board.getByRole('textbox',{name:'Note title',exact:true}).fill('Text tools check');
   assert.equal((await page.evaluate(()=>window.localflow.notesList())).items.length,0);
@@ -25,7 +25,7 @@ module.exports = async (page,browser,directory) => {
   const saved=await page.evaluate(id=>window.localflow.notesRead(id),notes[0].id);
   assert.match(saved.content,/日本語 العربية Srpski temporary draft/);assert(saved.document);
   await page.locator('[data-section="notes"]').click();
-  await page.getByRole('button',{name:'Scrub board',exact:true}).click();
+  await page.locator('.profileTrigger').click();await page.getByRole('button',{name:'Scrub board',exact:true}).click();
   assert.equal((await editor.innerText()).trim(),'');
   await invoke('text-tools-open',{mode:'board',text:'New selection'});
   await page.waitForFunction(()=>document.querySelector('.scrubBoardPage .noteProse').textContent==='New selection');
@@ -45,7 +45,7 @@ module.exports = async (page,browser,directory) => {
   const recognized=await invoke('text-tools-recognize',{image});
   assert.match(recognized.lines.map(line=>line.text).join(' '),/Select Copy recognizes the whole screen/);
   assert(recognized.lines.every(line=>line.words.every(word=>word.width>0&&word.height>0)));
-  await page.getByRole('button',{name:'Select Copy',exact:true}).click();
+  await page.locator('.profileTrigger').click();await page.getByRole('button',{name:'Select Copy',exact:true}).click();
   const capture=await overlay('capture');
   await capture.locator('img').evaluate(img=>img.decode());
   await capture.waitForFunction(()=>document.querySelector('.status').textContent!=='Reading screen�',{},{timeout:20000});
@@ -67,7 +67,7 @@ module.exports = async (page,browser,directory) => {
   await invoke('text-tools-close','text-toast');
   const clipboard=()=>require('node:child_process').execFileSync('powershell.exe',['-NoProfile','-Command','[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Clipboard -Raw'],{windowsHide:true,encoding:'utf8'}).trim();
   assert.equal(clipboard(),selected.trim(),'Clipboard contains the selected OCR text');
-  await page.getByRole('button',{name:'Select Copy',exact:true}).click();
+  await page.locator('.profileTrigger').click();await page.getByRole('button',{name:'Select Copy',exact:true}).click();
   const cancelled=await overlay('capture');
   await cancelled.keyboard.press('Escape').catch(error=>{if(!cancelled.isClosed())throw error;});
   for(let i=0;i<50&&!cancelled.isClosed();i++)await new Promise(r=>setTimeout(r,100));

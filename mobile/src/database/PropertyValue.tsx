@@ -4,7 +4,7 @@ import { Icon, type IconName } from '@/ui/Icon';
 import { T } from '@/ui/Text';
 import { useColors } from '@/ui/theme';
 import { StatusDot } from './StatusDot';
-import { listOf, progressOf, textOf } from './values';
+import { listOf, progressOf, propertyText } from './values';
 
 export const propertyIcon = (type: string): IconName => ({
   title: 'text', text: 'text', number: 'number', select: 'list', multi_select: 'tags', status: 'status', date: 'calendar', checkbox: 'checkbox', url: 'link', email: 'email', phone: 'phone',
@@ -18,10 +18,10 @@ export const Chip = ({ children }: { children: string }) => {
 
 /** One value the way it is easiest to read. Draws nothing when it is empty. */
 export function PropertyValue({ property, value, named, lines = 1 }: { property: DatabaseProperty; value: unknown; /** Show the name of a checkbox. */ named?: boolean; lines?: number }) {
-  const text = textOf(value);
+  const text = propertyText(property, value);
   if (!text) return null;
   if (property.type === 'status') return <View style={styles.pair}><StatusDot progress={progressOf(property, value)} size={15} /><T variant="small" numberOfLines={1}>{text}</T></View>;
-  if (property.type === 'checkbox') return <View style={styles.pair}><Icon name="check" size={15} tone="moss" width={2.6} />{named && <T variant="small" numberOfLines={1}>{property.name}</T>}</View>;
+  if (property.type === 'checkbox' && value === true) return <View style={styles.pair}><Icon name="check" size={15} tone="moss" width={2.6} />{named && <T variant="small" numberOfLines={1}>{property.name}</T>}</View>;
   if (property.type === 'select') return <Chip>{text}</Chip>;
   if (property.type === 'multi_select') return <View style={styles.chips}>{listOf(value).map(name => <Chip key={name}>{name}</Chip>)}</View>;
   return <T variant="small" tone="soft" numberOfLines={lines} style={property.type === 'number' && styles.number}>{text}</T>;

@@ -1,3 +1,4 @@
+import { createActivity } from './activity';
 import { createAssets } from './assets';
 import { cell } from './cell';
 import { createDatabases } from './database';
@@ -15,6 +16,7 @@ import { createEngine, type Engine } from './sync/engine';
 import { createServerTree } from './sync/server-tree';
 import { emptyTree, type Tree } from './tree';
 import type { CoreActions, Settings, SyncState } from './types';
+import { createMeetings } from './voice/meetings';
 import { createListening } from './voice/listen';
 import { createRecordings } from './voice/recordings';
 import { createTranscribe } from './voice/transcribe';
@@ -30,9 +32,15 @@ export function createCore(platform: Platform): Core {
     aliases, resolve: id => aliases.get(id) ?? id,
     newId: kind => `${kind}-${encode(platform.random(12))}`,
   };
+  const activity = createActivity({
+    ...ctx, online: () => link.state.get().phase === 'online',
+    call: async <T>(hostId: string, op: string, args: object) => (await link.call<T>(op, args, { hostId })).value,
+  });
+  link.onPairing(pair => activity.select(pair?.hostId ?? ''));
   const databases = createDatabases(ctx), gardens = createGardens(ctx, () => engine.sendGardens());
-  const engine = createEngine(ctx, { databases: databases.changed, gardens });
+  const engine = createEngine(ctx, { activity, databases: databases.changed, gardens });
   const transcribe = createTranscribe(ctx), recordings = createRecordings(ctx, transcribe), listening = createListening(ctx, recordings, transcribe);
+  const meetings = createMeetings(ctx, listening.voice, engine.kick);
   const { workspace } = engine;
   let keyboard = '';
   // The Android voice keyboard is a program of its own and keeps a copy of what it needs.
@@ -49,25 +57,32 @@ export function createCore(platform: Platform): Core {
     values.set('hostId', pairing.hostId); values.set('cursor', 0); values.set('eventsCursor', 0); values.set('trash', []); ctx.server.setRevision('');
   });
   link.onOnline(() => {
-    databases.changed();
+    databases.resume(); databases.changed();
     void link.call<{ speech?: { model?: string }; ai?: boolean }>('status').then(({ value }) => link.state.patch({ model: value.speech?.model, ai: Boolean(value.ai) })).catch(() => undefined);
   });
 
   let started: Promise<void> | undefined;
   const store: Store = {
-    link: link.state, sync: ctx.sync, settings, tree: ctx.tree, voice: listening.voice, recordings: recordings.list, trash: workspace.trash,
+    link: link.state, sync: ctx.sync, settings, tree: ctx.tree, voice: listening.voice, meetings: meetings.list, recordings: recordings.list, trash: workspace.trash,
     page: workspace.page, search: createSearch(ctx, ctx.tree), database: databases.open, resolve: ctx.resolve,
   };
   const actions: CoreActions = {
-    start: () => started ??= (async () => { recordings.start(); engine.start(); await link.restore(); shareWithKeyboard(); workspace.refresh(); })(),
+    activity,
+    start: () => started ??= (async () => { meetings.start(); recordings.start(); engine.start(); await link.restore(); shareWithKeyboard(); workspace.refresh(); })(),
     pair: link.pair, unpair: link.unpair, reconnect: link.reconnect,
     setSettings: patch => settings.patch(patch),
     createPage: workspace.createPage, savePage: workspace.savePage, appendToPage: workspace.appendToPage, renameNode: workspace.renameNode, moveNode: workspace.moveNode,
     removeNode: workspace.removeNode, restoreNode: workspace.restoreNode, resolveConflict: workspace.resolveConflict,
     ...createAssets(ctx),
-    startVoice: listening.startVoice, stopVoice: listening.stopVoice, cancelVoice: listening.cancelVoice, onLevel: listening.onLevel,
+    ...meetings.actions,
+    async startVoice(options) {
+      if (meetings.active()) throw new Error('Finish the room meeting before dictating.');
+      await listening.startVoice(options);
+    },
+    stopVoice: listening.stopVoice, cancelVoice: listening.cancelVoice, onLevel: listening.onLevel,
     importAudio: recordings.importAudio, retryRecording: recordings.retryRecording, removeRecording: recordings.removeRecording,
+    editLayout: databases.editLayout, resolveLayout: databases.resolveLayout, convertProperty: databases.convertProperty,
     patchRow: databases.patchRow, addRow: databases.addRow, garden: gardens.garden, onGarden: gardens.onGarden,
   };
-  return { store, actions, engine, close() { engine.stop(); link.close(); } };
+  return { store, actions, engine, close() { meetings.close(); engine.stop(); link.close(); } };
 }

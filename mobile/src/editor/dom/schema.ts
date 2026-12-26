@@ -18,7 +18,7 @@ export const phoneSchema = (views: Views = {}, editMath?: (latex: string, pos: n
   ...noteSchema().map(extension => {
     if (extension.name === 'tableKit') return extension.configure({ table: { resizable: false, allowTableNodeSelection: true } });
     // MathML needs no fonts or stylesheet; both WebViews draw it.
-    if (extension.name === 'Mathematics') { const onClick = (node: { attrs: Record<string, any> }, pos: number) => editMath?.(node.attrs.latex, pos); return extension.configure({ katexOptions: { throwOnError: false, trust: false, output: 'mathml' }, blockOptions: { onClick }, inlineOptions: { onClick } }); }
+    if (extension.name === 'inlineMath' || extension.name === 'blockMath') { const onClick = (node: { attrs: Record<string, any> }, pos: number) => editMath?.(node.attrs.latex, pos); return extension.configure({ katexOptions: { throwOnError: false, trust: false, output: 'mathml' }, onClick }); }
     return views[extension.name] ? (extension as Node).extend({ addNodeView: () => views[extension.name] }) : extension;
   }),
   Direction,

@@ -87,7 +87,8 @@ module.exports = async function checkMeetings(page, browser, pid, directory) {
   assert.match((await page.evaluate(id => window.localflow.notesRead(id), fixture.noteId)).content, /HANDWRITTEN FOLLOWUP/);
 
   await page.getByRole('button', { name: 'Open profile menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Account & connections', exact: true }).click();
+  await page.locator('#profile-menu').getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Account', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Account and connections', exact: true });
   await panel.getByText('Connection setup', { exact: true }).click();
   await panel.getByLabel('Account service', { exact: true }).fill('');

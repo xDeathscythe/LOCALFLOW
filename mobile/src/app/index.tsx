@@ -1,3 +1,4 @@
+import { Bar } from '@/activity/Bar';
 import { FlashList } from '@shopify/flash-list';
 import { Redirect, router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
@@ -33,6 +34,7 @@ export default function Pages() {
         contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={<HomeHead />}
         ListEmptyComponent={ready ? <Notice title="No pages yet" text={link.phase === 'unpaired' ? 'Write one here, or connect your computer to bring over the pages you already have.' : 'Pages you write here or on your computer appear in this list.'} action={{ label: 'New page', run: () => void newPage() }} second={link.phase === 'unpaired' ? { label: 'Connect computer', run: () => router.push('/pair') } : undefined} /> : null}
         renderItem={({ item }) => <TreeRow node={item.node} depth={item.depth} open={item.open} favorites={favorites} />} />
+      <Bar />
     </Glass>
   );
 }

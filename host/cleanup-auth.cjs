@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { CodexClient } = require('./codex-client.cjs');
+const { CodexClient, connectClient } = require('./codex-client.cjs');
 const EMPTY_STATUS = { connected: false, mode: null, busy: false, stage: 'idle', message: 'Connect with Codex to use Niwa and text cleanup.', deviceCode: null, deviceUrl: null };
 
 // Codex owns OAuth, token storage and refresh. No credentials from another app.
@@ -14,17 +14,17 @@ function createCleanupAuthManager({ codexBin, userDataPath, notify = () => {}, o
     if (connecting) return connecting;
     connecting = (async () => {
       fs.mkdirSync(home, { recursive: true });
-      const next = new Client(codexBin(), { cwd: userDataPath, env: { ...process.env, CODEX_HOME: home } });
-      next.on('request', packet => next.reject(packet.id, 'Unsupported authentication request'));
-      next.on('notification', ({ method, params }) => {
-        if (method !== 'account/login/completed') return;
-        loginId = null;
-        if (!params.success) publish({ busy: false, stage: 'error', message: params.error || 'Sign-in did not complete.' });
-        else void inspect().catch(error => publish({ busy: false, stage: 'error', message: error.message }));
+      client = await connectClient(() => new Client(codexBin(), { cwd: userDataPath, env: { ...process.env, CODEX_HOME: home } }), next => {
+        next.on('request', packet => next.reject(packet.id, 'Unsupported authentication request'));
+        next.on('notification', ({ method, params }) => {
+          if (method !== 'account/login/completed') return;
+          loginId = null;
+          if (!params.success) publish({ busy: false, stage: 'error', message: params.error || 'Sign-in did not complete.' });
+          else void inspect().catch(error => publish({ busy: false, stage: 'error', message: error.message }));
+        });
+        next.on('closed', () => { if (client === next) { client = null; loginId = null; if (status.busy) publish({ busy: false, stage: 'error', message: 'Codex connection closed. Please reconnect.' }); } });
       });
-      next.on('closed', () => { if (client === next) { client = null; loginId = null; if (status.busy) publish({ busy: false, stage: 'error', message: 'Codex connection closed. Please reconnect.' }); } });
-      try { await next.initialize(); client = next; return next; }
-      catch (error) { next.close(); throw error; }
+      return client;
     })();
     try { return await connecting; } finally { connecting = null; }
   }

@@ -36,7 +36,7 @@ export function NoteScreen({ id, fresh }: { id: string; fresh?: boolean }) {
   useEffect(() => { if (fresh && ready) { const timer = setTimeout(() => editor.current?.focus(), 350); return () => clearTimeout(timer); } }, [fresh, ready]);
   return (
     <View style={{ flex: 1 }}>
-      {page ? <PageEditor ref={editor} page={page} theme={name} editable={!locked} topInset={head} bottomInset={space} onScroll={to => setY(to)}
+      {page ? <PageEditor ref={editor} page={page} parentLabel={parent?.label} theme={name} editable={!locked} topInset={head} bottomInset={space} onScroll={to => setY(to)}
           onChange={change => void savePage({ id, ...change }).catch(showError)} onOpenPage={openPage} onOpenLink={openLink} assetFile={url => assetFile(id, url)} pickImage={pickImage} />
         : <View style={{ paddingTop: head + 16, paddingHorizontal: 22 }}>
             {loading ? <><WordShapes id={`${id}-title`} height={26} /><WordShapes id={id} height={15} lines={4} /></>

@@ -16,7 +16,7 @@ class CodexClient extends EventEmitter {
     this.child.stderr.on('data', () => {});
     this.child.stdin.on('error', error => this.fail(error));
     this.child.on('error', error => this.fail(error));
-    this.child.on('exit', () => this.fail(new Error('Codex service stopped. Reconnect Niwa.')));
+    this.child.on('exit', () => this.fail(new Error('The Codex service stopped. Connect Codex again in Settings → AI.')));
     createInterface({ input: this.child.stdout }).on('line', line => {
       let packet;
       try { packet = JSON.parse(line); } catch { return; }
@@ -60,4 +60,13 @@ class CodexClient extends EventEmitter {
     for (const stream of this.child.stdio) stream?.destroy();
   }
 }
-module.exports = { CodexClient };
+
+/** Several Codex processes that start together on a new profile can stop one another while it is set up; that start is repeated. */
+async function connectClient(create, prepare = () => {}, attempts = 4) {
+  for (let attempt = 1; ; attempt++) {
+    const client = create(); prepare(client);
+    try { await client.initialize(); return client; }
+    catch (error) { client.removeAllListeners(); client.on('closed', () => {}); client.close(); if (attempt === attempts || !/service stopped/i.test(error.message)) throw error; await new Promise(resolve => setTimeout(resolve, attempt * 400)); }
+  }
+}
+module.exports = { CodexClient, connectClient };

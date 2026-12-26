@@ -1,20 +1,28 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod embeds;
 mod assets;
 mod bridge;
 mod capture;
+mod command_search;
 mod edge;
 mod edge_region;
 mod meeting;
 mod native;
+mod paste;
+mod notes_shell;
 mod paths;
 #[cfg(target_os = "macos")]
 mod panel;
 mod pdf;
 mod quick_note;
+mod location;
+mod shell;
+mod spelling;
 mod uploads;
 mod text_tools;
 mod screen_text;
 mod text_context;
+mod test_driver;
 
 use serde_json::{json, Value};
 use std::{
@@ -24,11 +32,7 @@ use std::{
         Arc, Mutex,
     },
 };
-use tauri::{
-    menu::{Menu, MenuItem},
-    tray::TrayIconBuilder,
-    Emitter, Manager, WebviewUrl, WebviewWindowBuilder,
-};
+use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tokio::sync::oneshot;
 use paths::ProfileWebview;
 
@@ -48,13 +52,38 @@ async fn host_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
-    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) {
+    if window.label() != "main" && !(window.label() == quick_note::LABEL && quick_note::allows_host(&method)) && !(notes_shell::is_window(window.label()) && notes_shell::allows_host(&method))
+        && !(window.label() == command_search::LABEL && command_search::allows_host(&method)) {
         return Err("This operation belongs to the main window.".into());
     }
-    app.state::<Desktop>()
+    // A page that the host found frameable (host/notes/embed-check.cjs) may load in a frame from now on.
+    let embed_check = method == "notes-call" && args.get(0).and_then(Value::as_str) == Some("embedCheck");
+    // History may move a microphone recording after transcription. Keep audio paste
+    // restricted to the same recording, even when a newer request finishes first.
+    let source = if method == "transcribe-file" { args[0]["path"].as_str().map(str::to_owned) } else { None };
+    let result = app.state::<Desktop>()
         .bridge
         .call(&app, &method, args)
-        .await
+        .await;
+    if let (Some(source), Ok(value)) = (source, &result) {
+        if let Some(path) = value["path"].as_str() {
+            let desktop = app.state::<Desktop>();
+            let mut recording = desktop.last_recording.lock().unwrap();
+            if recording.as_ref() == Some(&source) {
+                *recording = Some(path.to_owned());
+            }
+        }
+    }
+    if embed_check {
+        if let Ok(value) = &result {
+            if value["frame"] == Value::Bool(true) {
+                if let Some(src) = value["src"].as_str() {
+                    embeds::approve(src);
+                }
+            }
+        }
+    }
+    result
 }
 #[tauri::command]
 async fn native_call(
@@ -63,9 +92,16 @@ async fn native_call(
     method: String,
     args: Value,
 ) -> Result<Value, String> {
+    // Every window sets its own size of the page.
+    if method == "window-zoom" && (window.label() == "main" || notes_shell::is_window(window.label())) {
+        let factor = args[0].as_f64().filter(|factor| (0.5..=2.0).contains(factor)).ok_or("Invalid size.")?;
+        return window.set_zoom(factor).map(|_| Value::Null).map_err(|e| e.to_string());
+    }
     if window.label() != "main"
+        && !(notes_shell::is_window(window.label()) && notes_shell::allows_native(&method))
         && !(text_tools::is_window(window.label()) && matches!(method.as_str(), "text-tools-close" | "text-tools-open" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize"))
         && !(window.label() == quick_note::LABEL && quick_note::allows_native(&method))
+        && !(window.label() == command_search::LABEL && command_search::allows_native(&method))
         && !(window.label() == "edge"
             && matches!(method.as_str(), "edge-hover" | "edge-action" | "edge-ready" | "edge-region" | "edge-meeting-action"))
         && !(window.label() == "recording"
@@ -133,8 +169,9 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     if window.label() != "main" {
         return Err("Invalid startup window.".into());
     }
+    // Opened at login: the window waits for the Dock or the tray icon.
     // Tests that need only the notch and the recorder leave the screen and the keyboard to the user.
-    if std::env::var_os("LOCALFLOW_TEST_BACKGROUND").is_none() {
+    if !shell::starts_hidden() && std::env::var_os("LOCALFLOW_TEST_BACKGROUND").is_none() {
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
         window.as_ref().set_focus().map_err(|e| e.to_string())?;
@@ -152,6 +189,8 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
     });
     edge::create(&app)?;
     quick_note::prepare(&app);
+    command_search::prepare(&app);
+    notes_shell::ready(&app);
     Ok(())
 }
 #[tauri::command]
@@ -215,6 +254,7 @@ fn quit(app: tauri::AppHandle) {
     tauri::async_runtime::spawn(async move {
         let result = async {
             quick_note::flush(&app).await?;
+            notes_shell::flush(&app).await?;
             frontend(&app, "main", "flush", json!([])).await?;
             app.state::<Desktop>()
                 .bridge
@@ -269,21 +309,23 @@ fn main() {
         edge: Mutex::new(json!({})),
     };
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, arguments, _| if !notes_shell::open_links(app, arguments) { show(app) }))
         .plugin(tauri_plugin_dialog::init()).plugin(tauri_plugin_opener::init()).plugin(tauri_plugin_clipboard_manager::init())
         .manage(desktop)
         .register_uri_scheme_protocol("localflow-asset", |_, request| assets::response(request))
-        .invoke_handler(tauri::generate_handler![host_call, native_call, frontend_reply, desktop_ready, save_audio_buffer, uploads::upload_note_assets])
+        .invoke_handler(tauri::generate_handler![host_call, native_call, frontend_reply, desktop_ready, save_audio_buffer, uploads::upload_note_assets, test_driver::test_reply])
         .setup(|app| {
             let theme = native::theme()?;
             let initialization = format!("window.__LOCALFLOW_THEME={};", serde_json::to_string(&theme)?);
             let preferences:Value=std::fs::read(paths::profile()?.join("ui-settings.json")).ok().and_then(|bytes|serde_json::from_slice(&bytes).ok()).unwrap_or(json!({}));
-            let preferences=format!("try{{if(!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
+            let preferences=format!("try{{if(window===window.top&&!localStorage.getItem('localflow.native-settings-migrated')){{for(const[k,v]of Object.entries({preferences}))if(k.startsWith('localflow.')&&typeof v==='string'&&localStorage.getItem(k)===null)localStorage.setItem(k,v);localStorage.setItem('localflow.native-settings-migrated','1');}}}}catch{{}}");
+            // Files dropped from Explorer or Finder reach the page as HTML drops; the shell's own handler would take them,
+            // and on Windows it stops every drag inside the page as well.
             let builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .profile_webview()?
                 .title("LocalFlow").inner_size(1240., 860.).min_inner_size(1060., 720.)
-                .visible(false).transparent(true).decorations(false).initialization_script(&initialization).initialization_script(&preferences)
-                .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
+                .visible(false).transparent(true).decorations(false).disable_drag_drop_handler().initialization_script(&initialization).initialization_script(&preferences)
+                .on_navigation(|url| url.host_str()==Some("tauri.localhost")||url.scheme()=="tauri"||embeds::allowed(url)||(cfg!(debug_assertions)&&matches!(url.host_str(),Some("localhost")|Some("127.0.0.1"))))
                 .background_color(tauri::window::Color(0, 0, 0, 0));
             // macOS keeps its own traffic lights over the page instead of LocalFlow's caption buttons.
             #[cfg(target_os = "macos")]
@@ -293,11 +335,11 @@ fn main() {
             native::appearance(&window, &theme)?;
             native::microphone(&window)?;
             text_context::install(&window)?;
-            let show_item = MenuItem::with_id(app, "show", "Show LocalFlow", true, None::<&str>)?;
-            let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show_item, &quit_item])?;
-            TrayIconBuilder::new().icon(tauri::image::Image::from_bytes(include_bytes!("../../assets/localflow-logo-32.png"))?).tooltip("LocalFlow")
-                .menu(&menu).on_menu_event(|app, event| match event.id.as_ref() { "show" => show(app), "quit" => quit(app.clone()), _ => {} }).build(app)?;
+            embeds::guard_frames(&window)?;
+            notes_shell::register();
+            notes_shell::open_links(app.handle(), std::env::args().skip(1));
+            shell::setup(app.handle())?;
+            test_driver::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -310,12 +352,21 @@ fn main() {
                 #[cfg(windows)]
                 if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { quick_note::moved(window.app_handle()); }
             }
+            if window.label() == command_search::LABEL && matches!(event, tauri::WindowEvent::Focused(false)) { command_search::blurred(window); }
+            if window.label() == command_search::LABEL { if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); command_search::closed(window); } }
+            // Windows reports the change between light and dark to every window that follows the system.
+            if matches!(event, tauri::WindowEvent::ThemeChanged(_)) { native::follow_system(window.app_handle()); }
+            if notes_shell::is_window(window.label()) {
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); notes_shell::close(window); }
+            }
             if window.label() == "main" {
                 if matches!(event,tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
                     // An update on another thread waits for this one while it holds the edge state.
                     let app=window.app_handle().clone();tauri::async_runtime::spawn(async move{let _=edge::update(&app,json!({}));});
                 }
-                if let tauri::WindowEvent::CloseRequested { api, .. } = event { if !window.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_close(); let _ = window.hide(); let _ = window.emit("window-visibility", false); } }
+                if let tauri::WindowEvent::CloseRequested { api, .. } = event { if !window.state::<Desktop>().quitting.load(Ordering::Relaxed) { api.prevent_close();
+                    // Without the tray icon a hidden window on Windows could only come back by starting LocalFlow again.
+                    if cfg!(windows) && !shell::tray_on() { let _ = window.minimize(); } else { let _ = window.hide(); let _ = window.emit("window-visibility", false); } } }
                 if let tauri::WindowEvent::Focused(true) = event { let _ = window.emit("window-visibility", true); }
                 if let tauri::WindowEvent::Focused(false) = event {
                     let app=window.app_handle().clone();tauri::async_runtime::spawn(async move{let _=app.state::<Desktop>().bridge.call(&app,"set-shortcut-capture",json!([false])).await;});
@@ -328,6 +379,9 @@ fn main() {
             // Clicking the Dock icon brings a closed window back. The edge panel counts as a visible window, so that flag says nothing about this one.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event { show(app); }
+            // A page link that was opened in another program.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { ref urls } = event { notes_shell::open_links(app, urls.iter().map(ToString::to_string)); }
             if let tauri::RunEvent::Exit = event { app.state::<Desktop>().bridge.stop(); }
         });
 }

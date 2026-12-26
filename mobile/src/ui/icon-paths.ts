@@ -1,5 +1,9 @@
 // Path data from Lucide (ISC licence, https://lucide.dev/license), one string per icon. `stop` and `garden` are ours.
 export const paths = {
+  home: 'M3 10 12 3 21 10V21H15V14H9V21H3Z',
+  chat: 'M3 5Q3 3 5 3H19Q21 3 21 5V15Q21 17 19 17H10L4 21V17Q3 17 3 15ZM8 10H16',
+  inbox: 'M3 13 6 4H18L21 13V20H3ZM3 13H8L10 16H14L16 13H21',
+  send: 'M12 20V4M5 11 12 4 19 11',
   back: 'M0 0m15 18-6-6 6-6',
   forward: 'M0 0m9 18 6-6-6-6',
   plus: 'M5 12h14M12 5v14',

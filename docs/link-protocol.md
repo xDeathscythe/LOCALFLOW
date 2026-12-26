@@ -81,6 +81,7 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | --- | --- | --- |
 | `status` | | `{ computer, version, platform, speech: { model, language, ready }, ai, endpoints }` |
 | `transcribe` | `{ requestId, mime, language?, cleanup? }` + audio, or the same with `uploadId` and no audio | `{ done: true, result: { text, rawText, language, duration, segments } }` or `{ done: false }` |
+| `meeting.upload` | `{ requestId, startedAt, format, total, offset, pageId?, title?, retry? }` + up to 4 MB | `{ state: "sending", received }` or `{ state: "transcribing" / "ready" / "failed", noteId?, title?, error? }` |
 | `transcribe.wait` | `{ requestId }` | the same; answers when finished or after 20 s |
 | `transcribe.cancel` | `{ requestId }` | `{ cancelled }` |
 | `upload` | `{ uploadId, offset }` + at most 4 MB | `{ received }` (next offset; send again from there) |
@@ -89,10 +90,26 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | `notes.readMany` | `{ ids }` (at most 200) | `{ notes, missing, remaining }`; stops near 4 MB |
 | `notes.trash` | | `{ items: [{ id, label, kind, deletedAt }] }`, newest first |
 | `notes.search` | `{ query, limit? }` | `{ results: [{ id, label, quote, updatedAt, path }] }` |
+| `notes.activity` | | `{ items, reminders }` — the newest 1,000 inbox entries across all filters and up to 500 upcoming page and row reminders |
+| `notes.inbox` | `{ id, action, until? }` for one item. Actions are read, unread, archive, restore and later (until in Unix milliseconds) | `{ unread }` |
+| `notes.comments` | `{ pageId }` | open comments as `[{ id, by, text }]` |
+| `notes.comment` | `{ pageId, id, text }` with a stable random thread ID | `{ id }` — creates a page thread once, preserving any subsequent replies on retry |
+| `notes.chats` | | `{ enabled, chats: [{ id, title, running }] }` from Notes AI |
+| `notes.chat` | `{ id }` | `{ id, title, running, messages: [{ id, role, text, status?, error? }] }` |
+| `notes.ask` | `{ text, chatId? }` | `{ chatId }` — omit the ID to start a conversation, then read it while running |
 | `notes.asset` | `{ noteId, url, offset?, etag? }` | `{ name, mime, size, etag, offset, nextOffset }` + bytes |
 | `notes.upload` | `{ name, mime }` + bytes | `{ name, url, mime, size }` |
 | `database.page` / `database.row` / `database.patch` / `database.addRow` / `database.options` | as `notesDatabase*` in `src/types.ts`; `database.options` takes `{ id }` | the same results |
+| `database.convert` (optional) | `{ id, revision, property, type, preview? }` | `{ revision, converted, lost }`, same conversion as the desktop |
+| `database.templateRow` (optional) | `{ id, revision, templateId }` | the added row in a database with the new revision |
 | `garden` | `{ action, value }` as in `docs/garden.md` | the same results |
+
+`meeting.upload` uses a stable `meeting-` identifier scoped to the paired device. Send
+`startedAt` in Unix milliseconds, `format` as aac, caf, m4a, mp4, 3gp or wav, and
+`total` in bytes (up to 1 GB). Ask with offset zero and no payload to resume or poll.
+Only the requested next offset appends. Increment `retry` once per manual retry of a failed
+meeting. Completed uploads enter the regular Meetings store once, even after a restart.
+Older computers answer `unknown` and the phone keeps the recording.
 
 `transcribe` answers within 20 s even when the model is still working; the client continues
 with `transcribe.wait`. Sending the same `requestId` again joins the running job and never
@@ -107,6 +124,47 @@ titles joined with ` / `. `requestId` and `uploadId` have the same form as `id`.
 is the raw text. `language` overrides the
 computer's setting for that recording. Phone audio is never pasted into an application on
 the computer.
+
+## Notes compatibility
+
+The activity, inbox, comment and chat calls are optional. Older computers return `unknown`.
+The phone keeps pending actions and comments separately for each host and retries them
+after page sync. A question requires a live connection and is never queued. Chat history
+belongs to the computer's Notes AI. Phone questions use Ask with read-only access to
+the first workspace, web search off and no connector, browser or file arguments.
+Local notifications are scheduled by the phone from the latest reminder snapshot.
+No notification token is exchanged.
+
+The phone connects to the first workspace, even when another workspace is open on the computer.
+The full snapshot participates in revision checks. The phone hides archived branches and database
+template pages from navigation, recents and search. The database archive is separate from Trash.
+
+For a rich edit, `notes.apply` with `operation: "save"` carries a sibling `schema` object.
+Its `nodes` and `marks` maps list the attribute names understood by the editor for each type.
+The phone records this with the queued edit. The worker checks it against the stored document
+inside the same transaction as the revision check. Unknown types or attributes cause a refusal
+and the phone retains its draft. Older senders can still edit plain paragraphs, rename without
+changing the body and append intact blocks. A missing schema cannot authorize replacing rich content.
+
+Database screens read computed `rows` and relation titles from `related`. They send only writable
+properties. A cell edit checks the values seen when editing began against `database.row` and uses
+that row's database revision for the patch. Conflicting values are kept on the phone, with the
+computer's value left intact. For linked views, the container owns the tabs and the source owns the rows.
+
+The phone uses the existing `database.patch` fields `views`, `properties`, `renameOption`, `reorder`
+and `rows`. A linked view uses the container revision for tabs and the source revision for
+properties and rows. Option renames use the dedicated field because values store names.
+The phone queues changes per computer in the existing key-value store. Each step carries the
+revision seen by the editor or a reference to its predecessor. Only that step's receipt advances
+the next revision. On conflict the phone keeps the pending changes for review and shows
+the computer's current version after refresh.
+
+Type changes use `database.convert` with `preview: true` first and the same revision after
+confirmation. A queued template or blank row (`templateId: "none"`) uses `database.templateRow`.
+The revision check and creation are one transaction so a repeated request after a lost reply
+cannot create a second row. Check the database before retrying a conflicting request.
+Older computers reply `unknown` to these operations. Update the computer to convert or retry a
+queued template. Ordinary online creation still uses `database.addRow`.
 
 ## Errors
 
@@ -136,6 +194,7 @@ the user.
   sessions at once.
 - Only the operations above exist. There is no file path, shell or settings access.
 - Per device: 8 sessions (the oldest is dropped), 6 calls at a time. Per address: 30 pairing
-  or session requests a minute. Audio uploads are kept in the profile's temporary folder and
-  deleted after transcription.
+  or session requests a minute. Dictation uploads are kept in the profile's temporary folder and
+  deleted after transcription. Unfinished room uploads survive restarts in `link/meetings`.
+  Removing a phone clears its unfinished uploads. A new upload clears parts older than a week.
 - Requests with an `Origin` header are refused.

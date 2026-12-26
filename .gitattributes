@@ -1,2 +1,6 @@
 # Preserve third-party notices verbatim, including their upstream indentation.
 licenses/* -whitespace
+*.cmd text eol=crlf
+bin/localflow-notes text eol=lf
+# Notes written by earlier releases are compared byte for byte.
+tests/fixtures/notes-before/** -text

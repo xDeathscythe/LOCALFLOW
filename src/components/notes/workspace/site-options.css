@@ -1,0 +1,23 @@
+/* Website export: addresses, links and the link-preview picture in the export dialog. */
+.wsSiteOptions { display:grid; grid-template-columns:1fr 1fr; gap:11px 18px; margin-top:11px; }
+.wsSitePicture { display:flex; align-items:center; justify-content:space-between; gap:12px; grid-column:1 / -1; font-size:12px; color:var(--color-text-soft); }
+.wsSitePicture small { display:block; margin-top:2px; color:var(--color-text-faint); font-size:11px; }
+.wsSitePicture > button,.wsSiteAdd { display:inline-flex; align-items:center; gap:6px; flex:none; padding:6px 10px; border:1px solid var(--color-border); border-radius:6px; background:transparent; color:var(--color-text); font-size:12px; }
+.wsSitePicture > button:hover,.wsSiteAdd:hover { background:var(--niwa-control-hover); }
+.wsSiteFile { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:60%; padding:4px 4px 4px 9px; border:1px solid var(--color-border); border-radius:6px; color:var(--color-text); }
+.wsSiteFile > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.wsSiteFile button,.wsSiteLinks div button { display:inline-grid; place-items:center; width:24px; height:24px; padding:0; border-radius:5px; background:transparent; color:var(--color-text-soft); }
+.wsSiteFile button:hover,.wsSiteLinks div button:hover { background:var(--niwa-control-hover); color:var(--color-text); }
+.wsSiteLinks { display:grid; gap:6px; grid-column:1 / -1; min-width:0; margin:0; padding:0; border:0; }
+.wsSiteLinks legend { margin-bottom:6px; padding:0; color:var(--color-text-soft); font-size:12px; }
+.wsSiteLinks div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,2fr) 24px; align-items:center; gap:6px; }
+.notesPageDialog .wsSiteLinks input { padding:7px 9px; }
+.wsSiteAdd { justify-self:start; }
+.wsSiteAddresses { grid-column:1 / -1; font-size:12px; color:var(--color-text-soft); }
+.wsSiteAddresses summary { cursor:pointer; padding:3px 0; }
+.notesPageDialog .wsSiteAddresses label { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); align-items:center; gap:10px; margin:6px 0; }
+.wsSiteAddresses label > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-text); }
+.wsSiteSlug { display:flex; align-items:center; gap:3px; min-width:0; color:var(--color-text-faint); }
+.notesPageDialog .wsSiteSlug input { padding:6px 8px; }
+.wsSiteAddresses > small { display:block; margin-top:4px; color:var(--color-text-faint); }
+@media (max-width:760px) { .wsSiteOptions { grid-template-columns:minmax(0,1fr); } .wsSiteLinks div { grid-template-columns:minmax(0,1fr) 24px; } .wsSiteLinks div input:nth-child(2) { grid-row:2; } .notesPageDialog .wsSiteAddresses label { grid-template-columns:minmax(0,1fr); gap:4px; } }

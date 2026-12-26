@@ -9,6 +9,7 @@ from time import perf_counter
 from typing import Any
 
 from codex_cleanup import clean_transcript
+from whisper_runtime import MetalError
 from host_cleanup import clean_with_host, next_command, begin_job, end_job, check_cancelled
 from onnx_stt import is_onnx_stt_model, load_model as load_onnx_stt_model, model_cache_root, model_label, transcribe as transcribe_onnx
 
@@ -166,7 +167,7 @@ def resolve_whisper_download_root() -> str:
     return env("LOCALFLOW_WHISPER_DOWNLOAD_ROOT", DEFAULT_WHISPER_DOWNLOAD_ROOT)
 
 
-def load_whisper_model(request_id: str) -> WhisperModel:
+def load_whisper_model(request_id: str, *, force_cpu: bool = False) -> WhisperModel:
     global _whisper_model, _whisper_model_key
 
     model_name = env("LOCALFLOW_WHISPER_MODEL", DEFAULT_WHISPER_MODEL)
@@ -180,7 +181,7 @@ def load_whisper_model(request_id: str) -> WhisperModel:
 
     started = perf_counter()
     from whisper_runtime import load_profile
-    model, runtime = load_profile(model_name, device, compute_type, download_root, DEFAULT_WHISPER_DOWNLOAD_ROOT,
+    model, runtime = load_profile(model_name, "cpu" if force_cpu else device, compute_type, download_root, DEFAULT_WHISPER_DOWNLOAD_ROOT,
                                   lambda message: emit({"id": request_id, "type": "progress", "stage": "loading-whisper", "message": message}))
     _whisper_model = model
     _whisper_model_key = key
@@ -326,16 +327,24 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
     languages, familiar = language_codes(options.get("languages")), language_codes(options.get("familiar"))
     heard = {code: float(amount) for code, amount in (options.get("heard") or {}).items() if code in ALLOWED_LANGUAGES}
     model_name = env("LOCALFLOW_WHISPER_MODEL", DEFAULT_WHISPER_MODEL)
+    # An uploaded recording comes in parts: {"start": seconds} reads the part from there to a pause.
+    part = options.get("window") if isinstance(options.get("window"), dict) else None
+    start = float(part.get("start") or 0) if part else 0.0
     if is_onnx_stt_model(model_name):
         from onnx_stt import transcribe_meeting as transcribe_meeting_onnx
-        result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id))
+        result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id), start if part else None)
     else:
         from meeting_audio import meeting_audio
-        audio = meeting_audio(path)
+        from meeting_speech import window
+        audio, whole = meeting_audio(path), None
         model = load_whisper_model(request_id)
         emit({"id": request_id, "type": "progress", "stage": "transcribing", "message": "Transcribing meeting"})
+        if part:
+            audio, whole = window(audio, start)
         result = transcribe(model, audio, languages, familiar, heard,
                             env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
+        if whole is not None:
+            result["fileDuration"] = whole
     for segment in result["segments"]:
         # Parakeet names no language and writes some Serbian in Cyrillic; the other Cyrillic languages use letters Serbian lacks.
         serbian = segment["language"] == "auto" and "sr" in (languages or familiar) and not set(segment["text"].lower()) & set("йщъыьэюяіїєґёѓќѕ")
@@ -446,7 +455,25 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
 
     transcript_only = options.get("transcriptOnly") is True
     language = str(options.get("language") or "") or None  # For this recording only; the saved setting stays.
-    result = transcribe_meeting(request_id, audio_path, options) if transcript_only else transcribe_audio(request_id, audio_path, language)
+
+    def recognize():
+        if transcript_only:
+            return transcribe_meeting(request_id, audio_path, options)
+        return transcribe_audio(request_id, audio_path, language)
+
+    try:
+        result = recognize()
+    except MetalError:
+        check_cancelled(request_id)
+        reset_whisper_model()
+        result = None
+
+    if result is None:
+        # Leave the exception scope before loading a second copy of the weights.
+        # Keep CPU under the original cache key for subsequent recordings.
+        load_whisper_model(request_id, force_cpu=True)
+        result = recognize()
+
     check_cancelled(request_id)
     emit(
         {
@@ -475,6 +502,7 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
                 "duration": result["duration"],
                 "segments": result["segments"],
                 **({"heard": result["heard"]} if transcript_only else {}),
+                **({"fileDuration": result["fileDuration"]} if "fileDuration" in result else {}),
             },
         }
     )

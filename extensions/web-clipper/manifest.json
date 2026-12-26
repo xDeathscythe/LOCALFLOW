@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "LocalFlow Web Clipper",
+  "version": "0.1.0",
+  "description": "Save web pages and selections to your notes in LocalFlow on this computer. Nothing is sent anywhere else.",
+  "minimum_chrome_version": "111",
+  "permissions": ["activeTab", "scripting", "storage", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js", "scripts": ["background.js"] },
+  "action": { "default_title": "Save to LocalFlow", "default_popup": "popup.html" },
+  "commands": { "_execute_action": { "suggested_key": { "default": "Ctrl+Shift+Y", "mac": "Command+Shift+Y" } } },
+  "browser_specific_settings": { "gecko": { "id": "web-clipper@localflow.local", "strict_min_version": "121.0" } }
+}

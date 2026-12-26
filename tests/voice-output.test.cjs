@@ -1,9 +1,18 @@
 const assert = require("assert/strict");
 const path = require("path");
 const { createVoiceOutputManager } = require("../host/voice-output.cjs");
+const { ttsRuntimeReady } = require("../host/tts-runtime.cjs");
 
 async function main() {
   const root = path.resolve(__dirname, "..");
+  // Windows always needs the development runtime. A Mac runs the real synthesis when Piper is installed
+  // (scripts/install-tts-macos.sh); without it, speaking must fail at once and ask before any download.
+  if (process.platform !== "win32" && !ttsRuntimeReady(process.env.LOCALFLOW_VOICE_ROOT || path.join(root, "runtime", "tts"), "piper")) {
+    const missing = createVoiceOutputManager(root);
+    try { await assert.rejects(missing.speak("piper", "Test", { play: false }), /download cancelled/); } finally { missing.stop(); }
+    console.log("Piper is not installed on this Mac: real synthesis not run; a missing voice fails at once without downloading.");
+    return;
+  }
   const slowStartup = createVoiceOutputManager(root, { startupTimeoutMs: 1 });
   const slowSpeech = createVoiceOutputManager(root, { speechTimeoutMs: 1 });
   const voice = createVoiceOutputManager(root);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { BackHandler, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller';
@@ -13,12 +13,12 @@ export const SheetHost = () => useSheets().map(entry => <Sheet key={entry.key} e
 function Sheet({ entry }: { entry: SheetEntry }) {
   const colors = useColors(), insets = useSafeAreaInsets(), { height } = useWindowDimensions(), still = useReducedMotion();
   const y = useSharedValue(height), shown = useSharedValue(0), tall = useSharedValue(height), [closing, setClosing] = useState(false);
-  const keyboard = useReanimatedKeyboardAnimation();
+  const keyboard = useReanimatedKeyboardAnimation(), placed = useRef(false);
 
   const gone = useCallback(() => dropSheet(entry.key), [entry.key]);
   const close = useCallback((velocity = 0) => {
     setClosing(true); shown.set(withTiming(0, { duration: 180 }));
-    y.set(withSpring(tall.get() + 40, { ...springs.settle, velocity, overshootClamping: true }, done => { if (done) scheduleOnRN(gone); }));
+    y.set(withSpring(tall.get() + 40, { ...springs.settle, velocity, overshootClamping: true }, () => { scheduleOnRN(gone); })); // also when a turned screen or a finger cuts the motion short
   }, [gone, shown, tall, y]);
 
   useEffect(() => {
@@ -50,7 +50,7 @@ function Sheet({ entry }: { entry: SheetEntry }) {
       <Animated.View style={[styles.room, { paddingTop: insets.top + 14 }, room]}>
         <Animated.View style={[styles.sheet, { backgroundColor: colors.stone, borderColor: colors.hairline }, entry.tall && { flex: 1 }, place]}
           onLayout={event => {
-            const first = y.get() >= height; tall.set(event.nativeEvent.layout.height);
+            const first = !placed.current; placed.current = true; tall.set(event.nativeEvent.layout.height);
             if (first) { y.set(event.nativeEvent.layout.height); y.set(withSpring(0, springs.open)); shown.set(withTiming(1, { duration: 200 })); }
           }}>
           <GestureDetector gesture={pan}>

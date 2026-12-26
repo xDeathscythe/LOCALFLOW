@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -16,7 +16,8 @@ import { T } from '@/ui/Text';
 import { EDGE } from '@/ui/theme';
 
 export default function Search() {
-  const [query, setQuery] = useState(''), { hits, searching } = useSearch(query), { searches } = usePrefs(), insets = useSafeAreaInsets(), words = query.trim();
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [query, setQuery] = useState(typeof q === 'string' ? q : ''), { hits, searching } = useSearch(query), { searches } = usePrefs(), insets = useSafeAreaInsets(), words = query.trim();
   const keep = () => { if (words) setPrefs({ searches: [words, ...searches.filter(value => value !== words)].slice(0, 8) }); };
   const open = (hit: SearchHit) => { keep(); openPage(hit.id); };
   return (

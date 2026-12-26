@@ -37,7 +37,7 @@ export function ScrubBoard({ capture }: { capture:{id:string;text:string}|null }
   });
   return <section className="noteWorkspace scrubBoardPage" aria-label="Scrub board">
     <div className="noteDocumentScroll">
-      <header className="noteEditorHeader"><div><textarea className="noteTitleInput" rows={1} value={title} aria-label="Note title" onChange={e=>setTitle(e.target.value.replaceAll('\n',' '))}/><span>Temporary page</span></div></header>
+      <header className="noteEditorHeader"><div><textarea className="noteTitleInput" rows={1} dir="auto" value={title} aria-label="Note title" onChange={e=>setTitle(e.target.value.replaceAll('\n',' '))}/><span>Temporary page</span></div></header>
       <p className="scrubHint">This page clears when you leave. Save a note to keep it.</p>
       <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}><NoteEditor content={draft.content} document={draft.document} loadVersion={version} editable={!busy} onChange={value=>{read.current=value;}}/></Suspense>
     </div>

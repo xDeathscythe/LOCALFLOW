@@ -1,7 +1,8 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { readableTranscript } from './transcript.mjs';
+import { labelSpeakers, renderSpeakerReferences } from './speakers.mjs';
+import { readableTranscript, withoutNotices } from './transcript.mjs';
 
 export function writeRecord(path, value) {
   mkdirSync(dirname(path), { recursive: true });
@@ -13,6 +14,8 @@ export function writeRecord(path, value) {
 
 const read = (path, fallback) => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
 const sessionId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
+/** Formats an uploaded recording may have; the speech worker reads them all. */
+export const importedAudio = /\.(wav|mp3|m4a|mp4|caf|3gp|aac|ogg|oga|opus|webm|flac)$/i;
 
 export function createMeetingStore(directory) {
   const root = resolve(directory, 'meetings');
@@ -37,9 +40,10 @@ export function createMeetingStore(directory) {
     const id = `${event.source}-${event.index}`;
     if (session.chunks.some(chunk => chunk.id === id)) return false;
     const path = realpathSync(event.path), base = realpathSync(audioDirectory(session.id));
-    const child = relative(base, path);
-    if (!child || child.startsWith('..') || isAbsolute(child) || !path.endsWith('.wav') || !statSync(path).isFile()) throw new Error('Recorded audio is outside this meeting.');
-    const chunk = { id, source: event.source, index: event.index, path, startMs: event.startMs, endMs: event.endMs, status: 'pending' };
+    const child = relative(base, path), imported = event.imported === true && session.imported;
+    if (!child || child.startsWith('..') || isAbsolute(child) || !(imported ? importedAudio.test(path) : path.endsWith('.wav')) || !statSync(path).isFile()) throw new Error('Recorded audio is outside this meeting.');
+    // An uploaded file is read in windows of one file; the worker ends each at a pause and reports its real length.
+    const chunk = { id, source: event.source, index: event.index, path, startMs: event.startMs, endMs: event.endMs, status: 'pending', ...(imported ? { imported: true } : {}) };
     if (existsSync(chunkPath(session.id, chunk))) chunk.status = 'done';
     session.chunks.push(chunk);
     session.chunks.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
@@ -102,6 +106,7 @@ export function createMeetingStore(directory) {
   let cachedSession;
   function completeChunk(session, chunk, result) {
     if (session.deleted) return;
+    if (chunk.imported && Number.isFinite(result.duration) && result.duration > 0) chunk.endMs = chunk.startMs + Math.round(result.duration * 1000);
     const duration = chunk.endMs - chunk.startMs;
     const source = Array.isArray(result.segments) ? result.segments : [];
     const segments = source.filter(segment => typeof segment.text === 'string' && segment.text.trim() && Number.isFinite(segment.start) && Number.isFinite(segment.end) && segment.end > segment.start).map((segment, index) => ({
@@ -138,7 +143,8 @@ export function createMeetingStore(directory) {
     }
     const segments = [...parts.values()].flat().sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
     // Older meetings lack this field; their summaries cite every single fragment.
-    return session.readable ? readableTranscript(segments) : segments;
+    const conversation = labelSpeakers(withoutNotices(segments, session.notices), session);
+    return session.readable ? readableTranscript(conversation) : conversation;
   }
   const translationPath = (id, language) => join(folder(id), 'translations', `${language}.json`);
   return { root, errors, folder, audioDirectory, sessions, get, save, addChunk, recover, completeChunk, transcript, heard: session => total(session, 'heard'),
@@ -153,6 +159,6 @@ export function createMeetingStore(directory) {
     removeAudio: id => rmSync(audioDirectory(id), { recursive: true, force: true }),
     remove: session => { session.deleted = true; removed.add(session.id); sessions.delete(session.id); rmSync(folder(session.id), { recursive: true, force: true }); },
     saveSummary: (id, value) => writeRecord(join(folder(id), 'summary.json'), value),
-    readSummary: id => read(join(folder(id), 'summary.json'), null),
+    readSummary: id => renderSpeakerReferences(read(join(folder(id), 'summary.json'), null), sessions.get(id)),
   };
 }

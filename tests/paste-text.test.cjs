@@ -45,6 +45,35 @@ async function main() {
   assert.equal(worker.listenerCount("error"), 0);
   worker.stdin.writable = false;
   await assert.rejects(paste("unavailable"), /unavailable/);
+  assert.equal(clipboardText, "unavailable");
+  worker.stdin.writable = true;
+  let revision = 0, previous;
+  const guarded = createPasteHandler({
+    getWorker: () => worker, restoreMs: 10,
+    clipboard: {
+      writeText(text) { previous = clipboardText; clipboardText = text; return ++revision; },
+      finish(change, restore) { if (restore && change === revision) clipboardText = previous; },
+    },
+  });
+  clipboardText = "before";
+  pending = guarded("transcript");
+  assert.equal(command.change, revision);
+  assert.equal(clipboardText, "transcript");
+  worker.emit("paste-result", { id: command.id, ok: true });
+  await pending;
+  assert.equal(clipboardText, "before");
+  pending = guarded("again");
+  worker.emit("paste-result", { id: command.id, ok: true });
+  revision++; clipboardText = "new copy";
+  await pending;
+  assert.equal(clipboardText, "new copy");
+  pending = assert.rejects(guarded("keep me"), /transcript is on the clipboard/);
+  worker.emit("paste-result", { id: command.id, ok: false });
+  await pending;
+  assert.equal(clipboardText, "keep me");
+  pending = assert.rejects(guarded("older"), /^Error: Clipboard changed before paste\.$/);
+  worker.emit("paste-result", { id: command.id, ok: false, clipboardChanged: true, error: "Clipboard changed before paste." });
+  await pending;
   console.log("Paste acknowledgements, Unicode, overlap, timeout, exit and write failures passed");
 }
 main().catch((error) => { console.error(error); process.exitCode = 1; });

@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import { Icon } from '@/ui/Icon';
 import { T } from '@/ui/Text';
 import { useColors } from '@/ui/theme';
 import type { Command, EditorState, ListKind, Mark } from './contract';
 import { Tool } from './Tool';
 
-type Props = { state: EditorState; run(command: Command): void; canTalk: boolean; onTalk(): void };
+type Props = { mention(): void; comment(): void; image(): void; state: EditorState; run(command: Command): void; canTalk: boolean; onTalk(): void };
 const NEXT_LIST: Record<string, ListKind | 'paragraph'> = { bulletList: 'orderedList', orderedList: 'paragraph' };
 const STYLES = [['paragraph', 'Text'], ['h1', 'Heading 1'], ['h2', 'Heading 2'], ['h3', 'Heading 3'], ['blockquote', 'Quote'], ['codeBlock', 'Code']] as const;
 const MARKS: [Mark, string][] = [['bold', 'Bold'], ['italic', 'Italic'], ['underline', 'Underline'], ['strike', 'Strikethrough'], ['code', 'Inline code']];
 
-export function Toolbar({ state, run, canTalk, onTalk }: Props) {
+export function Toolbar({ mention, comment, image, state, run, canTalk, onTalk }: Props) {
   const colors = useColors(), [styling, setStyling] = useState(false), title = state.focus === 'title', { style } = state, turn = (kind: string) => run({ do: 'turn', kind });
   return (
     <View style={styles.row}>
@@ -25,6 +26,10 @@ export function Toolbar({ state, run, canTalk, onTalk }: Props) {
           <Tool glyph="mic" label="Dictate" disabled={!canTalk} onPress={onTalk} />
           {!title && <>
             <Tool glyph="add" label="Add a block" on={state.slash !== null} onPress={() => run({ do: 'blocks' })} />
+            <Tool label="Mention a page" onPress={mention}><Icon name="email" tone="soft" /></Tool>
+            <Tool label="Page comments" onPress={comment}><Icon name="chat" tone="soft" /></Tool>
+            <Tool glyph="image" label="Add image" onPress={image} />
+            <Tool label="Block actions: colour, move, duplicate or delete" onPress={() => run({ do: 'pick' })}><Icon name="more" tone="soft" /></Tool>
             <Tool glyph="style" label="Text style" on={/^h\d$/.test(style)} onPress={() => setStyling(true)} />
             <Tool glyph={style === 'orderedList' ? 'orderedList' : 'bulletList'} label={style === 'orderedList' ? 'Numbered list' : 'Bullet list'} on={style === 'bulletList' || style === 'orderedList'} onPress={() => turn(NEXT_LIST[style] ?? 'bulletList')} />
             <Tool glyph="taskList" label="To-do list" on={style === 'taskList'} onPress={() => turn(style === 'taskList' ? 'paragraph' : 'taskList')} />

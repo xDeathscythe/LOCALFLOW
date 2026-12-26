@@ -18,16 +18,39 @@ pub fn mime(file: &Path) -> &'static str {
         "webp" => "image/webp",
         "avif" => "image/avif",
         "svg" => "image/svg+xml",
-        "mp4" => "video/mp4",
+        "ico" => "image/x-icon",
+        "bmp" => "image/bmp",
+        "heic" => "image/heic",
+        "tif" | "tiff" => "image/tiff",
+        "mp4" | "m4v" => "video/mp4",
         "mov" => "video/quicktime",
         "webm" => "video/webm",
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
         "ogg" => "audio/ogg",
+        "m4a" => "audio/mp4",
+        "aac" => "audio/aac",
+        "flac" => "audio/flac",
         "pdf" => "application/pdf",
         "csv" => "text/csv",
         "txt" => "text/plain",
+        "html" => "text/html; charset=utf-8",
         _ => "application/octet-stream",
+    }
+}
+
+// The interface has another origin on each system; PDF pages are read with fetch.
+#[cfg(windows)]
+const APP_ORIGIN: &str = "http://tauri.localhost";
+#[cfg(not(windows))]
+const APP_ORIGIN: &str = "tauri://localhost";
+
+// Interactive blocks of a page run alone: no network, no storage, no access to LocalFlow.
+fn policy(file: &Path) -> &'static str {
+    if mime(file).starts_with("text/html") {
+        "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:"
+    } else {
+        "default-src 'none'"
     }
 }
 
@@ -108,12 +131,12 @@ fn serve(request: &Request<Vec<u8>>, path: &Path) -> Result<Response<Vec<u8>>, S
     let etag = format!("\"{length:x}-{modified:x}\"");
     let response = Response::builder()
         .header("Content-Type", mime(path))
-        .header("Access-Control-Allow-Origin", "http://tauri.localhost")
+        .header("Access-Control-Allow-Origin", APP_ORIGIN)
         .header(
             "Access-Control-Expose-Headers",
             "ETag, Content-Range, Accept-Ranges",
         )
-        .header("Content-Security-Policy", "default-src 'none'")
+        .header("Content-Security-Policy", policy(path))
         .header("X-Content-Type-Options", "nosniff")
         .header("Accept-Ranges", "bytes")
         .header("Cache-Control", "private, max-age=0, must-revalidate")
@@ -221,5 +244,7 @@ mod tests {
             .unwrap();
         assert_eq!(serve(&cached, &path).unwrap().status(), 304);
         std::fs::remove_file(path).unwrap();
+        assert!(policy(Path::new("a.html")).starts_with("sandbox allow-scripts"));
+        assert_eq!(policy(Path::new("a.svg")), "default-src 'none'");
     }
 }

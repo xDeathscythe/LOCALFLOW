@@ -1,0 +1,45 @@
+/* Mentions in cells, the world map, the custom view, archive, reactions and comment marks of databases. Colours come from database.css. */
+.dbMention { display: inline-flex; align-items: center; gap: 3px; padding: 0 4px; border-radius: 4px; background: var(--dbHover); color: inherit; text-decoration: none; white-space: nowrap; vertical-align: baseline; line-height: 1.35; }
+a.dbMention { font-weight: 550; } a.dbMention:hover { background: color-mix(in srgb, var(--color-text) 13%, transparent); }
+.dbMention[data-kind="date"], .dbMention[data-kind="person"] { color: color-mix(in srgb, var(--color-text) 78%, transparent); }
+.dbRich { position: relative; }
+.dbMentionMenu { position: absolute; left: 6px; top: 100%; z-index: 5; min-width: 220px; max-width: 320px; max-height: 280px; overflow: auto; padding: 4px; background: var(--dbPaper); border: 1px solid var(--dbLine); border-radius: 8px; box-shadow: 0 8px 26px #0004; font-size: 13px; }
+:root[data-theme="light"] .dbMentionMenu, :root[data-theme="static-white"] .dbMentionMenu { box-shadow: 0 8px 26px #0002; }
+.dbMentionMenu small { display: block; padding: 6px 8px 2px; color: var(--color-text-faint); font-size: 11px; }
+.dbMentionOption { display: flex; align-items: center; gap: 7px; padding: 5px 8px; border-radius: 5px; cursor: pointer; } .dbMentionOption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbMentionOption[aria-selected=true] { background: var(--dbHover); }
+
+/* Map */
+.dbMap { position: relative; margin: 8px 0; border: 1px solid var(--dbLine); border-radius: 8px; overflow: hidden; background: color-mix(in srgb, var(--dbSelect) 9%, var(--dbPaper)); touch-action: none; user-select: none; }
+.dbMap > svg { display: block; width: 100%; height: 100%; cursor: grab; } .dbMap[data-dragging] > svg { cursor: grabbing; }
+.dbMapLand { fill: color-mix(in srgb, var(--color-text) 13%, var(--dbPaper)); stroke: color-mix(in srgb, var(--color-text) 30%, transparent); stroke-linejoin: round; }
+.dbMapGrid { fill: none; stroke: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.dbMapPin { cursor: pointer; } .dbMapPin path { fill: var(--dbSelect); stroke: var(--dbPaper); } .dbMapPin text { fill: #fff; font-weight: 650; text-anchor: middle; pointer-events: none; }
+.dbMapPin[aria-pressed=true] path, .dbMapPin:focus-visible path { fill: #d9822b; } .dbMapPin:focus { outline: none; }
+.dbMapTools { position: absolute; right: 8px; top: 8px; display: flex; flex-direction: column; gap: 2px; background: var(--dbPaper); border: 1px solid var(--dbLine); border-radius: 6px; padding: 2px; }
+.dbMapTools button { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 4px; }
+.dbMapCard { position: absolute; left: 8px; bottom: 8px; max-width: min(340px, calc(100% - 16px)); max-height: 60%; overflow: auto; padding: 8px 10px; background: var(--dbPaper); border: 1px solid var(--dbLine); border-radius: 8px; box-shadow: 0 6px 20px #0003; display: grid; gap: 5px; font-size: 13px; }
+.dbMapCard > div { display: grid; gap: 2px; } .dbMapCard small { color: var(--color-text-faint); }
+.dbMapNote { position: absolute; left: 8px; top: 8px; padding: 2px 6px; border-radius: 4px; background: var(--dbPaper); color: var(--color-text-faint); font-size: 11px; }
+
+/* Custom view */
+.dbCustom { display: grid; gap: 6px; padding: 8px 0; } .dbCustom iframe { width: 100%; border: 1px solid var(--dbLine); border-radius: 8px; background: var(--dbPaper); }
+.dbCustomCode { width: 100%; min-height: 260px; font-family: var(--font-mono); font-size: 12px; line-height: 1.45; white-space: pre; tab-size: 2; }
+.dbCustomAsk { display: grid; gap: 6px; padding: 8px 10px; border: 1px solid var(--dbLine); border-radius: 8px; background: var(--dbCard); font-size: 13px; }
+.dbCustomAsk ul { margin: 0; padding-left: 18px; } .dbCustomAsk div { display: flex; gap: 6px; justify-content: flex-end; }
+.dbCustomAsk button { border: 1px solid var(--dbLine); border-radius: 5px; padding: 3px 10px; } .dbCustomAsk button[data-primary] { background: var(--dbSelect); border-color: var(--dbSelect); color: #fff; }
+
+/* Reactions of a feed post and comment marks */
+.dbReactions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+.dbReactions button { display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border: 1px solid var(--dbLine); border-radius: 999px; font-size: 12px; line-height: 20px; }
+.dbReactions button[aria-pressed=true] { border-color: var(--dbSelect); background: color-mix(in srgb, var(--dbSelect) 16%, transparent); }
+.dbReactionPick { display: flex; flex-wrap: wrap; gap: 2px; padding: 4px; max-width: 220px; } .dbReactionPick button { width: 30px; height: 30px; font-size: 17px; border-radius: 5px; }
+.dbCommentMark { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; padding: 0 4px; border-radius: 4px; font-size: 11px; color: var(--color-text-faint); vertical-align: middle; flex-shrink: 0; }
+.dbCommentMark:hover { color: inherit; background: var(--dbHover); }
+.dbCommentPopover { width: 360px; max-height: min(520px, 70vh); overflow: auto; padding: 8px; }
+.dbArchiveList { display: grid; gap: 2px; } .dbArchiveList > div { display: flex; align-items: center; gap: 6px; padding: 3px 4px; border-radius: 5px; } .dbArchiveList > div:hover { background: var(--dbHover); } .dbArchiveList > div > span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dbArchiveList button { border: 1px solid var(--dbLine); border-radius: 5px; padding: 1px 8px; font-size: 12px; }
+.dbMapWater { fill: color-mix(in srgb, var(--dbSelect) 9%, var(--dbPaper)); stroke: color-mix(in srgb, var(--color-text) 30%, transparent); }
+.dbMapClose { position: absolute; right: 4px; top: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 4px; }
+.dbMapCard { padding-right: 28px; } .dbMapCard > div > button:last-child { justify-self: start; display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--color-text-faint); }
+.dbMap:focus-visible { outline: 2px solid var(--dbSelect); outline-offset: 1px; }

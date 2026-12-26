@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import codex from '../host/codex-client.cjs';
@@ -9,7 +9,7 @@ import { createNotesStore } from '../host/notes-store.mjs';
 import { TestClient } from './agent-client-fixture.mjs';
 const original = codex.CodexClient;
 codex.CodexClient = TestClient;
-const directory = mkdtempSync(join(tmpdir(), 'localflow-projects-'));
+const directory = mkdtempSync(join(realpathSync(tmpdir()), 'localflow-projects-'));
 const options = { directory, appRoot: resolve('.'), binary: () => '', notify: () => {}, speak: async () => {} };
 let agent = createNiwaAgent(options);
 try {

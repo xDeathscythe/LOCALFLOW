@@ -26,6 +26,8 @@ VK_XBUTTON1 = 0x05
 VK_XBUTTON2 = 0x06
 KEYEVENTF_KEYUP = 0x0002
 LOCALFLOW_INJECTED_MARKER = 0x4C464C57
+# These windows must not receive the letter that opened them, and neither must the app below.
+SWALLOWING_ACTIONS = {"quick-note", "command-search", "join-call", "voice-prompt", "paste-audio"}
 # Windows sends a left Ctrl with this scan code before every AltGr.
 ALTGR_CONTROL_SCAN = 0x21D
 # A shortcut that begins a longer one waits this long for the rest of it.
@@ -43,6 +45,8 @@ DEFAULT_SHORTCUTS = {
     "import-audio": {"keys": [0x11, 0x4F], "label": "Ctrl + O"},
     "reset-session": {"keys": [0x11, 0x52], "label": "Ctrl + R"},
     "quick-note": {"keys": [0x11, 0x12, 0x4E], "label": "Ctrl + Alt + N"},
+    "command-search": {"keys": [0x11, 0x10, 0x4B], "label": "Ctrl + Shift + K"},
+    "join-call": {"keys": [0x11, 0x12, 0x4A], "label": "Ctrl + Alt + J"},
     "niwa-agent": {"keys": [0x11, 0x14], "label": "Ctrl + Caps Lock"},
 }
 output = queue.SimpleQueue()
@@ -99,7 +103,10 @@ def normalize_shortcuts(value: object) -> list[tuple[str, str, tuple[int, ...]]]
     shortcuts: list[tuple[str, str, tuple[int, ...]]] = []
     assigned = [set(binding["keys"]) for binding in source.values() if isinstance(binding, dict) and isinstance(binding.get("keys"), list)]
     for action, default in DEFAULT_SHORTCUTS.items():
-        binding = source.get(action, default)
+        binding = source.get(action, default) if isinstance(source, dict) else default
+        # The user turned this shortcut off (host/shortcuts.cjs writes false).
+        if binding is False:
+            continue
         if binding is None:
             continue
         # The default of a new action never takes a shortcut the user already assigned.
@@ -171,11 +178,15 @@ def main() -> None:
             if not isinstance(command, dict):
                 continue
             if command.get("type") == "paste":
+                change = command.get("change")
+                if change is not None and user32.GetClipboardSequenceNumber() & 0xFFFFFFFF != change:
+                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "clipboardChanged": True, "error": "Clipboard changed before paste. Your new copy was kept."})
+                    continue
                 try:
                     paste_clipboard(LOCALFLOW_INJECTED_MARKER, command.get("sequence"))
                     output.put({"type": "paste-result", "id": command.get("id"), "ok": True})
                 except Exception as error:
-                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "error": str(error)})
+                    output.put({"type": "paste-result", "id": command.get("id"), "ok": False, "blocked": isinstance(error, PermissionError), "error": str(error)})
             if isinstance(command.get("shortcuts"), dict):
                 shortcuts = normalize_shortcuts(command["shortcuts"])
             if isinstance(command.get("capture"), bool):
@@ -256,8 +267,8 @@ def main() -> None:
                         deferred_copy_keys.add(data.vk_code)
                     physical_keys.add(data.vk_code)
                     update_active()
-                    # The trigger key of these, including repeats, reaches neither the note nor the app below.
-                    if active and active[0] in ("quick-note", "voice-prompt", "paste-audio") and data.vk_code in active[2]:
+                    # The note must not receive the letter that opened it, and neither must the app below.
+                    if active is not None and active[0] in SWALLOWING_ACTIONS and data.vk_code in active[2]:
                         swallowed_keys.add(data.vk_code)
                     if data.vk_code in swallowed_keys:
                         return 1
@@ -312,18 +323,18 @@ def main() -> None:
 
     module = kernel32.GetModuleHandleW(None)
     keyboard_handle = user32.SetWindowsHookExW(WH_KEYBOARD_LL, keyboard_hook, module, 0)
-    if not keyboard_handle:
-        raise ctypes.WinError(ctypes.get_last_error())
     # The editor must receive side buttons before any mouse shortcut is assigned.
     mouse_handle = user32.SetWindowsHookExW(WH_MOUSE_LL, mouse_hook, module, 0)
-    if not mouse_handle:
-        user32.UnhookWindowsHookEx(keyboard_handle)
-        raise ctypes.WinError(ctypes.get_last_error())
 
     try:
         threading.Thread(target=write_events, daemon=True).start()
+        # SendInput is independent of either hook. Its result depends on the active window.
+        output.put({"type": "ready", "access": {
+            "listen": "ready" if keyboard_handle else "blocked",
+            "mouse": "ready" if mouse_handle else "blocked",
+            "post": "unknown",
+        }})
         threading.Thread(target=read_commands, daemon=True).start()
-        output.put({"type": "ready"})
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
             user32.TranslateMessage(ctypes.byref(message))
@@ -331,7 +342,8 @@ def main() -> None:
     finally:
         if mouse_handle:
             user32.UnhookWindowsHookEx(mouse_handle)
-        user32.UnhookWindowsHookEx(keyboard_handle)
+        if keyboard_handle:
+            user32.UnhookWindowsHookEx(keyboard_handle)
 
 
 if __name__ == "__main__":
@@ -341,7 +353,11 @@ if __name__ == "__main__":
             "niwa-agent": {"keys": [0x11, VK_CAPITAL], "label": "Ctrl + Caps Lock"},
         })
         assert configured[1] == ("dictation", "Mouse Back", (5,))
-        assert normalize_shortcuts({"dictation": {"keys": [0x4E, 0x12, 0x11], "label": "Mine"}})[-2][0] != "quick-note"
+        assert "quick-note" not in [action for action, _, _ in normalize_shortcuts({"dictation": {"keys": [0x4E, 0x12, 0x11], "label": "Mine"}})]
+        assert "command-search" not in [action for action, _, _ in normalize_shortcuts({"command-search": False})]
+        assert ("command-search", "Ctrl + Shift + K", (0x11, 0x10, 0x4B)) in normalize_shortcuts({})
+        assert ("join-call", "Ctrl + Alt + J", (0x11, 0x12, 0x4A)) in normalize_shortcuts({})
+        assert "join-call" not in [action for action, _, _ in normalize_shortcuts({"join-call": False})]
         assert configured[-1] == ("niwa-agent", "Ctrl + Caps Lock", (0x11, VK_CAPITAL))
         assert effective_down_keys({0xA2, 0xA0}) >= {VK_CONTROL, VK_SHIFT}
         assert current_action(configured, {VK_XBUTTON1}) == configured[1]

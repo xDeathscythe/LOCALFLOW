@@ -2,7 +2,10 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { type Cleanup, reconnect, setSettings, unpair, useLink, useSettings, useSync, useTrash } from '@/core';
+import { type Cleanup, reconnect, setSettings, unpair, useLink, useNode, useSettings, useSync, useTrash } from '@/core';
+import { system } from '../../modules/localflow-system';
+import { PagePicker } from '@/pages/PagePicker';
+import { setPrefs, usePrefs } from '@/ui/prefs';
 import { ChoiceSheet } from '@/settings/ChoiceSheet';
 import { languageChoices, languageName } from '@/settings/languages';
 import { ThemeSheet, themeName } from '@/settings/ThemeSheet';
@@ -30,6 +33,8 @@ const sides: Record<NotchSide, string> = { right: 'Right', left: 'Left' };
 
 export default function Computer() {
   const link = useLink(), sync = useSync(), settings = useSettings(), trash = useTrash(), insets = useSafeAreaInsets(), elsewhere = useInOtherApps(), paired = link.phase !== 'unpaired';
+  const { widgetPage, systemSearch = true, showLocked = false } = usePrefs(), pinned = useNode(widgetPage ?? '');
+  const pickWidget = () => openSheet(<PagePicker title="Page widget" top="Most recent page" notesOnly onPick={node => setPrefs({ widgetPage: node?.id })} />, { tall: true });
   const pickCleanup = () => openSheet(<ActionList title="Clean up what I say" head={<T tone="soft" style={{ paddingHorizontal: 24, paddingBottom: 6 }}>Speech always becomes text on your computer. Any step but Off then sends that text to the model Niwa uses.</T>} actions={(Object.keys(cleanups) as Cleanup[]).map(id => ({ label: cleanups[id][0], note: cleanups[id][1], checked: settings.cleanup === id, run: () => setSettings({ cleanup: id }) }))} />);
   const pickLook = () => openSheet(<ThemeSheet />, { tall: true });
   const pickLanguage = () => openSheet(<ChoiceSheet title="Language I speak" choices={languageChoices} value={settings.language} name={languageName} onPick={language => setSettings({ language })} />, { tall: true });
@@ -64,6 +69,12 @@ export default function Computer() {
           <T variant="small" tone="faint" style={styles.note}>In any app, touch the line at the side of the screen and tap the microphone. The words are copied, ready to paste.</T>
           {elsewhere.notch.on && <Line label="Side" value={sides[elsewhere.notch.side]} onPress={pickSide} />}
           <Line label="Voice keyboard" value={keyboardStates[elsewhere.keyboard]} onPress={elsewhere.openKeyboard} />
+        </Section>}
+        {system && <Section title="Home screen and search">
+          <Line label="Page widget" value={widgetPage ? pinned?.label ?? 'Choose a page' : 'Most recent page'} onPress={pickWidget} />
+          <Line label="Show titles when locked" right={<Switch label="Show titles when locked" value={showLocked} onChange={value => setPrefs({ showLocked: value })} />} />
+          <Line label="Pages in system search" right={<Switch label="Pages in system search" value={systemSearch} onChange={value => setPrefs({ systemSearch: value })} />} />
+          <T variant="small" tone="faint" style={styles.note}>Only page names are shared with system search. Results depend on your phone and launcher. Removing your computer clears titles from widgets and search.</T>
         </Section>}
         <Section title="This phone">
           <Line label="Theme" value={themeName(settings)} onPress={pickLook} />

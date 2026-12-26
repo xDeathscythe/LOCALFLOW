@@ -19,7 +19,7 @@ assert.deepEqual(shape(phoneSchema(phoneViews)), shape(noteSchema()));
 const [nodes, marks] = shape(noteSchema()), used = vocabulary(everything);
 const missing = [...nodes, ...marks].flatMap(({ name, attrs }) => [name, ...Object.keys(attrs).map(attribute => `${name}.${attribute}`)]).filter(name => !used.has(name));
 const DEFAULT_ONLY = ['link.target', 'link.rel', 'link.class'];   // the desktop never sets these
-const COMMON = /\.(tone|blockId|comments)$/;                       // one shared definition; covered by the blocks that carry it
+const COMMON = /\.(tone|textTone|blockId|comments)$/;                       // one shared definition; covered by the blocks that carry it
 assert.deepEqual(missing.filter(name => !DEFAULT_ONLY.includes(name) && !COMMON.test(name)), [], 'editor-fixture.mjs needs these');
 
 const saved = desktop(everything, 'json'), page = saved.getJSON(), onPhone = phone(page, 'json');
@@ -27,6 +27,13 @@ assert.deepEqual(onPhone.getJSON(), page, 'JSON is unchanged');
 assert.equal(JSON.stringify(onPhone.getJSON()), JSON.stringify(page), 'and so is the order of its keys, which the revision depends on');
 assert.equal(onPhone.getMarkdown(), saved.getMarkdown(), 'the same Markdown');
 assert.deepEqual(desktop(onPhone.getJSON(), 'json').getJSON(), page, 'back on the computer');
+
+// A real edit must not normalize unrelated blocks, attributes, marks or Markdown.
+onPhone.commands.insertContentAt(onPhone.state.doc.content.size - 1, ' More');
+const expected = structuredClone(page);
+expected.content.at(-1).content[0].text += ' More';
+assert.equal(JSON.stringify(onPhone.getJSON()), JSON.stringify(expected));
+assert.equal(onPhone.getMarkdown(), saved.getMarkdown() + ' More');
 
 // Pages that only exist as Markdown or as imported HTML open as the same blocks.
 assert.deepEqual(phone(markdown, 'markdown').getJSON(), desktop(markdown, 'markdown').getJSON());

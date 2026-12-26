@@ -2,8 +2,8 @@
 # Builds LocalFlow.app from this checkout and installs it in ~/Applications
 # (or $LOCALFLOW_APPLICATIONS_DIR). Python and the Whisper/voice models live in the profile,
 # ~/Library/Application Support/LocalFlow, the same folder the earlier macOS app used.
-# Set LOCALFLOW_CODESIGN_IDENTITY to a signing identity so macOS keeps the privacy permissions
-# (Microphone, Accessibility, Input Monitoring) across updates; ad-hoc signing is the default.
+# Packaging selects the single Apple Development identity or uses LOCALFLOW_CODESIGN_IDENTITY.
+# Keep the same identity across updates for Microphone, Accessibility and Input Monitoring.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -56,6 +56,13 @@ staging="$(mktemp -d "$app_dir/.localflow-install.XXXXXX")"
 trap 'rmdir "$staging" 2>/dev/null || true' EXIT
 ditto "$source_app" "$staging/LocalFlow.app"
 codesign --verify --deep --strict "$staging/LocalFlow.app"
+# Verify the staged copy against the previous app's requirement before replacing it.
+if [[ -e "$target_app" ]]; then
+  previous_rule="$(codesign -d -r- "$target_app" 2>/dev/null | sed -n 's/^designated => //p' || true)"
+  if [[ -n "$previous_rule" ]] && ! codesign --verify -R="$previous_rule" "$staging/LocalFlow.app" 2>/dev/null; then
+    echo "The signing identity changed. Check Settings → Dictation and renew any blocked permissions." >&2
+  fi
+fi
 if [[ -e "$target_app" ]]; then mv "$target_app" "$staging/previous.app"; fi
 if ! mv "$staging/LocalFlow.app" "$target_app"; then
   if [[ -e "$staging/previous.app" ]]; then mv "$staging/previous.app" "$target_app"; fi

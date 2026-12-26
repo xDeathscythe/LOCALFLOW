@@ -1,0 +1,11 @@
+<resources>
+  <string name="flow_page">Page</string>
+  <string name="flow_favorites">Favorites</string>
+  <string name="flow_recent">Recent pages</string>
+  <string name="flow_actions">Quick actions</string>
+  <string name="flow_quick">Quick note</string>
+  <string name="flow_new">New note</string>
+  <string name="flow_dictate">Dictate</string>
+  <string name="flow_meeting">Record a meeting</string>
+  <string name="flow_search">Search</string>
+</resources>

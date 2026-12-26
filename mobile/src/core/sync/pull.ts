@@ -64,6 +64,11 @@ export function createPull(ctx: Context, workspace: Workspace, { known, database
     known.clear();
     const here = [...ids].filter(id => server.get(id)?.kind === 'note');
     if (here.length && here.length <= BATCH) await read(here);
+    // Archiving and locking a row change its page, even if no database value changed.
+    for (const id of ids) {
+      const parent = server.parent(id);
+      if (parent && server.get(parent)?.kind === 'database') changed.add(parent);
+    }
     if (changed.size) databases([...changed]);
     if (!await server.matches(revision)) await snapshot(); else server.setRevision(revision);
   }

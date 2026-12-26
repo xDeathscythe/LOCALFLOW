@@ -1,20 +1,243 @@
 # LocalFlow is one app on Windows and macOS: every change is built and checked on both.
+# The test groups run side by side; the shell job compiles, packages and checks the package, and opens real windows
+# only after a graphical change.
 name: Windows and macOS
 on:
   push:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      phones_only:
+        description: Only build and test Android and iPhone
+        type: boolean
+        default: false
+      graphical:
+        description: Run the tests that open real windows even if nothing graphical changed
+        type: boolean
+        default: true
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: platforms-${{ github.ref }}
   cancel-in-progress: true
+env:
+  # Browsers for the interface tests and for the package live in the checkout and are cached between runs.
+  PLAYWRIGHT_BROWSERS_PATH: ${{ github.workspace }}/runtime/browsers
 jobs:
-  check:
-    name: ${{ matrix.name }}
+  # The window tests run only after a graphical change since the last green run of this branch. Rule: AGENTS.md.
+  changes:
+    name: Graphical changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      graphical: ${{ steps.decide.outputs.graphical }}
+      phones: ${{ steps.decide.outputs.phones }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - name: Compare the changed files
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          FIRST: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PHONES_ONLY: ${{ inputs.phones_only }}
+          LOCALFLOW_GRAPHICAL: ${{ inputs.graphical && '1' || '' }}
+        run: |
+          green=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/platforms.yml/runs?branch=$BRANCH&event=${{ github.event_name }}&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty' || true)
+          # After a force push the green commit may be gone; the start of the branch is compared then.
+          git merge-base --is-ancestor "${green:-none}" HEAD 2>/dev/null || green=$(git merge-base "$FIRST" HEAD 2>/dev/null || true)
+          if [[ "$PHONES_ONLY" = true || -z "$green" ]] || ! git diff --quiet --no-renames "$green" HEAD -- mobile/ host/link/; then
+            echo "phones=true" >> "$GITHUB_OUTPUT"
+          fi
+          node scripts/graphical-tests.mjs --check ${green:+--base "$green"}
+
+  tests:
+    if: ${{ !inputs.phones_only }}
+    name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows, group: host }
+          - { os: windows-latest, name: Windows, group: store }
+          - { os: windows-latest, name: Windows, group: pages }
+          - { os: windows-latest, name: Windows, group: workspace }
+          - { os: windows-latest, name: Windows, group: databases }
+          - { os: windows-latest, name: Windows, group: input }
+    defaults:
+      run:
+        shell: bash
+    steps: &steps
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      # The Python of the app. Newer ones have no speech packages for Intel Macs.
+      - uses: actions/setup-python@v5
+        if: contains(matrix.group, 'input')
+        with: { python-version: '3.11' }
+      - name: Keep the test browsers
+        uses: actions/cache@v4
+        with:
+          path: runtime/browsers
+          key: browsers-${{ runner.os }}-${{ runner.arch }}-${{ matrix.group == 'workspace' && 'full-' || '' }}${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+      - name: Browser and interface for the tests
+        run: |
+          # The web clipper is an extension, which only the full browser loads (without a window).
+          if [ "${{ matrix.group }}" = workspace ]; then npx playwright install chromium; else npx playwright install chromium-headless-shell; fi
+          # The store group needs no interface.
+          if [ "${{ matrix.group }}" != store ]; then npm run build:release; fi
+      - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security
+        if: contains(matrix.group, 'host')
+        run: |
+          npm run test:claude
+          npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
+          npm run test:history
+          npm run test:ai
+          npm run test:ai-workers
+          npm run test:local-api
+          npm run test:connect   # tests/connect.test.mjs, tests/connect-services.test.mjs and tests/connect-previews.test.mjs (stand-ins)
+          npm run test:security
+          npm run test:ui-ai
+          npm run test:ui-ai-workers
+          npm run test:ui-audit
+          npm run test:ui-crawl
+      - name: Notes store, editor store, import, export and backup
+        if: contains(matrix.group, 'store')
+        run: |
+          npm run test:notes-editing
+          npm run test:editor
+          npm run test:import
+          npm run test:export
+          npm run test:data-safety
+          npm run test:workspace-notes
+          npm run test:tabs
+          npm run test:calendar-site
+          npm run test:pptx
+          npm run test:account
+          npm run test:sync
+          npm run test:workspace
+          npm run test:garden
+          npm run test:link
+      - name: Phone sync, editor and desktop round trips
+        if: contains(matrix.group, 'pages')
+        run: |
+          npm ci --prefix mobile
+          npm run test:mobile-system
+          npm run test:mobile
+          npm run test:mobile:desktop
+          npm run test:mobile:meeting-preview
+          npm run test:mobile:activity-preview
+          node mobile/tests/layout-preview.mjs mobile/web-build
+      - name: Page editor and workspace in the interface
+        if: contains(matrix.group, 'pages')
+        run: |
+          node tests/ui-editor.test.mjs
+          node tests/ui-editor.test.mjs --windows --light
+          node tests/ui-editor-finish.test.mjs
+          npm run test:ui-blocks-more
+      - name: Workspace, tabs, sync settings and shell settings in the interface
+        if: contains(matrix.group, 'workspace')
+        run: |
+          npm run test:ui:workspace
+          npm run test:ui:workspaces
+          npm run test:ui:tabs
+          npm run test:sync:ui
+          npm run test:ui-connect
+          npm run test:ui:clipper
+          npm run test:ui:quality
+          npm run test:ui:notes-day
+          npm run test:shell
+      - name: Databases in the store and in the interface
+        if: contains(matrix.group, 'databases')
+        run: |
+          npm run test:notes-databases
+          npm run test:database-ui
+          npm run test:database-parity
+          npm run test:database-quality
+          npm run test:database-recovery
+          npm run test:mobile-cell-drafts
+      - name: Notch springs, note anywhere and shortcuts
+        if: contains(matrix.group, 'input')
+        run: |
+          npm run test:edge
+          npm run test:quick-note
+          node tests/shortcut-config.test.cjs
+          npm run test:stt:device
+          python tests/hotkey-watcher.test.py
+          python tests/hotkey-watcher.test.py --overlap
+          python tests/hotkey-watcher.test.py --no-hooks
+          npm run test:paste
+          if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
+      - name: Meetings
+        if: contains(matrix.group, 'input')
+        run: |
+          python -m pip install --quiet numpy
+          for test in meetings meeting-host meeting-abilities meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
+          node tests/meeting-block-ui.test.mjs
+          node tests/meeting-block-ui.test.mjs --windows
+          npm run test:meeting-consent
+          python tests/meeting-transcription.test.py
+          npm run test:meeting-speakers
+          npm run test:meeting-speakers:ui
+          python -m pip install --quiet faster-whisper==1.2.1 "av<19"
+          npm run test:meeting-phone
+          python tests/meeting-phone-audio.test.py
+          npm run test:meeting-speakers:model
+      - name: Install the Claude add-on on Windows
+        if: contains(matrix.group, 'input') && runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
+          & scripts\install-claude-agent-windows.ps1
+          "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
+      - name: Install the Claude add-on on macOS
+        if: contains(matrix.group, 'input') && runner.os == 'macOS'
+        run: |
+          export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
+          scripts/install-claude-agent-macos.sh
+          echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
+      - name: Find the installed Claude Code and run a task without a sign-in
+        if: contains(matrix.group, 'input')
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          node tests/claude-installed.mjs
+
+  tests-macos:
+    if: ${{ !inputs.phones_only }}
+    name: ${{ matrix.name }} · ${{ matrix.group }}
+    runs-on: ${{ matrix.os }}
+    # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
+    # They run on Intel Macs, which have a queue of their own; the app itself is built for Apple silicon on main.
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - { os: macos-15-intel, name: macOS, group: host and input }
+          - { os: macos-15-intel, name: macOS, group: store and databases }
+          - { os: macos-15-intel, name: macOS, group: pages }
+          - { os: macos-15-intel, name: macOS, group: workspace }
+    defaults:
+      run:
+        shell: bash
+    steps: *steps
+
+  shell:
+    if: ${{ !inputs.phones_only }}
+    needs: changes
+    name: ${{ matrix.name }} · shell and package
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -31,99 +254,135 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
-      - uses: actions/cache@v4
+      - uses: Swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - name: Keep the package browsers
+        uses: actions/cache@v4
         with:
-          path: |
-            ~/.cargo/registry
-            src-tauri/target
-          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          path: runtime/browsers
+          key: package-browsers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Build the interface
         run: npm run build:release
-      - name: Claude background tasks
-        run: npm run test:claude
-      - name: Shared host checks
-        run: npm run test:niwa && npm run test:cleanup-auth && npm run test:notes
-      - name: Notch springs, note anywhere and shortcuts
-        run: |
-          npx playwright install chromium-headless-shell
-          npm run test:edge
-          npm run test:quick-note
-          node tests/shortcut-config.test.cjs
-          python tests/hotkey-watcher.test.py
-          python tests/hotkey-watcher.test.py --overlap
-          if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
-      - name: Meetings
-        run: |
-          python -m pip install --quiet numpy
-          for test in meetings meeting-host meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
-          python tests/meeting-transcription.test.py
-      - name: Install the Claude add-on on Windows
-        if: runner.os == 'Windows'
-        shell: powershell
-        run: |
-          $env:LOCALFLOW_USER_DATA = Join-Path $env:RUNNER_TEMP 'profile'
-          & scripts\install-claude-agent-windows.ps1
-          "LOCALFLOW_USER_DATA=$env:LOCALFLOW_USER_DATA" >> $env:GITHUB_ENV
-      - name: Install the Claude add-on on macOS
-        if: runner.os == 'macOS'
-        run: |
-          export LOCALFLOW_USER_DATA="$RUNNER_TEMP/profile"
-          scripts/install-claude-agent-macos.sh
-          echo "LOCALFLOW_USER_DATA=$LOCALFLOW_USER_DATA" >> "$GITHUB_ENV"
-      - name: Install Claude Code with npm
-        run: npm install -g @anthropic-ai/claude-code
-      - name: Find the installed Claude Code and run a task without a sign-in
-        run: node tests/claude-installed.mjs
       - name: Compile the desktop shell
-        if: ${{ !cancelled() }}
         run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
-      - name: Package the macOS app
-        if: runner.os == 'macOS'
+      - name: Rules of the shell
+        run: cargo test --release --manifest-path src-tauri/Cargo.toml
+      - name: Keyboard hook on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        run: python tests/mouse-shortcut.test.py
+      # The package without the large models: the files the installed app needs must all be in it.
+      - name: Build the package
         run: |
-          PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/browsers" npx playwright install chromium-headless-shell ffmpeg
           npm run runtime:native
-          node scripts/stage-dependency-notices.cjs
-          node scripts/package-macos.cjs
-          for app in release/LocalFlow-*-macOS-*/LocalFlow.app; do
-            ditto -c -k --keepParent "$app" "$(dirname "$app").zip"
-          done
+          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; LOCALFLOW_CODESIGN_IDENTITY=- node scripts/package-macos.cjs; fi
+      - name: Check that nothing is missing in the package
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then package=$(ls -d release/LocalFlow-*-Windows-x64 | grep -v -- '-update$' | head -n1); root="$package"; else package=$(ls -d release/LocalFlow-*-macOS-*/LocalFlow.app | head -n1); root="$package/Contents/Resources"; fi
+          node scripts/check-package.cjs "$root"
+          echo "LOCALFLOW_PACKAGE=$PWD/$package" >> "$GITHUB_ENV"
+      # The Mac app as a download of the run, for trying it.
+      - name: Zip the macOS app
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "$LOCALFLOW_PACKAGE" "$(dirname "$LOCALFLOW_PACKAGE").zip"
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS'
         with:
           name: LocalFlow-macOS-${{ runner.arch }}
           path: release/LocalFlow-*-macOS-*.zip
           if-no-files-found: error
-      - name: Recorder and call detection
-        if: ${{ !cancelled() }}
-        run: cargo test --release --manifest-path src-tauri/Cargo.toml meeting
-      - name: Keyboard hook on Windows
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
-        run: python tests/mouse-shortcut.test.py
+      # From here on real windows open: only after a graphical change.
+      - name: Notes in the packaged app
+        if: needs.changes.outputs.graphical == 'true'
+        env: { LOCALFLOW_GRAPHICAL: '1' }
+        run: node scripts/graphical-tests.mjs --run tests/native-notes.cjs "$LOCALFLOW_PACKAGE"
       - name: Prepare the native Windows tests
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         shell: powershell
         run: |
-          npm run runtime:native
-          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well. Port 0 picks a
+          # free one, named in DevToolsActivePort: see tests/native-desktop.test.cjs.
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'localflow-desktop.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
       - name: Native notch on Windows
-        if: runner.os == 'Windows'
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:edge
       - name: Native note on Windows
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:quick-note
       - name: Native meetings on Windows
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:meetings
-      - name: Keep the pictures of the native Windows note
-        if: ${{ !cancelled() && runner.os == 'Windows' }}
+      - name: Keep the pictures and logs of the window tests
+        if: ${{ !cancelled() && needs.changes.outputs.graphical == 'true' }}
         uses: actions/upload-artifact@v4
         with:
-          name: windows-native
+          name: native-${{ runner.os }}
           path: |
             runtime/native-check-*/*.png
             runtime/native-check-*/host.log
+            runtime/native-notes-*/*.png
+            runtime/native-notes-*/*.pdf
+            runtime/native-notes-*/host.log
           if-no-files-found: ignore
+
+  android:
+    needs: changes
+    if: needs.changes.outputs.phones == 'true'
+    name: Android APK and emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: ./.github/actions/android
+      - run: npm ci
+      - name: Allow the runner to use KVM
+        run: sudo chmod a+rw /dev/kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          script: mobile/scripts/smoke-android.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: Android-screens, path: mobile/dist/*.png }
+
+  iphone:
+    needs: changes
+    # GitHub often has no free Mac for this one within its 15 minutes, which would keep a pull request from ever being green.
+    # It runs on main and by hand; the simulator build of a pull request is made on a Mac before the merge (mobile/README.md).
+    if: needs.changes.outputs.phones == 'true' && github.event_name != 'pull_request'
+    name: iPhone simulator
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobile/package-lock.json }
+      - run: npm ci --prefix mobile
+      - run: mobile/scripts/build-ios-simulator.sh "$RUNNER_TEMP/DerivedData"
+      - name: Launch on a new iPhone
+        run: |
+          runtime=$(xcrun simctl list runtimes available -j | jq -r '[.runtimes[] | select(.identifier | test("[.]iOS-\\d+-\\d+$"))] | last.identifier')
+          phone=$(xcrun simctl create LocalFlow com.apple.CoreSimulator.SimDeviceType.iPhone-16 "$runtime")
+          trap 'xcrun simctl delete "$phone"' EXIT
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone"
+          xcrun simctl install "$phone" "$RUNNER_TEMP/DerivedData/Build/Products/Release-iphonesimulator/LocalFlow.app"
+          xcrun simctl launch "$phone" app.localflow.mobile
+          xcrun swiftc mobile/tests/check-welcome.swift -o "$RUNNER_TEMP/check-welcome"
+          for attempt in {1..12}; do
+            sleep 3
+            xcrun simctl io "$phone" screenshot welcome.png
+            if "$RUNNER_TEMP/check-welcome" welcome.png; then exit 0; fi
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iPhone-screen, path: welcome.png }

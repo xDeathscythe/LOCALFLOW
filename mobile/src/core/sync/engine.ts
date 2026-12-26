@@ -7,7 +7,7 @@ import { createPush } from './push';
 import { createWorkspace, type Workspace } from './workspace';
 
 export type Engine = { workspace: Workspace; start(): void; kick(): void; sendGardens(): void; idle(): Promise<void>; stop(): void };
-export type Neighbours = { databases(ids: string[]): void; gardens: { push(): Promise<void>; pull(ids?: string[]): Promise<void> } };
+export type Neighbours = { activity: { refresh(): Promise<void> }; databases(ids: string[]): void; gardens: { push(): Promise<void>; pull(ids?: string[]): Promise<void> } };
 
 /** One run at a time: local edits out, news in, missing text down. `kick` asks for another round. */
 export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
@@ -23,6 +23,7 @@ export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
     if (!server.revision()) await pull.snapshot();
     await push();
     await pull.changes();
+    void neighbours.activity.refresh();
     await pull.download();
   }
   const rest = (): SyncState['phase'] => sync.get().unsent ? 'waiting' : 'idle';
@@ -38,13 +39,14 @@ export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
       wanted = true; sync.patch({ phase: rest(), done: 0, total: 0 });
       if (!isOffline(error)) link.state.patch({ error: sentence(error) });
       // When the link is down its return starts the next run.
-      if (isOnline()) retry = setTimeout(kick, isOffline(error) ? 1500 : 10_000);
+      if (isOnline() && !stopped) retry = setTimeout(kick, isOffline(error) ? 1500 : 10_000);
       return false;
     }
   }
   function kick(): void {
+    if (stopped) return;
     wanted = true; workspace.count();
-    if (stopped || running) return;
+    if (running) return;
     if (!isOnline()) return sync.patch({ phase: rest(), done: 0, total: 0 });
     running = run().then(complete => { running = undefined; if (complete && wanted) kick(); });
   }

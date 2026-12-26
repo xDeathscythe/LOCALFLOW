@@ -11,7 +11,7 @@ import './surface.css';
 type Props = {
   page?: EditorPage; theme: 'night' | 'day'; editable: boolean; topInset: number; bottomInset: number; fontScale: number; ref?: Ref<SurfaceRef>; dom?: DOMProps;
   onChange(value: PageChange): Promise<void>; onState(state: EditorState): Promise<void>; onCopy(html: string): Promise<void>; onFlushed(ticket: number): Promise<void>; onReady(): Promise<void>;
-  onOpenPage(id: string): Promise<void>; onOpenLink(url: string): Promise<void>; loadAsset(url: string, inline: boolean): Promise<string>; onScroll?(y: number): Promise<void>;
+  onReadPicture?(url: string): Promise<void>; onOpenPage(id: string): Promise<void>; onOpenLink(url: string): Promise<void>; loadAsset(url: string, inline: boolean): Promise<string>; onScroll?(y: number): Promise<void>;
 };
 loadFonts();
 stay();
@@ -28,8 +28,9 @@ function Sheet(props: Props & { page: EditorPage }) {
   useLayoutEffect(() => {
     const host = root.current!, scroller = () => IS_DOM ? document.scrollingElement! : host;
     const mounted = surface.current = mountSurface(page, writable, {
-      elements: { page: host, title: title.current!, body: body.current!, tail: tail.current!, scroller }, topInset, ask: setAsk,
+      elements: { page: host, title: title.current!, body: body.current!, tail: tail.current!, scroller }, topInset, ask: setAsk, unsupported: () => setBroken(true),
       onChange: value => now.current.onChange(value), onState: state => void now.current.onState(state), onCopy: html => void now.current.onCopy(html),
+      readPicture: now.current.onReadPicture ? url => void now.current.onReadPicture?.(url) : undefined,
       openPage: id => void now.current.onOpenPage(id), openLink: url => void now.current.onOpenLink(url), loadAsset: (url, inline) => now.current.loadAsset(url, inline),
     });
     setBroken(mounted.broken());
@@ -69,14 +70,15 @@ function Sheet(props: Props & { page: EditorPage }) {
 
 /** One line above the keyboard for an address or an equation. It lives in the page so the keyboard stays open. */
 function AskBar({ ask, answer }: { ask: Ask; answer(value: string | null): void }) {
-  const input = useRef<HTMLInputElement>(null), link = ask.kind === 'link';
-  useLayoutEffect(() => { input.current!.focus({ preventScroll: true }); input.current!.select(); }, []);
+  const input = useRef<HTMLInputElement>(null), link = ask.kind === 'link', date = ask.kind === 'date', field = !link && ask.kind !== 'math';
+  const label = { link: 'Link address', math: 'Equation in LaTeX', icon: 'Callout icon', date: 'Date', mention: 'Mention label' }[ask.kind];
+  useLayoutEffect(() => { input.current!.focus({ preventScroll: true }); if (!date) input.current!.select(); }, [date]);
   const submit = () => { const { value } = input.current!; if (link && value.trim() && !linkTo(value)) input.current!.setAttribute('aria-invalid', 'true'); else answer(value); };
   return (
     <form className="ask" onSubmit={event => { event.preventDefault(); submit(); }} onKeyDown={event => { if (event.key === 'Escape') answer(null); }}>
-      <input ref={input} defaultValue={ask.value} onInput={event => event.currentTarget.removeAttribute('aria-invalid')} aria-label={link ? 'Link address' : 'Equation in LaTeX'} placeholder={link ? 'Paste or type a link' : 'E = mc^2'} inputMode={link ? 'url' : 'text'} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
-      {ask.value && <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => answer('')}>Remove</button>}
-      <button onMouseDown={event => event.preventDefault()}>{link ? 'Link' : 'Insert'}</button>
+      <input ref={input} defaultValue={ask.value} onInput={event => event.currentTarget.removeAttribute('aria-invalid')} type={date ? 'date' : 'text'} required={date} aria-label={label} placeholder={field ? label : link ? 'Paste or type a link' : 'E = mc^2'} inputMode={link ? 'url' : 'text'} autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="done" />
+      {ask.value && !date && <button type="button" onMouseDown={event => event.preventDefault()} onClick={() => answer('')}>Remove</button>}
+      <button onMouseDown={event => event.preventDefault()}>{field ? 'Save' : link ? 'Link' : 'Insert'}</button>
       <button type="button" aria-label="Cancel" className="close" onMouseDown={event => event.preventDefault()} onClick={() => answer(null)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></button>
     </form>
   );

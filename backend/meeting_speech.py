@@ -31,6 +31,31 @@ SWITCH = math.log(0.3)
 NEW_LANGUAGE = 0.002
 
 
+# An uploaded recording is read in parts of this length; each part ends at the next pause within the slack.
+WINDOW_SECONDS = 600
+WINDOW_SLACK = 20
+
+
+def window(audio, start: float, length: float = WINDOW_SECONDS, find: Callable[[Any], list[tuple[int, int]]] | None = None) -> tuple[Any, float]:
+    """The part of a long recording from start on that ends in a pause, so no word is cut in two.
+    Returns the part and the length of the whole recording in seconds."""
+    total = len(audio) / RATE
+    begin = max(0, min(len(audio), int(round(start * RATE))))
+    planned, end = int(length * RATE), begin + int((length + WINDOW_SLACK) * RATE)
+    if end >= len(audio):
+        return audio[begin:], total
+    part = audio[begin:end]
+    stretches = (find or speech)(part)
+    gaps = [(left[1], right[0]) for left, right in zip(stretches, stretches[1:])]
+    if stretches:
+        gaps.append((stretches[-1][1], len(part)))
+    for silent, voiced in gaps:
+        middle = (silent + voiced) // 2
+        if middle >= planned:
+            return part[:middle], total
+    return part[:planned] if not stretches else part, total
+
+
 def relatives(language: str) -> set[str]:
     return next((group for group in RELATIVES if language in group), {language})
 

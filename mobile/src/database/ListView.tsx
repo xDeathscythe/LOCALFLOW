@@ -8,19 +8,20 @@ import { PropertyValue } from './PropertyValue';
 import { editProperty } from './PropertySheet';
 import { StatusDot } from './StatusDot';
 import type { ViewProps } from './DatabaseScreen';
-import { progressOf, telling, textOf, titleOf } from './values';
+import { groupedRows, progressOf, telling, propertyText, textOf, titleOf } from './values';
 
 /** One calm line per row: how far it is, its name, and the few values that say most. */
-export function ListView({ databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
-  const status = properties.find(property => property.type === 'status'), rest = telling(properties, view);
+export function ListView({ groups, databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
+  const status = properties.find(property => property.type === 'status' && (!Array.isArray(view?.visible) || view.visible.includes(property.id))), rest = telling(properties, view);
   return (
-    <FlashList data={rows} keyExtractor={row => row.id} onEndReached={more} onEndReachedThreshold={.6} contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={head} ListEmptyComponent={empty}
-      renderItem={({ item }) => <Line databaseId={databaseId} row={item} properties={properties} status={status} rest={rest} onPress={() => open(item)} />} />
+    <FlashList data={groupedRows(rows, groups)} keyExtractor={item => item.key} onEndReached={more} onEndReachedThreshold={.6} contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={head} ListEmptyComponent={empty}
+      renderItem={({ item }) => 'label' in item ? <T variant="heading" style={{ padding: 14 }}>{item.label}</T> :
+        <Line databaseId={databaseId} row={item.row} properties={properties} status={status} rest={rest} preview={view?.type === 'feed'} onPress={() => open(item.row)} />} />
   );
 }
 
-function Line({ databaseId, row, properties, status, rest, onPress }: { databaseId: string; row: DatabaseRow; properties: DatabaseProperty[]; status?: DatabaseProperty; rest: DatabaseProperty[]; onPress(): void }) {
-  const colors = useColors(), told = rest.filter(property => property !== status && textOf(row.values[property.id])).slice(0, 3);
+function Line({ databaseId, row, properties, status, rest, preview, onPress }: { preview: boolean; databaseId: string; row: DatabaseRow; properties: DatabaseProperty[]; status?: DatabaseProperty; rest: DatabaseProperty[]; onPress(): void }) {
+  const colors = useColors(), told = rest.filter(property => property !== status && propertyText(property, row.values[property.id])).slice(0, 3);
   return (
     <View style={[styles.line, { borderBottomColor: colors.hairline }]}>
       {status && (
@@ -30,6 +31,7 @@ function Line({ databaseId, row, properties, status, rest, onPress }: { database
       )}
       <Press to={.985} style={[styles.text, !status && { paddingLeft: EDGE }]} onPress={onPress}>
         <T variant="label" style={styles.name} numberOfLines={2}>{titleOf(row, properties)}</T>
+        {preview && !!row.page?.preview && <T tone="soft" numberOfLines={6}>{row.page.preview}</T>}
         {told.length > 0 && <View style={styles.values}>{told.map(property => <PropertyValue key={property.id} property={property} value={row.values[property.id]} named />)}</View>}
       </Press>
     </View>

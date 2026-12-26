@@ -55,6 +55,25 @@ export function createPlatform(folder, { net = {}, frames = [] } = {}) {
       append: async (uri, data) => appendFileSync(path(uri), data), copy: async (from, to) => copyFileSync(path(from), path(to)), move: async (from, to) => renameSync(path(from), path(to)),
       remove: uri => rmSync(path(uri), { force: true }),
     },
+    room: {
+      format: 'wav',
+      uri: id => pathToFileURL(join(folder, id + '.wav')).href,
+      async start(id) {
+        const file = path(this.uri(id));
+        let recording = true, blocked = false, seconds = 0;
+        writeFileSync(file, Buffer.alloc(44));
+        frames.room = duration => {
+          if (recording) { appendFileSync(file, Buffer.alloc(duration * 32000, 1)); seconds += duration; }
+        };
+        frames.interrupt = value => { blocked = value; if (blocked) recording = false; };
+        return {
+          async reactivate() { if (blocked) throw new Error("Busy"); },
+          status: () => ({ recording, seconds, canRecord: true }),
+          pause() { recording = false; }, resume() { if (!blocked) recording = true; },
+          async stop() { recording = false; },
+        };
+      },
+    },
     async microphone(uri, { samples, lost }) {
       const said = []; let stopped = false;
       frames.say = async data => { for (let at = 0; at < data.length && !stopped; at += 1600) { const part = data.slice(at, at + 1600); said.push(part); samples(part, 16000); await new Promise(done => setTimeout(done, 1)); } };

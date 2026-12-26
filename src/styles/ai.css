@@ -1,0 +1,273 @@
+.askToggle { order: 9; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border-radius: 7px; background: transparent; color: var(--color-text-soft); font-size: 12px; -webkit-app-region: no-drag; }
+.askToggle:hover, .askToggle[aria-pressed="true"] { background: var(--niwa-control-hover); color: var(--color-text); }
+
+.workspace { position: relative; }
+.askPanel { position: absolute; z-index: 20; display: flex; flex-direction: column; min-width: 0; background: var(--workspace-bg); color: var(--color-text); font-size: 13px; }
+.askPanel[hidden] { display: none; }
+.askPanel[data-layout="side"] { top: 44px; right: 0; bottom: 0; width: 100%; border-left: 1px solid var(--color-border); }
+.askPanel[data-layout="float"] { right: 18px; bottom: 18px; width: min(420px, calc(100% - 36px)); height: min(620px, calc(100% - 80px)); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 14px 44px #0005; overflow: hidden; }
+.askPanel[data-layout="full"] { inset: 44px 0 0; }
+.askPanel[data-layout="full"] > *, .askPanel[data-layout="full"] .askView > * { width: 100%; max-width: 820px; margin-inline: auto; }
+@container (min-width: 640px) { .askPanel[data-layout="side"] { width: min(400px, 48cqw); } .noteWorkspace:has(~ .askPanel[data-layout="side"]:not([hidden])) { margin-right: min(400px, 48cqw); } }
+.askHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--color-border); }
+.askTabs, .askWindow { display: flex; gap: 2px; min-width: 0; }
+.askPanel button { color: inherit; }
+.askTabs button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 7px; background: transparent; color: var(--color-text-soft); font-size: 12px; }
+.askTabs button[aria-selected="true"] { background: var(--niwa-control-bg); color: var(--color-text); }
+.askTabs i { min-width: 16px; padding: 1px 4px; border-radius: 8px; background: var(--color-danger); color: #fff; font-size: 10px; font-style: normal; text-align: center; }
+.askWindow button, .askChatBar > button:last-child, .askHistoryRow > button:not(.askHistoryOpen), .aiRowActions button, .aiActions button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.askPanel :is(.askTabs, .askWindow, .askChatBar, .askHistoryRow, .aiRowActions, .aiActions, .aiComposerBar) button:hover:not(:disabled) { background: var(--niwa-control-hover); color: var(--color-text); }
+.askChatBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 2px 10px; }
+.askChatTitle { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 5px 7px; border-radius: 7px; background: transparent; font-size: 12px; }
+.askChatTitle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askChatTitle i, .askHistoryOpen i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #4b83e3; }
+.askHistory { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.askHistoryList { overflow: auto; }
+.askHistoryList > p { padding: 24px; text-align: center; color: var(--color-text-soft); }
+.askHistoryRow { display: flex; align-items: center; border-radius: 8px; }
+.askHistoryRow:hover, .askHistoryRow[data-current] { background: var(--niwa-control-bg); }
+.askHistoryRow form { flex: 1; padding: 4px; }
+.askHistoryRow input { width: 100%; padding: 6px 8px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: transparent; color: var(--color-text); }
+.askHistoryOpen { display: flex; flex: 1; align-items: center; gap: 7px; min-width: 0; padding: 9px 8px; background: transparent; text-align: left; font-size: 12px; }
+.askHistoryOpen span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askHistoryOpen .noteEmojiIcon { flex: none; overflow: visible; }
+.askHistoryOpen small { flex: none; color: var(--color-text-soft); font-size: 11px; }
+.askBody, .askView { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.askBody[hidden], .askView[hidden] { display: none; }
+.askPanel > .errorBox { margin: 8px 10px 0; }
+
+.aiLog { flex: 1; min-height: 0; overflow: auto; padding: 14px 16px; }
+.aiWelcome { display: grid; gap: 14px; }
+.aiWelcome h3 { font-size: 15px; font-weight: 600; }
+.aiSuggestions { display: grid; gap: 2px; }
+.aiSuggestions > button { display: flex; align-items: center; gap: 9px; padding: 8px; border-radius: 8px; background: transparent; text-align: left; font-size: 13px; }
+.aiSuggestions > button svg { flex: none; color: var(--color-text-soft); }
+.aiSuggestions > button:hover:not(:disabled), .aiLanguages button:hover { background: var(--niwa-control-hover); }
+.aiLanguages { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 8px 30px; }
+.aiLanguages button { padding: 5px 9px; border-radius: 7px; background: var(--niwa-control-bg); font-size: 12px; }
+.aiNotConnected { display: grid; justify-items: start; gap: 7px; padding: 13px; border: 1px solid var(--color-border); border-radius: 11px; color: var(--color-text-soft); font-size: 12px; line-height: 1.5; }
+.aiNotConnected strong { color: var(--color-text); font-size: 13px; }
+.aiNotConnected div { display: flex; gap: 6px; }
+.aiNotConnected button, .aiButtons button, .aiList header button, .aiRunNow button, .localAdd, .localAccess details > button { display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 0 11px; border-radius: 8px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; }
+:is(.aiNotConnected, .aiButtons, .aiRunNow, .localAccess details) button:hover:not(:disabled), .localAdd:hover { background: var(--niwa-control-hover); }
+:is(.askPanel, .aiDialog, .localAccess) button.primary { background: var(--color-primary); color: var(--color-primary-text); }
+:is(.askPanel, .aiDialog, .localAccess) button.primary:hover:not(:disabled) { background: var(--color-primary-hover); }
+.aiButtons { display: flex; flex-wrap: wrap; gap: 6px; }
+.aiMessage { position: relative; min-width: 0; margin-bottom: 18px; }
+.aiMessage.user { width: fit-content; max-width: 88%; margin-left: auto; padding: 9px 13px; border-radius: 14px; background: var(--niwa-control-bg); }
+.aiMessage.user:has(form) { width: 88%; }
+.aiMessage.user p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.aiMessage.user textarea { width: 100%; min-height: 70px; margin-bottom: 8px; border: 0; outline: 0; resize: vertical; background: transparent; color: inherit; }
+.aiEdit { position: absolute; top: 6px; left: -30px; padding: 6px; border-radius: 6px; background: transparent; color: var(--color-text-soft); opacity: 0; }
+.aiMessage.user:hover .aiEdit, .aiEdit:focus-visible { opacity: 1; }
+.aiMessage .markdownBody { overflow-wrap: anywhere; font-size: 13px; line-height: 1.62; }
+.aiMessage .markdownBody > :last-child { margin-bottom: 0; }
+.aiMessage .markdownBody table { display: block; max-width: 100%; overflow-x: auto; }
+.noteLink { text-decoration-style: dotted !important; text-underline-offset: 3px; }
+.aiThinking, .aiState { color: var(--color-text-soft); font-size: 12px; }
+.aiSteps, .aiRun { margin-bottom: 8px; font-size: 12px; color: var(--color-text-soft); }
+.aiSteps summary { display: flex; align-items: center; gap: 5px; cursor: pointer; list-style: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiSteps[open] summary svg { transform: rotate(90deg); }
+.aiSteps ol { display: grid; gap: 5px; margin: 8px 0 4px; padding-left: 17px; list-style: none; }
+.aiSteps li small { display: block; color: var(--color-danger-text); }
+.aiSources { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 11px; }
+.aiSources > small { color: var(--color-text-soft); font-size: 11px; }
+.aiSource { display: inline-flex; align-items: center; gap: 5px; max-width: 210px; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 7px; background: transparent; font-size: 11.5px; }
+.aiSource:hover { background: var(--niwa-control-hover); }
+.aiSource span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiChanges { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; margin-top: 11px; padding: 9px 11px; border: 1px solid var(--color-border); border-radius: 9px; font-size: 12px; }
+.aiChanges ul { display: grid; flex: 1; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.aiChanges li button { padding: 0; background: transparent; text-align: left; overflow-wrap: anywhere; }
+.aiChanges li button:hover { text-decoration: underline; }
+.aiChanges > button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: var(--niwa-control-bg); }
+.aiChanges p { width: 100%; color: var(--color-danger-text); }
+.aiActions { display: flex; flex-wrap: wrap; gap: 1px; margin: 8px 0 0 -7px; }
+.aiActions [aria-pressed="true"] { color: var(--color-text); }
+.aiMenuAnchor { position: relative; }
+.aiMenu { position: absolute; z-index: 3; bottom: 32px; left: 0; display: grid; min-width: 120px; padding: 4px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--niwa-color-surface-overlay); box-shadow: 0 8px 24px #0004; }
+.aiActions .aiMenu button { display: block; width: 100%; height: auto; padding: 7px 9px; color: var(--color-text); text-align: left; font-size: 12px; }
+.aiApproval { display: grid; justify-items: start; gap: 9px; margin-bottom: 16px; padding: 12px; border: 1px solid var(--color-border-strong); border-radius: 11px; font-size: 12px; }
+.aiApproval > strong { font-size: 13px; }
+.aiApproval ul { margin: 0; padding-left: 17px; list-style: disc; overflow-wrap: anywhere; }
+.aiChange { width: 100%; }
+.aiChange small { color: var(--color-text-soft); }
+.aiChange pre { max-height: 180px; margin: 3px 0 0; padding: 8px 10px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 7px; background: var(--niwa-control-bg); font: inherit; line-height: 1.5; }
+.aiChange[data-kind="before"] pre { color: var(--color-text-soft); }
+.aiChange[data-kind="after"] pre { box-shadow: inset 2px 0 0 var(--color-success); }
+
+.aiComposer { position: relative; margin: 0 10px 10px; padding: 9px 10px 7px; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-raised); }
+.aiComposer:focus-within { border-color: color-mix(in srgb, var(--color-border-strong) 45%, var(--color-border)); }
+.aiComposer > .errorBox, .aiComposer > .aiNotConnected { margin-bottom: 8px; }
+.aiComposer textarea { display: block; width: 100%; min-height: 40px; max-height: 200px; padding: 4px 2px; border: 0; outline: 0; resize: none; background: transparent; color: var(--color-text); font: inherit; line-height: 1.5; box-shadow: none; }
+.aiComposer textarea::placeholder { color: var(--color-text-soft); }
+.aiComposerBar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; }
+.aiComposerBar > button { display: grid; place-items: center; width: 27px; height: 27px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.aiComposerBar > button[aria-pressed="true"] { background: var(--niwa-control-hover); color: var(--color-text); }
+.aiComposerBar select { field-sizing: content; max-width: 122px; padding: 4px 2px; border: 0; border-radius: 6px; background: transparent; color: var(--color-text-soft); font: inherit; font-size: 11.5px; text-overflow: ellipsis; cursor: pointer; }
+.aiComposerBar select:hover { color: var(--color-text); }
+.aiComposerBar option { background: var(--niwa-color-surface-overlay); color: var(--color-text); }
+.askPanel .aiComposerBar .aiSend { margin-left: auto; border-radius: 50%; background: var(--color-text); color: var(--workspace-bg); }
+.askPanel .aiComposerBar .aiSend:hover:not(:disabled) { background: var(--color-text); color: var(--workspace-bg); opacity: .85; }
+.aiContext { display: flex; flex-wrap: wrap; gap: 4px; }
+.aiMessage .aiContext { margin-top: 7px; }
+.aiContext > span, .aiAddPage { display: inline-flex; align-items: center; gap: 5px; max-width: 200px; padding: 3px 7px; overflow: hidden; border-radius: 6px; background: var(--niwa-control-bg); color: var(--color-text-soft); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.aiMessage.user .aiContext > span { background: var(--niwa-control-hover); }
+.aiContext button { flex: none; padding: 1px; background: transparent; }
+.aiAddPage { border: 1px dashed var(--color-border); background: transparent; }
+.aiNotice { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 7px; color: var(--color-text-soft); font-size: 12px; overflow-wrap: anywhere; }
+.aiNotice button { background: transparent; }
+
+.aiPicker { min-width: 0; margin-bottom: 8px; padding: 6px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--niwa-color-surface-overlay); }
+.aiPickerSearch { display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 7px; background: var(--niwa-color-surface-sunken); color: var(--color-text-soft); }
+.aiPickerSearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-text); font-size: 12px; box-shadow: none; }
+.aiPickerList { max-height: 210px; margin-top: 4px; overflow: auto; }
+.aiPicker > button, .aiPickerList > button { display: flex; align-items: center; gap: 7px; width: 100%; min-width: 0; padding: 6px 8px; border-radius: 6px; background: transparent; color: var(--color-text); font-size: 12px; text-align: left; }
+.aiPicker > button:hover, .aiPickerList > button[data-active] { background: var(--niwa-control-hover); }
+.aiPickerList svg { flex: none; color: var(--color-text-soft); }
+.aiPickerList span:not(.aiPageEmoji) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiPickerList small { flex: 1; min-width: 40px; overflow: hidden; color: var(--color-text-soft); font-size: 11px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.aiPickerList input { margin: 0; accent-color: var(--color-text-soft); }
+.aiPicker p { padding: 8px; color: var(--color-text-soft); font-size: 12px; }
+
+.aiList, .aiForm { min-width: 0; min-height: 0; overflow: auto; }
+.askPanel :is(.aiList, .aiForm) { flex: 1; padding: 14px 16px; }
+.aiList > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.aiList > header button { flex: none; }
+.aiList p, .aiForm p { color: var(--color-text-soft); font-size: 12px; line-height: 1.5; }
+.aiList article { display: flex; align-items: center; gap: 8px; padding: 10px 6px; border-bottom: 1px solid var(--color-border); }
+.aiList article > div:first-child, .aiOpen { flex: 1; min-width: 0; }
+.aiList article strong, .aiList article small { display: block; overflow-wrap: anywhere; }
+.aiList article small { display: -webkit-box; margin-top: 3px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; color: var(--color-text-soft); font-size: 11.5px; line-height: 1.45; }
+.aiOpen { padding: 0; background: transparent; text-align: left; }
+.aiList article:has(.aiOpen):hover { background: color-mix(in srgb, var(--niwa-control-bg) 60%, transparent); }
+.aiRowActions { display: flex; }
+.aiEmpty { padding: 18px 0; color: var(--color-text-soft); font-size: 12px; }
+.aiEmpty button { display: block; width: 100%; margin-top: 8px; padding: 11px 12px; border: 1px solid var(--color-border); border-radius: 10px; background: transparent; text-align: left; }
+.aiEmpty button:hover { background: var(--niwa-control-bg); }
+.aiEmpty button strong, .aiEmpty button small { display: block; color: var(--color-text); }
+.aiEmpty button small { margin-top: 4px; color: var(--color-text-soft); line-height: 1.45; }
+.aiForm { display: grid; align-content: start; gap: 13px; }
+.aiForm h3, .aiAgent h3 { font-size: 15px; font-weight: 600; }
+.aiForm label:not(.aiPickerSearch) { display: grid; gap: 6px; font-size: 12px; min-width: 0; }
+.aiForm :is(input:not([type="checkbox"], [type="radio"]), textarea, select), .settingField :is(input, textarea, select), .aiRunNow input, .aiDialog textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--niwa-color-surface-sunken); color: var(--color-text); font: inherit; font-size: 12.5px; }
+.aiForm .aiPickerSearch input { padding: 0; border: 0; background: transparent; }
+.aiForm textarea, .settingField textarea { resize: vertical; line-height: 1.5; }
+.aiFormRow { display: flex; flex-wrap: wrap; gap: 10px; }
+.aiFormRow > label { flex: 1 1 90px; }
+.aiFormRow > label.narrow { flex: 0 0 62px; }
+.aiForm label.aiCheck, .aiCheck, .aiForm .aiScope > label, .aiForm .aiDays label, .aiDays label { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+:is(.aiCheck, .aiScope, .aiDays) input { accent-color: var(--color-text-soft); }
+.aiScope { display: grid; gap: 9px; min-width: 0; margin: 0; padding: 11px 12px 12px; border: 1px solid var(--color-border); border-radius: 10px; }
+.aiScope legend { padding: 0 5px; color: var(--color-text-soft); font-size: 11.5px; }
+.aiScope small { color: var(--color-text-soft); font-size: 11.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.aiScope .aiPicker { margin: 0; }
+.aiDays { display: flex; flex-wrap: wrap; gap: 7px 12px; }
+.aiTarget { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.aiTarget button { padding: 4px 9px; border-radius: 7px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; }
+.aiBack { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 12px; background: transparent; color: var(--color-text-soft); font-size: 12px; }
+.aiAgent > p { margin: 6px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aiAgent dl { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px 10px; margin: 0 0 12px; font-size: 12px; line-height: 1.45; }
+.aiAgent dt { color: var(--color-text-soft); } .aiAgent dd { margin: 0; overflow-wrap: anywhere; }
+.aiAgent h4 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; }
+.aiAgent > :is(.errorBox, .aiNotConnected) { margin-bottom: 10px; }
+.aiRunNow { display: flex; gap: 6px; margin-bottom: 8px; }
+.aiRunNow button { flex: none; }
+.aiRun { padding: 9px 2px; border-bottom: 1px solid var(--color-border); color: var(--color-text); }
+.aiRun > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; list-style: none; }
+.aiRun[open] > summary { margin-bottom: 10px; }
+.aiRun > summary span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aiRun > summary small { color: var(--color-text-soft); }
+.aiRun i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--color-text-faint); }
+.aiRun i[data-status="done"] { background: var(--color-success); } .aiRun i[data-status="failed"] { background: var(--color-danger); } .aiRun i:is([data-status="running"], [data-status="waiting"]) { background: #d19a3a; }
+
+.aiShade { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: #0007; }
+.aiDialog { display: grid; gap: 13px; width: min(620px, 100%); max-height: calc(100vh - 60px); padding: 18px; overflow: auto; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); color: var(--color-text); font-size: 13px; box-shadow: 0 20px 60px #0006; }
+.aiDialog > header { display: flex; align-items: center; justify-content: space-between; }
+.aiDialog > header button { padding: 5px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.aiDialog h3 { font-size: 16px; font-weight: 600; }
+.aiDialog p, .aiPreview small { color: var(--color-text-soft); line-height: 1.5; }
+.aiDialog form { display: grid; gap: 10px; }
+.aiPreview { display: grid; gap: 8px; min-width: 0; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; }
+.aiPreview table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.aiPreview :is(th, td) { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.aiPreview th { color: var(--color-text-soft); font-weight: 500; }
+.aiPreview pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.6 var(--font-mono); }
+.aiPreview ol { display: grid; gap: 5px; margin: 0; padding-left: 20px; list-style: decimal; }
+
+.settingField { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 1.4fr); align-items: center; gap: 8px 16px; font-size: 12.5px; }
+.settingField > .aiPicker { grid-column: 1 / -1; margin: 0; }
+.settingField small, .settingToggle small { display: block; margin-top: 3px; color: var(--color-text-soft); font-size: 11px; line-height: 1.45; overflow-wrap: anywhere; }
+.settingField > button, .settingPages > button, .settingInline button { justify-self: start; display: inline-flex; align-items: center; gap: 6px; min-height: 31px; padding: 0 11px; border-radius: 8px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; }
+.settingInline { display: flex; gap: 8px; } .settingInline input { max-width: 130px; }
+.settingToggle { display: flex; align-items: flex-start; gap: 10px; font-size: 12.5px; }
+.settingToggle input { margin-top: 2px; accent-color: var(--color-text-soft); }
+.settingPages { display: flex; flex-wrap: wrap; gap: 6px; }
+.settingPages > span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 7px; background: var(--niwa-control-bg); font-size: 12px; }
+.settingPages > span button { background: transparent; color: var(--color-text-soft); }
+.settingSaved { display: inline-flex; align-items: center; gap: 6px; }
+.localAccess h4 { margin: 14px 0 0; font-size: 13px; font-weight: 600; }
+.localAccess article { display: flex; align-items: center; gap: 8px; padding: 9px 0; border-bottom: 1px solid var(--color-border); }
+.localAccess article > div { flex: 1; min-width: 0; }
+.localAccess article small { display: block; margin-top: 3px; color: var(--color-text-soft); font-size: 11.5px; overflow-wrap: anywhere; }
+.localAccess article > button { padding: 7px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.localAccess article > button:hover { background: var(--niwa-control-hover); }
+.localAdd { justify-self: start; }
+.localAccess summary { padding: 6px 0; cursor: pointer; font-size: 12.5px; }
+.localAccess :is(pre, code) { font: 11.5px/1.55 var(--font-mono); }
+.localAccess pre { margin: 6px 0; padding: 10px 12px; overflow: auto; border-radius: 8px; background: var(--niwa-color-surface-sunken); white-space: pre-wrap; overflow-wrap: anywhere; }
+.localAccess table { margin-top: 12px; font-size: 12px; } .localAccess td { padding: 4px 18px 4px 0; vertical-align: top; }
+.localSecret { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--color-border-strong); border-radius: 10px; }
+.localSecret code { overflow-wrap: anywhere; user-select: all; }
+.localLog { display: grid; gap: 5px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 11.5px; }
+.localLog li { display: grid; grid-template-columns: 52px 120px minmax(0, 1fr); gap: 8px; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.localLog li[data-ok="false"] span:last-child { color: var(--color-danger-text); }
+@media (max-width: 600px) { .settingField { grid-template-columns: 1fr; } .askTabs button span { display: none; } }
+
+.aiContextPicker { margin-bottom: 8px; }
+.aiPickerTabs { display: flex; gap: 2px; margin-bottom: 4px; }
+.aiPickerTabs button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 7px; background: transparent; color: var(--color-text-soft); font-size: 11.5px; }
+.aiPickerTabs button[aria-selected="true"] { background: var(--niwa-control-bg); color: var(--color-text); }
+.aiPickerList > button:hover { background: var(--niwa-control-hover); }
+.aiReadyDays { padding: 4px; }
+.askPanel .aiReadyDays button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-text); }
+.aiDayRange { display: flex; align-items: flex-end; gap: 6px; padding: 4px; }
+.aiDayRange label { display: grid; flex: 1; gap: 3px; min-width: 0; color: var(--color-text-soft); font-size: 11px; }
+.aiDayRange input { width: 100%; min-width: 0; padding: 5px 7px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-color-surface-sunken); color: var(--color-text); font-size: 12px; }
+.aiPicker .aiDayRange > button { flex: none; padding: 6px 11px; border-radius: 7px; background: var(--niwa-control-bg); font-size: 12px; }
+.aiTools label { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 6px 8px; font-size: 12px; }
+.aiTools small { color: var(--color-text-soft); font-size: 11px; }
+.aiTools p { padding: 4px 8px; color: var(--color-text-soft); font-size: 12px; }
+.aiCharts { display: grid; gap: 12px; margin-top: 12px; }
+.aiCharts section { min-width: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 11px; }
+.aiCharts header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; }
+.aiCharts header button { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 6px; background: var(--niwa-control-bg); font-size: 11.5px; }
+.aiCharts header button:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.noteName { padding: 0 3px; border-radius: 4px; background: var(--niwa-control-bg); }
+.markdownPicture { display: block; max-width: 100%; margin: 8px 0; border-radius: 9px; }
+.askHistoryRow > button:not(.askHistoryOpen) { width: 26px; }
+.askHistoryRow > button:not(.askHistoryOpen):not([aria-pressed="true"]) { opacity: 0; }
+.askHistoryRow:is(:hover, :focus-within, [data-current]) > button { opacity: 1 !important; }
+.connectionTexts .aiTabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 4px; }
+.connectionTexts button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 10px; border: 0; border-radius: 8px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; cursor: pointer; }
+.connectionTexts button:hover { background: var(--niwa-control-hover); }
+.connectionTexts button[aria-selected="true"], .connectionTexts button[aria-selected="true"]:hover { background: var(--color-primary); color: var(--color-primary-text); }
+.connectionTexts [role="tabpanel"] p { margin: 8px 0 0; color: var(--color-text-soft); font-size: 12px; }
+.connectionTexts pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The picture and name of the assistant (src/components/ai/AssistantFace.tsx). */
+.aiFace { display: inline-grid; place-items: center; color: var(--color-text-soft); flex: none; }
+.aiAnswerBy { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+.aiFaceTools { display: flex; align-items: center; gap: 6px; }
+.aiFaceTools button:first-child { width: 32px; height: 32px; display: grid; place-items: center; padding: 0; }
+/* Compare models: what the account says, and "Unknown" for what it does not. */
+.aiModelCompare { width:min(640px,calc(100vw - 24px)); max-height:min(460px,calc(100vh - 40px)); overflow:auto; }
+.aiModelCompare > div { padding:10px; display:grid; gap:8px; }
+.aiModelCompare table { width:100%; border-collapse:collapse; font-size:12.5px; }
+.aiModelCompare caption { text-align:left; font-weight:600; font-size:13px; padding:0 0 6px; }
+.aiModelCompare :is(th,td) { padding:6px 7px; border-bottom:1px solid var(--color-border); text-align:left; vertical-align:top; }
+.aiModelCompare thead th { color:var(--color-text-soft); font-weight:500; font-size:11.5px; }
+.aiModelCompare tbody th button { display:inline-flex; align-items:center; gap:4px; padding:0; background:none; color:inherit; font:inherit; font-weight:600; text-align:left; }
+.aiModelCompare tbody th button:hover span { text-decoration:underline; }
+.aiModelCompare tr[aria-current] { background:var(--niwa-control-hover); }
+.aiModelCompare small { display:block; color:var(--color-text-soft); font-size:11px; }
+.aiModelCompare .aiUnknown { color:var(--color-text-faint, var(--color-text-soft)); font-style:italic; }
+.aiModelCompare p { margin:0; color:var(--color-text-soft); font-size:12px; }
