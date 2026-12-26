@@ -69,7 +69,11 @@ def key(code, down, scan=0, system=False):
     return hooks[0](0, message, ctypes.addressof(data)) == CALLED_NEXT
 
 
-def events():
+def events(count=0):
+    """What was printed since the last look; waits for `count` events, because the watcher runs in a thread of its own."""
+    end = time.monotonic() + 5
+    while time.monotonic() < end and sum(value["type"] == "hotkey" for value in printed) < count:
+        time.sleep(0.01)
     time.sleep(0.03)
     result = [f'{value["event"]} {value["action"]}' for value in printed if value["type"] == "hotkey"]
     printed.clear()
@@ -82,24 +86,24 @@ if "--overlap" in arguments:
     assert events() == []
     assert not key(N, True) and not key(N, False)
     time.sleep(0.25)
-    assert events() == ["pressed quick-note", "released quick-note"], "Letting go of N must not start the shorter shortcut."
+    assert events(2) == ["pressed quick-note", "released quick-note"], "Letting go of N must not start the shorter shortcut."
     key(ALT, False); key(CTRL, False)
     assert events() == []
     key(CTRL, True); key(ALT, True); time.sleep(0.25)
-    assert events() == ["pressed niwa-agent"]
+    assert events(1) == ["pressed niwa-agent"]
     key(ALT, False); key(CTRL, False)
-    assert events() == ["released niwa-agent"]
+    assert events(1) == ["released niwa-agent"]
     key(CTRL, True); key(ALT, True); key(ALT, False); key(CTRL, False)
-    assert events() == ["pressed niwa-agent", "released niwa-agent"], "A quick tap is not lost."
+    assert events(2) == ["pressed niwa-agent", "released niwa-agent"], "A quick tap is not lost."
     print("Overlapping shortcuts passed")
 else:
     key(CTRL, True); key(ALT, True)
     assert not key(N, True), "The app below must not receive the letter."
     assert not key(N, True), "Neither must the note while the key repeats."
-    assert events() == ["pressed quick-note"]
+    assert events(1) == ["pressed quick-note"]
     assert not key(N, False)
     key(ALT, False); key(CTRL, False)
-    assert events() == ["released quick-note"]
+    assert events(1) == ["released quick-note"]
     assert key(N, True) and key(N, False), "Plain N still types."
     # AltGr + N types } or ń on many layouts. Windows sends it as a marked left Ctrl followed by the right Alt.
     assert key(CTRL, True, 0x21D) and key(ALTGR, True, 0x138)
@@ -108,22 +112,22 @@ else:
     assert events() == []
     # The right Alt is an ordinary Alt together with a real Ctrl.
     key(CTRL, True, 0x1D); key(ALTGR, True, 0x138); assert not key(N, True); key(N, False); key(ALTGR, False); key(CTRL, False)
-    assert events() == ["pressed quick-note", "released quick-note"]
+    assert events(2) == ["pressed quick-note", "released quick-note"]
     # The other shortcuts still start without a delay.
     # Ctrl + Shift + K opens the command search; the window and the app below never get the K.
     key(CTRL, True); key(SHIFT, True)
     assert not key(K, True) and not key(K, False)
     key(SHIFT, False); key(CTRL, False)
-    assert events() == ["pressed command-search", "released command-search"]
+    assert events(2) == ["pressed command-search", "released command-search"]
     # Ctrl + Shift is the start of it, so dictation starts after the short wait for the K.
     key(CTRL, True); key(SHIFT, True); time.sleep(0.25)
-    assert events() == ["pressed dictation"]
+    assert events(1) == ["pressed dictation"]
     key(SHIFT, False); key(CTRL, False)
-    assert events() == ["released dictation"]
+    assert events(1) == ["released dictation"]
     for action, first, second in (("niwa-agent", CTRL, CAPS), ("select-copy", F2, F3)):
         key(first, True); key(second, True)
-        assert events() == [f"pressed {action}"], action
+        assert events(1) == [f"pressed {action}"], action
         key(second, False); key(first, False)
-        assert events() == [f"released {action}"], action
+        assert events(1) == [f"released {action}"], action
     print("Quick note and command search chords, AltGr, letter swallowing and existing shortcuts passed")
 finish.set()
