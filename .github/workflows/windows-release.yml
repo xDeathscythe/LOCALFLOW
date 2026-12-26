@@ -85,10 +85,11 @@ jobs:
           "Longest path inside the package: $($longest.Maximum)"
           if ($longest.Maximum -gt 180) { throw 'Some paths are too long for a normal Windows folder.' }
           "APP=$app" >> $env:GITHUB_ENV
-          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well. With 0 the web view
+          # names its port in DevToolsActivePort, where tests/native-desktop.test.cjs reads it.
           $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
           New-Item -Path $key -Force | Out-Null
-          New-ItemProperty -Path $key -Name 'LocalFlow.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'LocalFlow.exe' -Value '--remote-debugging-port=0' -PropertyType String -Force | Out-Null
       - name: Speech recognition in the installed package, offline
         run: node tests/windows-payload.test.cjs "$APP"
       - name: Notch of the installed package
