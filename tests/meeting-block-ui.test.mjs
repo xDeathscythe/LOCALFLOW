@@ -225,7 +225,7 @@ try {
   // Two more meetings, so the history has its filters.
   for (const title of ['Retro', 'Planning']) { const { active } = await service.call('start', { loopbackMode: 'system', title }); chunks({ directory: path.join(directory, 'meetings', active.id, 'audio'), sessionId: active.id }); await service.call('stop'); }
   await page.locator('.meetingRow', { hasText: 'Planning' }).getByText('The beta goes', { exact: false }).waitFor();
-  await page.getByLabel('Show').selectOption('uploaded');
+  await page.getByLabel('Show', { exact: true }).selectOption('uploaded');
   assert.deepEqual(await page.locator('.meetingRowTitle').allInnerTexts(), ['Interview with Ana']);
   await page.getByLabel('Show').selectOption('all'); await page.getByLabel('Group').selectOption('app');
   assert.deepEqual(await page.locator('.meetingHistory > section > h2').allInnerTexts().then(names => names.map(name => name.replace(/\d+$/, '').trim()).sort()), ['All computer audio', 'Fixture call', 'Uploaded recordings']);
