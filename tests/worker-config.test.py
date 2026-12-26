@@ -54,7 +54,7 @@ def create_model(*args, **kwargs):
     assert kwargs['device'] == kwargs['compute_type'] == 'auto'
     return fake_model
 worker.reset_whisper_model()
-with patch.dict(sys.modules, {
+with patch.object(sys, "platform", "win32"), patch.dict(sys.modules, {
     "faster_whisper": SimpleNamespace(WhisperModel=create_model),
     "faster_whisper.vad": SimpleNamespace(get_speech_timestamps=lambda audio: vads.append(audio)),
 }), patch("model_downloads.whisper_path", return_value="test-model"), contextlib.redirect_stdout(io.StringIO()) as output:

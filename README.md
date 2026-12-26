@@ -51,6 +51,10 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
+On Apple silicon with macOS 15 or later, the installer adds MLX for Whisper.
+Settings → Dictation shows **Apple GPU** when active. Windows keeps CUDA on supported
+NVIDIA hardware. See [speech performance and fallback](docs/speech-performance.md).
+
 macOS ties privacy permissions to the app's signature. Set
 `LOCALFLOW_CODESIGN_IDENTITY` to a signing identity from `security find-identity -p
 codesigning` to keep them across updates; ad-hoc signed builds (the default) must be

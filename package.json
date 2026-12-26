@@ -83,6 +83,8 @@
     "test:native:quick-note:mac": "node scripts/graphical-tests.mjs --run tests/native-quick-note-macos.cjs",
     "test:cleanup": "node scripts/run-python.cjs tests/codex-cleanup.test.py",
     "test:cleanup-auth": "node tests/cleanup-auth.test.cjs",
+    "test:stt:device": "python tests/apple-whisper.test.py && node tests/ui-dictation.test.mjs && node tests/ui-dictation.test.mjs --windows",
+    "bench:stt": "node scripts/run-python.cjs scripts/benchmark-speech.py",
     "test:stt": "node scripts/run-python.cjs tests/stt-models.test.py && node scripts/run-python.cjs tests/worker-config.test.py && node scripts/run-python.cjs tests/whisper-runtime.test.py && node scripts/run-python.cjs tests/worker-cancellation.test.py",
     "test:tts": "node tests/tts-runtime.test.cjs && node tests/voice-output.test.cjs",
     "models:stage": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts\\stage-whisper-models.ps1",

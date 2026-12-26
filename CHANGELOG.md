@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Whisper uses the Apple GPU on supported Apple silicon Macs with the same downloaded models and falls back to the CPU if needed. Releasing the dictation shortcut now starts transcription immediately on macOS and Windows.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

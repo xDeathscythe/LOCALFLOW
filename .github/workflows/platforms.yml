@@ -142,6 +142,7 @@ jobs:
           npm run test:edge
           npm run test:quick-note
           node tests/shortcut-config.test.cjs
+          npm run test:stt:device
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
