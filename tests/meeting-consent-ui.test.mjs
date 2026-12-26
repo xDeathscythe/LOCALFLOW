@@ -29,6 +29,7 @@ try {
   await button('Say it').click();
   await button('Stop notice').click();
   await button('Say it').waitFor();
+  for (let i = 0; i < 50 && !spoken[0].signal.aborted; i++) await page.waitForTimeout(40);
   assert.ok(spoken[0].signal.aborted);
   await button('Meeting settings').click();
   const toggle = page.getByRole('switch', { name: 'Say the notice when a recording starts' });

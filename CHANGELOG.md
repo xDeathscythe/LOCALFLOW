@@ -2,6 +2,7 @@
 
 ## 0.5.2 (2026-12-26, Windows, macOS, iPhone and Android)
 
+- Meetings on macOS and Windows always show the newest state, such as **Stop notice** while the notice is being said.
 - The settings of Notes stay inside the smallest window, also beside Ask AI.
 - Typing right after a click in a page always writes at the new place, on all systems. On a busy computer the text could
   replace what was selected before and join a heading with the paragraph above it.

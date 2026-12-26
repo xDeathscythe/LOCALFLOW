@@ -79,11 +79,14 @@ export async function createMeetingService({ directory, notes, phoneNotes, trans
     return null;
   }
   let speech = null, noticeError = '';
-  const status = () => ({ speakingNotice: Boolean(speech), noticeError, active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null, focus: focus(),
+  // An answer and an event can overtake each other on their way; the interface keeps the one with the higher number.
+  // It begins with the time, so that a host that was started again is always ahead of the one before.
+  let serial = Date.now();
+  const status = () => ({ serial: ++serial, speakingNotice: Boolean(speech), noticeError, active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null, focus: focus(),
     sessions: [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 100).map(publicSession), settings: { ...settings }, consent: settings.consentText || DEFAULT_CONSENT, capabilities, candidates, browser: browser?.status() || null, errors: store.errors });
   const publish = () => {
     if (closing) return;
-    const value = status(), text = JSON.stringify(value);
+    const value = status(), text = JSON.stringify({ ...value, serial: 0 });
     if (text !== published) { published = text; notify({ type: 'meeting-state', ...value }); }
   };
   // Keep playback outside the recorder queue. A manual notice can straddle the start of capture.

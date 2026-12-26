@@ -47,7 +47,7 @@ export type MeetingSettings = { separateSpeakers?: boolean; automaticOffers: boo
   /** empty: the default notice in MeetingState.consent */ consentText?: string; sayNotice?: boolean; summaryKind?: SummaryKind; summaryInstructions?: string; /** a Notes agent started after each meeting; null is off */ afterAgent?: string | null;
   fileIn?: 'folder' | 'database'; databaseId?: string | null };
 export type MeetingState = {
-  active: MeetingSession | null; offer: MeetingOffer | null; sessions: MeetingSession[]; settings: MeetingSettings; /** the notice to paste into the chat of a call */ consent?: string; speakingNotice?: boolean; noticeError?: string;
+  active: MeetingSession | null; offer: MeetingOffer | null; sessions: MeetingSession[]; settings: MeetingSettings; /** the notice to paste into the chat of a call */ consent?: string; speakingNotice?: boolean; noticeError?: string; /** grows with every report of the host */ serial?: number;
   capabilities: MeetingSources | null; candidates: MeetingSources['candidates']; errors: { sessionId?: string; message: string }[];
   browser?: { listening: boolean; paired: boolean; lastSeenAt: number | null; error: string | null } | null;
 };
@@ -104,7 +104,9 @@ export function meetingWork(session: MeetingSession): { label: string; progress:
 }
 
 export function useMeetings() {
-  const [state, setState] = useState<MeetingState | null>(null);
+  const [state, show] = useState<MeetingState | null>(null);
+  // A report that was overtaken by a newer one is dropped.
+  const setState = (next: MeetingState) => show(now => now && (now.serial ?? 0) > (next.serial ?? Infinity) ? now : next);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => {
