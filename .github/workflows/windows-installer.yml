@@ -1,0 +1,39 @@
+# Runs the install command of the README on a clean Windows computer against the published release.
+name: Windows installer
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    name: Install the published release
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Run the command of the README
+        shell: powershell
+        run: irm https://github.com/xDeathscythe/LOCALFLOW/releases/latest/download/install-windows.ps1 | iex
+      - name: LocalFlow runs and has its shortcuts
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Start-Sleep 25
+          $app = @(Get-Process -Name LocalFlow)
+          "Running: $($app.Path)"
+          if ($app[0].Path -notlike "$env:LOCALAPPDATA\Programs\LocalFlow-*-Windows-x64\LocalFlow.exe") { throw 'LocalFlow runs from another place.' }
+          if (-not $app[0].MainWindowHandle) { throw 'LocalFlow has no window.' }
+          foreach ($folder in 'Programs', 'Desktop') {
+            $target = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath($folder)) 'LocalFlow.lnk')).TargetPath
+            "$folder shortcut: $target"
+            if ($target -ne $app[0].Path) { throw "Wrong $folder shortcut." }
+          }
+          Get-ChildItem "$env:LOCALAPPDATA\Programs" | Select-Object -ExpandProperty Name
+          if (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Filter 'LocalFlow-*' | Where-Object { $_.Name -notlike '*-Windows-x64' }) { throw 'Downloads were left behind.' }
+      - name: Running it again changes nothing while LocalFlow is open
+        shell: powershell
+        run: |
+          try { irm https://github.com/xDeathscythe/LOCALFLOW/releases/latest/download/install-windows.ps1 | iex; $ran = $true } catch { "Refused: $_"; $ran = $false }
+          if ($ran) { throw 'The installer must ask to quit LocalFlow first.' }
+          exit 0
