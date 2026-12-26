@@ -333,15 +333,24 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
     languages, familiar = language_codes(options.get("languages")), language_codes(options.get("familiar"))
     heard = {code: float(amount) for code, amount in (options.get("heard") or {}).items() if code in ALLOWED_LANGUAGES}
     model_name = env("LOCALFLOW_WHISPER_MODEL", DEFAULT_WHISPER_MODEL)
+    # An uploaded recording comes in parts: {"start": seconds} reads the part from there to a pause.
+    part = options.get("window") if isinstance(options.get("window"), dict) else None
+    start = float(part.get("start") or 0) if part else 0.0
     if is_onnx_stt_model(model_name):
         from onnx_stt import transcribe_meeting as transcribe_meeting_onnx
-        result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id))
+        result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id), start if part else None)
     else:
         from faster_whisper import decode_audio
+        from meeting_speech import window
         model = load_whisper_model(request_id)
         emit({"id": request_id, "type": "progress", "stage": "transcribing", "message": "Transcribing meeting"})
-        result = transcribe(model, decode_audio(str(path), sampling_rate=16_000), languages, familiar, heard,
+        audio, whole = decode_audio(str(path), sampling_rate=16_000), None
+        if part:
+            audio, whole = window(audio, start)
+        result = transcribe(model, audio, languages, familiar, heard,
                             env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
+        if whole is not None:
+            result["fileDuration"] = whole
     for segment in result["segments"]:
         # Parakeet names no language and writes some Serbian in Cyrillic; the other Cyrillic languages use letters Serbian lacks.
         serbian = segment["language"] == "auto" and "sr" in (languages or familiar) and not set(segment["text"].lower()) & set("йщъыьэюяіїєґёѓќѕ")
@@ -526,6 +535,7 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
                 "duration": result["duration"],
                 "segments": result["segments"],
                 **({"heard": result["heard"]} if transcript_only else {}),
+                **({"fileDuration": result["fileDuration"]} if "fileDuration" in result else {}),
             },
         }
     )
