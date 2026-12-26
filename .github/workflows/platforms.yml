@@ -176,7 +176,7 @@ jobs:
     name: ${{ matrix.name }} · ${{ matrix.group }}
     runs-on: ${{ matrix.os }}
     # GitHub drops a job that waits 15 minutes for a Mac. One that waits for its turn here has not asked for one yet.
-    # Two groups run on Intel Macs, which have a queue of their own; the app itself is built and tried on Apple silicon.
+    # They run on Intel Macs, which have a queue of their own; the app itself is built and tried on Apple silicon.
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -185,8 +185,8 @@ jobs:
         include:
           - { os: macos-15-intel, name: macOS, group: host and input }
           - { os: macos-15-intel, name: macOS, group: store and databases }
-          - { os: macos-latest, name: macOS, group: pages }
-          - { os: macos-latest, name: macOS, group: workspace }
+          - { os: macos-15-intel, name: macOS, group: pages }
+          - { os: macos-15-intel, name: macOS, group: workspace }
     defaults:
       run:
         shell: bash
