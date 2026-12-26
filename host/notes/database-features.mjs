@@ -84,7 +84,10 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
     repeatNext({ repeat, from, count = 5 }) { checkRepeat(repeat); const result = []; for (let time = nextOccurrence({ ...repeat, paused: false }, from ? Date.parse(from) : Date.now()); time !== null && result.length < Math.min(50, count); time = nextOccurrence({ ...repeat, paused: false }, time)) result.push(new Date(time).toISOString()); return result; },
     databaseRowsEdit: transfer.edit, databaseCopyRows: transfer.copy, databasePasteRows: transfer.paste, databaseFill: transfer.fill, databaseImportCsv: transfer.importCsv, databaseFromTable: transfer.fromTable,
     databaseRowsMove: ({ id, revision, rowIds, targetId }) => rows.move(id, revision, rowIds, targetId), databaseRowsRemove: ({ id, revision, rowIds }) => rows.remove(id, revision, rowIds), databaseRowsDuplicate: ({ id, revision, rowIds }) => rows.duplicate(id, revision, rowIds), databaseRowsRestore: ({ id, rowIds }) => rows.restore(id, rowIds), databaseArchived: ({ id }) => rows.archived(id),
-    databaseTwoWay: structure.twoWay, databaseConvertProperty: structure.convert, databaseSubitems: structure.subitems, databaseDependencies: structure.dependencies, databaseSprints: structure.sprints, databaseSprintComplete: structure.sprintComplete, databaseTasks: structure.tasks,
+    databaseTwoWay: structure.twoWay, databaseConvertProperty(value) {
+      if (value.phone) assertUnlocked(find(value.id));
+      return structure.convert(value);
+    }, databaseSubitems: structure.subitems, databaseDependencies: structure.dependencies, databaseSprints: structure.sprints, databaseSprintComplete: structure.sprintComplete, databaseTasks: structure.tasks,
     databaseLinked: structure.linked, databaseAddSource: structure.addSource, databaseRemoveSource: structure.removeSource, databaseDuplicate: structure.duplicate,
     /** An answer to a form view: checks what the form asks for and adds the row. */
     databaseFormSubmit({ id, viewId, values = {}, pageId }) {

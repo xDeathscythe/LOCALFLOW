@@ -1,3 +1,5 @@
+import type { Property } from '~/src/lib/database';
+import { sortedOptions } from '~/host/notes/database-values.mjs';
 import 'expo-sqlite/localStorage/install';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { createCellDrafts, matchesCell, sameCell } from './drafts';
@@ -51,7 +53,7 @@ export function editProperty(target: Editing) {
   if (property.type === 'checkbox') return save(!value);
   if (property.type === 'select' || property.type === 'status') {
     const now = textOf(value);
-    return openSheet(<ActionList title={property.name} actions={[...(property.options ?? []).map(option => ({ label: option.name, checked: option.name === now, run: () => save(option.name) })), now !== '' && { icon: 'close' as const, label: 'Clear', run: () => save('') }]} />);
+    return openSheet(<ActionList title={property.name} actions={[...sortedOptions(property as Property).map(option => ({ label: option.name, checked: option.name === now, run: () => save(option.name) })), now !== '' && { icon: 'close' as const, label: 'Clear', run: () => save('') }]} />);
   }
   if (property.type === 'multi_select') return openSheet(<ManySheet property={property} value={listOf(value)} save={save} />);
   if (property.type === 'date') return openSheet(<DateSheet property={property} value={value} save={save} />);
@@ -113,7 +115,7 @@ function TextSheet({ databaseId, rowId, property, value }: Editing) {
 function ManySheet({ property, value, save }: { property: DatabaseProperty; value: string[]; save(value: unknown): void }) {
   const [chosen, setChosen] = useState(value);
   const toggle = (name: string) => { const next = chosen.includes(name) ? chosen.filter(item => item !== name) : [...chosen, name]; setChosen(next); save(next); };
-  return <ActionList title={property.name} actions={[...new Set([...(property.options ?? []).map(option => option.name), ...value])].map(name => ({ label: name, checked: chosen.includes(name), keepOpen: true, run: () => toggle(name) }))} />;
+  return <ActionList title={property.name} actions={[...new Set([...sortedOptions(property as Property).map(option => option.name), ...value])].map(name => ({ label: name, checked: chosen.includes(name), keepOpen: true, run: () => toggle(name) }))} />;
 }
 
 function DateSheet({ property, value, save }: SheetProps) {

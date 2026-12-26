@@ -1,10 +1,10 @@
 import { useFonts } from 'expo-font';
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -48,6 +48,16 @@ export default function Root() {
 function Screens() {
   useReminders();
   const { name, colors } = useTheme(), { haptics } = useSettings(), sheets = useSheets().length > 0, covered = useStoneVoice() !== false || sheets;
+  useEffect(() => {
+    if (Platform.OS !== 'web' || covered) return;
+    const key = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.altKey || event.repeat) return;
+      const path = ({ k: '/search', ',': '/computer', '1': '/' } as const)[event.key as 'k' | ',' | '1'];
+      if (path) { event.preventDefault(); router.navigate(path); }
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, [covered]);
   useEffect(() => { setHaptics(haptics); }, [haptics]);
   useEffect(() => { void SystemUI.setBackgroundColorAsync(colors.ground); }, [colors]);
   useEffect(() => { SplashScreen.hide(); }, []);

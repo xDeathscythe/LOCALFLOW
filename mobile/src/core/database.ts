@@ -1,3 +1,4 @@
+import { applyEdit, layoutQueue, localView } from './layouts';
 import { writableValues } from './properties';
 import { cell, keyed, type Cell } from './cell';
 import type { DatabaseOptions, DatabaseState } from './state';
@@ -10,8 +11,8 @@ type PageResult = {
   groups?: DatabaseResult['groups']; database: DatabaseResult['database'] & { rows: DatabaseRow[] }; rows: DatabaseRow[]; total: number; offset: number; viewId?: string };
 type Kept = Pick<DatabaseResult, 'database' | 'rows' | 'total' | 'viewId' | 'groups' | 'chart' | 'dependencies'>;
 const PAGE = 100, OFFLINE = 'Connect to your computer to change this database.', KEPT = 200;
-const slim = ({ id, revision, properties, views, templates, subitems, defaultTemplate }: DatabaseResult['database']): DatabaseResult['database'] =>
-  ({ id, revision, properties, views, templates: templates?.map(({ id, name }) => ({ id, name })), subitems, defaultTemplate });
+const slim = ({ id, revision, locked, properties, views, templates, subitems, defaultTemplate }: DatabaseResult['database']): DatabaseResult['database'] =>
+  ({ id, revision, locked, properties, views, templates: templates?.map(({ id, name }) => ({ id, name })), subitems, defaultTemplate });
 
 // Related rows arrive separately. Replace ids only in read-only relation cells.
 function presented(result: PageResult) {
@@ -31,12 +32,43 @@ function presented(result: PageResult) {
   });
 }
 
-export type Databases = Pick<CoreActions, 'patchRow' | 'addRow'> & { open(id: string, options: DatabaseOptions): Cell<DatabaseState>; changed(ids?: string[]): void };
-export function createDatabases({ db, link, resolve, tree, values: storage }: Context): Databases {
+export type Databases = Pick<CoreActions, 'patchRow' | 'addRow' | 'editLayout' | 'resolveLayout' | 'convertProperty'> & { resume(): void; open(id: string, options: DatabaseOptions): Cell<DatabaseState>; changed(ids?: string[]): void };
+export function createDatabases(context: Context): Databases {
+  const { db, link, resolve, tree, values: storage } = context;
+  type Cached = Cell<DatabaseState> & { project(applied?: { edit: import('./layouts').LayoutEdit; token: string }): void };
+  const queue = layoutQueue(context, (id, applied) => cells.each((cell, key) => {
+    if (cell.get().database.id === id || resolve(JSON.parse(key)[0]) === id) {
+      cell.project(applied);
+      if (applied || !cell.get().pending?.length) cell.get().refresh();
+    }
+  }));
   const conflicts = (id: string) => storage.get<DatabaseConflict[]>('rowConflicts:' + id, []);
-  const cells = keyed((key: string): Cell<DatabaseState> => {
+  const cells = keyed((key: string): Cached => {
     const [id, viewId, search, month, archived, parentRow, pageId] = JSON.parse(key);
-    const row = db.get<{ data: string; at: number }>('SELECT data,at FROM results WHERE key=?', key), kept = row && JSON.parse(row.data) as Kept;
+    const row = db.get<{ data: string; at: number }>('SELECT data,at FROM results WHERE key=?', key);
+    let kept = row && JSON.parse(row.data) as Kept, borrowed = false;
+    // A newly created view has no cache key yet. Only borrow ordinary rows of the same source.
+    if (!kept && !archived && !parentRow && !pageId && !search && !month) {
+      const fallback = db.get<{ data: string }>(`SELECT data FROM results WHERE json_extract(key,'$[0]')=?
+        AND json_extract(key,'$[2]') IS NULL AND json_extract(key,'$[3]') IS NULL AND json_array_length(key)=4 ORDER BY at DESC LIMIT 1`, id);
+      if (fallback) {
+        const base: Kept = JSON.parse(fallback.data);
+        const tabs = queue.project(base, resolve(id), viewId, true).database?.views ?? base.database.views;
+        const view = tabs.find(v => v.id === viewId) ?? tabs[0];
+        // The requested tab may exist only in the queue. Filter once, after those edits.
+        if (base.database.id === (view?.sourceId || resolve(id))) { kept = base; borrowed = true; }
+      }
+    }
+    const project = (applied?: Parameters<Cached['project']>[0]) => {
+      if (!kept) return;
+      if (applied) {
+        const current = applied.edit.id === kept.database.id ? kept.database.revision : kept.database.container?.revision;
+        if (current === applied.edit.revision) kept = { ...kept, ...applyEdit(kept, applied.edit, applied.token) };
+      }
+      const projected = queue.project(kept, resolve(id), viewId, !!(archived || pageId));
+      const fallback = borrowed && !projected.database ? localView(kept.database, kept.rows, viewId) : undefined;
+      state.patch({ ...kept, ...fallback, ...projected });
+    };
     let wanted = 0, asked = 0;
     const load = async (limit: number): Promise<void> => {
       const mine = ++asked, rows: DatabaseRow[] = []; wanted = limit;
@@ -61,9 +93,13 @@ export function createDatabases({ db, link, resolve, tree, values: storage }: Co
           offset += PAGE;
         } while (!pageId && rows.length < Math.min(limit, result.total) && result.rows.length && (!result.groups || offset < result.total));
         const database = slim(result.database);
-        if (result.container) database.views = result.container.views;
+        if (result.container) {
+          const { id, revision, locked, views } = result.container;
+          database.container = { id, revision, locked }; database.views = views;
+        }
         const next: Kept = { database, rows, groups, total: result.total, viewId: result.viewId, dependencies: result.dependencies, chart: result.chart };
-        state.patch({ ...next, conflicts: conflicts(database.id), loading: false, error: undefined, cachedAt: undefined });
+        kept = next; borrowed = false; project();
+        state.patch({ conflicts: conflicts(database.id), loading: false, error: undefined, cachedAt: undefined });
         db.run('INSERT OR REPLACE INTO results VALUES(?,?,?)', key, JSON.stringify({ ...next, rows: rows.slice(0, PAGE) }), Date.now());
         db.run('DELETE FROM results WHERE at<(SELECT min(at) FROM (SELECT at FROM results ORDER BY at DESC LIMIT ?))', KEPT);
       } catch (error) {
@@ -82,7 +118,8 @@ export function createDatabases({ db, link, resolve, tree, values: storage }: Co
       more: () => { const { rows, total, loading } = state.get(); if (!loading && rows.length < total) void load(rows.length + PAGE); },
       refresh: () => void load(Math.max(PAGE, wanted)),
     }, () => state.get().refresh());
-    return state;
+    project();
+    return Object.assign(state, { project });
   });
   const each = (id: string, use: (state: DatabaseState) => DatabaseState | void): void => cells.each((state, key) => { if (state.get().database.id === id) { const next = use(state.get()); if (next) state.set(next); } });
 
@@ -91,6 +128,12 @@ export function createDatabases({ db, link, resolve, tree, values: storage }: Co
     each(id, state => ({ ...state, conflicts: entries }));
   };
   return {
+    resume: queue.resume, editLayout: queue.editLayout, resolveLayout: queue.resolveLayout,
+    async convertProperty(request) {
+      const { value } = await link.call<{ lost: number }>('database.convert', request);
+      if (!request.preview) each(request.id, state => state.refresh());
+      return value;
+    },
     open: (id, { viewId, search, month, archived, parentRow, pageId }) => cells(JSON.stringify([id, viewId ?? null, search || null, month ?? null, ...(archived || parentRow || pageId ? [archived, parentRow, pageId] : [])])),
     changed: ids => cells.each((state, key) => {
       if (!ids || ids.includes(resolve(JSON.parse(key)[0])) || state.get().dependencies?.some(id => ids.includes(id))) state.get().refresh();

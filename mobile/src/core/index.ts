@@ -15,5 +15,5 @@ export const {
   createPage, savePage, appendToPage, renameNode, moveNode, removeNode, restoreNode, resolveConflict, assetFile, uploadAsset,
   startMeeting, pauseMeeting, resumeMeeting, stopMeeting, retryMeeting,
   startVoice, stopVoice, cancelVoice, onLevel, importAudio, retryRecording, removeRecording,
-  patchRow, addRow, garden, onGarden,
+  editLayout, resolveLayout, convertProperty, patchRow, addRow, garden, onGarden,
 } = actions;

@@ -55,6 +55,26 @@ show their values, dashboards link to widgets, maps list places, and forms list 
 Custom and unknown layouts show their rows as a table. Calculations come from the computer.
 If a cell changed on both devices, both values appear on the database screen for comparison.
 
+Use **View options** in the top bar to edit the current view or manage tabs and properties.
+Choose **Edit view** to rename the tab, change layout, combine rules with All or Any,
+sort, group and arrange the visible properties. **Manage properties** changes the source
+database, including in linked views. Converting a type needs a connected computer to
+check every row first. Configure formulas, relations, rollups and button actions on the computer.
+Offline edits use the rows saved on this phone. Queued template rows appear after sync.
+Tap **Review unsent database changes** to copy a conflicting draft before discarding it.
+
+### Tablets and foldables
+
+Open a page in a wide window to see the page tree. Tap the split icon beside another page
+to open both. The sidebar yields space first as you narrow the window. The second page
+returns when there is room. Page columns follow their own pane width.
+Drag the dotted handle to another handle to reorder pages, or onto a title to nest a page.
+In a manually ordered table or board column, drag a handle to reorder rows. Remove sorts
+first. Hold a board card to move between status or selection columns.
+
+In installed builds, use Command on iPad or Ctrl on Android with K for search, 1 for all
+pages or comma for settings. Rebuild the native app after changing the shortcut plugin.
+
 Unfinished database text and number edits stay on this device. Reopen the cell to continue and tap Save to send it to your computer. If the value has changed, tap Review unsaved edit in the database to copy the draft. Discard draft removes only that copy.
 
 ## Run it
@@ -127,6 +147,8 @@ node ../tests/mobile-ui.test.mjs     # the logic behind the screens
 # From the repository root, with both npm dependency trees installed
 npm run test:mobile
 npm run test:mobile:meeting-preview && npm run test:mobile:activity-preview
+
+npm run test:mobile:layout-preview
 npm run build:release && npm run test:mobile:desktop
 ```
 

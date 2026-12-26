@@ -1,3 +1,4 @@
+import { applyEdit, localView, sampleConversion } from '../layouts';
 // Sample data behind the real interface, for the web preview and for screens under construction.
 import { sampleActivity } from './activity';
 import { placeNear, arrange, groupsOf, sizeOf } from '~/src/garden/geometry.mjs';
@@ -8,7 +9,7 @@ import { editGarden, newGarden, summarize } from '../garden-ops';
 import { defaultSettings, idleVoice, type DatabaseState, type PageState, type Store, type TrashItem } from '../state';
 import { fold, quote } from '../text';
 import { buildTree, emptyTree, pathOf, type Tree, type TreeEdit } from '../tree';
-import type { CoreActions, DatabaseRow, NoteNode, Page, Meeting, Recording, SearchHit, Settings, VoiceState } from '../types';
+import type { CoreActions, NoteNode, Page, Meeting, Recording, SearchHit, Settings, VoiceState } from '../types';
 import { sampleDatabases, type SampleDatabase } from './databases';
 import { sampleGarden } from './garden';
 import { samples, type Sample } from './pages';
@@ -29,6 +30,13 @@ export function createFake(): { store: Store; actions: CoreActions } {
     return made;
   };
   const items = samples.map(node);
+  const weekly = pages.get('work-0002')!;
+  const columns = ['This week', 'Next week'];
+  pages.set(weekly.id, { ...weekly, content: columns.join('\n\n'), document: {
+    type: 'doc', content: [{ type: 'columns', content: columns.map(text => ({
+      type: 'column', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    })) }],
+  } });
   for (const database of databases.values()) {
     const find = (nodes: NoteNode[]): NoteNode | undefined => nodes.reduce<NoteNode | undefined>((found, item) => found ?? (item.id === database.id ? item : find(item.children)), undefined);
     find(items)?.children.push(...database.rows.map((row, i) => node({ id: row.id, label: String(row.values.title), hours: 10 + i * 9, content: i % 3 ? '' : 'Notes for this row live on its own page.' })));
@@ -76,11 +84,9 @@ export function createFake(): { store: Store; actions: CoreActions } {
     const load = (): DatabaseState => {
       const value = databases.get(id), actions = { more: () => undefined, refresh: () => state.set(load()) };
       if (!value) return { database: { id, revision: '', properties: [], views: [] }, rows: [], total: 0, loading: false, error: 'This database is not on the computer any more.', ...actions };
-      const { rows: all, ...rest } = value, view = value.views.find(item => item.id === viewId) ?? value.views[0], filter = view.filter as { property: string; value: unknown } | undefined;
-      const sort = (view.sorts as { property: string; direction: string }[] | undefined)?.[0], key = (row: DatabaseRow): string => { const cellValue = sort && row.values[sort.property] as { start?: string } | string | null; return typeof cellValue === 'object' ? cellValue?.start ?? '9999' : String(cellValue ?? ''); };
-      const rows = all.filter(row => !archived && (!pageId || (row.pageId ?? row.id) === pageId) && (pageId || !filter || row.values[filter.property] === filter.value) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
-      if (sort) rows.sort((a, b) => key(a).localeCompare(key(b)) * (sort.direction === 'desc' ? -1 : 1));
-      return { database: rest, rows, total: rows.length, viewId: view.id, loading: false, ...actions };
+      const { rows: all, ...rest } = value, view = value.views.find(item => item.id === viewId) ?? value.views[0];
+      const subset = all.filter(row => !archived && (!pageId || (row.pageId ?? row.id) === pageId) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
+      return { ...localView(rest, subset, view.id), ...(pageId ? { rows: subset } : {}), loading: false, ...actions };
     };
     const state = cell<DatabaseState>({ ...({} as DatabaseState) }); state.set(load());
     return state;
@@ -201,6 +207,23 @@ export function createFake(): { store: Store; actions: CoreActions } {
     resumeMeeting() { patchMeeting(store.meetings.get()[0].id, { state: 'recording' }); },
     async stopMeeting() { clearInterval(timer); timer = undefined; void finishMeeting(store.meetings.get()[0].id); },
     retryMeeting(id) { void finishMeeting(id); },
+    async editLayout(edit) {
+      const value = databases.get(edit.id)!;
+      if (value.revision !== edit.revision) throw new Error('This database changed elsewhere.');
+      const { rows, ...database } = value, next = applyEdit({ database, rows }, edit, String(Number(value.revision) + 1));
+      databases.set(edit.id, { ...next.database, rows: next.rows }); refreshDatabases();
+    },
+    resolveLayout() {},
+    async convertProperty(request) {
+      const value = databases.get(request.id)!;
+      if (request.revision !== value.revision) throw new Error('This database changed elsewhere.');
+      const { lost, rows } = sampleConversion({ database: value, rows: value.rows }, request);
+      if (!request.preview) {
+        databases.set(value.id, { ...value, rows, properties: value.properties.map(p => p.id === request.property ? { ...p, type: request.type } : p), revision: String(Number(value.revision) + 1) });
+        refreshDatabases();
+      }
+      return { lost };
+    },
     async patchRow(id, rowId, values, before, field) {
       const value = databases.get(id); if (!value) return;
       if (field) {
@@ -213,9 +236,10 @@ export function createFake(): { store: Store; actions: CoreActions } {
       if ('title' in values) edit({ op: 'rename', page: rowId, value: { label: String(values.title) } });
       refreshDatabases();
     },
-    async addRow(id, label = 'Untitled', values = {}) {
+    async addRow(id, label = 'Untitled', values = {}, templateId) {
+      if (templateId === 'review') { label = 'Weekly review'; values = { status: 'Not started', priority: 'High', ...values }; }
       const rowId = await actions.createPage({ label, parentId: id }), value = databases.get(id)!, title = value.properties.find(property => property.type === 'title')!.id;
-      databases.set(id, { ...value, rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...writableValues(value.properties, values), [title]: label } }] }); refreshDatabases();
+      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...writableValues(value.properties, values), [title]: label } }] }); refreshDatabases();
       return rowId;
     },
     async garden<T>(action: string, value?: unknown) { if (!gardenActions[action]) throw new Error('The garden cannot do that yet.'); return await gardenActions[action]((value ?? {}) as GardenValue) as T; },

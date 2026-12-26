@@ -1,6 +1,6 @@
 import { formatValue } from '../../../host/notes/database-values.mjs';
 import type { Property } from '../../../src/lib/database';
-import type { DatabaseProperty, DatabaseRow, DatabaseView } from '@/core';
+import type { DatabaseProperty, DatabaseResult, DatabaseRow, DatabaseView } from '@/core';
 
 export type DateValue = { start?: string | null; end?: string | null };
 export { canWriteProperty as canEdit } from '../core/properties.ts';
@@ -56,8 +56,8 @@ export function progressOf(property: DatabaseProperty, value: unknown): number {
 const WORTH = ['date', 'select', 'multi_select', 'number', 'person', 'text', 'url', 'email', 'phone', 'checkbox', 'formula', 'rollup', 'relation', 'files', 'unique_id', 'place', 'verification', 'created_time', 'created_by', 'last_edited_time', 'last_edited_by'];
 /** The properties that say most about a row, in reading order. A view's own choice comes first. */
 export function telling(properties: DatabaseProperty[], view?: DatabaseView): DatabaseProperty[] {
-  const chosen = Array.isArray(view?.visible) ? properties.filter(property => (view.visible as string[]).includes(property.id)) : [], from = chosen.length ? chosen : properties;
-  return from.filter(property => WORTH.includes(property.type)).sort((a, b) => WORTH.indexOf(a.type) - WORTH.indexOf(b.type));
+  if (Array.isArray(view?.visible) || Array.isArray(view?.order)) return shownIn(properties, view);
+  return properties.filter(property => WORTH.includes(property.type)).sort((a, b) => WORTH.indexOf(a.type) - WORTH.indexOf(b.type));
 }
 export const shownIn = (properties: DatabaseProperty[], view?: DatabaseView): DatabaseProperty[] => {
   const order = Array.isArray(view?.order) ? view.order : [];
@@ -73,3 +73,13 @@ export function monthDays(month: string, firstWeekday: number): string[] {
 export const isoDay = (date: Date): string => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export function stepMonth(month: string, by: number): string { const [y, m] = month.split('-').map(Number); return isoDay(new Date(y, m - 1 + by, 1)).slice(0, 7); }
 export const covers = (value: DateValue, day: string): boolean => Boolean(value.start) && value.start!.slice(0, 10) <= day && (value.end || value.start)!.slice(0, 10) >= day;
+
+/** Multi-select rows can occur in more than one group. Keep each appearance distinct. */
+export function groupedRows(rows: DatabaseRow[], groups?: DatabaseResult['groups']) {
+  if (!groups?.length) return rows.map(row => ({ key: row.id, row }));
+  const byId = new Map(rows.map(row => [row.id, row]));
+  return groups.filter(g => !g.hidden).flatMap(g => [
+    { key: 'group-' + g.key, label: g.label + ' · ' + g.count },
+    ...(g.rowIds ?? []).flatMap(id => byId.has(id) ? [{ key: JSON.stringify([g.key, id]), row: byId.get(id)! }] : []),
+  ]);
+}

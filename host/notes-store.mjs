@@ -189,6 +189,10 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
     databasePage(value) { return engine.methods.databasePage(value); },
     databaseRow(value) { return engine.methods.databaseRow(value); },
     databasePatch(value) {
+      if (value.phone && (value.views || value.properties || value.renameOption || value.reorder)) {
+        phoneValues(value.id, {});
+        if (value.reorder) phoneValues(value.id, {}, value.reorder.id);
+      }
       if (value.phone && value.rows) value = { ...value, rows: value.rows.map(row => ({ id: row.id, values: phoneValues(value.id, row.values, row.id) })) };
       return engine.methods.databasePatch(value);
     },
@@ -198,7 +202,14 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
     databaseSave(value) { return engine.methods.databaseSave(value); },
     databaseQuery(value) { const related=new Map(); const visit=id=>{if(related.has(id)||find(id)?.kind!=='database')return;const db=databases.read(id);related.set(id,db);db.properties.filter(p=>p.type==='relation'&&p.target).forEach(p=>visit(p.target));};visit(value.id);return databases.query({...value,databases:[...related.values()]}); },
     databaseRunButton(value) { return engine.methods.databaseRunButton(value); },
-    databaseAddRow(value) { return engine.methods.databaseAddRow(value.phone ? { ...value, values: phoneValues(value.id, value.values) } : value); },
+    databaseAddRow(value) {
+      if (value.phone && value.revision) {
+        const database = storage.database.metadata(value.id);
+        if (database.revision !== value.revision) throw new Error('This database changed elsewhere. Check the rows before adding another.');
+        if (value.templateId !== 'none' && !database.templates?.some(item => item.id === value.templateId)) throw new Error('Template not found.');
+      }
+      return engine.methods.databaseAddRow(value.phone ? { ...value, values: phoneValues(value.id, value.values) } : value);
+    },
     databaseMoveRow({id,rowId,targetId,revision}) {
       const source=storage.database.metadata(id),row=storage.database.row(id,rowId)?.row;storage.database.metadata(targetId);
       if(source.revision!==revision)throw new Error('This database changed elsewhere. Reload before moving.');

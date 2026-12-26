@@ -57,8 +57,8 @@
 | mob.spotlight | done | Core Spotlight and Android 12+ AppSearch index visible page titles. Phone tests cover removal, unpairing and opt-out. Android result visibility depends on the launcher. |
 | mob.live-text | done | Read text uses VisionKit on supported Apple devices and bundled Latin text recognition and QR scanning on Android. The editor action and Android recognition of text, a link and a QR code were tested. Requires a downloaded picture. VisionKit needs compatible hardware for a recognition check. |
 | mob.swipe | done | Swipe right to read or unread, left to archive or restore. Hold or use the menu to open, change status or snooze for an hour. Edits queue offline. |
-| mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.tablet | done | Wide mobile windows show the tree and two page panes. Columns adapt to their pane. Drag tree entries, unsorted table rows and board cards. Installed builds add Command or Ctrl shortcuts for navigation. |
+| mob.layouts | done | Mobile View options edits tabs, layouts, nested filters, sorting, grouping, property visibility and order. Manage properties edits columns and choices. Templates and cached edits sync through Link. Complex layouts have reading views. |
 | mob.agents-app | not applicable | A second phone app only for agents; agents are used in the phone app itself through AI chats. |
 
 ## Decided over several areas

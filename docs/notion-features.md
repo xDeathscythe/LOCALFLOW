@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 846 done, 8 partial, 0 missing, 41 needs, 81 not applicable, 0 open.
+976 abilities: 848 done, 8 partial, 0 missing, 39 needs, 81 not applicable, 0 open.
 
 ## Workspace and sidebar
 
@@ -1127,9 +1127,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 | mob.spotlight | Pages in iPhone search | 2021-09 | local | done | Core Spotlight and Android 12+ AppSearch index visible page titles. Phone tests cover removal, unpairing and opt-out. Android result visibility depends on the launcher. |
 | mob.live-text | Text, links, QR codes in images (iOS) | 2022-10 | local | done | Read text uses VisionKit on supported Apple devices and bundled Latin text recognition and QR scanning on Android. The editor action and Android recognition of text, a link and a QR code were tested. Requires a downloaded picture. VisionKit needs compatible hardware for a recognition check. |
 | mob.swipe | Swipe and long-press actions in inbox | 2025-02 | local | done | Swipe right to read or unread, left to archive or restore. Hold or use the menu to open, change status or snooze for an hour. Edits queue offline. |
-| mob.tablet | Tablet: sidebar, columns, keyboard shortcuts, drag, split view | 2020-04 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.tablet | Tablet: sidebar, columns, keyboard shortcuts, drag, split view | 2020-04 | local | done | Wide mobile windows show the tree and two page panes. Columns adapt to their pane. Drag tree entries, unsorted table rows and board cards. Installed builds add Command or Ctrl shortcuts for navigation. |
 | mob.agents-app | Separate Notion Agents app for iPhone | 2026-07 | hosted | not applicable | A second phone app only for agents; agents are used in the phone app itself through AI chats. |
-| mob.layouts | Phone: edit database views, filters, layouts | 2025-07 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.layouts | Phone: edit database views, filters, layouts | 2025-07 | local | done | Mobile View options edits tabs, layouts, nested filters, sorting, grouping, property visibility and order. Manage properties edits columns and choices. Templates and cached edits sync through Link. Complex layouts have reading views. |
 
 ## Web clipper and browser
 

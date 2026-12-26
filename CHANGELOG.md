@@ -9,6 +9,8 @@
   comments and block actions. Synced page and row reminders can alert you with the app closed.
 - On iPhone and Android, open a page, favorites, recents or a quick action from a home screen widget. Hold the app icon for a new note, dictation, a meeting or search. Use Shortcuts on iPhone to open, create, search or add to pages.
 - Share text, web links, pictures and files to a page or database while offline. Read text and QR codes in downloaded page pictures on the phone. Settings can turn off page titles in system search.
+- Edit database views, filters, sorts and properties on iPhone and Android. Cached changes sync with Mac and Windows. Review conflicts on the phone.
+- On tablets and foldables, open two pages beside the tree, drag pages and rows, and use keyboard shortcuts for search, pages and settings.
 
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.
