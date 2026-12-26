@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Board tasks and comment mentions can start a signed-in Claude Code, Codex CLI or Cursor Agent in a folder you choose. External workers start off. Follow progress or stop a run in Ask AI → Agents.
+- Compare models now shows local response times, words per second and answer counts. Notes chat can send a reviewed draft to Niwa for computer and code tasks.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

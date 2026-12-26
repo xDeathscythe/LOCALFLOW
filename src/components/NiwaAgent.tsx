@@ -173,6 +173,11 @@ export function NiwaAgent({ sidebar, visible, shortcutLabel, recording, micropho
   const currentChat = snapshot?.projects?.chats.find(chat => chat.id === snapshot.projects?.activeId);
   const openingTask = useRef(false);
   useEffect(() => { if (visible) { setBrainstorm(!openingTask.current); openingTask.current = false; } }, [visible]);
+  useEffect(() => {
+    const open = () => { openingTask.current = !visible; setBrainstorm(false); setOpenTask(''); onOpen(); };
+    window.addEventListener('localflow-open-niwa-chat', open);
+    return () => window.removeEventListener('localflow-open-niwa-chat', open);
+  }, [visible, onOpen]);
   const reviewTask = (id: string) => { openingTask.current = !visible; setBrainstorm(false); showTask(id); if (!visible) onOpen(); };
   return <>{sidebar && visible && snapshot?.projects && <ProjectSidebar target={sidebar} projects={snapshot.projects} disabled={active || busy} run={async work => { setBrainstorm(false); await act(work); }} />}
     <BrainstormSpace snapshot={snapshot} visible={visible && brainstorm} configure={configure} connect={() => void act(async () => { const value = await window.localflow.niwaConnect(); setSnapshot(current => current && { ...current, ...value }); })} openChat={() => setBrainstorm(false)} />

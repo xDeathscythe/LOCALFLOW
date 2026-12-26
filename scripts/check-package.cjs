@@ -45,7 +45,7 @@ function check(root) {
     }
   }
   // Files that are opened by name and not imported.
-  for (const file of ['desktop/service.cjs', 'backend/worker.py', 'host/notes/workspace/pdf-text-worker.mjs', 'host/notes/export/backup-worker.mjs', 'host/notes/import/import-worker.mjs', 'assets/print-math/katex.min.css', 'host-manifest.json', 'package.json']) {
+  for (const file of ['desktop/service.cjs', 'backend/worker.py', 'host/notes/ai/board-workers.mjs', 'host/notes/ai/model-speeds.mjs', 'host/notes/workspace/pdf-text-worker.mjs', 'host/notes/export/backup-worker.mjs', 'host/notes/import/import-worker.mjs', 'assets/print-math/katex.min.css', 'host-manifest.json', 'package.json']) {
     if (!fs.existsSync(path.join(root, file))) problems.push(`${file} is missing`);
   }
   for (const extension of fs.existsSync(path.resolve(__dirname, '../extensions')) ? fs.readdirSync(path.resolve(__dirname, '../extensions')) : []) {

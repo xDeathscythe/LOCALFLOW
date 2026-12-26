@@ -88,10 +88,12 @@ jobs:
           npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
           npm run test:history
           npm run test:ai
+          npm run test:ai-workers
           npm run test:local-api
           npm run test:connect   # tests/connect.test.mjs and tests/connect-services.test.mjs, stand-in servers only
           npm run test:security
           npm run test:ui-ai
+          npm run test:ui-ai-workers
           npm run test:ui-audit
           npm run test:ui-crawl
       - name: Notes store, editor store, import, export and backup

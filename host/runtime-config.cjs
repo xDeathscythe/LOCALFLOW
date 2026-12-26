@@ -71,24 +71,34 @@ function nodeVersionFolders(home) {
 
 // Apps started from Finder do not get the shell's PATH, so the known install locations are checked directly.
 // On Windows the installer, WinGet and npm each use their own folder; PATH covers a custom one. The npm command is a script, so its program is used.
-function resolveClaudeBinary() {
-  if (process.env.LOCALFLOW_CLAUDE_BIN) return fs.existsSync(process.env.LOCALFLOW_CLAUDE_BIN) ? process.env.LOCALFLOW_CLAUDE_BIN : null;
+function resolveClaudeBinary() { return resolveBoardBinary("claude"); }
+function resolveBoardBinary(worker) {
+  const name = { claude: "claude", codex: "codex", cursor: "cursor-agent" }[worker];
+  const configured = process.env[`LOCALFLOW_${worker.toUpperCase()}_BIN`];
+  if (configured) return fs.existsSync(configured) ? configured : null;
   const home = require("os").homedir();
   const candidates = process.platform === "win32"
     ? [
-        path.join(home, ".local", "bin", "claude.exe"),
-        process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", "claude.exe"),
+        path.join(home, ".local", "bin", name + ".exe"),
+        worker === "cursor" && process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "cursor-agent", "cursor-agent.exe"),
+        process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, "Microsoft", "WinGet", "Links", name + ".exe"),
         ...[process.env.APPDATA && path.join(process.env.APPDATA, "npm"), ...(process.env.PATH || "").split(";")]
           .filter((folder) => folder && path.isAbsolute(folder))
-          .flatMap((folder) => [path.join(folder, "claude.exe"), path.join(folder, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")]),
+          .flatMap((folder) => [path.join(folder, name + ".exe"),
+            worker === "codex" && path.join(folder, "node_modules", "@openai", "codex", "bin", "codex.js"),
+            worker === "claude" && path.join(folder, "node_modules", "@anthropic-ai", "claude-code", "bin", "claude.exe")]),
       ].filter(Boolean)
     : [
         path.join(home, ".local", "bin"), path.join(home, ".claude", "local"), "/opt/homebrew/bin", "/usr/local/bin",
         ...(process.env.PATH || "").split(":").filter((folder) => path.isAbsolute(folder)),
         // npm's own folder when it is not one of the above, and Node version managers, newest first.
         path.join(home, ".npm-global", "bin"), path.join(home, ".volta", "bin"), path.join(home, ".bun", "bin"), ...nodeVersionFolders(home),
-      ].map((folder) => path.join(folder, "claude"));
-  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+      ].map((folder) => path.join(folder, name));
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!found && worker === "codex") {
+    try { return resolveCodexBinary(); } catch { return null; }
+  }
+  return found || null;
 }
 
 function bundledWhisperRoot() {
@@ -194,4 +204,4 @@ function resolvePython() {
   return { command: "py", args: ["-3.11"] };
 }
 
-module.exports = { appRoot, resourcesRoot, loadDotEnv, persistDotEnvValue, ensureRuntimeEnv, resolvePython, resolveCodexBinary, resolveNiwaCodexBinary, resolveClaudeSdk, resolveClaudeBinary, BUNDLED_WHISPER_MODELS };
+module.exports = { appRoot, resourcesRoot, loadDotEnv, persistDotEnvValue, ensureRuntimeEnv, resolvePython, resolveCodexBinary, resolveNiwaCodexBinary, resolveClaudeSdk, resolveClaudeBinary, resolveBoardBinary, BUNDLED_WHISPER_MODELS };
