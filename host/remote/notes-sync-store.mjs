@@ -32,6 +32,16 @@ export function createNotesSync(storage, methods) {
       return { changes, cursor: changes.at(-1)?.cursor ?? after, more: (changes.at(-1)?.cursor ?? after) < latest, treeRevision: treeRevision() };
     },
     syncRead(id) { return clean(methods.read(id)); },
+    syncReadMany({ ids }) {
+      if (!Array.isArray(ids) || ids.length > 200) throw new Error('Read at most 200 pages at a time.');
+      const exists = db.prepare("SELECT 1 FROM pages WHERE id=? AND json_extract(metadata,'$.kind')='note'"), notes = [], missing = [];
+      let at = 0, size = 0;
+      for (; at < ids.length && size < 4_000_000; at++) {
+        if (typeof ids[at] !== 'string' || !exists.get(ids[at])) { missing.push(ids[at]); continue; }
+        const note = clean(methods.read(ids[at])); notes.push(note); size += JSON.stringify(note).length;
+      }
+      return { notes, missing, remaining: ids.slice(at) };
+    },
     syncApply({ deviceId, operationId, operation, value, treeRevision: expectedTree }) {
       if (![deviceId, operationId].every(id => typeof id === 'string' && /^[\w-]{8,100}$/.test(id))) throw new Error('Invalid sync operation identity.');
       if (!['create', 'save', 'rename', 'move', 'remove', 'restore'].includes(operation)) throw new Error('Unsupported sync operation.');

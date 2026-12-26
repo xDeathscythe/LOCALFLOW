@@ -123,7 +123,7 @@ export function ShortcutEditor({
         {rows.map((row) => {
           const editing = editingAction === row.action;
           return (
-            <article className={editing ? "editing" : ""} key={row.action}>
+            <article aria-label={row.title} className={editing ? "editing" : ""} key={row.action}>
               <div className="shortcutSummary"><strong>{row.title}</strong><span>{row.description}</span></div>
               {editing ? (
                 <div className="shortcutCapture" aria-live="polite">

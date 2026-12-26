@@ -1,0 +1,12 @@
+// Native builds stop at Windows' 260-character paths, and node_modules alone comes close: build in a short folder,
+// with the CMake whose ninja accepts long paths (needs LongPathsEnabled in Windows, and this version in the Android SDK).
+def staging = new File(gradle.startParameter.currentDir.toPath().root.toFile(), 'lf-cxx')
+allprojects { project ->
+  ['com.android.library', 'com.android.application'].each { id ->
+    project.plugins.withId(id) {
+      def cmake = project.extensions.getByName('android').externalNativeBuild.cmake
+      cmake.buildStagingDirectory = new File(staging, project.name)
+      cmake.version = '3.31.6'
+    }
+  }
+}

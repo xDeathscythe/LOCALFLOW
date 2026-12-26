@@ -1,6 +1,6 @@
 [package]
 name = "localflow-desktop"
-version = "0.3.24"
+version = "0.5.1"
 edition = "2021"
 license = "MIT"
 

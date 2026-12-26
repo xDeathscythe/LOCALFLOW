@@ -11,12 +11,13 @@ import { createBrowserBridge } from '../host/meetings/browser-bridge.mjs';
 test('loopback detector pairs one extension, validates credentials and offers only structured calls', async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'localflow-browser-'));
   const received = [];
+  let application = 'chrome.exe', processId = 42;
   const origin = `chrome-extension://${'a'.repeat(32)}`, other = `chrome-extension://${'b'.repeat(32)}`;
   let bridge;
   try {
     bridge = await createBrowserBridge({ directory, port: 0, onEvent: event => received.push(event), getSources: async () => ({ sessions: [
-      { application: 'Google Chrome', executable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', processId: 42, source: 'microphone', active: true, deviceId: 'mic-1' },
-      { application: 'Google Chrome', executable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', processId: 42, source: 'remote', active: true },
+      { application: 'Browser', executable: `C:\\Program Files\\${application}`, processId, source: 'microphone', active: true, deviceId: 'mic-1' },
+      { application: 'Browser', executable: `C:\\Program Files\\${application}`, processId, source: 'remote', active: true },
     ] }) });
     const post = async (route, body, token, from = origin, extra = {}) => {
       if (extra.Host) return new Promise((resolve, reject) => {
@@ -37,6 +38,7 @@ test('loopback detector pairs one extension, validates credentials and offers on
     assert.equal((await post('events', call, 'wrong')).status, 401);
     assert.equal((await post('events', call, token, other)).status, 403);
     assert.equal((await post('events', { ...call, site: 'https://unrelated.example' }, token)).status, 400);
+    assert.equal((await post('events', { ...call, site: 'https://discord.com' }, token)).status, 400);
     assert.equal((await post('events', { ...call, observedAt: Date.now() - 60_000 }, token)).status, 400);
     assert.equal((await post('events', { ...call, inboundPackets: 0 }, token)).status, 400, 'Mic only activity cannot confirm a call');
     assert.equal((await post('events', call, token, origin, { Host: 'attacker.example' })).status, 403, 'Host prevents rebinding');
@@ -51,6 +53,9 @@ test('loopback detector pairs one extension, validates credentials and offers on
     assert.equal(received[1].type, 'call-ended');
     await post('events', { ...call, sequence: 4 }, token);
     assert.equal(received.length, 2, 'Ended call IDs cannot be replayed');
+    application = 'Aera.exe'; processId = 43;
+    await post('events', { ...call, callId: 'aera', browser: 'chromium' }, token);
+    assert.equal(received[2].processId, 43);
     bridge.disconnect();
     assert.equal((await post('events', call, token)).status, 403);
     assert.equal(bridge.status().paired, false);

@@ -3,7 +3,7 @@ import type { NiwaSettings, NiwaSnapshot, NiwaEvent, NiwaMemory, NiwaModel } fro
 import type { ClaudeEntry, ClaudeStatus, ClaudeTask } from './lib/claude';
 export type InputAccess = Partial<Record<'post' | 'listen' | 'mouse', 'ready' | 'refused' | 'blocked' | 'unknown' | 'offline'>>;
 export type CleanupLevel = "none" | "light" | "medium" | "high";
-export type TranscriptionLanguage = "sr" | "en" | "auto";
+export type TranscriptionLanguage = "sr" | "en" | "sr-en" | "auto";
 
 export type PolishOptions = {
   cleanup: boolean;
@@ -47,20 +47,21 @@ export type WorkerProgress = {
 export type RecordingOverlayState = {
   selected?: 'agent' | 'microphone' | 'transcribe';
   recordingTarget?: 'agent' | 'microphone';
+  audioOnly?: boolean;
   agentListening?: boolean;
   recording: boolean;
   starting?: boolean;
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
+export type ShortcutAction = 'voice-prompt' | 'paste-audio' | 'dictation' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
 
 export type ShortcutBinding = {
   keys: number[];
   label: string;
 };
 
-export type ShortcutConfig = Partial<Record<ShortcutAction, ShortcutBinding>>;
+export type ShortcutConfig = Partial<Record<ShortcutAction, ShortcutBinding | null>>;
 
 export type AppearanceTheme = "dark" | "light" | "static-black" | "static-white";
 /** A theme, or "system": the dark or light glass of the system's choice. */
@@ -116,8 +117,8 @@ declare global {
       getAppearance: () => Promise<AppearanceTheme>;
       setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
-      saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string }) => Promise<string>;
-      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
+      saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string; microphone?: boolean }) => Promise<string>;
+      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; discard?: boolean; name?: string; kind?: import('./lib/history').HistoryItem['kind'] }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
       historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
       onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
       onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;
@@ -128,7 +129,10 @@ declare global {
       onMeetingLevel: (callback: (level: { microphone: number; remote: number }) => void) => () => void;
       accountCall: <T = unknown>(method: string, value?: unknown) => Promise<T>;
       onAccountState: <T = unknown>(callback: (value: T) => void) => () => void;
-      onBrainstormState: (callback: (value: unknown) => void) => () => void;
+      linkCall: <T = import('./lib/phone').PhoneState>(action: import('./lib/phone').PhoneAction, value?: unknown) => Promise<T>;
+      onLinkState: (callback: (state: import('./lib/phone').PhoneState) => void) => () => void;
+      gardenCall: <T = unknown>(action: string, value?: unknown) => Promise<T>;
+      onGardenState: (callback: (change: import('./garden/types').GardenChange) => void) => () => void;
       setWhisperModel: (model: "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2") => Promise<{ whisperModel: string; whisperDownloadRoot?: string } | null>;
       setWhisperLanguage: (language: TranscriptionLanguage) => Promise<{ language: TranscriptionLanguage; outputLanguage: string }>;
       getCleanupAuthStatus: () => Promise<CleanupAuthStatus>;
@@ -159,6 +163,7 @@ declare global {
       openUrl: (url: string) => Promise<void>;
       appInfo: () => Promise<{ data: string; models: string; system: string }>;
       pasteText: (text: string) => Promise<boolean>;
+      pasteAudio: (path: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
       onOpenNote: (callback: (id: string) => void) => () => void;
@@ -208,7 +213,6 @@ declare global {
       niwaConnectBrowser: () => Promise<{ mode: 'chrome' | 'bundled'; connected: boolean }>;
       niwaDisconnectBrowser: () => Promise<{ mode: 'chrome' | 'bundled'; connected: boolean }>;
       niwaSend: (text: string) => Promise<void>;
-      brainstormCall: (action: string, value?: Record<string, unknown>) => Promise<import('./lib/brainstorm').BrainstormState>;
       niwaStartVoice: (sdp: string) => Promise<void>;
       niwaStopVoice: () => Promise<void>;
       niwaInterrupt: () => Promise<void>;

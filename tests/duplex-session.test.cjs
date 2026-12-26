@@ -17,7 +17,7 @@ function createTransport() {
 }
 (async () => {
   const manager = createDuplexCleanup({ createTransport, Client, binary: () => '', directory: process.cwd() });
-  outputs = ['malformed', '{"action":"dictate","target_language":null}\nValid cleanup.'];
+  outputs = ['malformed', '{"action":"dictate"}\nValid cleanup.'];
   assert.equal((await manager.clean({ prompt: 'test' })).text, 'Valid cleanup.');
   assert.equal(requests.filter(r => r.method === 'thread/realtime/appendText').length, 2, 'One bounded format retry');
   assert.equal(liveWindows, 0);
@@ -28,7 +28,7 @@ function createTransport() {
   while (!waiting) await new Promise(resolve => setTimeout(resolve, 1));
   controller.abort(); await cancelled;
   assert.equal(liveWindows, 0, 'Cancellation closes the hidden cleanup connection');
-  hold = false; outputs = ['{"action":"dictate","target_language":null}\nRecovered.'];
+  hold = false; outputs = ['{"action":"dictate"}\nRecovered.'];
   assert.equal((await manager.clean({ prompt: 'test' })).text, 'Recovered.');
   manager.close();
   assert.equal(liveWindows, 0);

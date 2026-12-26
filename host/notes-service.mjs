@@ -1,6 +1,6 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
-const methods = ['list', 'read', 'trash', 'restore', 'history', 'restoreVersion', 'importLegacy', 'create', 'save', 'remove', 'rename', 'move', 'duplicate', 'databaseRead', 'databasePage', 'databaseRow', 'databasePatch', 'databasePageAction', 'databaseOptions', 'databaseExport', 'databaseSave', 'databaseQuery', 'databaseRunButton', 'databaseAddRow', 'databaseMoveRow', 'importBundle', 'syncSnapshot', 'syncChanges', 'syncRead', 'syncApply'];
+const methods = ['list', 'read', 'trash', 'restore', 'history', 'restoreVersion', 'importLegacy', 'create', 'save', 'remove', 'rename', 'move', 'duplicate', 'databaseRead', 'databasePage', 'databaseRow', 'databasePatch', 'databasePageAction', 'databaseOptions', 'databaseExport', 'databaseSave', 'databaseQuery', 'databaseRunButton', 'databaseAddRow', 'databaseMoveRow', 'importBundle', 'syncSnapshot', 'syncChanges', 'syncRead', 'syncReadMany', 'syncApply'];
 
 if (!isMainThread) {
   const { createNotesStore } = await import('./notes-store.mjs');
@@ -49,6 +49,8 @@ export function createNotesService(directory, changed, root) {
   start();
   return {
     ...Object.fromEntries(methods.map(method => [method, (...args) => send(method, args)])),
+    // Link and Garden use the multilingual index. The editor requests filtered search through call().
+    search: value => send('linkSearch', [value]),
     // Feature methods (host/notes/features.mjs) by name.
     call: (method, value) => send(method, [value]),
     /** How often the worker began in the last minute or so, for the tests. */

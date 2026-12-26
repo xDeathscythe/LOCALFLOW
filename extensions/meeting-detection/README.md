@@ -1,6 +1,6 @@
 # LocalFlow browser call detection
 
-This optional Chrome/Edge extension detects connected audio WebRTC transports on Google Meet, Zoom web, Microsoft Teams web and WhatsApp web. It does not record, request microphone access, read message text or read page titles. Voice notes that only use MediaRecorder do not trigger a call offer. Site implementations that do not expose RTCPeerConnection in the top page are not detected. Native desktop apps remain available through manual source selection and calendar offers.
+This optional Chrome/Edge extension detects connected audio WebRTC transports on Google Meet, Zoom web, Microsoft Teams web and WhatsApp web. It does not record, request microphone access, read message text or read page titles. Voice notes that only use MediaRecorder do not trigger a call offer. Site implementations that do not expose RTCPeerConnection in the top page are not detected. While paired, the extension replaces LocalFlow's foreground browser address check. Windows detection for native meeting apps works independently.
 
 For this local build:
 

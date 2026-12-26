@@ -1,7 +1,7 @@
 const { randomUUID } = require('node:crypto');
 const { setTimeout: delay } = require('node:timers/promises');
 
-function postPaste(worker, change, timeoutMs) {
+function postPaste(worker, changes, timeoutMs) {
   if (!worker?.stdin?.writable) throw new Error('Keyboard helper is unavailable');
   return new Promise((resolve, reject) => {
     const id = randomUUID();
@@ -26,23 +26,30 @@ function postPaste(worker, change, timeoutMs) {
     worker.once('exit', onExit);
     worker.once('error', finish);
     try {
-      worker.stdin.write(JSON.stringify({ type: 'paste', id, change }) + '\n', error => { if (error) finish(error); });
+      worker.stdin.write(JSON.stringify({ type: 'paste', id, ...changes }) + '\n', error => { if (error) finish(error); });
     } catch (error) { finish(error); }
   });
 }
 
 function createPasteHandler({ clipboard, getWorker, timeoutMs = 3000, restoreMs = 350 }) {
   let busy = false;
-  return async function pasteText(text) {
+  return async function pasteText(text, format = 'text') {
     if (typeof text !== 'string' || !text.trim()) return false;
     if (busy) throw new Error('A paste is already in progress');
     busy = true;
     try {
+      if (format === 'audio') {
+        const worker = getWorker();
+        if (!worker?.stdin?.writable) throw new Error('Keyboard helper is unavailable');
+        const sequence = await clipboard.writeAudio(text);
+        await postPaste(worker, { sequence }, timeoutMs);
+        return true;
+      }
       // Copy first, even when the helper is missing or fails to start.
       const prepared = clipboard.writeText(text);
       const change = prepared?.then ? await prepared : prepared;
       try {
-        await postPaste(getWorker(), change, timeoutMs);
+        await postPaste(getWorker(), { change }, timeoutMs);
       } catch (error) {
         await clipboard.finish?.(change, false);
         if (error.clipboardChanged) throw error;

@@ -38,6 +38,7 @@ use paths::ProfileWebview;
 
 struct Desktop {
     bridge: Arc<bridge::Bridge>,
+    last_recording: Mutex<Option<String>>,
     pending: Mutex<HashMap<u64, (String, oneshot::Sender<Result<Value, String>>)>>,
     sequence: AtomicU64,
     quitting: std::sync::atomic::AtomicBool,
@@ -57,10 +58,22 @@ async fn host_call(
     }
     // A page that the host found frameable (host/notes/embed-check.cjs) may load in a frame from now on.
     let embed_check = method == "notes-call" && args.get(0).and_then(Value::as_str) == Some("embedCheck");
+    // History may move a microphone recording after transcription. Keep audio paste
+    // restricted to the same recording, even when a newer request finishes first.
+    let source = if method == "transcribe-file" { args[0]["path"].as_str().map(str::to_owned) } else { None };
     let result = app.state::<Desktop>()
         .bridge
         .call(&app, &method, args)
         .await;
+    if let (Some(source), Ok(value)) = (source, &result) {
+        if let Some(path) = value["path"].as_str() {
+            let desktop = app.state::<Desktop>();
+            let mut recording = desktop.last_recording.lock().unwrap();
+            if recording.as_ref() == Some(&source) {
+                *recording = Some(path.to_owned());
+            }
+        }
+    }
     if embed_check {
         if let Ok(value) = &result {
             if value["frame"] == Value::Bool(true) {
@@ -204,7 +217,7 @@ async fn save_audio_buffer(
     if !["webm", "wav", "mp4", "m4a", "ogg", "mp3", "flac"].contains(&extension) {
         return Err("Unsupported audio type.".into());
     }
-    let root = paths::profile()?.join("runtime/temp");
+    let root = paths::profile()?.join("runtime").join("temp");
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let path = root.join(format!(
         "recording-{}-{}.{}",
@@ -215,7 +228,11 @@ async fn save_audio_buffer(
         extension
     ));
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().into_owned())
+    let path = path.to_string_lossy().into_owned();
+    if request.headers().get("x-audio-source").is_some_and(|v| v == "microphone") {
+        *app.state::<Desktop>().last_recording.lock().unwrap() = Some(path.clone());
+    }
+    Ok(path)
 }
 fn show(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -285,6 +302,7 @@ fn main() {
     }
     let desktop = Desktop {
         bridge: bridge::Bridge::new(),
+        last_recording: Mutex::new(None),
         pending: Mutex::new(HashMap::new()),
         sequence: AtomicU64::new(1),
         quitting: std::sync::atomic::AtomicBool::new(false),

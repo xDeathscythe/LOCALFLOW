@@ -27,6 +27,7 @@ try {
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => new MediaStream();
     window.MediaRecorder = class {
+      static isTypeSupported() { return false; }
       start() { window.testRecording = true; }
       stop() { this.ondataavailable({ data: new Blob(['audio']) }); this.onstop(); }
     };

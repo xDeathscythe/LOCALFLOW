@@ -1,7 +1,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const SHORTCUT_ACTIONS = new Set(["dictation", "import-audio", "reset-session", "niwa-agent", "select-copy", "quick-note", "command-search", "join-call"]);
+const SHORTCUT_ACTIONS = new Set(["dictation", "voice-prompt", "paste-audio", "import-audio", "reset-session", "niwa-agent", "select-copy", "quick-note", "command-search", "join-call"]);
 // Actions that can be turned off; the file keeps `false` for them, so their default does not come back.
 const OPTIONAL_ACTIONS = new Set(["quick-note", "command-search", "join-call"]);
 const FORBIDDEN_SHORTCUT_KEYS = new Set([0x01, 0x02, 0x04]);
@@ -16,10 +16,12 @@ const DEFAULT_SHORTCUTS = Object.freeze({
   // Opens the video link of the running call, or of the next one today (host/tray-events.cjs).
   "join-call": { keys: [0x11, 0x12, 0x4a], label: process.platform === "darwin" ? "Ctrl + Option + J" : "Ctrl + Alt + J" },
   dictation: { keys: [0x11, 0x10], label: "Ctrl + Shift" },
+  "voice-prompt": { keys: [0x11, 0x77], label: "Ctrl + F8" },
+  "paste-audio": { keys: [0x11, 0x78], label: "Ctrl + F9" },
   "import-audio": { keys: [0x11, 0x4f], label: "Ctrl + O" },
   "reset-session": { keys: [0x11, 0x52], label: "Ctrl + R" },
 });
-const ACTION_NAMES = { dictation: "Quick dictation", "import-audio": "Import audio", "reset-session": "Reset session", "niwa-agent": "Talk to Niwa", "select-copy": "Select Copy", "quick-note": "Note anywhere", "command-search": "Command search", "join-call": "Join call" };
+const ACTION_NAMES = { "voice-prompt": "Voice prompt", "paste-audio": "Paste recording", dictation: "Quick dictation", "import-audio": "Import audio", "reset-session": "Reset session", "niwa-agent": "Talk to Niwa", "select-copy": "Select Copy", "quick-note": "Note anywhere", "command-search": "Command search", "join-call": "Join call" };
 function normalizeShortcutBinding(binding) {
   const keys = Array.isArray(binding?.keys)
     ? [...new Set(binding.keys.filter((key) => Number.isInteger(key) && key > 0 && key <= 0xff))]
