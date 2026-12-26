@@ -380,7 +380,7 @@ export function App() {
   // A failed check says so and can be repeated; it never stays at "Checking".
   const readCleanupAuth = (wanted: () => boolean = () => true) => {
     setCleanupAuthStatus(defaultCleanupAuthStatus); setCleanupAuthError("");
-    void window.localflow.getCleanupAuthStatus().then(next => { if (wanted()) setCleanupAuthStatus(next); }).catch(authError => {
+    void window.localflow.getCleanupAuthStatus().then(next => { if (next && wanted()) setCleanupAuthStatus(next); }).catch(authError => {
       if (wanted()) setCleanupAuthStatus({ ...defaultCleanupAuthStatus, stage: "error", message: `The account could not be read. ${authError instanceof Error ? authError.message : String(authError)}` });
     });
   };

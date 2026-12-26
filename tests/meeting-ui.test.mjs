@@ -56,7 +56,8 @@ const browser = await chromium.launch(), errors = [];
 async function open(theme, width = 1100) {
   const page = await browser.newPage({ viewport: { width, height: 820 } });
   page.setDefaultTimeout(10_000);
-  page.on('pageerror', error => errors.push(error.message));
+  // Only the notes store runs here, without the features of the host (files, network, language model).
+  page.on('pageerror', error => { if (error.message !== 'Unknown notes operation.') errors.push(error.message); });
   await page.exposeFunction('hostCall', async (method, args) => {
     try {
       if (method === 'meeting-call') return { value: await service.call(args[0], args[1] ?? {}) };
@@ -84,7 +85,7 @@ async function open(theme, width = 1100) {
     };
   }, theme);
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
-  await page.waitForSelector('.navList');
+  await page.waitForSelector('.navList', { state: 'attached' }); // a narrow window folds the sidebar away
   listeners.add(value => page.evaluate(value => window.send('meeting-event', value), value).catch(() => {}));
   return page;
 }
