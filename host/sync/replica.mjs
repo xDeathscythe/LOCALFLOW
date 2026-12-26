@@ -9,6 +9,7 @@ import { build, covers, difference, dropOld, isGone, joinSeen, later, pack, path
 import { applyDelta, mergeDocuments, textDelta } from './merge.mjs';
 import { assignOrder, between } from './order.mjs';
 import { createRepair } from './repair.mjs';
+import { mergeEntry, same as alike } from './ai-merge.mjs';
 import { essential, localSettings, localWorkspace, shapeOf, sharedInbox, worthShowing } from './shapes.mjs';
 
 const { resolveAsset } = createRequire(import.meta.url)('../notes/asset-path.cjs');
@@ -31,7 +32,8 @@ export function createReplica(context) {
     CREATE TABLE IF NOT EXISTS remote_sync_peers(id TEXT PRIMARY KEY,data TEXT NOT NULL) WITHOUT ROWID;
     CREATE TABLE IF NOT EXISTS remote_sync_ids(kind TEXT NOT NULL,uid TEXT NOT NULL,local INTEGER NOT NULL,PRIMARY KEY(kind,uid)) WITHOUT ROWID; CREATE UNIQUE INDEX IF NOT EXISTS remote_sync_ids_local ON remote_sync_ids(kind,local);
     CREATE TABLE IF NOT EXISTS remote_sync_assets(url TEXT PRIMARY KEY,tries INTEGER NOT NULL DEFAULT 0,next INTEGER NOT NULL DEFAULT 0,error TEXT) WITHOUT ROWID;
-    CREATE TABLE IF NOT EXISTS remote_sync_ai(key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;`);
+    CREATE TABLE IF NOT EXISTS remote_sync_ai(key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;
+    CREATE TABLE IF NOT EXISTS remote_sync_ai_seen(key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID;`);
   const on = "(SELECT value FROM remote_sync_meta WHERE key='on')='1'";
   // Made once, in one transaction; raise the number when one of them changes, so that older files get the new form.
   const TRIGGERS = '2', current = db.prepare("SELECT value FROM remote_sync_meta WHERE key='triggers'").get()?.value === TRIGGERS, trigger = (name, event, keys, when = '', before = '') => current || db.exec(`CREATE TRIGGER remote_sync_note_${name} AFTER ${event} WHEN ${on}${when ? ` AND ${when}` : ''} BEGIN ${before}${keys.map(key => `INSERT INTO remote_sync_dirty SELECT ${key} WHERE NOT EXISTS(SELECT 1 FROM remote_sync_dirty WHERE key=${key});`).join(' ')} END;`);
@@ -424,7 +426,22 @@ export function createReplica(context) {
     },
     /** Only one of the connected computers runs repeating templates and scheduled automations. */
     syncLease({ run }) { setMeta('lease', { run: Boolean(run), pid: process.pid }); return true; },
-    syncAiPut({ entries }) { const put = db.prepare('INSERT INTO remote_sync_ai VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE value!=excluded.value'), drop = db.prepare('DELETE FROM remote_sync_ai WHERE key=?'); for (const { key, value } of entries) { if (!/^(prompt|agent|chat)\/[\w-]{1,100}$/.test(key)) throw new Error('Invalid AI entry.'); if (value) put.run(key, JSON.stringify(value)); else drop.run(key); } return true; },
+    /** Entries as the files of this computer have them now. Returns those that came out differently, because the other side had changed them too. */
+    syncAiPut({ entries }) {
+      const read = (table, key) => { const row = db.prepare(`SELECT value FROM ${table} WHERE key=?`).get(key); return row && JSON.parse(row.value); }, store = (table, key, value) => db.prepare(`INSERT INTO ${table} VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value`).run(key, JSON.stringify(value)), other = [];
+      for (const { key, value } of entries) {
+        if (!/^(prompt|agent|chat)\/[\w-]{1,100}$/.test(key)) throw new Error('Invalid AI entry.');
+        if (!value) { for (const table of ['remote_sync_ai', 'remote_sync_ai_seen']) db.prepare(`DELETE FROM ${table} WHERE key=?`).run(key); continue; }
+        const current = read('remote_sync_ai', key), seen = read('remote_sync_ai_seen', key);
+        // Deleted by the other computer and not touched here since.
+        if (!current && seen && alike(value, seen)) { other.push({ key, value: null }); continue; }
+        const merged = mergeEntry(seen, value, current); if (!current || !alike(merged, current)) store('remote_sync_ai', key, merged); store('remote_sync_ai_seen', key, value); if (!alike(merged, value)) other.push({ key, value: merged });
+      }
+      return other;
+    },
+    /** What the files have after an entry of the other computer was written there. */
+    syncAiSeen({ entries }) { for (const { key, value } of entries) if (value) db.prepare('INSERT INTO remote_sync_ai_seen VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(key, JSON.stringify(value)); else db.prepare('DELETE FROM remote_sync_ai_seen WHERE key=?').run(key); return true; },
+    syncAiSeenKeys() { return db.prepare('SELECT key FROM remote_sync_ai_seen').all().map(row => row.key); },
     syncAiList() { return db.prepare('SELECT key,value FROM remote_sync_ai ORDER BY key').all().map(row => ({ key: row.key, value: JSON.parse(row.value) })); },
     /** Entries another computer changed since the last time; null means deleted. */
     syncAiTake({ all = false } = {}) { const keys = all ? db.prepare('SELECT key FROM remote_sync_ai').all().map(row => row.key) : meta('ai-changed', []); setMeta('ai-changed', []); return keys.map(key => { const row = db.prepare('SELECT value FROM remote_sync_ai WHERE key=?').get(key); return { key, value: row ? JSON.parse(row.value) : null }; }); },
@@ -451,5 +468,5 @@ export function createReplica(context) {
   // Everything replaced or deleted at once goes to the other computers only when the owner says so.
   for (const [name, reason] of [['backupRestore', 'restored'], ['notesReset', 'reset']]) if (methods[name]) { const replace = methods[name]; methods[name] = function (value) { const result = replace.call(methods, value); if (isOn()) { begin(); op.trash = null; markAll(); op = null; setMeta('paused', reason); } return result; }; }
   context.capture = capture;
-  return { methods: api, reads: ['syncState', 'syncDocs', 'syncAiList'] };
+  return { methods: api, reads: ['syncState', 'syncDocs', 'syncAiList', 'syncAiSeenKeys'] };
 }
