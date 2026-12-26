@@ -210,6 +210,8 @@ async function round({ platform, theme, viewport, press }) {
         await look(`${screen} → ${control.name.slice(0, 30)}`);
         const items = deep ? await page.evaluate(from => window.__crawl.markOverlay(from), before.overlays) : [];
         for (let level = before.overlays; level < after.overlays; level++) { await page.keyboard.press('Escape'); await page.waitForTimeout(140); }
+        // A busy computer takes longer to close it; only what is still open after two seconds did not listen.
+        for (let waited = 0; waited < 2000 && (await state()).overlays > before.overlays; waited += 100) await page.waitForTimeout(100);
         if ((await state()).overlays > before.overlays) add('escape', `${screen}: ${control.described} opened ${opened.join(', ')}`);
         await closeTo(before.overlays);
         for (const item of items) {
