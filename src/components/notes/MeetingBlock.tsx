@@ -107,7 +107,7 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
           <p>Unlinking keeps your notes in this block and the meeting on the Meetings page.</p>
         </div>}</span>}
     </header>
-    {id && !session && state && <p className="meetingNothing" contentEditable={false}>This meeting is not on this computer. Your notes below stay in the page.</p>}
+    {id && !session && state && <p className="meetingNothing" contentEditable={false}>This meeting is not on this computer, or it was deleted. Your notes below stay in the page.</p>}
     {!id && <div contentEditable={false}><Empty title={page?.label || 'Meeting'} editable={editable} onLinked={link} /></div>}
     {session && <div className="meetingBlockBar" contentEditable={false} data-meeting-ui>
       <nav className="meetingViews" aria-label="Meeting block views">{(['summary', 'notes', 'transcript'] as const).map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name === 'summary' ? 'Summary' : name === 'notes' ? 'Notes' : 'Transcript'}</button>)}</nav>
