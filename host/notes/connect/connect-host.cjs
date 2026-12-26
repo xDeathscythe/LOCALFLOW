@@ -41,7 +41,7 @@ function createConnectHost(context, options = {}) {
       services: Object.fromEntries(Object.entries(services).map(([id, service]) => { const values = saved.services[id] || {}, status = state.services[id] || {}; return [id, {
         name: service.name, help: service.help, sourceHelp: service.sourceHelp, tracker: trackers.includes(id),
         fields: service.fields.map(field => ({ ...field, ...(field.secret ? { set: Boolean(values[field.key]) } : { value: values[field.key] || '' }) })),
-        configured: Object.keys(values).some(key => values[key]) || (id === 'github' && Boolean(status.ok)), ok: status.ok, account: status.account, detail: status.detail, error: status.error, testedAt: status.testedAt }]; })),
+        configured: Boolean(saved.services[id]) /* GitHub may be saved without a key: public repositories only */, ok: status.ok, account: status.account, detail: status.detail, error: status.error, testedAt: status.testedAt }]; })),
       syncs: saved.syncs.map(sync => ({ id: sync.id, kind: sync.kind, label: sync.label, source: sync.kind === 'table' ? { url: masked(sync.source.url), key: sync.source.key } : sync.source, databaseId: sync.databaseId, rule: sync.rule, ...state.syncs[sync.id] && (({ lastSync, error, nextAt, counts }) => ({ lastSync, error, nextAt, counts }))(state.syncs[sync.id]) })),
       calendars: saved.calendars.map(calendar => ({ id: calendar.id, name: calendar.name || state.calendars[calendar.id]?.name || 'Calendar', color: calendar.color, address: masked(calendar.url), lastSync: state.calendars[calendar.id]?.lastSync, error: state.calendars[calendar.id]?.error, count: state.calendars[calendar.id]?.events?.length || 0 })),
     };
@@ -62,7 +62,7 @@ function createConnectHost(context, options = {}) {
     let address; try { address = new URL(String(url)); } catch { return null; }
     const saved = (await read()).services; let failure = null;
     for (const id of ['github', 'gitlab', 'jira', 'linear', 'slack']) {
-      const settings = saved[id] || {}; if (id !== 'github' && !Object.values(settings).some(Boolean)) continue;
+      const settings = saved[id]; if (!settings) continue; // Off until set up: no address leaves before.
       const ref = services[id].match(address, settings); if (!ref) continue;
       const key = `${id}\n${address.href}`, cached = previews.get(key); if (cached && cached.at > now() - PREVIEW_CACHE) return cached.card;
       // Two services on one server (a GitLab and a Jira of the same company): the next one may know the link.
@@ -94,7 +94,7 @@ function createConnectHost(context, options = {}) {
   async function rowsOf(sync) {
     if (sync.kind === 'table') return tableFrom(sync.source);
     const service = serviceOf(sync.kind); if (!service.issues) throw new Error('This service has no synced databases.');
-    const settings = await settingsOf(sync.kind); if (sync.kind !== 'github' && !Object.values(settings).some(Boolean)) throw new Error(`${service.name} is not set up in Settings → Connections.`);
+    const settings = await settingsOf(sync.kind); if (!(await read()).services[sync.kind]) throw new Error(`${service.name} is not set up in Settings → Connections.`);
     return service.issues(settings, sync.source, endpoints);
   }
   async function runSync(sync) {

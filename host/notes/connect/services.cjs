@@ -20,7 +20,7 @@ const issueColumns = extra => [
 const github = {
   name: 'GitHub', kind: 'tracker',
   fields: [{ key: 'token', label: 'Personal access token', secret: true, optional: true, placeholder: 'github_pat_…' }, { key: 'base', label: 'GitHub Enterprise address', optional: true, placeholder: 'https://github.example.com' }],
-  help: 'Public repositories work without a key. For private ones make a fine-grained token at github.com → Settings → Developer settings → Personal access tokens, with read access to Issues, Pull requests and Metadata of the chosen repositories.',
+  help: 'Save without a key to show public repositories. For private ones make a fine-grained token at github.com → Settings → Developer settings → Personal access tokens, with read access to Issues, Pull requests and Metadata of the chosen repositories.',
   api: settings => settings.base ? `${trimSlash(settings.base)}/api/v3` : 'https://api.github.com',
   web: settings => settings.base ? hostOf(settings.base) : 'github.com',
   async call(settings, path) {

@@ -98,7 +98,7 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | prop.button | done | `tests/database-features.test.mjs` |
 | prop.place | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
 | prop.verification | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
-| prop.connected | missing | needs a sign-in at Google, Figma, Zendesk or GitHub |
+| prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). |
 | prop.ai-autofill | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.ai-agent-autofill | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.add | interface only | interface, no store work |
@@ -378,9 +378,9 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | auto.action.edit-pages | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
 | auto.action.archive-pages | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
 | auto.action.notify | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
-| auto.action.mail | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| auto.action.mail | done | Settings → Connections with the own key, see docs/parity/connect.md: "Send by itself" sends through the own mail server (SMTP over TLS or STARTTLS, app password): to, cc, bcc, subject, message, sender name, reply-to; without a mail server, or when sending fails, the draft opens as before (`database-actions.mjs`, `database-host.cjs`, `smtp.cjs`; test:connect "mail", "Slack: … automations and buttons"). |
 | auto.action.webhook | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
-| auto.action.slack | missing | needs a Slack sign-in |
+| auto.action.slack | done | Settings → Connections with the own key, see docs/parity/connect.md: Action "Send a Slack message" with message and channel; sent by the host through the Slack connection, failures as a notice and an automation error (test:connect). |
 | auto.action.variables | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
 | auto.action.confetti | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
 | auto.mentions | done | `database-automations.mjs`; `tests/database-automations.test.mjs` |
@@ -400,9 +400,9 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | btn.action.confirm | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.action.open | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.action.notify | partial | shown on this computer (`notes-effects`); notices to other people need accounts |
-| btn.action.mail | partial | opens a filled draft with to, cc, bcc, subject and text in the mail program; sending by itself needs a sign-in at the mail service |
+| btn.action.mail | done | Settings → Connections with the own key, see docs/parity/connect.md: As auto.action.mail, for database buttons and buttons on a page; the host sends at once after the press. |
 | btn.action.webhook | done | `database-host.cjs`: checked addresses, headers, five per list, pauses on failure; `tests/database-automations.test.mjs` |
-| btn.action.slack | missing | needs a Slack sign-in |
+| btn.action.slack | done | Settings → Connections with the own key, see docs/parity/connect.md: As auto.action.slack, for database buttons and buttons on a page. |
 | btn.action.variables | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |
 | btn.multi-step | done | actions run in order; `tests/database-features.test.mjs` |
 | btn.trigger-automation | done | `database-actions.mjs`, `runActions`; `tests/database-features.test.mjs` |

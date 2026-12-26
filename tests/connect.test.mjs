@@ -58,7 +58,8 @@ const connect = createConnect({ directory: root, getNotes: async () => notes }, 
 
 test('everything is off until a key is entered', async () => {
   const state = await connect.connectState();
-  for (const id of ['gitlab', 'jira', 'linear', 'slack', 'mail']) assert.equal(state.services[id].configured, false, id);
+  for (const id of ['github', 'gitlab', 'jira', 'linear', 'slack', 'mail']) assert.equal(state.services[id].configured, false, id);
+  assert.equal(await connect.connectPreview({ url: 'https://github.com/acme/rocket/pull/2' }), null, 'no request before GitHub is set up');
   assert.match(state.services.github.help, /Personal access tokens/); assert.ok(state.services.mail.help.includes('app password'));
   assert.equal(await connect.connectPreview({ url: 'https://gitlab.com/team/app/-/issues/1' }), null);
   await assert.rejects(connect.connectSlackSend({ text: 'hi' }), /not set up/);

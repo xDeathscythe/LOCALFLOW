@@ -83,7 +83,7 @@ Everything was run in Chromium with the Mac and the Windows key scheme. The nati
 | block.media-caption | done | caption.tsx: bold, italic, underline, strike, code, links, stored as Markdown; `ui-editor-finish captions` |
 | block.media-alt | done | blocks/image.tsx; `ui-editor` media |
 | block.media-replace | done | replace, original, full screen (Space), download, comment; `ui-editor` media |
-| block.link-preview | missing | Needs a sign-in at each service (GitHub, Jira, Slack …); a bookmark works without |
+| block.link-preview | partial | Settings → Connections with the own key, see docs/parity/connect.md: Bookmarks of GitHub issues, pull requests and repositories (public ones without a key, GitHub Enterprise by address), GitLab issues, merge requests and projects, Jira issues, Linear issues and Slack messages (bot token) show a live line: state, number, people, labels, updated; refreshed every 5 minutes while visible (`live-link.tsx`, `connectPreview`; test:connect, ui-connect "live-bookmark"). |
 | block.page-discussion-preview | not applicable | Other people |
 | block.database-inline | done | /database and view entries make an inline database; `ui-editor` slash. View types beyond the first six work with the database engine merged |
 | block.database-full | done | page link to a full-page database (link to page) |
