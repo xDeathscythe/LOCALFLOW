@@ -22,9 +22,15 @@ const titled = text => page.waitForFunction(text => document.querySelector('[ari
 // One request must suffice even immediately after a restore.
 const openPage = async (id, text) => { await open(id); await titled(text); };
 const times = {}, measure = async (name, work) => { const start = performance.now(); const value = await work(); times[name] = Math.round(performance.now() - start); return value; };
+// The long page keeps its twelve headings through everything that is done in its workspace.
+const whole = async name => {
+  const page = flatten((await app.call('notes-list')).items).find(item => item.label === 'Field journal'); if (!page || name === 'import') return;
+  const { content } = await app.call('notes-read', page.id), days = [...content.matchAll(/^## Day (\d+)/gm)].map(match => Number(match[1]));
+  if (days.length !== 12) throw new Error(`the long page has only the headings ${days.join(', ')}; around the gap: ${JSON.stringify(content.split('\n').filter(line => /Day|day \d+:/.test(line)).map(line => line.slice(0, 60)))}`);
+};
 const done = [], step = async (name, work) => {
   if (only.length && !only.includes(name)) return;
-  try { await work(); done.push(name); if (shots) await page.screenshot({ path: join(shots, `${platform}-${name}.png`) }); }
+  try { await work(); await whole(name); done.push(name); if (shots) await page.screenshot({ path: join(shots, `${platform}-${name}.png`) }); }
   catch (error) { await page.screenshot({ path: join(shots || app.profile, `failed-${platform}-${name}.png`) }).catch(() => {}); error.message = `${platform} ${name}: ${error.message}`; throw error; }
 };
 // What a person sees in the sidebar row, the tab and the page of a title: nothing runs out of its box.

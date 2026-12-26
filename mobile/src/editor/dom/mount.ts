@@ -7,6 +7,7 @@ import { createAssets, type LoadAsset } from './assets';
 import { pick, picked, readState, release, runCommand, setLink, slashRange } from './commands';
 import { createDictation, dictationPlugin } from './dictation';
 import { createGestures } from './gestures';
+import { FreshCaret } from '~/src/components/notes/blocks/fresh-caret';
 import { hasUnknownBox } from '~/src/components/notes/blocks/markdown';
 import { phoneSchema } from './schema';
 import { createKeeper, morph } from './sync';
@@ -54,7 +55,7 @@ export function mountSurface(first: EditorPage, writable: boolean, host: Surface
   const { page, title, body, tail, scroller } = host.elements;
   let latest = first, canWrite = writable, writing = false, timer = 0, slash: string | null = null, said = '', later: EditorPage | null = null, broken = false, gestures: ReturnType<typeof createGestures> | undefined;
   const assets = createAssets(host.loadAsset), views = phoneViews({ assets, readPicture: host.readPicture, breadcrumb: () => [latest.parentLabel, latest.label].filter(Boolean).join(' › '), ask: host.ask, canEdit: () => canWrite && !broken });
-  const extensions = [...phoneSchema(views, (latex, pos) => { if (canWrite && !broken && !gestures?.held) { write(pos); host.ask({ kind: 'math', value: latex, at: pos }); } }),
+  const extensions = [FreshCaret, ...phoneSchema(views, (latex, pos) => { if (canWrite && !broken && !gestures?.held) { write(pos); host.ask({ kind: 'math', value: latex, at: pos }); } }),
     Placeholder.configure({ includeChildren: false, showOnlyWhenEditable: false, showOnlyCurrent: false, placeholder: ({ editor, node }) => node.type.name === 'heading' ? 'Heading' : editor.isEmpty && canWrite ? 'Write here' : '' })];
 
   // A block this version does not know would be dropped on the first save, so such a page only opens for reading.
