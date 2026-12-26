@@ -183,7 +183,7 @@ declare global {
       notesDatabaseRead: (id: string) => Promise<import('./lib/database').NotesDatabase>;
       notesDatabasePage: (value: import('./lib/database').DatabasePageRequest) => Promise<import('./lib/database').DatabasePageResult>;
       notesDatabaseRow: (value: {id:string;rowId?:string;pageId?:string}) => Promise<import('./lib/database').DatabasePageResult>;
-      notesDatabasePatch: (value: import('./lib/database').DatabasePatch) => Promise<{revision:string}>;
+      notesDatabasePatch: (value: import('./lib/database').DatabasePatch) => Promise<{revision:string;undo?:import('./lib/database').DatabaseChange}>;
       notesDatabasePageAction: (value: import('./lib/database').DatabasePageAction) => Promise<import('./lib/database').DatabasePageActionResult>;
       notesDatabaseOptions: (id: string) => Promise<{value:string;label:string}[]>;
       notesDatabaseExport: (value: import('./lib/database').DatabasePageRequest) => Promise<string>;

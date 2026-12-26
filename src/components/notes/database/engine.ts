@@ -24,7 +24,8 @@ export function calculationText(aggregation: Aggregation | string | undefined, v
   if (String(aggregation).startsWith('percent')) return formatNumber(Number(value), 'percent', Math.abs(Number(value) * 100 % 1) > .05 ? 1 : 0);
   if (aggregation === 'date_range') return `${formatNumber(Number(value), 'comma')} ${Number(value) === 1 ? 'day' : 'days'}`;
   if (aggregation === 'earliest' || aggregation === 'latest') return formatDate(value, property);
-  if (typeof value === 'number') return ['sum', 'average', 'median', 'min', 'max', 'range'].includes(String(aggregation)) ? formatNumber(value, property?.numberFormat || 'comma', property?.decimals ?? (Number.isInteger(value) ? undefined : 2)) : formatNumber(value, 'comma');
+  // A sum is written like the numbers it adds (the format of the property); only an average or median is cut to two decimals.
+  if (typeof value === 'number') return ['sum', 'average', 'median', 'min', 'max', 'range'].includes(String(aggregation)) ? formatNumber(value, property?.numberFormat, property?.decimals ?? (Number.isInteger(value) || !['average', 'median'].includes(String(aggregation)) ? undefined : 2)) : formatNumber(value, 'comma');
   return String(value);
 }
 /** The rows of one group as a filter. */

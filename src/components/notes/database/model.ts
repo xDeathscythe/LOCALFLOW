@@ -28,7 +28,9 @@ export const statusGroups = [{ id: 'todo', label: 'To-do', color: 'gray' }, { id
 export const defaultStatus = (): PropertyOption[] => [{ name: 'Not started', color: 'gray', group: 'todo' }, { name: 'In progress', color: 'blue', group: 'in_progress' }, { name: 'Done', color: 'green', group: 'complete' }];
 export function newProperty(type: PropertyType, database: Pick<NotesDatabase, 'properties'>, name = typeLabels[type]): Property {
   let label = name, count = 1; while (database.properties.some(property => property.name === label)) label = `${name} ${++count}`;
-  return { id: crypto.randomUUID(), name: label, type, ...(type === 'status' ? { options: defaultStatus(), defaultValue: 'Not started' } : ['select', 'multi_select'].includes(type) ? { options: [] } : type === 'button' ? { actions: [], buttonLabel: name } : {}) };
+  // A rollup in a database with one relation can only read that one.
+  const relations = database.properties.filter(property => property.type === 'relation');
+  return { id: crypto.randomUUID(), name: label, type, ...(type === 'status' ? { options: defaultStatus(), defaultValue: 'Not started' } : ['select', 'multi_select'].includes(type) ? { options: [] } : type === 'button' ? { actions: [], buttonLabel: name } : type === 'rollup' && relations.length === 1 ? { relation: relations[0].id } : {}) };
 }
 export const titleOf = (database: Pick<NotesDatabase, 'properties'>) => database.properties.find(property => property.type === 'title')!;
 export const rowTitle = (database: Pick<NotesDatabase, 'properties'>, row: DatabaseRow) => plainText(row.values[titleOf(database).id]);
@@ -37,6 +39,8 @@ export function orderedProperties(database: Pick<NotesDatabase, 'properties'>, v
   return [...new Set([...(view.order || []), ...database.properties.map(property => property.id)])].map(id => database.properties.find(property => property.id === id)).filter((property): property is Property => Boolean(property));
 }
 export const visibleProperties = (database: Pick<NotesDatabase, 'properties'>, view: DatabaseView) => orderedProperties(database, view).filter(property => property.type === 'title' || (view.visible ? view.visible.includes(property.id) : true));
+/** View settings without grouping, for a request: undefined is not sent, so null says it. */
+export const ungrouped = { group: null, subgroup: null, groupBy: null } as unknown as Partial<DatabaseView>;
 export const groupingOf = (view: DatabaseView): Grouping | undefined => view.group || (view.groupBy ? { property: view.groupBy } : undefined);
 
 /** The type a value behaves like: formula and rollup columns follow their result. */
@@ -249,6 +253,15 @@ export function parseTable(text: string): string[][] {
   }
   rows.at(-1)!.push(cell); return rows;
 }
+/** The first table of copied HTML as rows of text, for a table copied from a web page or a document. */
+export function htmlTable(html: string): string[][] | null {
+  const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table'); if (!table) return null;
+  const rows = [...table.querySelectorAll('tr')].map(row => [...row.querySelectorAll('th,td')].map(cell => (cell.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim())).filter(row => row.length);
+  return rows.length ? rows : null;
+}
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
+/** Copied cells as an HTML table too, so that documents and spreadsheets take them as a table. */
+export const writeHtmlTable = (rows: string[][]) => `<table>${rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</table>`;
 export const writeTable = (rows: string[][]) => rows.map(row => row.map(cell => /[\t\n"]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell).join('\t')).join('\n');
 export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Values a new row needs so that an unsaved filter still shows it. */

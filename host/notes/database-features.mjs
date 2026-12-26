@@ -23,6 +23,8 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
   function prepare(patch) {
     if (!patch.metadata || (!patch.metadata.templates && !patch.metadata.automations)) return patch; const before = storage.database.metadata(patch.id), metadata = { ...patch.metadata }, now = Date.now();
     if (Array.isArray(metadata.templates)) metadata.templates = metadata.templates.map(template => template?.repeat ? { ...template, repeat: startRepeat(template.repeat, before.templates?.find(item => item.id === template.id)?.repeat, now) } : template);
+    // A renamed template renames its page, whose title the template shows.
+    if (Array.isArray(metadata.templates)) { const renamed = metadata.templates.map(template => { const page = typeof template?.name === 'string' && template.name.trim() && find(template.pageId); if (!page || page.label === template.name.trim()) return null; assertUnlocked(page); page.label = label(template.name.trim()); return page.id; }).filter(Boolean); if (renamed.length) commit(renamed, false, true); }
     if (Array.isArray(metadata.automations)) metadata.automations = metadata.automations.map(automation => { if (!automation || !Array.isArray(automation.triggers)) return automation; const old = before.automations?.find(item => item.id === automation.id), next = { ...automation, triggers: automation.triggers.map((trigger, index) => trigger?.type === 'schedule' && trigger.repeat ? { ...trigger, repeat: startRepeat(trigger.repeat, old?.enabled === automation.enabled ? old?.triggers[index]?.repeat : undefined, now) } : trigger) }; if (next.enabled && !old?.enabled) delete next.error; return next; });
     return { ...patch, metadata };
   }
@@ -35,18 +37,19 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
   const methods = {
     databasePage(value) { writer.metadata(value.id); return storedPage(storage, value, writer.env()); },
     databaseRow(value) { writer.metadata(value.id); return storedRow(storage, value, writer.env()); },
-    databasePatch(value) { writer.metadata(value.id); return { revision: writer.write(prepare(value)).revision }; },
+    // journal: also say how to undo the change and what automations did after it; automations false: undo and redo of such a change, which must not start them again.
+    databasePatch({ journal, automations: run, ...value }) { writer.metadata(value.id); const write = () => writer.write(prepare(value), run === false ? { automations: false } : {}); if (!journal) return { revision: write().revision }; const { result, undo } = writer.journaled(write); return { revision: result.revision, ...(undo ? { undo } : {}) }; },
     databaseExport(value) { writer.metadata(value.id); return storedExport(storage, value, writer.env()); },
     databaseRunButton(value) { const { confirm } = actions.button(value); if (confirm) throw new Error(`This button asks first: ${confirm.message}`); return methods.databaseRow(value).database; },
     databaseAddRow({ id, label: title, values = {}, templateId }) { const { rowIds } = rows.addRows(id, [{ label: title, values, templateId }]); return methods.databaseRow({ id, rowId: rowIds[0] }).database; },
     databasePageAction(value) {
-      const { action, rowId } = value; if (action === 'add') { const result = rows.add(value); if (value.revision && value.id !== result.id) writer.metadata(value.id); return { revision: result.revision, rowId: result.rowId, pageId: result.pageId }; }
+      const { action, rowId } = value; if (action === 'add') { const result = rows.add(value); if (value.revision && value.id !== result.id) writer.metadata(value.id); return { revision: result.revision, rowId: result.rowId, pageId: result.pageId, ...(value.rows ? { rowIds: result.rowIds } : {}) }; }
       const database = writer.metadata(value.id), row = storage.database.row(value.id, rowId)?.row; if (value.revision && value.revision !== database.revision) throw new Error('This database changed elsewhere. Reload before saving.'); if (!row) throw new Error('Database row not found.');
       switch (action) {
         case 'duplicate': { const result = rows.duplicate(value.id, undefined, [rowId]); return { revision: result.revision, rowId: result.rowIds[0], pageId: result.rowIds[0] }; }
         case 'remove': return { revision: rows.remove(value.id, undefined, [rowId]).revision };
         case 'move': return { revision: rows.move(value.id, undefined, [rowId], value.targetId).revision };
-        case 'run': { const result = actions.button({ id: value.id, rowId, propertyId: value.propertyId, confirmed: value.confirmed }); return { revision: writer.revision(value.id), ...result }; }
+        case 'run': { const { result, undo } = writer.journaled(() => actions.button({ id: value.id, rowId, propertyId: value.propertyId, confirmed: value.confirmed })); return { revision: writer.revision(value.id), ...result, ...(undo && !result.confirm ? { undo } : {}) }; }
         default: throw new Error('Invalid database action.');
       }
     },

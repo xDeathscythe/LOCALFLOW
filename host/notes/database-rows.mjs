@@ -75,7 +75,10 @@ export function createDatabaseRows(context, writer) {
     const put = (grouping, key) => { const property = database.properties.find(item => item.id === grouping?.property), next = key === undefined ? undefined : groupValue(property, grouping, key, scope); if (next !== undefined && !computedTypes.includes(property.type)) values[property.id] = next; };
     if (view) { put(viewGrouping(view), value.group); put(view.subgroup, value.subgroup); }
     if (value.parentRow && database.subitems) { const row = storage.database.rows(id, [value.parentRow])[0]; if (row) values[database.subitems.parent] = [row.pageId || row.id]; }
-    const result = addRows(id, [{ label: value.label, values: { ...values, ...value.values }, templateId: value.templateId }], { view, place: value }); return { ...result, rowId: result.rowIds[0], pageId: result.rowIds[0], id };
+    // value.rows: many rows at once, such as lines pasted from a spreadsheet; they are one write.
+    const many = Array.isArray(value.rows); if (many && (!value.rows.length || value.rows.length > 10000 || value.rows.some(row => !row || typeof row !== 'object'))) throw new Error('Invalid rows.');
+    const entries = many ? value.rows.map(row => ({ label: row.label, values: { ...values, ...row.values }, templateId: value.templateId })) : [{ label: value.label, values: { ...values, ...value.values }, templateId: value.templateId }];
+    const result = addRows(id, entries, { view, place: value }); return { ...result, rowId: result.rowIds[0], pageId: result.rowIds[0], id };
   }
   const readRows = (id, ids) => { const rows = storage.database.rows(id, ids), wanted = new Map(rows.flatMap(row => [[row.id, row], [row.pageId, row]])); return [...new Set(ids.map(value => wanted.get(value)).filter(Boolean))]; };
   /** The rows and all their sub-items, parents first. */

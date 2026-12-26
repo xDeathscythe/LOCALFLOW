@@ -44,7 +44,8 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     return null;
   };
   const send = packet => child.stdin.write(JSON.stringify(packet) + '\n');
-  const emit = (event, payload) => page?.evaluate(([event, payload]) => window.__harnessSend?.(event, payload), [event, payload]).catch(() => {});
+  // Host events reach every window, as the shell sends them to all.
+  const replies = new Map(), windows = [], emit = (event, payload) => Promise.all(windows.map(each => each.evaluate(([event, payload]) => window.__harnessSend?.(event, payload), [event, payload]).catch(() => {})));
   createInterface({ input: child.stdout }).on('line', line => {
     let packet; try { packet = JSON.parse(line); } catch { return; }
     if (packet.native) send({ nativeId: packet.nativeId, value: native(packet.native, packet.args) });
@@ -59,46 +60,54 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch(), context = await browser.newContext({ viewport, colorScheme: theme === 'light' ? 'light' : 'dark' });
-  page = await context.newPage(); page.setDefaultTimeout(8000);
-  page.on('pageerror', error => errors.push(error.stack || error.message));
-  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.route('http://localflow-asset.localhost/**', route => {
-    try { const target = resolveAsset(path.join(profile, 'notes'), 'localflow-asset://' + new URL(route.request().url()).pathname.slice(1)); return route.fulfill({ status: 200, contentType: types[path.extname(target).toLowerCase()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', /* the rules src-tauri/src/assets.rs sends */ 'Content-Security-Policy': /\.html?$/i.test(target) ? "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:" : "default-src 'none'" }, body: fs.readFileSync(target) }); }
-    catch { return route.fulfill({ status: 404, body: '' }); }
-  });
-  await page.exposeFunction('__harnessInvoke', async (command, value) => {
-    try {
-      if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
-      if (command === 'native_call') return { value: native(value.method, value.args || []) };
-      if (command === 'upload_note_assets') {
-        const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
-        return { value: await storeUploads(path.join(profile, 'notes'), files.map(file => ({ name: file.name, data: new Uint8Array(bytes.subarray(offset, offset += file.size)) }))) };
-      }
-      if (command === 'desktop_ready') await call('desktop-ready');
-      return { value: null };
-    } catch (error) { return { error: error.message }; }
-  });
-  await page.addInitScript(({ theme, platform }) => {
-    Object.defineProperty(navigator, 'platform', { get: () => platform === 'mac' ? 'MacIntel' : 'Win32' });
-    window.__LOCALFLOW_THEME = theme; window.__LOCALFLOW_ASSET_ORIGIN = 'http://localflow-asset.localhost/';
-    const callbacks = {}, listeners = {}; let handlers = 0;
-    window.__harnessSend = (event, payload) => { for (const handler of listeners[event] || []) callbacks[handler]?.({ event, payload }); };
-    window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event, id) => { listeners[event] = (listeners[event] || []).filter(value => value !== id); } };
-    window.__TAURI_INTERNALS__ = {
-      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
-      transformCallback: callback => { callbacks[++handlers] = callback; return handlers; },
-      async invoke(command, value, options) {
-        if (command === 'plugin:event|listen') { (listeners[value.event] ||= []).push(value.handler); return value.handler; }
-        if (command.startsWith('plugin:')) return null;
-        if (command === 'upload_note_assets') { const bytes = new Uint8Array(value); let text = ''; for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768)); value = { data: btoa(text), files: options.headers['x-asset-files'] }; }
-        const result = await window.__harnessInvoke(command, value);
-        if (result.error !== undefined) throw result.error;
-        return result.value;
-      },
-    };
-  }, { theme, platform });
+  const prepare = async (page, label) => {
+    page.setDefaultTimeout(8000); windows.push(page);
+    page.on('pageerror', error => errors.push(error.stack || error.message));
+    page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+    await page.route('http://localflow-asset.localhost/**', route => {
+      try { const target = resolveAsset(path.join(profile, 'notes'), 'localflow-asset://' + new URL(route.request().url()).pathname.slice(1)); return route.fulfill({ status: 200, contentType: types[path.extname(target).toLowerCase()] || 'application/octet-stream', headers: { 'Access-Control-Allow-Origin': '*', /* the rules src-tauri/src/assets.rs sends */ 'Content-Security-Policy': /\.html?$/i.test(target) ? "sandbox allow-scripts allow-forms; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:" : "default-src 'none'" }, body: fs.readFileSync(target) }); }
+      catch { return route.fulfill({ status: 404, body: '' }); }
+    });
+    await page.exposeFunction('__harnessInvoke', async (command, value) => {
+      try {
+        if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
+        if (command === 'native_call') return { value: native(value.method, value.args || []) };
+        if (command === 'upload_note_assets') {
+          const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
+          return { value: await storeUploads(path.join(profile, 'notes'), files.map(file => ({ name: file.name, data: new Uint8Array(bytes.subarray(offset, offset += file.size)) }))) };
+        }
+        if (command === 'desktop_ready') await call('desktop-ready');
+        if (command === 'frontend_reply') replies.get(value.id)?.(value);
+        return { value: null };
+      } catch (error) { return { error: error.message }; }
+    });
+    await page.addInitScript(({ theme, platform, label }) => {
+      Object.defineProperty(navigator, 'platform', { get: () => platform === 'mac' ? 'MacIntel' : 'Win32' });
+      window.__LOCALFLOW_THEME = theme; window.__LOCALFLOW_ASSET_ORIGIN = 'http://localflow-asset.localhost/';
+      const callbacks = {}, listeners = {}; let handlers = 0;
+      window.__harnessSend = (event, payload) => { for (const handler of listeners[event] || []) callbacks[handler]?.({ event, payload }); };
+      window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: (event, id) => { listeners[event] = (listeners[event] || []).filter(value => value !== id); } };
+      window.__TAURI_INTERNALS__ = {
+        metadata: { currentWindow: { label }, currentWebview: { label } },
+        transformCallback: callback => { callbacks[++handlers] = callback; return handlers; },
+        async invoke(command, value, options) {
+          if (command === 'plugin:event|listen') { (listeners[value.event] ||= []).push(value.handler); return value.handler; }
+          if (command.startsWith('plugin:')) return null;
+          if (command === 'upload_note_assets') { const bytes = new Uint8Array(value); let text = ''; for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768)); value = { data: btoa(text), files: options.headers['x-asset-files'] }; }
+          const result = await window.__harnessInvoke(command, value);
+          if (result.error !== undefined) throw result.error;
+          return result.value;
+        },
+      };
+    }, { theme, platform, label });
+  };
+  page = await context.newPage(); await prepare(page, 'main');
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
-  return { page, profile, call, emit, natives, events, errors, answers, logs: () => logs,
+  /** A second window of the same app on the same host, as when a page is opened in a new window. */
+  const openWindow = async (target = file) => { const other = await context.newPage(); await prepare(other, `window-${windows.length}`); await other.goto(`http://127.0.0.1:${server.address().port}/${target}`); return other; };
+  /** What the shell does before a window closes or the app quits: the window saves what it holds and answers. */
+  let flushes = 0; const flush = (target = page) => new Promise((resolve, reject) => { const id = 1e6 + ++flushes; replies.set(id, reply => { replies.delete(id); if (reply.error) reject(new Error(reply.error)); else resolve(reply.value); }); void target.evaluate(packet => window.__harnessSend?.('desktop-request', packet), { id, method: 'flush', args: [] }); });
+  return { page, profile, call, emit, natives, events, errors, answers, openWindow, flush, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
     async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {

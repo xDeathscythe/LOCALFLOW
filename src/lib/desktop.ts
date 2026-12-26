@@ -1,4 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
+import { flushEdits } from './pending-edits';
 import { listen } from '@tauri-apps/api/event';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { RecordingOverlayState } from '../types';
@@ -47,6 +48,7 @@ window.localflow = {
 const requests = listen<{ id: number; method: string; args: unknown }>('desktop-request', async ({ payload }) => {
   try {
     if (payload.method !== 'flush') throw new Error('Unknown desktop request.');
+    await flushEdits();
     await new Promise<void>((resolve, reject) => {
       const event = new CustomEvent('localflow-save-before-quit', { cancelable: true, detail: { resolve, reject } });
       if (window.dispatchEvent(event)) resolve();

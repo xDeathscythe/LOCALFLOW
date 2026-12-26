@@ -53,6 +53,31 @@
   panels, code with its language, tasks, expand sections, status labels, mentions, emoticons and listed attachments.
   WorkFlowy's completed items stay crossed out, an outline saved as text becomes a nested list, checklists of HTML
   exports (Quip, Confluence) become task lists, and Dropbox Paper's .paper files are named with how to export them.
+- Databases, used for real work (`tests/ui-database-work.test.mjs`): a name typed into a new row survives Escape, also
+  when typed before the row was there, and keys typed after Tab are no longer lost; a rollup or formula that is not set
+  up yet stays empty instead of showing "Error", and a new rollup takes the only relation; formula and rollup numbers
+  line up on the right; a cell being typed and writes on their way are saved when a window closes or the app quits;
+  300 pasted spreadsheet lines take about 0.1 s instead of 6.5 s and are one step to undo; tables copied from web
+  pages paste cell by cell and copied cells paste as a table into documents; a CSV merge can be undone and redone;
+  text typed right after inserting a linked view or a new database goes below it; no empty band under a table in a
+  page; timeline bars too short for their name show it beside them, month names stay in sight, rows without
+  sub-items show no open arrow; calendar day numbers stand under their weekday; a view loads once when it opens.
+- Grouped tables: opening a row with sub-items no longer empties its group ("Load more" with nothing above), and
+  sub-items made from the row menu go into the group of their parent, in the order made. Sums, averages and other
+  calculations are written in the format of their property (1200.5, not 1,200.50). Keys typed after Tab while a new
+  row is still being made (more Tabs, a number, Enter) are carried out instead of lost.
+- Long tables: in a full page the next rows come by themselves when the end is in sight, and "load more" only reads
+  the next rows instead of all shown ones again: scrolling through 5,000 rows takes 1.5 s instead of 6.4 s of clicking,
+  through 50,000 rows 9 s instead of 211 s.
+- Board by keyboard: the arrows go up and down a column and across to the next column; Alt + left or right arrow
+  moves the card to the next column and keeps the focus on it.
+- Database views: feed posts start their text under the title; chart bars of a few categories are no longer
+  hairlines; timeline names beside short bars keep clear of dependency arrows.
+- Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back
+  what automations did after it and no longer starts them again (which made duplicate pages). Renaming a template
+  renames its page; pages made by a repeating template are named like it; template actions open with the right arrow.
+- Pages: Enter in a page picker before its list is there chooses once it is; a key typed right after a panel closes
+  goes into the text.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

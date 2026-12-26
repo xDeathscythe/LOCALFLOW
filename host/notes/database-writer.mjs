@@ -36,6 +36,22 @@ export function createDatabaseWriter({ storage, find, commit, emit, label, asser
       return Object.keys(next).length ? next : null;
     });
   }
+  /** While a button runs, what it changes in rows is noted, so that the interface can undo it as one step. */
+  let journal = null;
+  const note = patch => {
+    if (!journal) return;
+    for (const row of patch.rows || []) { const current = storage.database.row(patch.id, row.id)?.row, key = `${patch.id}\n${row.id}`; if (!current || !row.values) continue; const entry = journal.edits.get(key) || journal.edits.set(key, { id: patch.id, rowId: row.id, before: {} }).get(key); for (const name of Object.keys(row.values)) if (!(name in entry.before)) entry.before[name] = current.values[name] ?? null; }
+    for (const row of patch.insertRows || []) journal.added.push({ id: patch.id, rowId: row.id }); for (const rowId of patch.deleteRows || []) journal.removed.push({ id: patch.id, rowId });
+  };
+  /** Runs work and says how to undo and redo its row changes: values before and after, rows added and removed. */
+  function journaled(work) {
+    if (journal) return { result: work() }; journal = { edits: new Map(), added: [], removed: [] };
+    try {
+      const result = work(), group = list => Object.values(list.reduce((all, { id, rowId }) => { (all[id] ||= { id, rowIds: [] }).rowIds.push(rowId); return all; }, {}));
+      const edits = [...journal.edits.values()].filter(entry => storage.database.exists(entry.id)).map(entry => { const now = storage.database.row(entry.id, entry.rowId)?.row; return { id: entry.id, rowId: entry.rowId, before: entry.before, after: Object.fromEntries(Object.keys(entry.before).map(name => [name, now?.values[name] ?? null])) }; });
+      return { result, undo: { edits, added: group(journal.added), removed: group(journal.removed) } };
+    } finally { journal = null; }
+  }
   /** options: internal (settings only the store may write), quiet (no edit stamp), history, automations (false: none), chain. */
   function write(patch, options = {}) {
     if (!exists(patch.id) && !options.internal) throw new Error('Database not found.');
@@ -43,11 +59,11 @@ export function createDatabaseWriter({ storage, find, commit, emit, label, asser
     if (before.locked && !options.internal && patch.metadata?.locked !== false && (patch.properties || patch.views || patch.renameOption || patch.restoreProperty)) throw new Error('Unlock this database before changing its properties or views.');
     if (patch.revision !== before.revision) throw new Error('This database changed elsewhere. Reload before saving.');
     // One clock for all rows of the change.
-    const setting = { ...options, now: options.now ?? Date.now() }, { patch: main, others } = options.plain ? { patch, others: [] } : relate(storage, patch), results = [apply(main, setting)];
+    const setting = { ...options, now: options.now ?? Date.now() }, { patch: main, others } = options.plain ? { patch, others: [] } : relate(storage, patch); note(main); for (const other of others) note(other); const results = [apply(main, setting)];
     for (const other of others) results.push(apply({ id: other.id, revision: revision(other.id), rows: other.rows }, { ...setting, internal: false }));
     if (patch.properties || patch.renameOption || patch.restoreProperty) follow(patch.id, before, results[0]);
     if (options.automations !== false) automations?.after(results, setting);
     return { revision: revision(patch.id), results };
   }
-  return { write, me, env, revision, exists, all, metadata: id => { if (!exists(id)) throw new Error('Database not found.'); return storage.database.metadata(id); }, useAutomations(value) { automations = value; } };
+  return { write, journaled, me, env, revision, exists, all, metadata: id => { if (!exists(id)) throw new Error('Database not found.'); return storage.database.metadata(id); }, useAutomations(value) { automations = value; } };
 }

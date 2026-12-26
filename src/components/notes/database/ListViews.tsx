@@ -7,7 +7,7 @@ import { toast } from './api';
 import { Card, RowValue, useRowColor } from './Card';
 import { side, startDrag } from './drag';
 import { groupValue } from './engine';
-import { useMenus } from './menus';
+import { groupOf, useMenus } from './menus';
 import { formatDate, plainText, titleOf } from './model';
 import { GroupLabel, tint } from './TableView';
 import { anchorAt, anchorOf } from './ui';
@@ -64,7 +64,7 @@ function ListRows({ rows, group, scroller, drop, start }: { rows: DatabaseRow[];
       <span style={{ width: level * 22 }}/>{nested && <button type="button" className="dbArrow" data-has={Boolean(row.children) || undefined} aria-label={open ? 'Hide sub-items' : 'Show sub-items'} aria-expanded={open} onClick={() => db.setExpanded(open ? db.expanded.filter(id => id !== row.id) : [...db.expanded, row.id])}>{open ? <ChevronDown size={14}/> : <ChevronRight size={14}/>}</button>}
       {db.view.showIcon !== false && <RowIcon row={row} fallback/>}{renaming === row.id ? <input autoFocus className="dbRename" aria-label="Name" defaultValue={name === 'Untitled' ? '' : name} onBlur={event => { const next = event.target.value.trim(); setRenaming(null); if (next !== name && (next || name !== 'Untitled')) void db.edit([{ rowId: row.id, values: { [title.id]: next } }], 'Rename'); }} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Enter') event.currentTarget.blur(); else if (event.key === 'Escape') { event.currentTarget.value = name; event.currentTarget.blur(); if (!name || name === 'Untitled') void db.removeRows([row.id], true); } }}/> : <span className="dbListName" data-wrap={db.view.wrap || undefined}>{name || <span className="dbEmpty">Untitled</span>}</span>}
       <span className="dbListValues">{shown.map(property => <span key={property.id} title={property.name}><RowValue row={row} property={property} placeholder={property.name}/></span>)}</span>
-      {nested && <button type="button" className="dbHover" aria-label="New sub-item" onClick={() => { db.setExpanded([...new Set([...db.expanded, row.id])]); void db.addRow({ parentRow: row.id }); }}><CornerDownRight size={13}/></button>}</div>; })}<div style={{ height: virtual.bottom }}/>
+      {nested && <button type="button" className="dbHover" aria-label="New sub-item" onClick={() => { db.setExpanded([...new Set([...db.expanded, row.id])]); void db.addRow({ parentRow: row.id, ...groupOf(db, row) }); }}><CornerDownRight size={13}/></button>}</div>; })}<div style={{ height: virtual.bottom }}/>
     <button type="button" className="databaseAddRow" aria-label="New row" onClick={() => void db.addRow(group !== undefined ? { group } : {})}><Plus size={14}/>New</button></div>;
 }
 

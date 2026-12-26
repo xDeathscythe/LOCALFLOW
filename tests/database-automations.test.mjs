@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { dayText } from '../host/notes/database-values.mjs';
 import { openStore } from './database-fixture.mjs';
 
-const { store, make, meta, rev, add, row, set, tick, close } = openStore(), start = dayText(new Date()), days = 86400000;
+const { store, make, meta, rev, add, row, set, tick, flat, close } = openStore(), start = dayText(new Date()), days = 86400000;
 try {
   const auto = make('Auto', [{ id: 'st', name: 'Status', type: 'status', options: [{ name: 'Todo', group: 'todo' }, { name: 'Done', group: 'complete' }] }, { id: 'n', name: 'Number', type: 'number' }, { id: 'm', name: 'M', type: 'number' }, { id: 'big', name: 'Big', type: 'formula', expression: 'prop("Number") > 10' }]);
   const automation = (value, more = []) => { store.databasePatch({ id: auto, revision: rev(auto), metadata: { automations: [{ id: 'one', name: 'One', enabled: true, match: 'any', triggers: [], actions: [], ...value }, ...more] } }); tick(); }, bump = (property = 'm') => ({ type: 'edit_row', values: { [property]: { kind: 'add', value: 1 } } }), edited = property => ({ type: 'property_edited', ...(property ? { property } : {}) });
@@ -39,5 +39,16 @@ try {
   const sprintDb = store.databaseSprints({ id: work, revision: rev(work), enabled: true, weeks: 1, startDay: 1 }).databaseId; let sprints = store.databasePage({ id: sprintDb }).rows; assert.equal(sprints.length, 2); const setting = meta(work).sprints, done = add(work, 'Finished', { [status]: 'Done', [setting.property]: [sprints[0].id] }), open = add(work, 'Open', { [setting.property]: [sprints[0].id] }), total = name => store.databasePage({ id: work, viewId: meta(work).views.find(item => item.name === name).id }).total, sprintOf = task => row(work, task).values[setting.property];
   assert.deepEqual([total('Current sprint'), total('Backlog')], [2, 2]); const complete = store.databaseSprintComplete({ id: work }); assert.deepEqual([complete.finished, complete.moved], [1, 1]); assert.deepEqual([sprintOf(open), sprintOf(done)], [[sprints[1].id], [sprints[0].id]]); assert.equal(total('Current sprint'), 1);
   const state = meta(sprintDb).properties.find(property => property.type === 'status').id; sprints = store.databasePage({ id: sprintDb }).rows; assert.deepEqual(sprints.map(item => item.values[state]), ['Done', 'Current', 'Planned'], 'A next sprint is always ready'); store.databaseSprints({ id: work, revision: rev(work), enabled: true, automatic: true, unfinished: 'backlog' }); tick(Date.now() + days * 15); assert.deepEqual(sprintOf(open), [], 'Completed by the clock');
+  // A page made by a repeating template without a title pattern is named like the template; renaming a template renames its page.
+  const weekly = make('Weekly'), made = store.databaseTemplateCreate({ id: weekly, name: 'New template' }); const named = { ...made.template, name: 'Weekly review', repeat: { every: 1, unit: 'day', start, time: '00:00' } };
+  store.databasePatch({ id: weekly, revision: rev(weekly), metadata: { templates: [named] } }); assert.equal(flat(store.list().items).find(item => item.id === made.pageId).label, 'Weekly review', 'the template page is renamed');
+  tick(Date.now() + 2 * days); assert(store.databasePage({ id: weekly }).rows.length >= 1); assert(store.databasePage({ id: weekly }).rows.every(item => item.values.title === 'Weekly review'), 'repeated pages are named like their template');
+  // A change can tell what it and its automations did, for undo; undo and redo of it start no automation.
+  const journal = make('Journal', [{ id: 'st', name: 'Stage', type: 'select', options: [{ name: 'Done' }] }, { id: 'ok', name: 'Ok', type: 'checkbox' }]), line = add(journal, 'Line');
+  store.databasePatch({ id: journal, revision: rev(journal), metadata: { automations: [{ id: 'j', name: 'J', enabled: true, match: 'any', triggers: [{ type: 'property_edited', property: 'st' }], actions: [{ type: 'edit_row', values: { ok: { kind: 'value', value: true } } }, { type: 'add_row', databaseId: journal, values: { title: { kind: 'value', value: 'Follow-up' } } }] }] } });
+  const change = store.databasePatch({ id: journal, revision: rev(journal), journal: true, rows: [{ id: line, values: { st: 'Done' } }] }).undo;
+  assert.deepEqual(change.edits.find(edit => edit.rowId === line), { id: journal, rowId: line, before: { st: null, ok: null }, after: { st: 'Done', ok: true } }); assert.equal(change.added[0].rowIds.length, 1);
+  store.databasePatch({ id: journal, revision: rev(journal), automations: false, rows: [{ id: line, values: { st: null, ok: null } }] }); assert.equal(store.databasePage({ id: journal }).rows.length, 2, 'an undo starts no automation');
+  assert.equal(flat(store.list().items).filter(item => item.label === 'Follow-up').length, 1);
   console.log('DATABASE_AUTOMATIONS_OK: triggers, any and all, views, circles, failures, schedules, webhooks with address checks, host clock, tasks, sprints');
 } finally { close(); }

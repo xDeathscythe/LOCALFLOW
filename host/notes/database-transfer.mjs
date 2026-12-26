@@ -93,8 +93,10 @@ export function createDatabaseTransfer(context, writer, rows, structure) {
       const values = {}; for (const { index, property } of active) { const text = unguard(String(line[index] ?? '')).trim(); if (!text) continue; const current = database.properties.find(item => item.id === property.id); values[property.id] = property.type === 'checkbox' ? readCheckbox(text) : read(current, property.type === 'url' ? safeUrl(text) || text : text); }
       const match = keyColumn && known.get(keyOf(line)); if (match) changes.set(match, { ...changes.get(match), ...values }); else added.push({ values, label: values[title], templateId: 'none' });
     }
+    // What updated rows held before, so that the merge can be undone.
+    const previous = changes.size ? new Map(rows.readRows(id, [...changes.keys()]).map(row => [row.id, row.values])) : new Map(), before = [...changes].map(([row, values]) => ({ id: row, values: Object.fromEntries(Object.keys(values).map(key => [key, previous.get(row)?.[key] ?? null])) }));
     const properties = withOptions(database.properties, options); if (properties !== database.properties || changes.size) writer.write({ id, revision: database.revision, ...(properties !== database.properties ? { properties } : {}), rows: [...changes].map(([row, values]) => ({ id: row, values })) }, { internal: true, automations: false });
-    if (added.length) rows.addRows(id, added, { options: { automations: false } }); return { id, revision: writer.revision(id), added: added.length, updated: changes.size, columns: describe() };
+    const rowIds = added.length ? rows.addRows(id, added, { options: { automations: false } }).rowIds : []; return { id, revision: writer.revision(id), added: added.length, updated: changes.size, columns: describe(), rowIds, before, after: [...changes].map(([row, values]) => ({ id: row, values })) };
   }
   function importCsv({ text, delimiter, ...value }) { const [headers = [], ...lines] = parseTable(text, delimiter); if (!headers.length) throw new Error('This file is empty.'); return importTable({ ...value, headers, lines }); }
   const nodeText = node => node?.type === 'text' ? node.text || '' : node?.type === 'hardBreak' ? '\n' : (node?.content || []).map(nodeText).join(['tableCell', 'tableHeader'].includes(node?.type) ? '\n' : '') || String(node?.attrs?.label || '');

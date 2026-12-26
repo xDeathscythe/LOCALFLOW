@@ -1,8 +1,9 @@
 // Loads the rows of the active view and writes changes. Edits show at once, are written in order, and can be undone.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { Condition, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
+import type { Condition, DatabaseChange, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
 import { call, conflict, openPage, errorText, runEffects, store, toast, type OpenMode } from './api';
-import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
+import { onFlush } from '../../../lib/pending-edits';
+import { completeFilter, filterValues, groupingOf, ungrouped, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
 
 export type RowGroup = Omit<GroupSummary, 'subgroups'> & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
 type Draft = { filter?: Condition | null; sorts?: Sort[] };
@@ -39,13 +40,19 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const openNew = useCallback((page: string) => { let done = false; const go = () => { if (!done) { done = true; off(); setTimeout(() => opener.current(page), 60); } }, off = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.tree !== false) setTimeout(go, 250); }); setTimeout(go, 700); }, []);
   const past = useRef<Undo[]>([]), future = useRef<Undo[]>([]), quiet = useRef(false);
 
+  /** What the view asks the store for, without paging. */
+  const request = (now: typeof live.current): DatabasePageRequest => {
+    const preview: Partial<DatabaseView> = { ...(now.draft.filter !== undefined ? { filter: completeFilter(now.draft.filter || undefined) || { operator: 'and', filters: [] } } : {}), ...(now.draft.sorts ? { sorts: now.draft.sorts } : {}) };
+    if (now.folded) { const stored = (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId)), group = stored && groupingOf(stored); if (group) preview.group = { ...group, collapsed: now.folded }; }
+    if (now.extraFilter) { const base = preview.filter || (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId))?.filter; preview.filter = { operator: 'and', filters: [...(base && base.filters?.length !== 0 ? [base] : []), now.extraFilter] }; }
+    return { id, ...(now.viewId ? { viewId: now.viewId } : {}), ...(now.search ? { search: now.search } : {}), ...(now.pageId ? { pageId: now.pageId } : {}), ...(Object.keys(preview).length ? { view: preview } : {}), ...(now.range || {}) };
+  };
+  /** The request of the rows shown now; "load more" only appends to them while it is the same. */
+  const shownRequest = useRef('');
   const load = useCallback(async () => {
     const current = ++sequence.current, now = live.current; clearTimeout(timer.current); setLoading(true);
     try {
-      const preview: Partial<DatabaseView> = { ...(now.draft.filter !== undefined ? { filter: completeFilter(now.draft.filter || undefined) || { operator: 'and', filters: [] } } : {}), ...(now.draft.sorts ? { sorts: now.draft.sorts } : {}) };
-      if (now.folded) { const stored = (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId)), group = stored && groupingOf(stored); if (group) preview.group = { ...group, collapsed: now.folded }; }
-      if (now.extraFilter) { const base = preview.filter || (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId))?.filter; preview.filter = { operator: 'and', filters: [...(base && base.filters?.length !== 0 ? [base] : []), now.extraFilter] }; }
-      const base: DatabasePageRequest = { id, ...(now.viewId ? { viewId: now.viewId } : {}), ...(now.search ? { search: now.search } : {}), ...(now.pageId ? { pageId: now.pageId } : {}), ...(Object.keys(preview).length ? { view: preview } : {}), ...(now.range || {}) };
+      const base = request(now);
       const result = await window.localflow.notesDatabasePage({ ...base, ...(now.wanted ? { limit: Math.min(1000, now.wanted) } : {}) });
       if (current !== sequence.current || !mounted.current) return;
       if (!result.groups?.length) while (result.rows.length < Math.min(now.wanted, result.total)) {
@@ -57,26 +64,31 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
         const next = await window.localflow.notesDatabasePage({ ...base, group: key, limit: Math.min(1000, limit) }); if (current !== sequence.current || !mounted.current) return; merge(result, next);
       }
       const nested: Record<string, DatabaseRow[]> = {};
-      await Promise.all(now.expanded.map(async parentRow => { const next = await window.localflow.notesDatabasePage({ ...base, view: { ...base.view, group: undefined, subgroup: undefined }, parentRow, limit: 1000 }); nested[parentRow] = next.rows; merge(result, { ...next, rows: [], rowGroups: undefined }); }));
+      await Promise.all(now.expanded.map(async parentRow => { const next = await window.localflow.notesDatabasePage({ ...base, view: { ...base.view, ...ungrouped }, parentRow, limit: 1000 }); nested[parentRow] = next.rows; merge(result, { ...next, rows: [], rowGroups: undefined, groups: undefined }); })); // sub-items never change the groups of the view
       if (current !== sequence.current || !mounted.current) return;
       // A write is on its way: what we just read is already old.
       if (writing.current) { schedule(); return; }
       stored.current.clear(); stored.current.set(result.database.id, { revision: result.database.revision, database: result.database }); if (result.container) revisions.current.set(result.container.id, result.container.revision); revisions.current.set(result.database.id, result.database.revision);
-      setData({ ...result, nested }); setError(''); setReady(count => count + 1);
+      shownRequest.current = JSON.stringify(base); setData({ ...result, nested }); setError(''); setReady(count => count + 1);
     } catch (failure) { if (current === sequence.current && mounted.current) setError(errorText(failure)); }
     finally { if (current === sequence.current && mounted.current) setLoading(false); }
   }, [id]);
   const schedule = useCallback((delay = 60) => { clearTimeout(timer.current); timer.current = setTimeout(() => { if (mounted.current) void load(); }, delay); }, [load]);
+  // Before the window closes, the writes on their way are finished (src/lib/pending-edits.ts).
+  useEffect(() => onFlush(() => Promise.resolve().then(() => chain.current)), []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(timer.current); }; }, []);
   const extra = JSON.stringify(extraFilter);
-  useEffect(() => { schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
+  // Rows appended by "load more" need no new load; anything else that changed does.
+  const appended = useRef({ wanted: -1, key: '' }), loadKey = JSON.stringify([id, viewId, search, draft, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
+  useEffect(() => { if (appended.current.wanted === wanted && appended.current.key === loadKey) { appended.current.wanted = -1; return; } schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
   useEffect(() => window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && (!event.ids?.length || event.ids.some(value => (live.current.data?.dependencies || [id]).includes(value) || value === id)) && !writing.current) schedule(150); }), [id, schedule]);
   useEffect(() => { if (localUser.name === 'Me') void loadPeople(); }, [id]);
 
   const container = data ? data.container || data.database : null, database = data?.database || null;
   const views = useMemo(() => container?.views.filter(view => fixedView ? view.id === fixedView : viewIds?.length ? viewIds.includes(view.id) : !view.hidden) || [], [container?.views, viewIds?.join(), fixedView]);
   const saved = views.find(view => view.id === viewId) || views.find(view => view.id === data?.viewId) || views[0] || null;
-  useEffect(() => { if (saved) setDraftState(fixedView ? {} : readStore<Draft>(DRAFTS)[saved.id] || {}); }, [saved?.id]);
+  // An unchanged draft stays the same object, so that opening a view loads it once.
+  useEffect(() => { if (saved) { const next = fixedView ? {} : readStore<Draft>(DRAFTS)[saved.id] || {}; setDraftState(current => same(current, next) ? current : next); } }, [saved?.id]);
   const view = useMemo<DatabaseView | null>(() => saved && { ...saved, ...(draft.filter !== undefined ? { filter: draft.filter || undefined } : {}), ...(draft.sorts ? { sorts: draft.sorts } : {}), ...(folded && groupingOf(saved) ? { group: { ...groupingOf(saved)!, collapsed: folded } } : {}) }, [saved, draft, folded]);
   const dirty = Boolean(saved && ((draft.filter !== undefined && !same(draft.filter || undefined, saved.filter)) || (draft.sorts && !same(draft.sorts, saved.sorts || []))));
 
@@ -98,7 +110,14 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     chain.current = next.catch(() => {});
     return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule((live.current.data?.rows.length || 0) < 300 ? 0 : 900); } });
   }, [schedule]);
-  const record = useCallback((entry: Undo) => { if (quiet.current) return; past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
+  /** Changes made inside `work` are undone and redone as one step, such as the edits and new rows of a paste. */
+  const collecting = useRef<Undo[] | null>(null);
+  const batch = useCallback(async (label: string, work: () => Promise<unknown>) => {
+    if (collecting.current) return work(); const entries: Undo[] = collecting.current = [];
+    try { await work(); } finally { collecting.current = null; }
+    if (entries.length) record({ label, undo: async () => { for (const entry of [...entries].reverse()) await entry.undo(); }, redo: async () => { for (const entry of entries) await entry.redo(); } });
+  }, []);
+  const record = useCallback((entry: Undo) => { if (quiet.current) return; if (collecting.current) { collecting.current.push(entry); return; } past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
   const step = useCallback(async (from: Undo[], to: Undo[], kind: 'undo' | 'redo') => {
     const entry = from.pop(); if (!entry) return; quiet.current = true;
     try { await entry[kind](); to.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
@@ -106,21 +125,30 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const undo = useCallback(() => step(past.current, future.current, 'undo'), [step]), redo = useCallback(() => step(future.current, past.current, 'redo'), [step]);
 
   const showRows = (change: (row: DatabaseRow) => DatabaseRow) => setData(current => current && { ...current, rows: current.rows.map(change), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.map(change)])), database: { ...current.database, rows: current.database.rows.map(change) } });
-  const patchRows = useCallback((databaseId: string, rows: CellChange[]) => {
+  /** again: undo or redo, which starts no automation; journal hears what the change and its automations did. */
+  const patchRows = useCallback((databaseId: string, rows: CellChange[], { again = false, journal }: { again?: boolean; journal?: (change: DatabaseChange) => void } = {}) => {
     const byId = new Map(rows.map(row => [row.rowId, row.values])); showRows(row => byId.has(row.id) ? { ...row, values: { ...row.values, ...byId.get(row.id) } } : row);
-    return write(databaseId, revision => window.localflow.notesDatabasePatch({ id: databaseId, revision, rows: rows.map(row => ({ id: row.rowId, values: row.values })) }));
+    return write(databaseId, async revision => { const result = await window.localflow.notesDatabasePatch({ id: databaseId, revision, rows: rows.map(row => ({ id: row.rowId, values: row.values })), ...(again ? { automations: false as const } : {}), ...(journal ? { journal: true } : {}) }); if (result.undo) journal?.(result.undo); return result; });
   }, [write]);
+  /** Takes a step back or does it again, with what automations did after it, without starting them anew. */
+  const replay = useCallback(async (change: DatabaseChange, side: 'before' | 'after') => {
+    const remove = (list: DatabaseChange['added']) => Promise.all(list.map(({ id, rowIds }) => write(id, revision => store('databaseRowsRemove', { id, revision, rowIds })))), restore = (list: DatabaseChange['added']) => Promise.all(list.map(({ id, rowIds }) => write(id, () => store('databaseRowsRestore', { id, rowIds }))));
+    if (side === 'before') { await remove(change.added); await restore(change.removed); } else { await restore(change.added); await remove(change.removed); }
+    await Promise.all([...new Set(change.edits.map(edit => edit.id))].map(id => patchRows(id, change.edits.filter(edit => edit.id === id).map(edit => ({ rowId: edit.rowId, values: edit[side] })), { again: true })));
+  }, [write, patchRows]);
   /** Cell values of one or many rows as one step. */
   const edit = useCallback((changes: CellChange[], label = 'Edit') => {
     const current = live.current.data; if (!current || !changes.length) return Promise.resolve();
     const source = current.database.id, before = changes.map(change => { const row = current.database.rows.find(row => row.id === change.rowId) || current.rows.find(row => row.id === change.rowId); return { rowId: change.rowId, values: Object.fromEntries(Object.keys(change.values).map(key => [key, row?.values[key] ?? null])) }; });
-    record({ label, undo: () => patchRows(source, before), redo: () => patchRows(source, changes) });
+    // With what automations did after the change, undo takes that back too, and neither undo nor redo starts them again.
+    const held: { change?: DatabaseChange } = {}, grew = (change: DatabaseChange) => change.added.length || change.removed.length || change.edits.some(edit => !changes.some(item => item.rowId === edit.rowId && Object.keys(edit.before).every(key => key in item.values)));
+    record({ label, undo: () => held.change ? replay(held.change, 'before') : patchRows(source, before, { again: true }), redo: () => held.change ? replay(held.change, 'after') : patchRows(source, changes, { again: true }) });
     const refresh = async () => {
       if (current.rows.length < 300 || changes.length > 20) return; const fresh = await Promise.all(changes.map(change => window.localflow.notesDatabaseRow({ id: source, rowId: change.rowId }))), byId = new Map(fresh.flatMap(result => result.rows).map(row => [row.id, row]));
       if (mounted.current && !writing.current) setData(now => now && now.database.id === source ? { ...now, rows: now.rows.map(row => byId.has(row.id) ? { ...row, ...byId.get(row.id) } : row) } : now);
     };
-    return patchRows(source, changes).then(refresh).catch(() => {});
-  }, [patchRows, record]);
+    return patchRows(source, changes, { journal: change => { if (grew(change)) held.change = change; } }).then(refresh).catch(() => {});
+  }, [patchRows, record, replay]);
 
   const showStructure = (databaseId: string, patch: Patch) => setData(current => {
     if (!current) return current; const next = { ...current }, fields = { ...(patch.properties ? { properties: patch.properties } : {}), ...(patch.views ? { views: patch.views } : {}), ...patch.metadata };
@@ -152,6 +180,14 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   }, [patchStructure, record]);
   const saveProperty = useCallback((property: Property, label = 'Edit property') => editSource(database => ({ properties: database.properties.map(value => value.id === property.id ? property : value) }), label), [editSource]);
 
+  /** Many rows in one write and one step, below the last one shown, such as lines pasted from a spreadsheet. */
+  const addRows = useCallback(async (list: Record<string, unknown>[], options: { group?: string; subgroup?: string } = {}) => {
+    const now = live.current, current = now.data; if (!current || !saved || !list.length) return [];
+    const source = current.database.id, title = titleOf(current.database), shared = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database) };
+    const result = await write(source, () => window.localflow.notesDatabasePageAction({ id: source, ...(source !== holder ? { containerId: holder } : {}), viewId: saved.id, action: 'add', templateId: 'none', rows: list.map(values => ({ label: String(values[title.id] ?? ''), values: { ...shared, ...values } })), ...(options.group !== undefined ? { group: options.group } : {}), ...(options.subgroup !== undefined ? { subgroup: options.subgroup } : {}), ...(now.pageId ? { pageId: now.pageId } : {}) }));
+    const rowIds = result.rowIds || []; if (rowIds.length) record({ label: rowIds.length === 1 ? 'New row' : `${rowIds.length} new rows`, undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds })), redo: () => write(source, async () => store('databaseRowsRestore', { id: source, rowIds })) });
+    return rowIds;
+  }, [write, record, holder, saved]);
   const addRow = useCallback(async (options: { label?: string; values?: Record<string, unknown>; group?: string; subgroup?: string; templateId?: string; beforeId?: string; afterId?: string; parentRow?: string; edit?: boolean } = {}) => {
     const now = live.current, current = now.data; if (!current || !saved) return null;
     const source = current.database.id, values = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database), ...options.values };
@@ -198,12 +234,27 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const loadMore = useCallback((group?: string) => {
     const now = live.current.data, amount = saved?.limit || 100; if (!now) return;
     if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + Math.max(amount, Math.min(1000, count)) })); }
-    else setWanted(now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)));
+    else {
+      // The next rows are read and put below the shown ones; only when something else changed meanwhile is all read again.
+      const target = now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)), base = request(live.current), current = sequence.current;
+      if (now.groups?.length || writing.current || JSON.stringify(base) !== shownRequest.current) { setWanted(target); return; }
+      void window.localflow.notesDatabasePage({ ...base, offset: now.rows.length, limit: Math.min(1000, target - now.rows.length) }).then(next => {
+        if (current !== sequence.current || !mounted.current || live.current.data !== now || writing.current || next.total !== now.total) { setWanted(target); return; }
+        const result: DatabasePageResult = { ...now, rows: [...now.rows], database: { ...now.database, rows: [...now.database.rows] }, related: now.related.map(database => ({ ...database, rows: [...database.rows] })) }; merge(result, next);
+        appended.current = { wanted: target, key: JSON.stringify([id, live.current.viewId, live.current.search, live.current.draft, live.current.groupWanted, live.current.range?.from, live.current.range?.to, live.current.pageId, JSON.stringify(live.current.extraFilter), live.current.expanded, live.current.folded]) };
+        setData({ ...result, nested: now.nested }); setWanted(target);
+      }, () => setWanted(target));
+    }
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
+  /** What a button changed is one step to undo: its new rows go, rows it removed come back, values return; redo does it again. */
+  const recordButton = useCallback((label: string, change: DatabaseChange) => {
+    if (!change.edits.length && !change.added.length && !change.removed.length) return;
+    record({ label, undo: () => replay(change, 'before'), redo: () => replay(change, 'after') });
+  }, [replay, record]);
   const run = useCallback(async (row: DatabaseRow, property: Property, confirmed = false): Promise<{ message: string; confirmLabel?: string; cancelLabel?: string } | undefined> => {
     const source = live.current.data?.database.id; if (!source) return;
-    try { const result = await write(source, revision => window.localflow.notesDatabasePageAction({ id: source, revision, action: 'run', rowId: row.id, propertyId: property.id, ...(confirmed ? { confirmed } : {}) })); if (result.confirm) return result.confirm; revisions.current.clear(); runEffects(result.effects, open); if (property.actions?.some(action => action.type === 'slack' || (action.type === 'mail' && action.send))) void window.localflow.notesCall('databaseTickNow').catch(() => {}); } catch (failure) { toast(errorText(failure), true); }
+    try { const result = await write(source, revision => window.localflow.notesDatabasePageAction({ id: source, revision, action: 'run', rowId: row.id, propertyId: property.id, ...(confirmed ? { confirmed } : {}) })); if (result.confirm) return result.confirm; revisions.current.clear(); runEffects(result.effects, open); if (result.undo) recordButton(property.buttonLabel || property.name, result.undo); if (property.actions?.some(action => action.type === 'slack' || (action.type === 'mail' && action.send))) void window.localflow.notesCall('databaseTickNow').catch(() => {}); } catch (failure) { toast(errorText(failure), true); }
   }, [write, open]);
   const runButton = useCallback((row: DatabaseRow, property: Property) => { void run(row, property).then(question => { if (question) setAsking({ ...question, run: () => void run(row, property, true) }); }); }, [run]);
   /** Options of one property: order, colours, new and removed ones, or one new name for all rows. */
@@ -223,7 +274,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const openRow = useCallback((row: DatabaseRow, mode?: OpenMode) => { if (!row.pageId) return; const how = mode || view?.openIn || (view && ['board', 'gallery', 'calendar', 'timeline'].includes(view.type) ? 'center' : 'side'); if (how === 'side' || how === 'center') setPeek({ rowId: row.id, pageId: row.pageId, mode: how }); else { setPeek(null); openPage(row.pageId, how, open); } }, [view?.openIn, view?.type, open]);
   return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, runButton, saveOptions, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
     draft, dirty, setDraft, saveDraft, resetDraft, search, setSearch, range, setRange, error, setError, loading, saving, ready, loadMore, setWanted, fresh, setFresh, people: persons, me: localUser, locked: Boolean(container?.locked || database?.locked),
-    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
+    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, addRows, batch, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
 }
 export type DatabaseApi = ReturnType<typeof useDatabase>;
 /** The same api once the database is loaded. */
