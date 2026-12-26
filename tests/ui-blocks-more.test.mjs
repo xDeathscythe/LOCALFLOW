@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { openApp } from './ui-harness.mjs';
-import { seed } from './ui-database-fixture.mjs';
+import { day, seed } from './ui-database-fixture.mjs';
 
 const windows = process.argv.includes('--windows'), theme = process.argv.includes('--light') ? 'light' : 'dark', chosen = process.argv.slice(2).filter(value => !value.startsWith('--'));
 // Pages of this computer stand in for web sites: one that allows frames, one that forbids them, GitHub's gist API.
@@ -125,6 +125,39 @@ const parts = {
     await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (_ok, fail) => fail({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'User denied Geolocation' }); });
     await cell.click(); await editor.getByRole('button', { name: 'Current location' }).click(); await editor.locator('[role=alert]:has-text("may not use your location")').waitFor(); await shot('place-refused');
     await page.keyboard.press('Escape');
+  },
+  async calendar() {
+    // Made-up events in the month of today: two single ones and one that will repeat.
+    const events = await app.call('notes-create', { kind: 'database', label: 'Events' }), revision = async () => (await app.call('notes-databasePage', { id: events.id, metadataOnly: true })).database.revision;
+    await app.call('notes-databasePatch', { id: events.id, revision: await revision(), properties: [{ id: 'title', name: 'Name', type: 'title' }, { id: 'when', name: 'When', type: 'date' }] });
+    const first = day(0).slice(0, 8) + '10', second = day(0).slice(0, 8) + '12', third = day(0).slice(0, 8) + '05';
+    const add = async (label, start) => (await app.call('notes-databasePageAction', { id: events.id, action: 'add', templateId: 'none', label, values: { when: { start } } })).rowId;
+    const lunch = await add('Team lunch', `${third}T12:00`), review = await add('Review', first), plan = await add('Plan', second);
+    const row = async id => (await app.call('notes-databaseRow', { id: events.id, rowId: id })).rows[0], meta = async () => (await app.call('notes-databasePage', { id: events.id, metadataOnly: true })).database;
+    const until = async (check, text) => { for (let i = 0; i < 100; i++) { if (await check().catch(() => false)) return; await wait(60); } assert.fail(text); };
+    await app.call('notes-call', 'workspaceSave', { calendar: { sources: [{ id: events.id, property: 'when', color: 'blue' }], reminders: false, google: false, view: 'month' } });
+    await page.locator('.notesTreePane').getByRole('button', { name: 'Calendar', exact: true }).click(); const chip = name => page.locator('.wsEvent').filter({ hasText: name });
+    await chip('Team lunch').first().waitFor();
+    // The popover of a database entry: details are written into properties with the usual names.
+    await chip('Team lunch').first().click(); const popover = page.locator('.wsEventEdit');
+    await popover.getByLabel('Location').fill('Corner cafe'); await popover.getByLabel('Guests').fill('Ana, Ben'); await popover.getByLabel('Description').fill('Bring the plan'); await popover.getByLabel('Location').focus();
+    await until(async () => { const database = await meta(), value = name => (async () => { const property = database.properties.find(item => item.name === name); return property && (await row(lunch)).values[property.id]; })(); return await value('Location') === 'Corner cafe' && await value('Guests') === 'Ana, Ben' && await value('Description') === 'Bring the plan'; }, 'Location, guests and description are stored as text properties.');
+    await popover.getByLabel('Reminder').selectOption({ label: '10 minutes before' }); await until(async () => (await row(lunch)).values.when.reminder?.minutesBefore === 10, 'The reminder is stored in the date.');
+    await popover.getByRole('radio', { name: 'red' }).click(); await until(async () => (await chip('Team lunch').first().getAttribute('data-color')) === 'red', 'The colour of the entry changes.');
+    await popover.getByLabel('Repeat').selectOption({ label: 'Every week' }); await until(async () => (await row(lunch)).values.when.repeat?.unit === 'week', 'The repeat is stored in the date.');
+    await until(async () => await chip('Team lunch').count() >= 3, 'A weekly entry shows on every week.'); await shot('calendar-popover');
+    await page.keyboard.press('Escape');
+    // Several at once: Shift-click chooses, the bar moves them a day and deletes them, each with undo.
+    await chip('Review').click({ modifiers: ['Shift'] }); await chip('Plan').click({ modifiers: ['Shift'] }); await page.getByRole('toolbar', { name: 'Chosen entries' }).getByText('2 chosen').waitFor(); await shot('calendar-chosen');
+    await page.getByRole('button', { name: 'A day later' }).click(); await until(async () => (await row(review)).values.when.start === day(0).slice(0, 8) + '11' && (await row(plan)).values.when.start === day(0).slice(0, 8) + '13', 'Both move a day.');
+    await page.getByRole('status').filter({ hasText: '2 entries moved' }).getByRole('button', { name: 'Undo' }).click(); await until(async () => (await row(review)).values.when.start === first && (await row(plan)).values.when.start === second, 'Undo puts both back.');
+    // The two stay chosen after the undo; Delete removes them.
+    await page.getByRole('toolbar', { name: 'Chosen entries' }).getByText('2 chosen').waitFor(); await page.locator('.wsCalendar').focus(); await page.keyboard.press('Delete');
+    await until(async () => !(await row(review).catch(() => null)) || (await app.call('notes-call', 'databaseArchived', { id: events.id })).length === 2, 'Delete removes both rows.'); await until(async () => await chip('Review').count() === 0, 'They leave the calendar.');
+    await page.getByRole('status').filter({ hasText: '2 entries deleted' }).getByRole('button', { name: 'Undo' }).click(); await chip('Review').waitFor(); await chip('Plan').waitFor();
+    // One day of a repeating entry is left out; the series stays.
+    const repeats = await chip('Team lunch').count(); await chip('Team lunch').nth(1).click(); await page.locator('.wsEventEdit').getByRole('button', { name: 'Delete this day' }).click();
+    await until(async () => (await row(lunch)).values.when.repeat?.skip?.length === 1, 'The day is skipped.'); await until(async () => await chip('Team lunch').count() === repeats - 1, 'One entry less.');
   },
 };
 

@@ -68,7 +68,7 @@
     "test:import": "node tests/notes-import.test.mjs && node tests/notes-import-shapes.test.mjs && node tests/notes-import-job.test.mjs",
     "test:export": "node tests/notes-export.test.mjs",
     "test:data-safety": "node tests/notes-data-safety.test.mjs && node tests/notes-crash.test.mjs && node tests/notes-versions-back.test.mjs",
-    "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs",
+    "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs && node tests/calendar-events.test.mjs",
     "test:ui:quality": "node tests/ui-quality.test.mjs && node tests/ui-quality.test.mjs --windows",
     "test:ui:clipper": "node tests/ui-clipper.test.mjs && node tests/ui-small-rows.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",

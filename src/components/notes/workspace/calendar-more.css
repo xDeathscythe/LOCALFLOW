@@ -23,3 +23,29 @@
 .wsFreeTimes .wsDialogActions button { width:auto; border:1px solid var(--color-border); }
 @media (max-width:760px) { .wsCalendar .wsSegments button { padding-inline:7px; } .wsWeek[data-zones="2"] :is(.wsWeekHead,.wsWeekAllDay,.wsWeekGrid) { grid-template-columns:72px repeat(var(--days),minmax(0,1fr)); } .wsWeek[data-zones="2"] .wsHours span { width:64px; } .wsZoneNames { padding:7px 3px!important; gap:2px; } .wsZoneNames small { font-size:8.5px; text-overflow:clip; } }
 .wsCalendarPanel .wsSource .wsColor { background:var(--entry)!important; }
+/* Events of databases: chosen entries, the bar for several and the editable popover. */
+.wsEvent[data-selected] { background:color-mix(in srgb,var(--entry) 26%,transparent); outline:1.5px solid var(--entry); outline-offset:-1px; }
+.wsEvent svg[aria-label="Repeats"] { flex:none; opacity:.7; }
+.wsSelectionBar { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 8px; padding:6px 8px; border:1px solid var(--color-border); border-radius:7px; background:var(--niwa-control-hover); font-size:12.5px; }
+.wsSelectionBar > span { font-weight:600; margin-right:4px; }
+.wsSelectionBar button { display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border:1px solid var(--color-border); border-radius:5px; background:var(--workspace-bg); color:inherit; font-size:12px; }
+.wsSelectionBar small { color:var(--color-text-soft); margin-left:auto; }
+.wsEventEdit { width:320px; }
+.wsEventEdit .wsEventField { display:flex; align-items:center; gap:7px; padding:0; }
+.wsEventEdit .wsEventField svg { flex:none; color:var(--color-text-soft); }
+.wsEventEdit :is(input,textarea,select) { flex:1; min-width:0; padding:4px 7px; border:1px solid var(--color-border); border-radius:5px; background:var(--workspace-bg); color:var(--color-text); font:inherit; font-size:12.5px; }
+.wsEventEdit textarea { resize:vertical; min-height:52px; line-height:1.4; }
+.wsEventEdit .wsEventRow { display:flex; align-items:center; gap:7px; padding:0; font-size:12.5px; }
+.wsEventEdit .wsEventRow > span:first-of-type { min-width:58px; color:var(--color-text-soft); }
+.wsEventEdit .wsEventRow svg { color:var(--color-text-soft); }
+.wsEventColors { display:flex; flex-wrap:wrap; gap:4px; }
+.wsMenu .wsEventColors button { width:18px; height:18px; min-height:0; padding:0; border-radius:50%; background:var(--entry); border:1px solid var(--color-border); }
+.wsMenu .wsEventColors button:not([data-color]) { background:linear-gradient(135deg,var(--workspace-bg) 45%,var(--color-text-soft) 50%,var(--workspace-bg) 55%); }
+.wsMenu .wsEventColors button[aria-checked=true] { outline:2px solid var(--color-text); outline-offset:1px; }
+.wsEventEdit small { color:var(--color-text-soft); font-size:11.5px; line-height:1.35; }
+.wsEventEdit footer { display:flex; flex-wrap:wrap; gap:5px; margin-top:2px; }
+.wsEventEdit footer button { display:inline-flex; align-items:center; gap:4px; width:auto; padding:4px 9px; border:1px solid var(--color-border); border-radius:5px; font-size:12px; }
+.wsEventEdit .wsEventField,.wsEventEdit .wsEventRow { justify-content:flex-start; }
+.wsEventEdit .wsEventField :is(input,textarea),.wsEventEdit select { max-width:none; width:auto; }
+.wsEventColors [data-color=blue] { --entry:#6c9bd2; }.wsEventColors [data-color=green] { --entry:#58a27c; }.wsEventColors [data-color=orange] { --entry:#d98a45; }.wsEventColors [data-color=purple] { --entry:#9d7cc9; }.wsEventColors [data-color=red] { --entry:#d0615c; }.wsEventColors [data-color=pink] { --entry:#cc729f; }.wsEventColors [data-color=yellow] { --entry:#c9a443; }.wsEventColors [data-color=brown] { --entry:#a0785e; }.wsEventColors [data-color=gray] { --entry:#8c8c8c; }
+.wsMenu .wsEventColors button[data-color] { background:var(--entry)!important; }

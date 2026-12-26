@@ -1,6 +1,7 @@
 // Everything around the pages: favorites, recent pages, sidebar sections, home, settings, Trash and work on many pages.
 import { validatePresentation } from '../presentation.mjs';
 import { dayKey, instantOf } from './dates.mjs';
+import { eventDetails, eventProperties, occurrences, repeatOf } from './calendar-events.mjs';
 
 const text = (value, max, name) => { if (typeof value !== 'string' || value.length > max) throw new Error(`${name} is too long.`); return value; };
 const ids = (value, max = 5000) => { if (!Array.isArray(value) || value.length > max || value.some(id => typeof id !== 'string' || !/^[\w-]{1,100}(\?view=[\w-]{1,100})?$/.test(id))) throw new Error('Invalid page list.'); return [...new Set(value)]; };
@@ -92,7 +93,14 @@ export const createWorkspace = context => {
       if (!/^\d{4}-\d\d-\d\d$/.test(from) || !/^\d{4}-\d\d-\d\d$/.test(to)) throw new Error('Invalid calendar range.'); const calendar = read('calendar'), entries = [], day = (value, by) => dayKey(Date.parse(`${value}T12:00`) + by * 86_400_000), first = day(from, -1), last = day(to, 1);
       for (const source of calendar.sources) {
         if (source.hidden || find(source.id)?.kind !== 'database') continue; const properties = storage.database.metadata(source.id).properties, property = properties.find(item => item.id === source.property), title = properties.find(item => item.type === 'title'), status = properties.find(item => item.type === 'status'); if (!property) continue;
-        const path = `$.values.${JSON.stringify(property.id)}`; for (const { payload } of db.prepare(`SELECT payload FROM database_rows WHERE database_id=? AND substr(json_extract(payload,?),1,10)<=? AND substr(coalesce(json_extract(payload,?),json_extract(payload,?)),1,10)>=?`).all(source.id, `${path}.start`, last, `${path}.end`, `${path}.start`, first)) { const row = JSON.parse(payload), value = row.values[property.id], state = status && row.values[status.id]; entries.push({ kind: 'page', id: row.pageId || row.id, rowId: row.id, databaseId: source.id, property: property.id, title: String(row.values[title.id] || 'Untitled'), start: value.start, end: value.end || null, timeZone: value.timeZone, color: source.color, editable: property.type === 'date', done: Boolean(state && status.options?.find(option => option.name === state)?.group === 'complete'), ...(row.pageId ? context.contentIndex.looks(find(row.pageId) || {}) : {}) }); }
+        // Rows in the range, and repeating rows that began before its end (calendar-events.mjs spreads them over the days).
+        const path = `$.values.${JSON.stringify(property.id)}`, fields = eventProperties(properties);
+        for (const { payload } of db.prepare(`SELECT payload FROM database_rows WHERE database_id=? AND substr(json_extract(payload,?),1,10)<=? AND (substr(coalesce(json_extract(payload,?),json_extract(payload,?)),1,10)>=? OR json_extract(payload,?) IS NOT NULL)`).all(source.id, `${path}.start`, last, `${path}.end`, `${path}.start`, first, `${path}.repeat`)) {
+          const row = JSON.parse(payload), value = row.values[property.id], state = status && row.values[status.id], details = eventDetails(row, fields, properties), rule = repeatOf(value);
+          const entry = { kind: 'page', id: row.pageId || row.id, rowId: row.id, databaseId: source.id, property: property.id, title: String(row.values[title.id] || 'Untitled'), start: value.start, end: value.end || null, timeZone: value.timeZone, color: details.tint || source.color, editable: property.type === 'date', done: Boolean(state && status.options?.find(option => option.name === state)?.group === 'complete'), ...(row.pageId ? context.contentIndex.looks(find(row.pageId) || {}) : {}), location: details.location, description: details.description, guests: details.guests, tint: details.tint, reminder: value.reminder ? Number(value.reminder.minutesBefore) || 0 : undefined };
+          if (!rule) { if (String(value.start).slice(0, 10) <= last && String(value.end || value.start).slice(0, 10) >= first) entries.push(entry); continue; }
+          for (const at of occurrences(value, first, last)) entries.push({ ...entry, start: at.start, end: at.end, occurrence: at.occurrence, repeat: { every: rule.every, unit: rule.unit, until: rule.until }, seriesStart: value.start });
+        }
       }
       if (calendar.reminders) for (const entry of methods.reminderList({ from: Date.parse(`${from}T00:00`), to: Date.parse(`${to}T23:59:59`) })) entries.push({ kind: 'reminder', id: entry.pageId, reminderId: entry.id, title: entry.text || entry.title, start: new Date(entry.at).toISOString(), end: null, color: 'gray', editable: Boolean(entry.id), blockId: entry.blockId });
       return entries;

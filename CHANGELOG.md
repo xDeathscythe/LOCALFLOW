@@ -33,6 +33,11 @@
   with OpenStreetMap's Nominatim (only when asked, one request a second, the app named only as LocalFlow).
   "Current location" fills in the position: on macOS from Location Services (LocalFlow asks once), on Windows from
   the web view with Windows' location permission; a refusal says where to allow it.
+- Calendar: a click on an entry of a database opens its details: location, guests, description, colour, reminder
+  and repeat (every day, week, two weeks, month or year, until a day), stored in the row (Location, Guests,
+  Description and Color properties, added when first used; reminder and repeat in the date). Shift-click chooses
+  several entries; drag one or use the bar to move them together, Delete removes them, each with undo. One day of a
+  repeating entry can be deleted alone. Google events stay read only.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.
