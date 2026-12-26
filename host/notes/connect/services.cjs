@@ -61,14 +61,15 @@ const github = {
   },
   // Two-way: the name, Open or Closed and the people of an issue (the token needs write access to Issues).
   writable: ['state', 'title', 'assignees', 'labels', 'description'],
-  destination(source) {
-    const repos = list(source.repos);
-    const name = repos[0]?.replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '');
-    if (source.only === 'pulls' || repos.length !== 1 || !/^[\w.-]+\/[\w.-]+$/.test(name)) throw new ServiceError('Choose one repository that includes issues.');
+  destination(source, destination) {
+    const repos = list(source.repos).slice(0, 20);
+    const chosen = repos.length === 1 ? repos[0] : repos.find(repo => repo === destination);
+    const name = chosen?.replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '');
+    if (source.only === 'pulls' || name?.split('/').some(part => part === '.' || part === '..') || !/^[\w.-]+\/[\w.-]+$/.test(name)) throw new ServiceError('Choose one repository that includes issues.');
     return name;
   },
-  async create(settings, source, values) {
-    const repo = github.destination(source);
+  async create(settings, source, values, endpoints, destination) {
+    const repo = github.destination(source, destination);
     const { json } = await github.call(settings, `/repos/${repo}/issues`, { method: 'POST', body: github.payload({ ...values, state: undefined }) });
     if (!json?.number) throw new ServiceError('GitHub returned no issue number.');
     return { key: `${repo}#${json.number}`, link: json.html_url };
@@ -181,13 +182,15 @@ const jira = {
   },
   // Two-way: the status goes through the transitions of the workflow, the other fields are edited.
   writable: ['state', 'title', 'assignees', 'due', 'priority', 'labels', 'description'],
-  destination(source) {
-    if (!/^[A-Z][A-Z0-9_]+$/.test(source.query)) throw new ServiceError('Use a single Jira project key for creation.');
-    return source.query;
+  destination(source, destination) {
+    const key = /^[A-Z][A-Z0-9_]+$/;
+    if (key.test(source.query)) return source.query;
+    if (!destination || !key.test(destination)) throw new ServiceError('Choose a Jira project key for creation.');
+    return destination;
   },
   issuePath: settings => jira.cloud(settings) ? '/rest/api/3/issue' : '/rest/api/2/issue',
-  async create(settings, source, values) {
-    const project = jira.destination(source);
+  async create(settings, source, values, endpoints, destination) {
+    const project = jira.destination(source, destination);
     const fields = { ...jira.payload(settings, values), project: { key: project }, issuetype: { name: values.type || 'Task' } };
     if (values.assignees) fields.assignee = await jira.assignee(settings, values.assignees, project, 'project');
     const { json } = await jira.call(settings, jira.issuePath(settings), { method: 'POST', body: { fields } });

@@ -1,4 +1,5 @@
 // The API key belongs only to its API origin. Signed download URLs are short lived and never saved.
+import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { storedPath } from './files.mjs';
 import { escapeHtml } from './html.mjs';
@@ -29,11 +30,13 @@ export function serviceFiles({ id, settings, endpoints, adapter, sourceId, extra
       const url = new URL(address);
       const headers = { Accept: '*/*' };
       if (url.origin === origin && id !== 'monday') headers.Authorization = authorization;
-      const { data, headers: response } = await patient(() => request(url.href, { headers, allow, limit, privateOk: privateOk && url.origin === origin }));
+      const { data, headers: response } = await patient(() => request(url.href, { headers, allow, limit, binary: true, privateOk: privateOk && url.origin === origin }));
       if (/text\/html/i.test(response['content-type']) && !/\.html?$/i.test(name)) throw new Error('Sign-in page');
       remaining -= data.length;
-      const path = `_embedded/${report.assets + 1}-${storedPath(String(name).replace(/[/\\]/g, '_'), 120)}`;
-      extra.set(path, data); report.assets++;
+      // A changed import order must not overwrite the file of a page the user kept.
+      const digest = createHash('sha256').update(data).digest('hex').slice(0, 20);
+      const path = `_embedded/${digest}/${storedPath(String(name).replace(/[/\\]/g, '_'), 120)}`;
+      if (!extra.has(path)) { extra.set(path, data); report.assets++; }
       return `localflow-asset://${sourceId}/${path.split('/').map(encodeURIComponent).join('/')}`;
     } catch (error) {
       if (error.retryAfter || error.status === 429) throw error;

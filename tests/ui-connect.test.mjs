@@ -20,6 +20,7 @@ const web = await webStandIn({
   'GET /api/v3/user': request => request.headers.authorization === 'Bearer ghp_madeup' ? { json: { login: 'robin' } } : { status: 401, json: { message: 'Bad credentials' } },
   'GET /api/v3/repos/acme/rocket/issues': () => ({ json: [issue(1, 'Engine stalls'), issue(2, 'Fix thrust', { pull_request: { merged_at: '2026-12-03T00:00:00Z' }, state: 'closed' })] }),
   'GET /api/v3/repos/acme/rocket/pulls/2': () => ({ json: { ...issue(2, 'Fix thrust'), merged_at: '2026-12-03T00:00:00Z', state: 'closed', changed_files: 3 } }),
+  'POST /jira/rest/api/2/issue': () => ({ status: 201, json: { key: 'OPS-5' } }),
   'GET /jira/rest/api/2/myself': () => ({ json: { displayName: 'Robin Example' } }),
   'GET /jira/rest/api/2/search': () => ({ json: { total: 1, issues: [{ key: 'OPS-4', fields: { summary: 'Rotate keys', status: { name: 'To Do', statusCategory: { key: 'new' } }, issuetype: { name: 'Task' }, labels: [], created: '2026-12-01T00:00:00.000+0000', updated: '2026-12-04T00:00:00.000+0000' }, renderedFields: { description: '<p>Made-up description</p>' } }] } }),
   'GET /calendar.ics': () => ({ type: 'text/calendar', text: ['BEGIN:VCALENDAR', 'X-WR-CALNAME:Made-up club', 'BEGIN:VEVENT', 'UID:club', `DTSTART:${stamp(0, 15)}`, `DTEND:${stamp(0, 16)}`, 'RRULE:FREQ=DAILY;COUNT=5', 'SUMMARY:Club practice', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n') }),
@@ -67,6 +68,13 @@ try {
   const create = twoWay.getByLabel('Create issues from new rows'); assert.equal(await create.isChecked(), false); await create.check();
   await twoWay.getByLabel('Due date').uncheck(); await twoWay.scrollIntoViewIfNeeded(); await shot('two-way');
   await twoWay.getByRole('button', { name: 'Send changes back' }).click(); await synced.getByText(/two-way: Status, Name, Assignees/).waitFor();
+
+  const jiraSync = (await app.call('notes-call', 'connectState', {})).syncs.find(sync => sync.kind === 'jira');
+  assert.equal(jiraSync.writeBack.create, true);
+  await app.call('notes-call', 'databasePageAction', { id: jiraSync.databaseId, action: 'add', label: 'From Notes', values: {} });
+  await app.call('notes-call', 'connectSyncPush', { id: jiraSync.id });
+  const posts = web.seen.filter(request => request.method === 'POST' && request.path === '/jira/rest/api/2/issue');
+  assert.equal(posts.length, 1); assert.equal(JSON.parse(posts[0].body).fields.summary, 'From Notes');
 
   // Live states inside table cells: a pull request through GitHub, a Zoom meeting from its address alone.
   const links = await app.call('notes-call', 'create', { kind: 'database', label: 'Links' }); let source = await app.call('notes-call', 'databaseSource', { id: links.id });

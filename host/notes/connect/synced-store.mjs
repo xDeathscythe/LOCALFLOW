@@ -83,15 +83,26 @@ export const createConnectSync = context => {
     const rowsByKey = new Map(); for (const row of structure.everyRow(databaseId)) { const value = textOf(keyProperty, row.values[keyProperty.id]); if (value && !rowsByKey.has(value)) rowsByKey.set(value, row); }
     return { database, rowsByKey };
   };
-  /** fields: column keys (title, state, assignees, due). Archived rows are left out. */
-  function local({ databaseId, mapping, fields, includeNew = false }) {
+  /** Include empty IDs only for opted-in creation. Snapshot archived IDs too when enabling it. */
+  function local({ databaseId, mapping, fields, includeNew = false, baseline = false }) {
     if (!find(databaseId)) return [];
-    const { database, rowsByKey } = byKey(databaseId, mapping), result = [];
-    const prop = database.properties.find(item => item.id === mapping.key);
-    const entries = includeNew ? structure.everyRow(databaseId).map(row => [textOf(prop, row.values[mapping.key]), row]) : rowsByKey;
-    for (const [key, row] of entries) {
+    const database = writer.metadata(databaseId);
+    const properties = new Map(database.properties.map(property => [property.id, property]));
+    const prop = properties.get(mapping.key);
+    if (!prop && !baseline) return []; // The next pull restores a deleted ID property.
+    const used = new Set(), result = [];
+    for (const row of structure.everyRow(databaseId)) {
+      if (baseline) { result.push({ rowId: row.id }); continue; }
       if (row.pageId && find(row.pageId)?.presentation?.archived) continue;
-      result.push({ key, rowId: row.id, pageId: row.pageId || row.id, values: Object.fromEntries(fields.map(field => [field, textOf(database.properties.find(item => item.id === mapping[field]), row.values[mapping[field]])])) });
+      const key = textOf(prop, row.values[prop.id]);
+      if (key ? used.has(key) : !includeNew) continue;
+      if (key) used.add(key);
+      const values = {};
+      for (const field of fields) {
+        const property = properties.get(mapping[field]);
+        if (property) values[field] = textOf(property, row.values[property.id]);
+      }
+      result.push({ key, rowId: row.id, pageId: row.pageId || row.id, values });
     }
     return result;
   }

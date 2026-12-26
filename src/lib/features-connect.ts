@@ -10,7 +10,7 @@ export type ServiceState = { name: string; help: string; sourceHelp?: string; tr
 export type TaskRule = { databaseId: string; idProperty: string; statusProperty: string; linkProperty?: string; open?: string; merged?: string; closed?: string; /** comments and reviews of the pull request as comments on the task */ activity?: boolean };
 export type SyncKind = 'github' | 'gitlab' | 'jira' | 'linear' | 'asana' | 'trello' | 'zendesk' | 'salesforce' | 'figma' | 'table';
 export type SyncSource = { repos?: string; projects?: string; query?: string; team?: string; url?: string; key?: string; only?: 'issues' | 'pulls'; project?: string; board?: string };
-export type SyncedDatabase = { id: string; kind: SyncKind; label?: string; source: SyncSource; databaseId?: string; rule?: TaskRule; writeBack?: { fields: WritableField[]; create?: boolean }; lastSync?: string; error?: string; nextAt?: number; counts?: { rows: number; added: number; updated: number; archived: number }; /** the last change that could not be sent */ writeError?: string; sentAt?: string; sent?: number };
+export type SyncedDatabase = { id: string; kind: SyncKind; label?: string; source: SyncSource; databaseId?: string; rule?: TaskRule; writeBack?: { fields: WritableField[]; create?: boolean; destination?: string }; lastSync?: string; error?: string; nextAt?: number; counts?: { rows: number; added: number; updated: number; archived: number }; /** the last change that could not be sent */ writeError?: string; sentAt?: string; sent?: number };
 export type CalendarSubscription = { id: string; name: string; color?: string; address: string; lastSync?: string; error?: string; count: number };
 export type ConnectState = { loaded: boolean; services: Record<ServiceId, ServiceState>; syncs: SyncedDatabase[]; calendars: CalendarSubscription[] };
 export type TestResult = { ok: boolean; account?: string; detail?: string; error?: string };
@@ -33,7 +33,7 @@ export interface ConnectFeatures {
   connectSyncRemove(value: { id: string }): ConnectState;
   connectSyncRule(value: { id: string; rule: TaskRule | null }): ConnectState;
   /** Two-way (Jira, GitHub, Asana): the fields to send back; [] switches it off. */
-  connectSyncWriteBack(value: { id: string; fields: WritableField[]; create?: boolean }): ConnectState;
+  connectSyncWriteBack(value: { id: string; fields: WritableField[]; create?: boolean; destination?: string }): ConnectState;
   connectSyncPush(value: { id: string }): { sent: number; conflicts: number; failed: number };
   connectCalendarAdd(value: { url: string; name?: string; color?: string }): { id: string; ok: true; count: number; name: string; state: ConnectState };
   connectCalendarSave(value: { id: string; name?: string; color?: string }): ConnectState;

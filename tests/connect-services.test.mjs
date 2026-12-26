@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createOperations } from '../host/link/operations.mjs';
 import { createNotesService } from '../host/notes-service.mjs';
 import { webStandIn } from './connect-standins.mjs';
 
@@ -17,6 +18,7 @@ const { services } = require('../host/notes/connect/services.cjs');
 
 const root = mkdtempSync(join(tmpdir(), 'localflow-connect-services-')), listeners = [], inbox = [];
 const notes = createNotesService(root, change => { for (const listener of listeners) listener(change); });
+const phone = createOperations({ directory: root, notes, transcriber: {} });
 let vaultText = null; const vault = { read: async () => vaultText && JSON.parse(vaultText), write: async value => { vaultText = value ? JSON.stringify(value) : null; } };
 const tests = [], test = (name, run) => tests.push([name, run]);
 const flatten = items => items.flatMap(item => [item, ...flatten(item.children || [])]);
@@ -25,7 +27,7 @@ const json = (status, value, headers) => ({ status, json: value, headers });
 // ── Made-up data at the stand-ins ──
 const jiraIssue = { key: 'OPS-4', fields: { summary: 'Rotate keys', status: { name: 'To Do', statusCategory: { key: 'new' } }, assignee: null, duedate: null, issuetype: { name: 'Task' }, labels: [], created: '2026-12-01T00:00:00.000+0000', updated: '2026-12-04T00:00:00.000+0000' } };
 const jiraStatuses = { 'To Do': 'new', 'In Progress': 'indeterminate', Done: 'done' }, jiraLog = [];
-const asanaTasks = { 11: { gid: '11', name: 'Write launch plan', completed: false, assignee: null, due_on: null, memberships: [{ project: { gid: '900' }, section: { name: 'Planning' } }], tags: [{ name: 'launch' }], created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-02T00:00:00Z', permalink_url: 'https://app.asana.com/1/1/project/900/task/11', html_notes: '<body>Plan the <strong>launch</strong></body>', num_subtasks: 1, custom_fields: [{ name: 'Effort', resource_subtype: 'number', number_value: 3, display_value: '3' }] },
+const asanaTasks = { 11: { gid: '11', name: 'Write launch plan', completed: false, assignee: null, due_on: null, memberships: [{ project: { gid: '900' }, section: { name: 'Planning' } }], tags: [{ gid: '42', name: 'launch' }], created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-02T00:00:00Z', permalink_url: 'https://app.asana.com/1/1/project/900/task/11', html_notes: '<body>Plan the <strong>launch</strong></body>', num_subtasks: 1, custom_fields: [{ name: 'Effort', resource_subtype: 'number', number_value: 3, display_value: '3' }] },
   12: { gid: '12', dependencies: [{ gid: '11' }], name: 'Book the venue', completed: true, assignee: { name: 'Kim Example' }, due_on: '2026-12-20', memberships: [{ project: { gid: '900' }, section: { name: 'Done' } }], tags: [], created_at: '2026-12-01T00:00:00Z', modified_at: '2026-12-03T00:00:00Z', permalink_url: 'https://app.asana.com/1/1/project/900/task/12', notes: 'Hall B', num_subtasks: 0, custom_fields: [] } };
 let asanaBusy = 1, githubIssue = { number: 7, title: 'Broken link', state: 'open', assignees: [], labels: [], user: { login: 'robin' }, created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-02T00:00:00Z', html_url: 'https://github.example.test/acme/rocket/issues/7' };
 let zendeskBusy = 0, mondayBusy = 1;
@@ -39,6 +41,14 @@ const pixel = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060
 
 const creations = [];
 const web = await webStandIn({
+  'POST /rest/api/3/issue': (req, body) => json(201, { key: 'OPS-30', fields: JSON.parse(body).fields }),
+  'GET /rest/api/3/search/jql': () => ({ json: { isLast: true, issues: [{ key: 'OPS-30', fields: { summary: 'Cloud', description: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Hi' }] }] }, attachment: [{ id: '33', filename: 'cloud.pdf' }] } }] } }),
+  'GET /rest/api/2/attachment/content/33': (req, body, url) => url.searchParams.get('redirect') === 'false' ? { text: 'Cloud file' } : json(404, {}),
+  'GET /wiki/api/v2/spaces': () => ({ json: { results: [{ id: '1', name: 'Space', key: 'OPS' }] } }),
+  'GET /wiki/api/v2/spaces/1/pages': () => ({ json: { results: [{ id: '2', title: 'Cloud page', body: { storage: { value: '<p>Hello</p>' } } }] } }),
+  'GET /wiki/api/v2/pages/2/footer-comments': () => ({ json: { results: [] } }),
+  'GET /wiki/api/v2/pages/2/attachments': () => ({ json: { results: [{ title: 'document.pdf', downloadLink: '/wiki/download/attachments/2/document.pdf' }] } }),
+  'GET /wiki/download/attachments/2/document.pdf': () => ({ text: 'Cloud handbook' }),
   'GET /clickup/user': req => req.headers.authorization === 'madeup-click' ? { json: { user: { username: 'Kim' } } } : json(401, {}),
   'GET /clickup/task/ABC-2': (req, body, url) => url.searchParams.get('team_id') === '52' && url.searchParams.has('custom_task_ids') ? { json: { name: 'Order cake', status: { status: 'Baking', type: 'open' }, priority: { priority: 'high' } } } : json(404, {}),
   'GET /granola/notes': (req, body, url) => req.headers.authorization !== 'Bearer madeup-granola' ? json(401, {}) : url.searchParams.has('cursor') ? { json: { notes: [{ id: 'not_2' }] } } : { json: { notes: [{ id: 'not_1' }], hasMore: true, cursor: 'abc=' } },
@@ -47,11 +57,13 @@ const web = await webStandIn({
   'GET /granola/notes/not_2/transcript': (req, body, url) => ({ json: url.searchParams.has('cursor') ? { transcript: [{ text: 'Last part' }] } : { transcript: [{ text: 'First part' }], cursor: 'two', hasMore: true } }),
   'POST /jira/rest/api/2/issue': (req, body) => {
     const { fields } = JSON.parse(body); creations.push(fields);
+    if (fields.summary === 'Rate limited') return json(429, {}, { 'Retry-After': '60' });
     if (fields.summary === 'Uncertain') return { status: 503, text: 'Unavailable' };
     return json(201, { key: 'OPS-8' });
   },
   'POST /api/v3/repos/acme/rocket/issues': (req, body) => { creations.push(JSON.parse(body)); return json(201, { number: 97, html_url: 'https://github.example.test/acme/rocket/issues/97' }); },
   'POST /asana/tasks': (req, body) => { creations.push(JSON.parse(body).data); return json(201, { data: { gid: '55' } }); },
+  'GET /asana/workspaces/1/tags': () => ({ json: { data: [{ gid: '98', name: 'new' }] } }),
   'GET /asana/attachments': (req, body, url) => ({ json: { data: url.searchParams.get('parent') === '11' ? [{ name: 'Launch.pdf', host: 'asana', download_url: web.url + '/asana/file?signature=temporary' }] : [] } }),
   'GET /asana/file': () => ({ text: 'Asana file' }),
   'GET /jira/file': req => req.headers.authorization === 'Bearer jira-madeup' ? { text: 'Jira file' } : json(403, {}),
@@ -63,7 +75,7 @@ const web = await webStandIn({
   'GET /jira/rest/api/2/myself': () => ({ json: { displayName: 'Robin Example' } }),
   'GET /jira/rest/api/2/search': () => ({ json: { total: 1, issues: [{ ...jiraIssue, renderedFields: { description: '<p>Rotate the <b>made-up</b> keys.</p>' } }] } }),
   'GET /jira/rest/api/2/issue/OPS-4': () => ({ json: jiraIssue }),
-  'PUT /jira/rest/api/2/issue/OPS-4': (request, body) => { const { fields } = JSON.parse(body); jiraLog.push(['edit', fields]); if ('summary' in fields) jiraIssue.fields.summary = fields.summary; if ('duedate' in fields) jiraIssue.fields.duedate = fields.duedate; return { status: 204, text: '' }; },
+  'PUT /jira/rest/api/2/issue/OPS-4': (request, body) => { const { fields } = JSON.parse(body); jiraLog.push(['edit', fields]); Object.assign(jiraIssue.fields, fields); return { status: 204, text: '' }; },
   'GET /jira/rest/api/2/issue/OPS-4/transitions': () => ({ json: { transitions: Object.keys(jiraStatuses).map((name, index) => ({ id: String(20 + index), name: `Move to ${name}`, to: { name } })).filter(step => step.to.name !== jiraIssue.fields.status.name) } }),
   'POST /jira/rest/api/2/issue/OPS-4/transitions': (request, body) => { const name = Object.keys(jiraStatuses)[Number(JSON.parse(body).transition.id) - 20]; jiraLog.push(['transition', name]); jiraIssue.fields.status = { name, statusCategory: { key: jiraStatuses[name] } }; return { status: 204, text: '' }; },
   'GET /jira/rest/api/2/user/assignable/search': (request, body, url) => ({ json: url.searchParams.get('username') === 'Kim Example' ? [{ name: 'kim', displayName: 'Kim Example' }] : [] }),
@@ -72,15 +84,17 @@ const web = await webStandIn({
   'GET /api/v3/user': () => ({ json: { login: 'robin' } }),
   'GET /api/v3/repos/acme/rocket/issues': () => ({ json: [githubIssue, { number: 8, title: 'Fix TASK-1 thrust', state: 'open', pull_request: { merged_at: null }, user: { login: 'sam' }, assignees: [], labels: [], created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-05T00:00:00Z', html_url: 'https://github.example.test/acme/rocket/pull/8' }] }),
   'GET /api/v3/repos/acme/rocket/issues/7': () => ({ json: githubIssue }),
-  'PATCH /api/v3/repos/acme/rocket/issues/7': (request, body) => { const change = JSON.parse(body); if (change.state === 'closed' && request.headers.authorization !== 'Bearer ghp_madeup') return json(403, { message: 'Resource not accessible by personal access token' }); githubIssue = { ...githubIssue, ...change, ...(change.assignees ? { assignees: change.assignees.map(login => ({ login })) } : {}) }; return { json: githubIssue }; },
+  'PATCH /api/v3/repos/acme/rocket/issues/7': (request, body) => { const change = JSON.parse(body); if (change.state === 'closed' && request.headers.authorization !== 'Bearer ghp_madeup') return json(403, { message: 'Resource not accessible by personal access token' }); githubIssue = { ...githubIssue, ...change, ...(change.labels ? { labels: change.labels.map(name => ({ name })) } : {}), ...(change.assignees ? { assignees: change.assignees.map(login => ({ login })) } : {}) }; return { json: githubIssue }; },
   'GET /api/v3/repos/acme/rocket/issues/8/comments': () => ({ json: [{ id: 501, user: { login: 'kim' }, body: 'Looks good, one question about the nozzle.', created_at: '2026-12-04T10:00:00Z', html_url: 'https://github.example.test/acme/rocket/pull/8#issuecomment-501' }] }),
   'GET /api/v3/repos/acme/rocket/pulls/8/reviews': () => ({ json: [{ id: 601, user: { login: 'sam' }, state: 'APPROVED', body: '', submitted_at: '2026-12-05T09:00:00Z', html_url: 'https://github.example.test/acme/rocket/pull/8#pullrequestreview-601' }] }),
   // Asana.
   'GET /asana/users/me': request => request.headers.authorization === 'Bearer 2/madeup-asana' ? { json: { data: { name: 'Robin Example' } } } : json(401, { errors: [{ message: 'Not Authorized' }] }),
-  'GET /asana/projects/900': () => ({ json: { data: { gid: '900', name: 'Launch', notes: 'A made-up launch', permalink_url: 'https://app.asana.com/1/1/project/900', archived: false, current_status_update: { status_type: 'at_risk' }, owner: { name: 'Kim Example' }, modified_at: '2026-12-04T00:00:00Z' } } }),
+  'GET /asana/projects/900': () => ({ json: { data: { gid: '900', workspace: { gid: '1' }, name: 'Launch', notes: 'A made-up launch', permalink_url: 'https://app.asana.com/1/1/project/900', archived: false, current_status_update: { status_type: 'at_risk' }, owner: { name: 'Kim Example' }, modified_at: '2026-12-04T00:00:00Z' } } }),
   'GET /asana/projects/900/tasks': (request, body, url) => { if (url.searchParams.get('opt_fields').includes('html_notes') && asanaBusy-- > 0) return json(429, { errors: [{ message: 'Rate limited' }] }, { 'Retry-After': '1' }); return { json: url.searchParams.get('offset') ? { data: [asanaTasks[12]], next_page: null } : { data: [asanaTasks[11]], next_page: { offset: 'page-2' } } }; },
   'GET /asana/tasks/*': (request, body, url) => { const [, , , gid, more] = url.pathname.split('/'); if (more === 'subtasks') return { json: { data: [{ gid: '13', name: 'Draft the agenda', completed: true }] } }; if (more === 'stories') return { json: { data: gid === '11' ? [{ type: 'comment', text: 'Started on it', created_by: { name: 'Kim Example' }, created_at: '2026-12-02T08:00:00Z' }, { type: 'system', text: 'moved to Planning' }] : [] } }; return { json: { data: { ...asanaTasks[gid], workspace: { gid: '1' } } } }; },
-  'PUT /asana/tasks/*': (request, body, url) => { const gid = url.pathname.split('/')[3], { data } = JSON.parse(body); if ('assignee' in data) asanaTasks[gid].assignee = data.assignee ? { name: data.assignee === '77' ? 'Sam Example' : data.assignee } : null; if ('completed' in data) asanaTasks[gid].completed = data.completed; if ('name' in data) asanaTasks[gid].name = data.name; if ('due_on' in data) asanaTasks[gid].due_on = data.due_on; return { json: { data: asanaTasks[gid] } }; },
+  'POST /asana/tasks/11/addTag': (req, body) => { asanaTasks[11].tags.push({ gid: JSON.parse(body).data.tag, name: 'new' }); return json(200, { data: {} }); },
+  'POST /asana/tasks/11/removeTag': (req, body) => { asanaTasks[11].tags = asanaTasks[11].tags.filter(tag => tag.gid !== JSON.parse(body).data.tag); return json(200, { data: {} }); },
+  'PUT /asana/tasks/*': (request, body, url) => { const gid = url.pathname.split('/')[3], { data } = JSON.parse(body); if ('assignee' in data) asanaTasks[gid].assignee = data.assignee ? { name: data.assignee === '77' ? 'Sam Example' : data.assignee } : null; if ('completed' in data) asanaTasks[gid].completed = data.completed; if ('notes' in data) asanaTasks[gid].notes = data.notes; if ('name' in data) asanaTasks[gid].name = data.name; if ('due_on' in data) asanaTasks[gid].due_on = data.due_on; return { json: { data: asanaTasks[gid] } }; },
   'GET /asana/workspaces/1/typeahead': (request, body, url) => ({ json: { data: url.searchParams.get('query') === 'Sam Example' ? [{ gid: '77', name: 'Sam Example' }] : [] } }),
   // Trello: key and token only in the Authorization header.
   'GET /trello/members/me': request => /oauth_consumer_key="madeup-key", oauth_token="madeup-token"/.test(request.headers.authorization || '') ? { json: { fullName: 'Robin Example' } } : json(401, { message: 'invalid key' }),
@@ -140,6 +154,7 @@ const requests = () => web.seen.length;
 
 test('nothing leaves before a key is entered; Zoom links are read from the address alone', async () => {
   const before = requests();
+  for (const id of ['asana', 'jira', 'granola', 'clickup']) assert.equal((await connect.connectTest({ service: id })).ok, false);
   for (const url of ['https://app.asana.com/0/900/11', 'https://trello.com/c/AbCdEf12', 'https://www.figma.com/design/AbCdEfGhIjKlMn/App', 'https://www.dropbox.com/scl/fi/abc/budget.xlsx', 'https://app.box.com/s/madeuplink']) assert.equal(await connect.connectPreview({ url }), null, url);
   const meeting = await connect.connectPreview({ url: 'https://acme.zoom.us/j/12345678901?pwd=madeup' });
   assert.deepEqual([meeting.service, meeting.state, meeting.number, meeting.details], ['zoom', 'Meeting', '123 4567 8901', ['passcode in the link', 'acme']]);
@@ -190,6 +205,19 @@ test('two-way Jira: status by transition, name, assignee and due date go back; o
   assert.equal((await rowsOf(id))[0].values[titleId], 'Rotate keys (changed in Jira)');
   const threads = (await notes.call('commentsList', { pageId: row.pageId || row.id })).threads; assert.match(threads.at(-1).comments[0].text, /Jira's value was kept\. Name: Jira has “Rotate keys \(changed in Jira\)”, here it was “Rotate keys \(changed here\)”/);
   assert.match(inbox.at(-1).text, /changed in Jira and here at the same time/);
+  // Two-way text preserves the lines. A cleared field must stay empty after another pull and push.
+  await connect.connectSyncWriteBack({ id: added.id, fields: ['description', 'priority', 'labels'] });
+  const [description, priority, labels] = await Promise.all(['Description', 'Priority', 'Labels'].map(name => propertyOf(id, name)));
+  source = await notes.call('databaseSource', { id });
+  await notes.call('databasePatch', { id, revision: source.revision, rows: [{ id: row.id, values: { [description]: 'One\nTwo', [priority]: 'High', [labels]: ['launch', 'blue'] } }] });
+  await connect.connectSyncPush({ id: added.id });
+  assert.equal(jiraIssue.fields.description, 'One\nTwo'); assert.equal(jiraIssue.fields.priority.name, 'High');
+  assert.deepEqual(jiraIssue.fields.labels, ['blue', 'launch']);
+  jiraIssue.fields.description = null; jiraIssue.fields.labels = []; jiraIssue.fields.priority = null;
+  await connect.connectSyncRun({ id: added.id });
+  assert.equal((await connect.connectSyncPush({ id: added.id })).sent, 0);
+  const updated = (await rowsOf(id))[0].values;
+  assert.ok(!updated[description] && !updated[priority] && !updated[labels]?.length);
   // Off again.
   const off = await connect.connectSyncWriteBack({ id: added.id, fields: [] }); assert.equal(off.syncs.find(sync => sync.id === added.id).writeBack, undefined);
 });
@@ -261,6 +289,8 @@ test('imports with the own key: Asana, Trello, Jira, monday.com into databases, 
   let data = await notes.call('databaseSource', { id: database.id }); assert.deepEqual(data.properties.map(property => property.name).slice(0, 4), ['Name', 'Section', 'Completed', 'Assignee']); assert.ok(data.properties.some(property => property.name === 'Effort' && property.type === 'number'));
   let rows = await rowsOf(database.id), plan = rows.find(row => row.values.p0 === 'Write launch plan'); const planPage = await notes.read(plan.pageId);
   assert.match(planPage.html, /localflow-asset:.*Launch.pdf/); assert.doesNotMatch(planPage.html, /temporary/);
+  const asset = await phone('notes.asset', { noteId: plan.pageId, url: planPage.html.match(/localflow-asset:[^"]+/)[0] }, {});
+  assert.ok(asset.answer.ok, asset.answer.error); assert.equal(asset.attachment.toString(), 'Asana file');
   const venue = rows.find(row => row.values.p0 === 'Book the venue');
   assert.deepEqual(venue.values[data.dependencies.blockedBy], [plan.id]); assert.deepEqual(plan.values[data.dependencies.blocking], [venue.id]);
   assert.match(planPage.content, /Plan the \*\*launch\*\*/); assert.match(planPage.content, /Draft the agenda/); assert.equal((await notes.call('commentsList', { pageId: plan.pageId })).threads[0].comments[0].by, 'Kim Example');
@@ -295,6 +325,45 @@ test('imports with the own key: Asana, Trello, Jira, monday.com into databases, 
   assert.ok(!JSON.stringify(job).includes('cf-madeup'), 'the key is not in the job');
 });
 
+test('GitHub and Asana edits send descriptions and labels using each service’s API', async () => {
+  for (const kind of ['github', 'asana']) {
+    const sync = (await connect.connectState()).syncs.find(entry => entry.kind === kind);
+    await connect.connectSyncWriteBack({ id: sync.id, fields: ['description', 'labels'] });
+    const id = sync.databaseId, source = await notes.call('databaseSource', { id });
+    const prop = name => source.properties.find(property => property.name === name).id;
+    const row = (await rowsOf(id)).find(row => row.values[prop('ID')] === (kind === 'asana' ? '11' : 'acme/rocket#7'));
+    await notes.call('databasePatch', { id, revision: source.revision, rows: [{ id: row.id, values: { [prop('Description')]: 'Check details', [prop('Labels')]: ['new'] } }] });
+    const result = await connect.connectSyncPush({ id: sync.id }); assert.equal(result.failed, 0);
+    const current = kind === 'asana' ? asanaTasks[11] : githubIssue;
+    assert.equal(current.notes || current.body, 'Check details');
+    assert.deepEqual((current.tags || current.labels).map(tag => tag.name), ['new']);
+    await connect.connectSyncRun({ id: sync.id });
+    assert.equal((await connect.connectSyncPush({ id: sync.id })).sent, 0);
+  }
+});
+
+test('Atlassian Cloud request paths, document descriptions and downloads against loopback', async () => {
+  const { readService } = await import('../host/notes/import/services.mjs');
+  const settings = { base: web.url, email: 'robin@example.test', token: 'cloud-madeup' };
+  const jiraCloud = services.jira.cloud, wikiCloud = services.confluence.cloud;
+  try {
+    services.jira.cloud = services.confluence.cloud = () => true;
+    const source = { query: 'OPS' };
+    const issue = await services.jira.create(settings, source, { title: 'Cloud', description: 'One\nTwo' });
+    assert.equal(issue.key, 'OPS-30');
+    const post = web.seen.at(-1);
+    assert.equal(post.headers.authorization, 'Basic ' + Buffer.from('robin@example.test:cloud-madeup').toString('base64'));
+    assert.equal(JSON.parse(post.body).fields.description.content[1].content[0].text, 'Two');
+    assert.equal((await services.jira.issues(settings, source)).items[0].description, 'Hi');
+    for (const [id, bytes] of [['jira', 'Cloud file'], ['confluence', 'Cloud handbook']]) {
+      const bundle = await readService({ id, settings, source }, '0'.repeat(32));
+      assert.equal(bundle.report.assets, 1, JSON.stringify(bundle.report.lost));
+      assert.equal(bundle.extra[0][1].toString(), bytes);
+      assert.match(bundle.items[0].children[0].html, /localflow-asset:/);
+    }
+  } finally { services.jira.cloud = jiraCloud; services.confluence.cloud = wikiCloud; }
+});
+
 test('ClickUp uses personal authorization and Granola imports notes and paged transcripts', async () => {
   const url = 'https://app.clickup.com/t/52/ABC-2';
   assert.equal(await connect.connectPreview({ url }), null);
@@ -311,6 +380,12 @@ test('ClickUp uses personal authorization and Granola imports notes and paged tr
 });
 
 test('per-source opt-in, existing rows stay local, bind once and never repeat an uncertain create after restart', async () => {
+  assert.throws(() => services.jira.destination({ query: 'status = Open' }), /project key/);
+  assert.equal(services.jira.destination({ query: 'status = Open' }, 'OPS'), 'OPS');
+  assert.equal(services.github.destination({ repos: 'acme/rocket, example/ideas' }, 'example/ideas'), 'example/ideas');
+  assert.throws(() => services.github.destination({ repos: 'acme/rocket, example/ideas' }, 'invalid/repo'), /repository/);
+  const cloud = services.jira.payload({ base: 'https://test.atlassian.net' }, { description: 'One\nTwo' });
+  assert.deepEqual(cloud.description.content.map(p => p.content[0].text), ['One', 'Two']);
   for (const [kind, source, key] of [['jira', { query: 'OPS' }, 'OPS-8'], ['github', { repos: 'acme/rocket' }, 'acme/rocket#97'], ['asana', { project: '900' }, '55']]) {
     const sync = await connect.connectSyncAdd({ kind, source }), id = sync.databaseId;
     const add = async (label, values = {}) => (await notes.call('databasePageAction', { id, action: 'add', label, values })).rowId;
@@ -320,23 +395,30 @@ test('per-source opt-in, existing rows stay local, bind once and never repeat an
     await connect.connectSyncWriteBack({ id: sync.id, fields: ['title', 'description', 'priority', 'labels'], create: true });
     assert.equal(creations.length, start);
     const values = { [await propertyOf(id, 'Description')]: 'First line\nSecond line' };
-    if (kind !== 'asana') values[await propertyOf(id, 'Labels')] = ['new'];
+    values[await propertyOf(id, 'Labels')] = ['new'];
     if (kind === 'jira') values[await propertyOf(id, 'Priority')] = 'High';
-    const rowId = await add('New row', values);
+    const rowId = kind === 'jira' ? (await phone('database.addRow', { id, label: 'New row', values }, {})).answer.value.rows[0].id : await add('New row', values);
     await Promise.all([connect.connectSyncPush({ id: sync.id }), connect.connectSyncPush({ id: sync.id })]);
     assert.equal(creations.length, start + 1, kind);
     const payload = creations.at(-1);
     assert.equal(payload.description || payload.body || payload.notes, 'First line\nSecond line');
-    if (kind !== 'asana') assert.deepEqual(payload.labels, ['new']);
+    if (kind === 'asana') assert.deepEqual(payload.tags, ['98']); else assert.deepEqual(payload.labels, ['new']);
     if (kind === 'jira') { assert.equal(payload.priority.name, 'High'); assert.equal(payload.project.key, 'OPS'); }
     const row = (await rowsOf(id)).find(row => row.id === rowId);
     assert.equal(row.values[await propertyOf(id, 'ID')], key);
+    await connect.connectSyncRun({ id: sync.id });
+    assert.ok((await rowsOf(id)).some(row => row.id === rowId), 'created row remains visible while the index catches up');
     if (kind === 'jira') {
       await add('Uncertain'); await connect.connectSyncPush({ id: sync.id });
       const restarted = createConnect({ directory: root, getNotes: async () => notes }, { vault, endpoints, interval: 0 });
       await restarted.connectSyncPush({ id: sync.id });
       assert.equal(creations.filter(item => item.summary === 'Uncertain').length, 1);
       assert.match(inbox.at(-1).text, /will not be retried/);
+      await add('Rate limited'); await connect.connectSyncPush({ id: sync.id });
+      const count = requests();
+      await add('Still waiting'); await connect.connectSyncPush({ id: sync.id });
+      await assert.rejects(connect.connectSyncRun({ id: sync.id }), /wait/);
+      assert.equal(requests(), count, 'no read or write during Retry-After');
     }
   }
 });

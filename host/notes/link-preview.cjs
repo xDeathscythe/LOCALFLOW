@@ -109,7 +109,7 @@ exports.createLinkPreview = context => {
   };
   return {
     async linkPreview({ url }) {
-      const original = new URL(url);
+      const original = await publicUrl(url);
       if (original.hostname === 'app.clickup.com' && original.pathname.startsWith('/t/')) {
         const card = await context.host?.connectPreview?.({ url });
         return { url, title: card?.title || 'ClickUp task', site: 'ClickUp', description: card ? [card.state, card.subtitle, ...card.details].filter(Boolean).join(' · ') : 'Connect ClickUp in Settings to preview this task.' };

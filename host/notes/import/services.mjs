@@ -149,7 +149,7 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     database(item, [{ id: 'p0', name: 'Name', type: 'title' }, { id: 'p1', name: 'Section', type: 'select', options: optionsOf(rows.map(row => row.values.p1).filter(Boolean)) }, { id: 'p2', name: 'Completed', type: 'checkbox' }, { id: 'p3', name: 'Assignee', type: 'person' }, { id: 'p4', name: 'Due', type: 'date' }, { id: 'p5', name: 'Start', type: 'date' }, { id: 'p6', name: 'Tags', type: 'multi_select', options: optionsOf(rows.flatMap(row => row.values.p6)) }, { id: 'p7', name: 'Created', type: 'date' }, { id: 'p8', name: 'Updated', type: 'date' }, { id: 'p9', name: 'Asana link', type: 'url' }, ...extraProps],
       rows, [{ id: 'board', name: 'Board', type: 'board', groupBy: 'p1', sorts: [], colors: [] }, { id: 'all', name: 'All tasks', type: 'table', sorts: [], colors: [] }], 'asana');
     if (info.notes) item.database.description = clean(info.notes, 2000); item.sourceUrl = info.permalink_url;
-    if (tasks.some(task => task.dependencies?.length)) {
+    if (tasks.some(task => Array.isArray(task.dependencies))) {
       const byGid = new Map(tasks.map((task, at) => [task.gid, rows[at]]));
       const dependencies = { blockedBy: 'blockedBy', blocking: 'blocking', shift: 'none', dateProperty: 'p4' };
       item.database.dependencies = dependencies;
@@ -231,7 +231,7 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     for (const name of referenced) if (!files.has(name)) lose(`${entry.title}: “${name}” was unavailable.`);
     const html = storageHtml(tree, { files, page: title => { const target = byTitle.get(String(title || '').toLowerCase()); if (target) { report.links++; return `localflow-note://${target.id}`; } report.missingLinks.push({ page: entry.title, target: title }); return ''; }, lost: what => lose(`${entry.title}: ${what}`) });
     setHtml(page, html + other); report.pages++;
-    if (commentsFor) { try { page.comments = []; for (const comment of await call(() => exported.comments(entry.id))) { const text = textOf(parseXml(decodeEntities(comment.storage))).trim(); if (text) page.comments.push({ text, author: comment.author || await exported.person(comment.authorId), time: comment.time }); } report.comments += page.comments.length; } catch (error) { lose(`${entry.title}: the comments could not be read (${error.message}).`); } }
+    if (commentsFor) { try { page.comments = []; for (const comment of await call(() => exported.comments(entry.id))) { const text = textOf(parseXml(decodeEntities(comment.storage))).trim(); if (text) page.comments.push({ text, author: comment.author || await exported.person(comment.authorId), time: comment.time }); } report.comments += page.comments.length; } catch (error) { if (error.retryAfter || error.status === 429) throw error; lose(`${entry.title}: the comments could not be read (${error.message}).`); } }
     progress({ phase: 'Converting pages', done: ++done, total: pages.length });
   }
   if (!commentsFor) lose('Comments are read for spaces of up to 500 pages; they stay in Confluence here.');

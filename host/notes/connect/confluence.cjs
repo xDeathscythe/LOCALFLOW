@@ -85,6 +85,7 @@ const confluence = {
             files.push({ title: file.title, fileSize: file.fileSize || file.extensions?.fileSize, address });
           }
           path = json.results?.length && json._links?.next;
+          if (path && path.startsWith(new URL(wiki).pathname + '/')) path = new URL(wiki).origin + path;
         }
         return files;
       },

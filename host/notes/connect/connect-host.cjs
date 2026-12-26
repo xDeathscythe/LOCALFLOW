@@ -56,6 +56,7 @@ function createConnectHost(context, options = {}) {
 
   async function test(id) {
     const service = serviceOf(id), settings = await settingsOf(id); let result;
+    if (!secrets.services[id] || service.fields.some(field => field.secret && !field.optional && !settings[field.key])) return { ok: false, error: 'Set up the connection first.' };
     try { result = id === 'mail' ? await service.test({ ...settings, ...(options.ca ? { ca: options.ca } : {}) }) : await service.test(settings, endpoints); state.services[id] = { ok: true, account: result.account, detail: result.detail, testedAt: new Date(now()).toISOString() }; }
     catch (error) { state.services[id] = { ok: false, error: error.message, testedAt: new Date(now()).toISOString() }; result = { ok: false, error: error.message }; }
     changed(); return result;
@@ -203,7 +204,7 @@ function createConnectHost(context, options = {}) {
           create[row.rowId] = true; saveState();
           let remote;
           try {
-            remote = await service.create(settings, sync.source, values, endpoints);
+            remote = await service.create(settings, sync.source, values, endpoints, config.destination);
             await notes.call('connectSyncBind', { databaseId: sync.databaseId, mapping: sync.mapping, rowId: row.rowId, ...remote });
             (record.awaiting ||= {})[remote.key] = now();
             base[remote.key] = Object.fromEntries(service.writable.map(field => [field, normal(field, row.values[field])]));
@@ -221,8 +222,9 @@ function createConnectHost(context, options = {}) {
           }
           continue;
         }
+        if (create) create[row.rowId] = true;
         const before = base[row.key]; if (!before) continue;
-        const changed = fields.filter(field => Object.hasOwn(before, field) && normal(field, row.values[field]) !== before[field]); if (!changed.length) { delete pending[row.key]; continue; }
+        const changed = fields.filter(field => Object.hasOwn(row.values, field) && Object.hasOwn(before, field) && normal(field, row.values[field]) !== before[field]); if (!changed.length) { delete pending[row.key]; continue; }
         let remote; try { remote = await service.current(settings, row.key, endpoints); } catch (error) { result.failed++; record.writeError = `${row.key}: ${error.message}`; if (paused(error)) break; continue; }
         const send = {}, clashes = [];
         for (const field of changed) {
@@ -327,23 +329,24 @@ function createConnectHost(context, options = {}) {
     },
     async connectSyncRun({ id }) { const sync = (await read()).syncs.find(item => item.id === id); if (!sync) throw new Error('This synced database is gone.'); return runSync(sync); },
     async connectSyncRemove({ id }) { const saved = await read(); saved.syncs = saved.syncs.filter(item => item.id !== id); delete state.syncs[id]; await write(); changed(); return publicState(); },
-    /** Two-way: fields (state, title, assignees, due) changed here go back to Jira, GitHub or Asana. fields [] or null switches it off. */
-    async connectSyncWriteBack({ id, fields, create = false }) {
+    /** Two-way: selected fields changed here go back to Jira, GitHub or Asana. fields [] or null switches it off. */
+    async connectSyncWriteBack({ id, fields, create = false, destination }) {
       const saved = await read(), sync = saved.syncs.find(item => item.id === id); if (!sync) throw new Error('This synced database is gone.');
       const writable = services[sync.kind]?.writable; if (!writable) throw new Error(`${sync.kind === 'table' ? 'A table address' : services[sync.kind].name} takes no changes from LocalFlow.`);
       const chosen = (Array.isArray(fields) ? fields : []).filter(field => writable.includes(field));
-      if (chosen.length && create) {
+      if (chosen.length && create === true) {
         if (!saved.services[sync.kind]?.token) throw new Error('Enter a token before enabling creation.');
-        services[sync.kind].destination(sync.source);
+        destination = text(destination, 300);
+        services[sync.kind].destination(sync.source, destination);
         if (!sync.writeBack?.create) {
-          const rows = await (await getNotes()).call('connectSyncLocal', { databaseId: sync.databaseId, mapping: sync.mapping, fields: [], includeNew: true });
+          const rows = await (await getNotes()).call('connectSyncLocal', { databaseId: sync.databaseId, mapping: sync.mapping, fields: [], baseline: true });
           // Only future rows qualify, even if an old ID is later cleared.
           const record = state.syncs[id] ||= {};
           record.seenRows = { ...record.seenRows, ...Object.fromEntries(rows.map(row => [row.rowId, true])) };
           changed();
         }
       }
-      sync.writeBack = chosen.length ? { fields: [...new Set(chosen)], ...(create ? { create: true } : {}) } : undefined;
+      sync.writeBack = chosen.length ? { fields: [...new Set(chosen)], ...(create === true ? { create: true, ...(destination ? { destination } : {}) } : {}) } : undefined;
       const record = state.syncs[id] ||= {}; delete record.pending; delete record.told; record.writeError = undefined; if (!sync.writeBack) delete record.base;
       await write(); changed(); if (sync.writeBack) await runSync(sync); return publicState();
     },

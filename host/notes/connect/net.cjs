@@ -28,7 +28,8 @@ function lookupFor(privateOk, httpOnlyPrivate) {
   return (host, options, callback) => dns.lookup(host, { ...options, all: true }, (error, addresses) => {
     if (error) return callback(new ServiceError(`${host} was not found. Check the address and the connection to the internet.`));
     const inside = addresses.some(({ address }) => isPrivateAddress(address));
-    if (!addresses.length || (inside && !privateOk) || (httpOnlyPrivate && !inside)) return callback(new ServiceError(inside ? `${host} leads into the own network. Enter it as the address of the service to allow it.` : 'Use an address that starts with https://.'));
+    const outside = addresses.some(({ address }) => !isPrivateAddress(address));
+    if (!addresses.length || (inside && !privateOk) || (httpOnlyPrivate && outside)) return callback(new ServiceError(inside ? `${host} leads into the own network. Enter it as the address of the service to allow it.` : 'Use an address that starts with https://.'));
     if (options.all) return callback(null, addresses);
     callback(null, addresses[0].address, addresses[0].family);
   });
@@ -72,6 +73,7 @@ async function request(address, options = {}) {
       if (target.origin !== url.origin) headers = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(authorization|private-token|cookie|x-figma-token|boxapi)$/i.test(name)));
       url = checkUrl(target.href, { privateOk: options.privateOk && target.origin === origin }); continue;
     }
+    if (options.binary && answer.status >= 200 && answer.status < 300) return answer;
     const text = answer.data.toString('utf8'); let json;
     if (/json/i.test(String(answer.headers['content-type'] || '')) || options.json) try { json = JSON.parse(text); } catch { if (options.json && answer.status >= 200 && answer.status < 300) throw new ServiceError('The service answered with something that is not JSON.'); }
     if (answer.status < 200 || answer.status >= 300) {
