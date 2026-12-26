@@ -31,6 +31,14 @@ export function createOperations({ directory, notes, garden, status, transcriber
     'database.row': ({ id, rowId, pageId }) => notes.databaseRow({ id, rowId, pageId }),
     'database.patch': args => notes.databasePatch({ ...args, phone: true }),
     'database.addRow': ({ id, label, values, templateId }) => notes.databaseAddRow({ id, label, values, templateId, phone: true }),
+    'database.convert'({ id, revision, property, type, preview }) {
+      if (!revision || typeof revision !== 'string') throw linkError('invalid', 'A database revision is required.');
+      return notes.call('databaseConvertProperty', { id, revision, property, type, preview: !!preview, phone: true });
+    },
+    'database.templateRow'({ id, revision, templateId }) {
+      if (!revision || typeof revision !== 'string' || !templateId || typeof templateId !== 'string') throw linkError('invalid', 'Choose a template and database revision.');
+      return notes.databaseAddRow({ id, revision, templateId, phone: true });
+    },
     'database.options': ({ id }) => notes.databaseOptions(id),
     garden({ action, value }) { if (typeof action !== 'string' || !/^[a-z]{2,20}$/i.test(action)) throw linkError('invalid', 'Choose a garden action.'); return garden(action, value); },
   };

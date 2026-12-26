@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Edit database views, filters, sorts and properties on iPhone and Android. Cached changes sync with Mac and Windows. Review conflicts on the phone.
+- On tablets and foldables, open two pages beside the tree, drag pages and rows, and use keyboard shortcuts for search, pages and settings.
+
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.
 - Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.

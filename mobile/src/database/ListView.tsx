@@ -8,14 +8,15 @@ import { PropertyValue } from './PropertyValue';
 import { editProperty } from './PropertySheet';
 import { StatusDot } from './StatusDot';
 import type { ViewProps } from './DatabaseScreen';
-import { progressOf, telling, propertyText, textOf, titleOf } from './values';
+import { groupedRows, progressOf, telling, propertyText, textOf, titleOf } from './values';
 
 /** One calm line per row: how far it is, its name, and the few values that say most. */
-export function ListView({ databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
-  const status = properties.find(property => property.type === 'status'), rest = telling(properties, view);
+export function ListView({ groups, databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
+  const status = properties.find(property => property.type === 'status' && (!Array.isArray(view?.visible) || view.visible.includes(property.id))), rest = telling(properties, view);
   return (
-    <FlashList data={rows} keyExtractor={row => row.id} onEndReached={more} onEndReachedThreshold={.6} contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={head} ListEmptyComponent={empty}
-      renderItem={({ item }) => <Line databaseId={databaseId} row={item} properties={properties} status={status} rest={rest} preview={view?.type === 'feed'} onPress={() => open(item)} />} />
+    <FlashList data={groupedRows(rows, groups)} keyExtractor={item => item.key} onEndReached={more} onEndReachedThreshold={.6} contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={head} ListEmptyComponent={empty}
+      renderItem={({ item }) => 'label' in item ? <T variant="heading" style={{ padding: 14 }}>{item.label}</T> :
+        <Line databaseId={databaseId} row={item.row} properties={properties} status={status} rest={rest} preview={view?.type === 'feed'} onPress={() => open(item.row)} />} />
   );
 }
 

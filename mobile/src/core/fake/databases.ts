@@ -1,6 +1,6 @@
 import type { DatabaseProperty, DatabaseRow, DatabaseView } from '../types';
 
-export type SampleDatabase = { id: string; revision: string; properties: DatabaseProperty[]; views: DatabaseView[]; rows: DatabaseRow[] };
+export type SampleDatabase = { id: string; revision: string; templates?: { id: string; name: string }[]; properties: DatabaseProperty[]; views: DatabaseView[]; rows: DatabaseRow[] };
 const day = (offset: number): string => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 const people = ['Aleksandar', 'Mila', 'Ana', 'Haruto', 'Layla'].map(name => ({ name }));
@@ -32,7 +32,7 @@ const books: [string, string, string, number, number | null, boolean][] = [
 
 export const sampleDatabases = (): SampleDatabase[] => [
   {
-    id: 'tasks-0001', revision: '1',
+    id: 'tasks-0001', revision: '1', templates: [{ id: 'review', name: 'Weekly review' }],
     properties: [
       { id: 'title', name: 'Task', type: 'title' },
       { id: 'status', name: 'Status', type: 'status', options: [{ name: 'Not started', color: 'gray' }, { name: 'In progress', color: 'blue' }, { name: 'In review', color: 'yellow' }, { name: 'Blocked', color: 'red' }, { name: 'Done', color: 'green' }] },

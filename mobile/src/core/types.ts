@@ -65,11 +65,12 @@ export type DatabaseView = { map?: { property?: string }; group?: { property: st
 export type DatabaseRow = { children?: number; errors?: Record<string, string>; page?: { preview?: string }; id: string; pageId?: string; values: Record<string, unknown> };
 export type DatabaseConflict = { rowId: string; label: string; mine: Record<string, unknown>; theirs: Record<string, unknown> };
 export type DatabaseResult = {
+  pending?: import('./layouts').Pending[];
   groups?: import('../../../src/lib/database').GroupSummary[];
   conflicts?: DatabaseConflict[]; dismissConflict?(entry: DatabaseConflict): void;
   dependencies?: string[];
   chart?: { total: number | null; points: { label: string; value: number | null; series?: { label: string; value: number }[] }[] };
-  database: { id: string; revision: string; properties: DatabaseProperty[]; views: DatabaseView[]; templates?: { id: string; name: string }[]; defaultTemplate?: string; subitems?: { parent: string; children: string } };
+  database: { id: string; revision: string; locked?: boolean; container?: { id: string; revision: string; locked?: boolean }; properties: DatabaseProperty[]; views: DatabaseView[]; templates?: { id: string; name: string }[]; defaultTemplate?: string; subitems?: { parent: string; children: string } };
   rows: DatabaseRow[]; total: number; viewId?: string; loading: boolean; error?: string; cachedAt?: number;
 };
 
@@ -130,6 +131,9 @@ export interface CoreActions {
   retryRecording(id: string): Promise<void>;
   removeRecording(id: string): Promise<void>;
 
+  editLayout(edit: import('./layouts').LayoutEdit): Promise<void>;
+  resolveLayout(id: string, discard: boolean): void;
+  convertProperty(value: import('./layouts').Conversion): Promise<{ lost: number }>;
   patchRow(databaseId: string, rowId: string, values: Record<string, unknown>, before?: Record<string, unknown>, field?: { propertyId: string; type: string }): Promise<void>;
   addRow(databaseId: string, label?: string, values?: Record<string, unknown>, templateId?: string): Promise<string>;
 

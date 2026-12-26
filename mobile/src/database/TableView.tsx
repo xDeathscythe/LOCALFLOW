@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { Movable, RowOrder } from './RowOrder';
 import { FlashList } from '@shopify/flash-list';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -10,12 +12,16 @@ import { EDGE, useColors } from '@/ui/theme';
 import type { ViewProps } from './DatabaseScreen';
 import { editProperty } from './PropertySheet';
 import { propertyIcon, PropertyValue } from './PropertyValue';
-import { shownIn, propertyText, titleOf } from './values';
+import { groupedRows, shownIn, propertyText, titleOf } from './values';
 
 const CELL = 132;
 /** A table for a narrow screen: names stay put, the values under them slide sideways together. */
-export function TableView({ databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
-  const cells = shownIn(properties, view), { width } = useWindowDimensions(), colors = useColors(), x = useSharedValue(0), from = useSharedValue(0), end = Math.min(0, width - EDGE * 2 - cells.length * CELL);
+export function TableView({ revision, groups, databaseId, properties, view, rows, open, more, space, head, empty }: ViewProps) {
+  const screen = useWindowDimensions(), [pane, resize] = useState(0);
+  const order = { databaseId, revision: groups?.length ? undefined : revision, rows, view };
+  const grip = screen.width >= 620 && order.revision && !(Array.isArray(view?.sorts) && view.sorts.length) ? 36 : 0;
+  const cells = shownIn(properties, view), width = (pane || screen.width) - grip, colors = useColors(), x = useSharedValue(0), from = useSharedValue(0), end = Math.min(0, width - EDGE * 2 - cells.length * CELL);
+  const data = groupedRows(rows, groups);
   const pan = usePanGesture({
     activeOffsetX: [-10, 10], failOffsetY: [-10, 10],
     onBegin: () => { 'worklet'; cancelAnimation(x); from.set(x.get()); },
@@ -24,14 +30,19 @@ export function TableView({ databaseId, properties, view, rows, open, more, spac
   });
   return (
     <GestureDetector gesture={pan}>
-      <View style={{ flex: 1 }}>
-        <FlashList data={[undefined, ...rows]} keyExtractor={row => row?.id ?? 'names'} getItemType={row => row ? 'row' : 'names'} stickyHeaderIndices={[0]} onEndReached={more} onEndReachedThreshold={.6}
+      <View style={{ flex: 1 }} onLayout={event => resize(event.nativeEvent.layout.width)}>
+        <RowOrder {...order}>
+        <FlashList data={[undefined, ...data]} keyExtractor={row => row?.key ?? 'names'} getItemType={row => !row ? 'names' : 'label' in row ? 'group' : 'row'} stickyHeaderIndices={[0]} onEndReached={more} onEndReachedThreshold={.6}
           contentContainerStyle={{ paddingBottom: space }} ListHeaderComponent={head} ListFooterComponent={rows.length ? null : empty as never}
-          renderItem={({ item }) => item ? <Row databaseId={databaseId} row={item} cells={cells} properties={properties} x={x} onPress={() => open(item)} /> : (
-            <View style={[styles.names, { backgroundColor: colors.ground, borderColor: colors.hairline }]}>
+          renderItem={({ item }) => item ? 'label' in item ? <T variant="heading" style={{ padding: 14 }}>{item.label}</T> :
+            <Movable {...order} row={item.row} label={titleOf(item.row, properties)}>
+              <Row databaseId={databaseId} row={item.row} cells={cells} properties={properties} x={x} onPress={() => open(item.row)} />
+            </Movable> : (
+            <View style={[styles.names, { paddingLeft: grip, backgroundColor: colors.ground, borderColor: colors.hairline }]}>
               <Slide x={x}>{cells.map(property => <View key={property.id} style={[styles.cell, styles.head]}><Icon name={propertyIcon(property.type)} size={14} tone="soft" /><T variant="small" tone="soft" numberOfLines={1} style={{ flexShrink: 1 }}>{property.name}</T></View>)}</Slide>
             </View>
           )} />
+        </RowOrder>
       </View>
     </GestureDetector>
   );

@@ -51,6 +51,7 @@
     "test:meeting-phone": "node tests/meeting-phone.test.mjs",
     "test:meeting-phone:audio": "node scripts/run-python.cjs tests/meeting-phone-audio.test.py",
     "test:mobile:meetings": "node mobile/tests/meetings.test.mjs",
+    "test:mobile:layout-preview": "cd mobile && npx expo export --platform web --output-dir web-build --max-workers 2 && node tests/layout-preview.mjs web-build",
     "test:mobile:meeting-preview": "cd mobile && npx expo export --platform web --output-dir web-build --max-workers 2 && node tests/meeting-preview.mjs web-build",
     "test:mobile:desktop": "node mobile/tests/desktop-roundtrip.mjs",
     "test:link": "node tests/notes-search.test.mjs && node tests/link.test.mjs",

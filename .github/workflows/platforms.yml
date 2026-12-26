@@ -120,6 +120,7 @@ jobs:
           npm run test:mobile
           npm run test:mobile:desktop
           npm run test:mobile:meeting-preview
+          node mobile/tests/layout-preview.mjs mobile/web-build
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |

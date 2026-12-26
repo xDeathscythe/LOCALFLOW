@@ -93,6 +93,8 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | `notes.asset` | `{ noteId, url, offset?, etag? }` | `{ name, mime, size, etag, offset, nextOffset }` + bytes |
 | `notes.upload` | `{ name, mime }` + bytes | `{ name, url, mime, size }` |
 | `database.page` / `database.row` / `database.patch` / `database.addRow` / `database.options` | as `notesDatabase*` in `src/types.ts`; `database.options` takes `{ id }` | the same results |
+| `database.convert` (optional) | `{ id, revision, property, type, preview? }` | `{ revision, converted, lost }`, same conversion as the desktop |
+| `database.templateRow` (optional) | `{ id, revision, templateId }` | the added row in a database with the new revision |
 | `garden` | `{ action, value }` as in `docs/garden.md` | the same results |
 
 `meeting.upload` uses a stable `meeting-` identifier scoped to the paired device. Send
@@ -133,6 +135,21 @@ Database screens read computed `rows` and relation titles from `related`. They s
 properties. A cell edit checks the values seen when editing began against `database.row` and uses
 that row's database revision for the patch. Conflicting values are kept on the phone, with the
 computer's value left intact. For linked views, the container owns the tabs and the source owns the rows.
+
+The phone uses the existing `database.patch` fields `views`, `properties`, `renameOption`, `reorder`
+and `rows`. A linked view uses the container revision for tabs and the source revision for
+properties and rows. Option renames use the dedicated field because values store names.
+The phone queues changes per computer in the existing key-value store. Each step carries the
+revision seen by the editor or a reference to its predecessor. Only that step's receipt advances
+the next revision. On conflict the phone keeps the pending changes for review and shows
+the computer's current version after refresh.
+
+Type changes use `database.convert` with `preview: true` first and the same revision after
+confirmation. A queued template or blank row (`templateId: "none"`) uses `database.templateRow`.
+The revision check and creation are one transaction so a repeated request after a lost reply
+cannot create a second row. Check the database before retrying a conflicting request.
+Older computers reply `unknown` to these operations. Update the computer to convert or retry a
+queued template. Ordinary online creation still uses `database.addRow`.
 
 ## Errors
 

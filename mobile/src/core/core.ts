@@ -51,7 +51,7 @@ export function createCore(platform: Platform): Core {
     values.set('hostId', pairing.hostId); values.set('cursor', 0); values.set('eventsCursor', 0); values.set('trash', []); ctx.server.setRevision('');
   });
   link.onOnline(() => {
-    databases.changed();
+    databases.resume(); databases.changed();
     void link.call<{ speech?: { model?: string }; ai?: boolean }>('status').then(({ value }) => link.state.patch({ model: value.speech?.model, ai: Boolean(value.ai) })).catch(() => undefined);
   });
 
@@ -74,6 +74,7 @@ export function createCore(platform: Platform): Core {
     },
     stopVoice: listening.stopVoice, cancelVoice: listening.cancelVoice, onLevel: listening.onLevel,
     importAudio: recordings.importAudio, retryRecording: recordings.retryRecording, removeRecording: recordings.removeRecording,
+    editLayout: databases.editLayout, resolveLayout: databases.resolveLayout, convertProperty: databases.convertProperty,
     patchRow: databases.patchRow, addRow: databases.addRow, garden: gardens.garden, onGarden: gardens.onGarden,
   };
   return { store, actions, engine, close() { meetings.close(); engine.stop(); link.close(); } };

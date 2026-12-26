@@ -57,8 +57,8 @@
 | mob.spotlight | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.live-text | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.swipe | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.tablet | done | Wide mobile windows show the tree and two page panes. Columns adapt to their pane. Drag tree entries, unsorted table rows and board cards. Installed builds add Command or Ctrl shortcuts for navigation. |
+| mob.layouts | done | Mobile View options edits tabs, layouts, nested filters, sorting, grouping, property visibility and order. Manage properties edits columns and choices. Templates and cached edits sync through Link. Complex layouts have reading views. |
 | mob.agents-app | not applicable | A second phone app only for agents; the phone app itself is still missing. |
 
 ## Decided over several areas

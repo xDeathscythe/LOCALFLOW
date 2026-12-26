@@ -4,7 +4,7 @@
     "slug": "localflow",
     "version": "0.5.2",
     "scheme": "localflow",
-    "orientation": "portrait",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#000000",
@@ -36,6 +36,7 @@
     },
     "web": { "output": "single", "favicon": "./assets/favicon.png" },
     "plugins": [
+      "./plugins/with-page-keys.cjs",
       ["expo-router", { "asyncRoutes": { "web": false } }],
       ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/splash-mark.png", "imageWidth": 132 }],
       ["expo-audio", {
