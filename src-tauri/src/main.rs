@@ -15,6 +15,7 @@ mod panel;
 mod pdf;
 mod quick_note;
 mod shell;
+mod spelling;
 mod uploads;
 mod text_tools;
 mod screen_text;
@@ -314,6 +315,7 @@ fn main() {
             native::appearance(&window, &theme)?;
             native::microphone(&window)?;
             text_context::install(&window)?;
+            embeds::guard_frames(&window)?;
             notes_shell::register();
             notes_shell::open_links(app.handle(), std::env::args().skip(1));
             shell::setup(app.handle())?;

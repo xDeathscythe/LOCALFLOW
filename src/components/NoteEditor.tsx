@@ -31,6 +31,7 @@ import { callNotes, message } from './notes/blocks/platform';
 import { Popover, type Anchor } from './notes/blocks/Popover';
 import { revealPosition } from './notes/blocks/structure';
 import { SelectionToolbar } from './notes/blocks/SelectionToolbar';
+import { checkSpelling, SpellingMenu, wordAt } from './notes/blocks/spelling';
 import { setSuggesting, Suggest } from './notes/blocks/suggest';
 import { ColumnResizer, TableControls, tableText } from './notes/blocks/tables';
 import { Triggers } from './notes/blocks/triggers';
@@ -41,17 +42,12 @@ type Asset = { url: string; name: string; mime: string; size: number };
 type Panel = { anchor: Anchor } & (
   | { kind: 'insert'; block?: number } | { kind: 'menu' } | { kind: 'media'; media: string; pos?: number } | { kind: 'math'; inline: boolean; latex: string; pos?: number; from?: number; to?: number }
   | { kind: 'link'; from: number; to: number } | { kind: 'date'; pos: number } | { kind: 'icon'; pos: number } | { kind: 'emoji' } | { kind: 'react'; from: number; to: number } | { kind: 'comment' } | { kind: 'thread'; thread?: string; suggestion?: string } | { kind: 'ai'; prompt?: string }
+  | { kind: 'spelling'; word: string; from: number; to: number; suggestions: string[]; block: number | null }
   | { kind: 'page-link' } | { kind: 'move' } | { kind: 'page-in' } | { kind: 'linked' } | { kind: 'create'; title: string } | { kind: 'table' } | { kind: 'agent-work'; agent: AgentInfo } | { kind: 'agent-choose' } | { kind: 'page-in-template'; database: { id: string; label: string } });
 let aiSwitch: Promise<boolean> | undefined;
 /** AI can be turned off; without the AI area it follows the connected account as before. */
 const aiEnabled = () => aiSwitch ||= callNotes<{ enabled?: boolean }>('aiSettings').then(settings => settings.enabled !== false).catch(() => true);
 
-/** A right click on a word keeps the menu of the system, with its spelling suggestions; elsewhere on a line it opens the block menu. */
-function onWord(x: number, y: number) {
-  const range = document.caretRangeFromPoint?.(x, y), text = range?.startContainer; if (!range || !(text instanceof Text) || !text.parentElement?.closest('.ProseMirror')) return false;
-  for (const at of [range.startOffset, range.startOffset - 1]) { if (at < 0 || at >= text.length || !/[\p{L}\p{N}]/u.test(text.data[at])) continue; const letter = document.createRange(); letter.setStart(text, at); letter.setEnd(text, at + 1); const box = letter.getBoundingClientRect(); if (x >= box.left - 1 && x <= box.right + 1 && y >= box.top - 1 && y <= box.bottom + 1) return true; }
-  return false;
-}
 /** The line after a table or picture is there from the start; adding it on the first click would count as an edit. */
 const addTail = (editor: Editor) => { const { doc, tr, schema } = editor.state; if (doc.lastChild?.type.name !== 'paragraph') editor.view.dispatch(tr.insert(doc.content.size, schema.nodes.paragraph.create()).setMeta('preventUpdate', true).setMeta('addToHistory', false)); };
 
@@ -89,8 +85,11 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
         dragstart: (view, event) => { const found = view.posAtCoords({ left: event.clientX, top: event.clientY }), node = found && found.inside >= 0 ? view.state.doc.nodeAt(found.inside) : null; if (!view.editable || !node?.isAtom || node.isInline) return false; startDrag(editorRef.current!, event, found!.inside); return true; },
         contextmenu: (view, event) => {
           const target = event.target as HTMLElement; if (!view.editable || target.closest('.noteNested,input,textarea')) return false; const { selection } = view.state; if (!selection.empty && !(selection instanceof NodeSelection) && !(selection instanceof BlockSelection)) return false;
-          if (selection.empty && document.documentElement.spellcheck !== false && onWord(event.clientX, event.clientY)) return false;
-          const at = blockNear(editorRef.current!, event.clientX, event.clientY); if (at === null) return false; event.preventDefault(); if (!(selection instanceof BlockSelection && selection.positions.includes(at))) selectBlocks(editorRef.current!, [at]); setPanel({ kind: 'menu', anchor: { x: event.clientX, y: event.clientY } }); return true;
+          const at = blockNear(editorRef.current!, event.clientX, event.clientY), anchor = { x: event.clientX, y: event.clientY }, blockMenu = () => { if (at === null) return; const now = editorRef.current!.state.selection; if (!(now instanceof BlockSelection && now.positions.includes(at))) selectBlocks(editorRef.current!, [at]); setPanel({ kind: 'menu', anchor }); };
+          // On a word: the system's spelling suggestions in the own menu when it is misspelled, the block menu otherwise.
+          const word = document.documentElement.spellcheck !== false ? wordAt(view, event.clientX, event.clientY) : null;
+          if (word) { event.preventDefault(); void checkSpelling(word.word).then(result => { if (result?.misspelled && editorRef.current?.state.doc.textBetween(word.from, word.to) === word.word) setPanel({ kind: 'spelling', ...word, suggestions: result.suggestions, block: at, anchor }); else blockMenu(); }); return true; }
+          if (at === null) return false; event.preventDefault(); blockMenu(); return true;
         },
         click: (_view, event) => {
           const target = event.target as HTMLElement, href = target.closest('a')?.getAttribute('href'), open = (value: { thread?: string; suggestion?: string }) => { const rect = target.getBoundingClientRect(); setPanel({ kind: 'thread', ...value, anchor: { x: rect.left, y: rect.bottom + 6, top: rect.top - 6 } }); return true; };
@@ -213,6 +212,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
     {comments && noteId && createPortal(<CommentsPanel editor={editor} pageId={noteId} close={() => setComments(false)} onOpenNote={bridge.current.openNote}/>, workspace || container.current!)}
     {presenting && <BlockPresentation editor={editor} title={pageTitle} fromStart={whole.current} close={() => { setPresenting(false); whole.current = false; }}/>}
     {panel?.kind === 'insert' && <Popover anchor={panel.anchor} label="Insert a block" className="noteBlockMenu" close={close}><InsertMenu editor={editor} api={api} prepare={() => { if (panel.block !== undefined) insertLine(editor, panel.block); }} close={close}/></Popover>}
+    {panel?.kind === 'spelling' && <SpellingMenu editor={editor} word={panel.word} from={panel.from} to={panel.to} suggestions={panel.suggestions} anchor={panel.anchor} close={close} more={() => { const block = panel.block; if (block === null) return; selectBlocks(editor, [block]); setPanel({ kind: 'menu', anchor: panel.anchor }); }}/>}
     {panel?.kind === 'menu' && <BlockActionsMenu editor={editor} position={panel.anchor} api={api} close={close} info={page?.updatedAt ? `Page last edited ${new Date(page.updatedAt).toLocaleString()}` : undefined} actions={{ copyLink: copyLinks, present: () => setPresenting(true), source: () => setSource(editor.getMarkdown()), suggest: () => setSuggesting(editor, true), ai: () => queueMicrotask(() => api.ai()), comment: () => queueMicrotask(() => api.comment()), toDatabase: () => run(async () => { const table = tableText(editor); if (!table) return; const database = await window.localflow.notesCall('tableToDatabase', { parentId: noteId, label: 'Table', header: table.header, rows: table.rows }), node = editor.state.doc.nodeAt(table.pos); if (node?.eq(table.node)) editor.view.dispatch(editor.state.tr.replaceWith(table.pos, table.pos + node.nodeSize, editor.schema.nodes.databaseEmbed.create({ id: database.id, label: database.label }))); }) }}/>}
     {panel?.kind === 'media' && <MediaDialog editor={editor} kind={panel.media} pos={panel.pos} anchor={panel.anchor} close={close}/>}
     {panel?.kind === 'table' && <Popover anchor={panel.anchor} label="Insert table" close={close}><TablePicker close={close} insert={(rows, columns, header) => { const cell = (type: string) => ({ type, content: [{ type: 'paragraph' }] }); insertBlocks(editor, [editor.schema.nodeFromJSON({ type: 'table', content: Array.from({ length: rows }, (_row, index) => ({ type: 'tableRow', content: Array.from({ length: columns }, () => cell(header && !index ? 'tableHeader' : 'tableCell')) })) })]); }}/></Popover>}

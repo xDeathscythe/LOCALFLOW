@@ -68,6 +68,25 @@ const parts = {
     await inEditor(editor => { const transfer = new DataTransfer(); transfer.setData('text/plain', 'https://pages.example.org/report'); editor.view.dom.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true })); });
     await page.waitForSelector('[role=menu][aria-label="Pasted link"] >> text=Embed page'); await page.keyboard.press('Escape');
   },
+  async spelling() {
+    await open([{ type: 'paragraph', content: [{ type: 'text', text: 'I wrote teh word and a wrd here' }] }]);
+    const box = word => page.evaluate(word => { const walker = document.createTreeWalker(document.querySelector('.noteDocumentScroll .noteProse'), NodeFilter.SHOW_TEXT); for (let node; (node = walker.nextNode());) { const at = node.data.indexOf(word); if (at >= 0) { const range = document.createRange(); range.setStart(node, at + 1); range.setEnd(node, at + 2); const rect = range.getBoundingClientRect(); return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 }; } } return null; }, word);
+    const rightClick = async word => { const at = await box(word); await page.mouse.click(at.x, at.y, { button: 'right' }); };
+    // The system's suggestions for a misspelled word replace it with one click.
+    app.answers['spell-check'] = [{ misspelled: true, suggestions: ['the', 'tea', 'ten'] }];
+    await rightClick('teh'); await page.waitForSelector('[role=menu][aria-label="Spelling of teh"] >> text=tea'); await shot('spelling');
+    const asked = app.natives.filter(call => call[0] === 'spell-check').at(-1); assert.equal(asked[1].word, 'teh'); assert(asked[1].language, 'The language of the page goes along.');
+    await page.click('.noteSpellChoice >> text=the'); await page.waitForFunction(() => document.querySelector('.noteDocumentScroll .noteProse').textContent === 'I wrote the word and a wrd here');
+    // A correct word opens the block menu as before.
+    app.answers['spell-check'] = [{ misspelled: false, suggestions: [] }];
+    await rightClick('word'); await page.waitForSelector('[aria-label="Block actions menu"]'); await page.keyboard.press('Escape'); await page.locator('[aria-label="Block actions menu"]').waitFor({ state: 'detached' });
+    // "Add to dictionary" hands the word to the system.
+    app.answers['spell-check'] = [{ misspelled: true, suggestions: [] }];
+    await rightClick('wrd'); await page.waitForSelector('.noteSpellNone:text("No suggestions")'); await page.click('text=Add “wrd” to dictionary'); await wait(100);
+    assert.equal(app.natives.filter(call => call[0] === 'spell-learn').at(-1)[1].word, 'wrd');
+    // Without the shell's spell checker (no answer) the block menu opens.
+    app.answers['spell-check'] = [null]; await rightClick('here'); await page.waitForSelector('[aria-label="Block actions menu"]'); await page.keyboard.press('Escape');
+  },
 };
 
 try {

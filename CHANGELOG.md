@@ -26,6 +26,9 @@
   gists show their files as code; Framer, Abstract, Sketch, Hex and Slideshare are in the embed menu. Bookmarks take
   title, author, provider and picture from oEmbed (Figma, Slideshare and every site that names an oEmbed address),
   and a private Google file says that it is private instead of showing the sign-in page.
+- Spelling: a right click on a misspelled word in a page shows the suggestions of the system's spell checker
+  (macOS spelling, Windows spell checking) in LocalFlow's own menu, with "Add to dictionary"; a correct word opens
+  the block menu as before.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

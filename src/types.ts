@@ -142,6 +142,9 @@ declare global {
       setVoiceOutputModel: (model: VoiceOutputModel) => Promise<VoiceOutputConfig>;
       exportText: (payload: { text: string; defaultName?: string }) => Promise<string | null>;
       copyText: (text: string) => Promise<boolean>;
+      /** The system's spell checker (src-tauri/src/spelling.rs); null in a browser without the shell. */
+      spellCheck: (value: { word: string; language?: string }) => Promise<{ misspelled: boolean; suggestions: string[] } | null>;
+      spellLearn: (value: { word: string; language?: string }) => Promise<null>;
       getShortcuts: () => Promise<ShortcutConfig>;
       setShortcutCapture: (active: boolean) => Promise<void>;
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
