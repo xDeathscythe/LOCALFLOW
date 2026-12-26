@@ -33,3 +33,4 @@ src-tauri/target/
 src-tauri/gen/
 docs/images/meetings-0.3.0-*.png
 .local-tools/
+ui-*-fail.png
