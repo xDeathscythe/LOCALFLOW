@@ -78,6 +78,9 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
   const link = (meetingId: string) => { updateAttributes({ meetingId }); setTab(null); pushed.current = null; void window.localflow.meetingCall('link', { id: meetingId, pageId }).catch(failure => setError(errorText(failure))); };
   const recording = session ? isRecording(session) : false, working = session ? meetingWork(session) : null, summary = detail?.summary;
   const tab: Tab = chosen || (recording || !summary ? 'notes' : 'summary');
+  // A summary that has just been written is shown once; the user's choice of tab counts again from there.
+  const written = summary ? `${id}:${session?.summaryState}` : '';
+  useEffect(() => { if (written && session?.summaryState === 'ready') setTab(null); }, [written]);
   const jump = (segment: string) => { setTab('transcript'); setTarget(''); setTimeout(() => setTarget(segment)); };
   const add = (markdown: string) => {
     const at = getPos(); if (typeof at !== 'number') return;
@@ -106,10 +109,10 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
     </header>
     {id && !session && state && <p className="meetingNothing" contentEditable={false}>This meeting is not on this computer. Your notes below stay in the page.</p>}
     {!id && <div contentEditable={false}><Empty title={page?.label || 'Meeting'} editable={editable} onLinked={link} /></div>}
-    {session && <nav className="meetingViews" aria-label="Meeting block views" contentEditable={false} data-meeting-ui>
-      {(['summary', 'notes', 'transcript'] as const).map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name === 'summary' ? 'Summary' : name === 'notes' ? 'Notes' : 'Transcript'}</button>)}
+    {session && <div className="meetingBlockBar" contentEditable={false} data-meeting-ui>
+      <nav className="meetingViews" aria-label="Meeting block views">{(['summary', 'notes', 'transcript'] as const).map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name === 'summary' ? 'Summary' : name === 'notes' ? 'Notes' : 'Transcript'}</button>)}</nav>
       {tab === 'summary' && !recording && !!detail?.transcript.length && <MeetingSummaryKind session={session} busy={busy || !editable || session.summaryState === 'running'} retry={retry} />}
-    </nav>}
+    </div>}
     {session && detail && tab !== 'notes' && <div className="meetingBlockBody" contentEditable={false} data-meeting-ui>
       {[error, session.summaryError && !summary && !working ? session.summaryError : '', session.failedChunks > 0 && 'Some audio could not be transcribed.'].filter(Boolean).map((message, index) => <p className="meetingProblem" role="alert" key={index}>{message}{!recording && <button disabled={busy} onClick={() => retry()}>Try again</button>}</p>)}
       {editable && <MeetingSkills detail={detail} jump={jump} onAdd={add} />}

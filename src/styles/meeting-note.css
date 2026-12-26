@@ -96,13 +96,19 @@
 .meetingBlockLight[data-state=paused] { background: var(--color-text-faint); animation: none; }
 .meetingBlockControls { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .meetingBlockControls .meetingButton, .meetingBlockControls .meetingPrimary { height: 30px; border-radius: 15px; font-size: 12.5px; }
-.meetingBlock > .meetingViews { display: flex; width: fit-content; margin: 10px 0 12px; }
-.meetingBlock > .meetingViews .meetingKind { margin-left: 6px; }
-.meetingBlock > .meetingViews .meetingSelect { height: 28px; }
+.meetingBlockBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 10px 0 14px; }
+.meetingBlockBar .meetingSelect { height: 30px; }
 .meetingBlockBody { padding: 4px 0 8px; }
 .meetingBlockBody .meetingSummary { font-size: 14.5px; }
+.meetingBlockBody .meetingTasks { background: var(--meeting-ghost); }
 .meetingBlockBody .meetingLead { font-size: 15.5px; }
 .meetingBlockBody .meetingTranscript article { margin: 0 -10px; padding: 3px 10px; }
+/* The block sits inside the page editor, whose text styles must not reach its own parts. */
+.noteProse .meetingBlock > header :is(p, strong, small), .noteProse :is(.meetingBlockBody, .meetingBlockStart) :is(h2, h3, p, ul, li) { margin: 0; }
+.noteProse .meetingBlockBody ul:not([data-type=taskList]):not([style*=list-style]) { padding: 0; list-style: none; }
+.noteProse .meetingBlockBody .meetingSummary > section { margin-top: 26px; }
+.noteProse .meetingBlockBody .meetingSummary h2 { margin-bottom: 6px; font-size: 16px; }
+.noteProse .meetingBlockBody .meetingTranscript article[data-turn=true]:not(:first-of-type) { margin-top: 14px; }
 .meetingBlockNotes { min-height: 28px; }
 .meetingBlockNotes[hidden] { display: none; }
 .meetingBlockStart { display: grid; gap: 10px; padding: 6px 0 10px; color: var(--color-text-soft); font-size: 13px; line-height: 1.55; }

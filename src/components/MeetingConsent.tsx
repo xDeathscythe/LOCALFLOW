@@ -10,5 +10,5 @@ export function MeetingConsent({ text, label = 'Copy notice' }: { text?: string;
     try { await window.localflow.copyText(text); setState('Copied'); } catch (failure) { setState(errorText(failure)); }
     setTimeout(() => setState(''), 1800);
   };
-  return <button type="button" className="meetingButton" title={`Paste this into the chat of the call: “${text}”`} onClick={() => void copy()}><MessageSquareText size={15} /><span role="status">{state || label}</span></button>;
+  return <button type="button" className="meetingButton" title={`Paste this into the chat of the call: “${text}”`} onClick={() => void copy()}><MessageSquareText size={15} /><span aria-live="polite">{state || label}</span></button>;
 }
