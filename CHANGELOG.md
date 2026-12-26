@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
+  Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
+  A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow
+  restores the previous clipboard unless you copied something else.
+- macOS packages sign the app and bundled programs with the same identity across updates.
+- Whisper Small, Large v3 and Large v3 Turbo use the Apple GPU on supported Apple silicon Macs with the same downloaded models and fall back to the CPU if needed. Releasing the dictation shortcut now stops recording immediately on macOS and Windows.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating
@@ -108,11 +115,34 @@
   as one file; a meetings database with date, attendees and series, and Filed in; Join for calendar events; a notice to
   copy into the call; one of your agents after a meeting (off at first); filters and groups on the Meetings page.
 
+## 0.5.1
+
+- Includes the Windows release installer from 0.3.24 and the mobile app, Garden and meeting updates.
+
 ## 0.3.24 (2026-12-26, Windows and macOS)
 
 - Windows: `install-windows.ps1` downloads, checks and installs a release and adds shortcuts. GitHub now builds the
   complete Windows package and installs it once before a release (`.github/workflows/windows-release.yml`).
 
+## 0.4.5 (2026-12-25, phone)
+
+- The side notch has the new design of the notch on the computer: solid signs on square buttons, one curve to the edge of the screen, and a card with two buttons for the text. The green square slides between the buttons and becomes the main button of the card.
+- It moves with the springs of the notch on the computer. Turned around halfway it keeps its speed.
+- It sits high at the edge, under the buttons of a page, in the app and over other Android apps. Where you dragged it before is forgotten once; drag it again if you want it elsewhere.
+- The page beside the notch can be touched right up to it.
+
+## 0.5.0 (2026-12-25)
+
+- Joins the Windows meeting work of 0.3.24 to 0.3.30 with the new meetings and the new notch from GitHub. Carried over:
+  - Another call application can be chosen while recording; the microphone goes on.
+  - A call that stays silent for 15 seconds is reported on the notch and on the Meetings page.
+  - Windows offers to record only in Zoom, Teams, Webex and meeting pages in the open browser tab, also in Aera.
+    Discord and games are not offered.
+  - Short replies are saved as soon as playback falls silent, without false gap messages.
+  - Quiet voices next to a loud one are written down.
+  - The summary of a long meeting goes on where it was interrupted.
+  - Meetings recorded with 0.3.27 to 0.4.0 keep their corrected text.
+- The notch shows the clock and both levels during a meeting instead of the last sentences. The live text is on the Meetings page.
 - Meetings, redone on Windows and macOS (`docs/meetings.md`). The notch itself changes shape through
   the offer, recording, paused, working and finished states: its green part is always the same
   element, the clock and both level meters travel with it. One click starts, without opening the app.
@@ -122,8 +152,8 @@
 - New Meetings page, live view, meeting note, transcript and settings in all four themes.
 - macOS records meetings: the microphone and the audio of the call app or of the whole computer
   (macOS 14.4 or later; earlier versions record the microphone). macOS asks for both permissions once.
-- LocalFlow offers to record when an app uses the microphone and plays sound at the same time, on
-  both systems. Voice messages only use the microphone and are never offered.
+- LocalFlow offers to record when an app uses the microphone and plays sound at the same time.
+  Voice messages only use the microphone and are never offered.
 - If the audio of the call is unavailable, the microphone is still recorded and the notch says so.
 - Note anywhere: Control + Option + N (macOS) or Ctrl + Alt + N (Windows) opens a small note above
   any app, including full-screen apps. It is saved in the normal Notes store. See `docs/note-anywhere.md`.
@@ -151,6 +181,78 @@
 - macOS: clicking the Dock icon brings back a closed LocalFlow window.
 - GitHub Actions builds the app shell and runs the shared checks on Windows and macOS for
   every change (`.github/workflows/platforms.yml`).
+
+## 0.4.4 (2026-12-24, phone)
+
+- **The side notch is the one from the computer**: a thin line at the edge that opens under the finger to Niwa's garden, the microphone and the transcripts, with the green pill behind the chosen one, moving bars and the time while it listens, and the sheet with the text beside it. The same in the app and over other Android apps, in all four themes.
+- **The menus are one sheet of frosted glass** over the whole screen, without a pane inside it.
+
+## 0.4.3 (2026-12-24, phone)
+
+- **The side notch replaces the pill.** Tap it in any Android app and talk; your computer writes the words down and they are copied, ready to paste. It no longer needs the accessibility permission, which made Google Play Protect refuse to install 0.4.1. It does not type into the field by itself any more; LocalFlow Voice, the keyboard, still does.
+- The same notch is inside the app instead of the round microphone button, so nothing covers the end of a page.
+- **Themes.** Dark, light or like the phone, with 13 pictures behind the menus under a pane of glass, or plain black and white. Settings, Theme.
+- The list of pages looks like the sidebar on the computer: arrow, a thin sign for folder, page or database, and the first level open.
+- Pages, databases and sheets are black and white.
+
+## 0.4.3 (2026-12-24, Windows)
+
+- The speech model leaves memory after ten minutes without transcription. Starting a recording loads it again, which takes about eight seconds; before, it stayed loaded until LocalFlow was closed.
+
+## 0.4.2 (2026-12-24, phone)
+
+- Settings opens again in the web preview. It listened for an event that only Android has; an iPhone development build would have reported an error there.
+
+## 0.4.1 (2026-12-24, phone)
+
+- **Pill** for Android: a small black pill at the camera, over every app. Tap or hold it and talk; the words are typed into the open field, or copied when there is none. It can sit on a side of the screen instead. Turned on under Settings, In other apps; it does not read the screen.
+- The phone app is black, also when the phone itself uses a light theme (Settings, Appearance changes that). The home screen is a plain list like the sidebar on the computer, with one microphone button; the raked sand is left to the gardens.
+- Smaller type in two weights, thin icons, and green only for what is done or connected.
+
+## 0.4.0 (2026-12-24)
+
+- **Phone app for iPhone and Android** (`mobile/`): pages, databases and gardens on the phone, also offline, and voice written down by this computer's Whisper model while you talk. Voice messages can be shared into it from other apps.
+- **LocalFlow Voice**, an Android keyboard for dictating into any app through this computer.
+- **Profile > Phone** pairs a phone with a code. Notes and audio are encrypted between the phone and the computer, at home or through a tunnel. Off until you turn it on.
+- **The Brainstorm space is now a garden.** Hold Space and talk; every pause leaves a thought in raked sand, and thoughts placed close together share their rings. Niwa works only when asked. The six earlier modules and their background preparation are gone; saved pages become gardens.
+- **Windows has the macOS sidebar controls**: hide and show (`Ctrl + \`), back and forward (`Alt + arrows`, mouse buttons), and a peek at the left edge while it is hidden.
+- Notes have a full-text search used by the phone and the garden.
+- Joins the Windows work up to 0.3.30 with the macOS work of 0.3.20.
+
+## 0.3.30 (2026-12-19, Windows)
+
+- Whisper can follow Serbian and English within a recording. Select **Srpski + English** in Transcribe or Settings.
+- Optional cleanup no longer translates spoken requests or uses text from earlier recordings.
+
+## 0.3.29 (2026-12-19, Windows)
+
+- LocalFlow can offer transcription for Google Meet in Aera when the call tab is in front and both audio channels are active.
+- The idle handle is wider. Hover over the meeting icon to preview a folded transcript. Click to keep it open.
+
+## 0.3.28 (2026-12-18, Windows)
+
+- Dictation, manual recordings and imported files now use Whisper without a text prompt. This prevents the language instruction from appearing in the transcript. Whisper also limits repeated token sequences during decoding.
+
+## 0.3.27 (2026-12-18, Windows)
+
+- Meeting transcription runs without dictation prompts. Whisper revisits groups of four short clips together to recover phrases across clip boundaries.
+- After 15 seconds without a signal from the call, the widget offers an audio source check. You can switch the call application without interrupting the microphone or creating a new note.
+- Long meeting summaries resume from verified batches after a timeout.
+
+## 0.3.26 (2026-12-18, Windows)
+
+- The edge widget shows recent microphone and call speech during recording and final transcription. Fold it with the arrow and reopen it with the meeting icon.
+- LocalFlow offers to take notes in supported meeting apps and foreground meeting tabs. Discord and other games or voice chats do not trigger the offer. Recording still requires confirmation.
+- Short playback bursts are saved when Windows stops sending audio packets. The first audio packet no longer produces a false gap warning.
+
+## 0.3.25 (2026-12-17, Windows)
+
+- Settings now includes Voice prompt and Paste audio under Voice shortcuts. Changes also appear on the Shortcuts page.
+
+## 0.3.24 (2026-12-17, Windows)
+
+- Voice prompt (Ctrl + F8) records and pastes a microphone clip without transcription. It follows the Hold or Press setting.
+- Paste audio (Ctrl + F9) attaches the latest voice prompt or dictation in apps that accept pasted files. Both shortcuts are editable.
 
 ## 0.3.23 (2026-12-12, Windows)
 
