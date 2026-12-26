@@ -28,7 +28,7 @@ try {
   // Pairing: the code is made by the host as the settings button makes it, and pasted in the popup.
   const { code } = await app.call('notes-call', 'clipperPair', {}), pairing = await context.newPage(), popup = pairing; popup.on('pageerror', error => failures.push(error.message)); await popup.goto(popupUrl);
   await popup.getByRole('textbox', { name: 'Connection code' }).fill(code); await popup.getByRole('button', { name: 'Connect' }).click();
-  await popup.locator('#clip').waitFor({ state: 'attached' }); await pairing.close(); assert.equal((await app.call('notes-call', 'clipperStatus', {})).paired, true, 'the host knows the browser');
+  await popup.locator('#clip').waitFor({ state: 'visible' }); await pairing.close(); assert.equal((await app.call('notes-call', 'clipperStatus', {})).paired, true, 'the host knows the browser');
   const article = await context.newPage(); await article.goto(`${web}/beans`);
   const all = async () => { const flat = items => items.flatMap(item => [item, ...flat(item.children || [])]); return flat((await app.call('notes-list')).items); };
   const clip = async (mode, select) => {
