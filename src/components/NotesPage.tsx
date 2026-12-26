@@ -48,7 +48,7 @@ import '../styles/note-layout.css';
 import './notes/workspace/workspace.css';
 import './notes/workspace/polish.css';
 import { afterSave } from '../lib/saved-page';
-import { draftJournal, restoredDraft, type DraftEntry } from '../lib/features-drafts';
+import { draftJournal, restoredDraft, type DraftEntry, type FieldRecovery } from '../lib/features-drafts';
 const DatabasePage = lazy(() => import('./notes/DatabasePage').then(module => ({ default: module.DatabasePage })));
 const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: module.NoteEditor })));
 const HomeView = lazy(() => import('./notes/workspace/HomeView').then(module => ({ default: module.HomeView }))), InboxView = lazy(() => import('./notes/workspace/InboxView').then(module => ({ default: module.InboxView }))), CalendarView = lazy(() => import('./notes/workspace/CalendarView').then(module => ({ default: module.CalendarView })));
@@ -68,6 +68,13 @@ export function NotesPage(props: Props) {
   return state ? <NotesArea key={standalone ? 'window' : state.active} {...props} workspaceId={state.active}/> : null;
 }
 function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest, onOpenRequestHandled, capture, onCaptureHandled, onStatus, recording, recordDisabled, onToggleRecording, standalone }: Props & { workspaceId: string }) {
+  const [recovery, setRecovery] = useState<FieldRecovery>();
+  useEffect(() => {
+    if (!visible) return;
+    void window.localflow.notesCall('databaseDraftRecover').then(result => {
+      if (result.restored || result.review.length) setRecovery(result);
+    }).catch(error => setError(errorText(error)));
+  }, [visible]);
   const workspace = useWorkspace(), { settings } = workspace, spaces = useWorkspaces()!.items, [storage] = useState(() => storageFor(workspaceId)); useSettingMirrors(settings);
   const [historyTarget, setHistoryTarget] = useState<HTMLSpanElement | null>(null), [items, setItems] = useState<NoteNode[]>([]);
   const [tabs, showTabs] = useState<Tab[]>([]), [activeKey, showActive] = useState(''), closed = useRef<{ tab: Tab; at: number }[]>([]), tabsRef = useRef<Tab[]>([]), activeRef = useRef('');
@@ -116,7 +123,21 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
   /** Loads what a tab shows. The tabs themselves are changed by the callers. */
   const sequence = useRef(0), load = async (next: string) => {
     const turn = ++sequence.current, target = parseRef(next); if (target.view) { choose(null); setBlockTarget(''); return; }
-    const node = findNode(itemsRef.current, target.id), value = node?.kind === 'note' ? await window.localflow.notesRead(target.id) : null, kept = value && draft.current?.id !== value.id ? await restoredDraft(value) : null; if (turn !== sequence.current) return;
+    const node = findNode(itemsRef.current, target.id);
+    let value: MarkdownNote | null = null;
+    if (node?.kind === 'note') {
+      try { value = await window.localflow.notesRead(target.id); }
+      catch (failure) {
+        if (turn !== sequence.current) return;
+        if (errorText(failure) !== 'Note not found.') throw failure;
+        const tree = await list();
+        if (turn !== sequence.current) return;
+        if (findNode(tree, target.id)) throw failure;
+        await settle();
+        return;
+      }
+    }
+    const kept = value && draft.current?.id !== value.id ? await restoredDraft(value) : null; if (turn !== sequence.current) return;
     if (draft.current?.id !== value?.id || !value) choose(kept || value);
     if (kept) { dirty.current = true; setSaved(false); scheduleSave(); showToast({ text: 'Text that was not saved before LocalFlow stopped is back on this page.' }); } setBlockTarget(''); if (target.anchor) requestAnimationFrame(() => setBlockTarget(target.anchor));
     if (node) void window.localflow.notesCall('pageVisit', { id: target.id }).catch(() => {});
@@ -153,7 +174,13 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     // Without a chosen place the new page asks for one while it is open.
     await open(item.id); if (kind === 'note' && !parentId && !section) setFresh(item.id); if (kind === 'folder' && !label) setRenaming({ id: item.id, label: '' });
   });
-  useEffect(() => { if (!note || focusTitle.current !== note.id) return; focusTitle.current = ''; const timer = setTimeout(() => { titleInput.current?.focus(); titleInput.current?.select(); }, 30); return () => clearTimeout(timer); }, [note?.id]);
+  // Enter must already have somewhere to move the caret when a new title is selected.
+  const editorReady = () => {
+    if (!note || focusTitle.current !== note.id) return;
+    focusTitle.current = '';
+    titleInput.current?.focus();
+    titleInput.current?.select();
+  };
   const move = (ids: string[], parentId?: string, beforeId?: string) => void run(async () => {
     await flush(); const { undo } = await window.localflow.notesCall('pagesMove', { ids, parentId, beforeId }); await list(); await reread();
     showToast({ text: `${ids.length > 1 ? `${ids.length} pages` : `“${findNode(itemsRef.current, ids[0])?.label || 'Page'}”`} moved${parentId ? ` to “${findNode(itemsRef.current, parentId)?.label}”` : ''}`, action: { label: 'Undo', run: async () => { await window.localflow.notesCall('pagesPlace', { places: undo }); await list(); } } });
@@ -164,9 +191,11 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     const tree = itemsRef.current, exists = (entry: string) => Boolean(parseRef(entry).view || findNode(tree, parseRef(entry).id)), next = tabsRef.current.flatMap(item => { const stack = item.stack.filter(exists), kept = item.stack.slice(0, item.at + 1).filter(exists).length; return stack.length ? [{ ...item, stack, at: Math.max(0, kept - 1) }] : []; });
     if (!next.length) next.push(newTab(viewRef('home'))); const active = next.find(item => item.key === activeRef.current) || next[Math.min(next.length - 1, Math.max(0, tabsRef.current.findIndex(item => item.key === activeRef.current)))]; const before = refOf(tabsRef.current.find(item => item.key === activeRef.current)); setTabs(next); setActiveKey(active.key); if (refOf(active) !== before) await load(refOf(active));
   };
+  const removal = useRef(0);
   const remove = (ids: string[]) => void run(async () => {
+    const operation = ++removal.current;
     await flush(); const label = findNode(itemsRef.current, ids[0])?.label, before = { tabs: tabsRef.current, key: activeRef.current }, favorites = workspace.favorites, result = await window.localflow.notesCall('pagesRemove', { ids }); await list(); await settle();
-    showToast({ text: `${result.ids.length > 1 ? `${result.ids.length} pages` : `“${label}”`} moved to Trash`, action: { label: 'Undo', run: async () => { await window.localflow.notesCall('pagesRestore', { ids: result.ids }); await list(); await saveWorkspace({ favorites }); setTabs(before.tabs); setActiveKey(before.key); const entry = refOf(before.tabs.find(item => item.key === before.key)); if (entry) await load(entry); } } });
+    showToast({ text: `${result.ids.length > 1 ? `${result.ids.length} pages` : `“${label}”`} moved to Trash`, action: { label: 'Undo', run: async () => { await window.localflow.notesCall('pagesRestore', { ids: result.ids }); await list(); await saveWorkspace({ favorites }); if (operation !== removal.current) return; setTabs(before.tabs); setActiveKey(before.key); const entry = refOf(before.tabs.find(item => item.key === before.key)); if (entry) await load(entry); } } });
   });
   const tabAction = (key: string, action: TabAction, keys?: string[]) => void run(async () => {
     const list = tabsRef.current, at = list.findIndex(item => item.key === key), target = list[at];
@@ -202,7 +231,12 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
         const tree = event.tree !== false ? await list() : null, before = draft.current; if (!before) return;
         if (tree && !findNode(tree, before.id)) { if (!dirty.current && !saving.current) await settle(); return; } if (dirty.current || saving.current) return;
         if (event.ids?.length && !event.ids.includes(before.id)) return;
-        const next = await window.localflow.notesRead(before.id); if (draft.current === before && !dirty.current && next.revision !== before.revision) choose(next);
+        const next = await window.localflow.notesRead(before.id).catch(async failure => {
+          if (errorText(failure) !== 'Note not found.') throw failure;
+          const tree = await list();
+          if (!findNode(tree, before.id) && draft.current === before && !dirty.current && !saving.current) await settle();
+          return null;
+        }); if (next && draft.current === before && !dirty.current && next.revision !== before.revision) choose(next);
       })().catch(error => setError(errorText(error)));
     });
     return () => { mounted = false; off(); };
@@ -259,7 +293,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       if (action === 'suggesting') { if (node?.presentation?.locked) { showToast({ text: 'This page is locked. Unlock it to suggest edits.' }); return; } if (id !== selectedId) await open(id); requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('localflow-suggest-page', { detail: { id }, cancelable: true }))); return; }
       const value = await window.localflow.notesRead(id);
       if (['history', 'ai', 'suggest', 'translate'].includes(action)) { setTool({ kind: action as PageTool, note: value }); return; }
-      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') requestAnimationFrame(() => { const event = new CustomEvent('localflow-present-page', { detail: { id }, cancelable: true }); if (window.dispatchEvent(event)) setPresenting(true); }); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
+      if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') setPresenting(true); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
       if (action === 'copy') { await window.localflow.copyText(value.content); showToast({ text: 'Markdown copied' }); }
     });
   };
@@ -306,7 +340,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     ...(here === 'note' ? [{ id: 'history', label: 'Version history of this page', icon: icon(History), run: () => command(selectedId, 'history') }, { id: 'lock', label: note?.presentation?.locked ? 'Unlock this page' : 'Lock this page', icon: icon(Lock), run: () => updateAppearance(selectedId, { locked: !note?.presentation?.locked }) }] : []),
   ].filter(item => item.id !== 'new-inside' || (selected && here !== 'database'));
   const locked = Boolean(note?.presentation?.locked || archived), editable = !locked && !presenting;
-  const page = view ? <Suspense fallback={<div className="noteFolderState">Loading…</div>}>{view === 'home' ? <HomeView items={items} open={select} create={() => create()}/> : view === 'inbox' ? <InboxView open={select}/> : view === 'calendar' ? <CalendarView items={items} open={select}/> : view === 'library' ? <LibraryView items={items} open={select} menu={showMenu} move={setMoving} remove={remove}/> : view === 'trash' ? <TrashView changed={list}/> : view === 'templates' ? <TemplatesView items={items} open={async id => { await list(); await open(id); }}/> : view === 'settings' ? <SettingsView items={items} job={exportJob} startImport={() => setImporting({})} startExport={() => setExporting({})}/> : null}</Suspense>
+  const page = view ? <Suspense fallback={<div className="noteFolderState">Loading…</div>}>{view === 'home' ? <HomeView items={items} open={select} create={() => create()}/> : view === 'inbox' ? <InboxView open={select}/> : view === 'calendar' ? <CalendarView items={items} open={select}/> : view === 'library' ? <LibraryView items={items} open={select} menu={showMenu} move={setMoving} remove={remove}/> : view === 'trash' ? <TrashView changed={list}/> : view === 'templates' ? <TemplatesView items={items} open={async id => { await list(); await open(id); }}/> : view === 'settings' ? <SettingsView items={items} job={exportJob} refresh={() => void run(async () => { await Promise.all([list(), loadWorkspace()]); await settle(); })} startImport={() => setImporting({})} startExport={() => setExporting({})}/> : null}</Suspense>
     : selected?.kind === 'database' ? <Suspense fallback={<div className="noteFolderState">Loading database…</div>}><DatabasePage key={`${selected.id}${viewId}`} id={selected.id} label={selected.label} open={id => select(id)} {...(viewId ? { viewId } : {})}/></Suspense>
     : note && note.id === selectedId ? <div className="noteDocumentScroll">
       <PageDesign key={note.id} value={note.presentation} editable={editable} change={presentation => change({ presentation })}/>
@@ -316,7 +350,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       <PageMeta noteId={note.id} value={note.presentation} revision={note.revision} editable={editable} change={presentation => change({ presentation })} onOpenNote={id => select(id)}/>
       {note.presentation?.wiki && <WikiContents noteId={note.id} children={shownNodes(selected?.children || [])} select={select}/>}
       <MeetingNoteView key={`meeting-${note.id}`} noteId={note.id} revision={note.revision} visible={visible} editable={editable} beforeChange={flush} editorRequest={null} blockTarget={blockTarget}>
-        <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}>{visited && <NoteEditor key={note.id} noteId={note.id} loadVersion={loadVersion} blockTarget={blockTarget} editable={editable} historyTarget={historyTarget} content={note.content} document={note.document} html={note.html} onOpenNote={id => select(id)} onChange={editorChanged}/>}</Suspense>
+        <Suspense fallback={<div className="noteFolderState">Loading editor…</div>}>{visited && <NoteEditor key={note.id} noteId={note.id} onReady={editorReady} presentPage={presenting ? () => setPresenting(false) : undefined} loadVersion={loadVersion} blockTarget={blockTarget} editable={editable} historyTarget={historyTarget} content={note.content} document={note.document} html={note.html} onOpenNote={id => select(id)} onChange={editorChanged}/>}</Suspense>
       </MeetingNoteView>
       {selected && shownNodes(selected.children || []).length ? <details className="noteChildPages"><summary>Pages inside · {shownNodes(selected.children || []).length}</summary><nav className="noteSubpages">{shownNodes(selected.children || []).map(child => <button key={child.id} onClick={event => select(child.id, event.ctrlKey || event.metaKey)} onContextMenu={event => { event.preventDefault(); showMenu(child.id, event.clientX, event.clientY); }}>{child.kind === 'database' ? <Database size={15}/> : <FilePlus2 size={15}/>}{child.label}</button>)}</nav></details> : null}
     </div> : selected?.kind === 'folder' ? <div className="notesFolderView">
@@ -333,6 +367,17 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
         <PageTabs tabs={tabs} active={activeKey} items={items} select={key => void run(() => activate(key))} action={tabAction} create={openTab} canReopen={closed.current.length > 0} go={go} groups={groups} changeGroups={regroup} move={(key, before) => setTabs(current => { const moved = current.find(item => item.key === key); if (!moved || key === before) return current; const next = current.filter(item => item !== moved); next.splice(before ? next.findIndex(item => item.key === before) : next.length, 0, moved); return [...next.filter(item => item.pinned), ...next.filter(item => !item.pinned)]; })}/>
         {selected && <div className="notePageCommands"><span className="noteHistory" ref={setHistoryTarget}/><button aria-label={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} title={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={workspace.favorites.includes(selectedId)} onClick={() => toggleFavorite(workspace.favorites, selectedId)}><Star size={16} fill={workspace.favorites.includes(selectedId) ? 'currentColor' : 'none'}/></button><button aria-label="Page actions" title="Page actions" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); showMenu(selectedId, rect.right - 250, rect.bottom); }}><MoreHorizontal size={18}/></button></div>}
       </div>
+      {recovery && <div className="wsArchived wsRecovery" role="status">
+        <span>{recovery.restored > 0 && 'Unsaved database edits were restored after LocalFlow stopped. '}
+          {recovery.review.length > 0 && 'These drafts could not be safely applied. Copy the text you want to keep.'}</span>
+        {recovery.review.map(entry => <label key={entry.token}>{findNode(items, entry.id)?.label} · {entry.label}
+          <textarea readOnly value={typeof entry.value === 'object' ? JSON.stringify(entry.value) : String(entry.value)}/>
+        </label>)}
+        <button onClick={() => void run(async () => {
+          await Promise.all(recovery.review.map(({ token }) => window.localflow.notesCall('databaseDraftDrop', { token })));
+          setRecovery(undefined);
+        })}>{recovery.review.length ? 'Discard drafts' : 'Dismiss'}</button>
+      </div>}
       {error && <div className="errorBox" role="alert">{error}<div>{note && dirty.current && <><button onClick={() => void run(async () => { choose(await window.localflow.notesRead(note.id)); })}>Reload saved note</button><button onClick={() => void run(async () => { materialize(); const current = draft.current!, item = await window.localflow.notesCreate({ label: `${current.label || 'Untitled'} (copy)`.slice(0, 300), content: current.content, document: current.document, html: current.html, parentId: owner?.kind === 'database' ? undefined : owner?.id }); await list(); choose(null); await open(item.id, true); })}>Save draft as copy</button></>}<button onClick={() => setError('')}>Dismiss</button></div></div>}
       {archived && <div className="wsArchived"><Archive size={14}/><span>{archived.id === selectedId ? 'Archived' : `“${archived.label}” is archived, with the pages inside it`} on {showDay(archived.presentation!.archived!)}. It is hidden from the sidebar and search.</span><button type="button" onClick={() => command(archived.id, 'archive')}><ArchiveRestore size={13}/>Bring back</button></div>}
       {fresh && fresh === selectedId && <DraftPlace id={fresh} items={items} move={(parentId, section) => void run(async () => { await flush(); await window.localflow.notesCall('pagesMove', { ids: [fresh], parentId }); await list(); await saveWorkspace(changeSections(workspace, entry => entry.kind !== 'group' ? entry : { ...entry, ids: [...(entry.ids || []).filter(id => id !== fresh), ...(entry.id === section ? [fresh] : [])] })); await reread(); if (parentId) expandInTree(trailOf(itemsRef.current, parentId).map(item => item.id)); })} close={() => setFresh('')}/>}

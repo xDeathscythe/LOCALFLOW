@@ -171,8 +171,14 @@ export function createFake(): { store: Store; actions: CoreActions } {
     async assetFile(_id, url) { return url.startsWith('localflow-asset:') ? 'https://picsum.photos/seed/localflow/900/600' : url; },
     async uploadAsset({ uri, name, mime }) { await wait(500); return { name, mime, url: uri, size: 120_000 }; },
     ...fakeVoice(store.voice, store.recordings),
-    async patchRow(id, rowId, values) {
+    async patchRow(id, rowId, values, before, field) {
       const value = databases.get(id); if (!value) return;
+      if (field) {
+        const row = value.rows.find(item => item.id === rowId), key = field.propertyId;
+        if (!row || value.properties.find(item => item.id === key)?.type !== field.type ||
+          JSON.stringify(row.values[key] ?? null) !== JSON.stringify(before?.[key] ?? null))
+          throw new Error('This cell changed. Your draft was kept.');
+      }
       databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: value.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...writableValues(value.properties, values) } } : row) });
       if ('title' in values) edit({ op: 'rename', page: rowId, value: { label: String(values.title) } });
       refreshDatabases();

@@ -17,6 +17,8 @@ show their values, dashboards link to widgets, maps list places, and forms list 
 Custom and unknown layouts show their rows as a table. Calculations come from the computer.
 If a cell changed on both devices, both values appear on the database screen for comparison.
 
+Unfinished database text and number edits stay on this device. Reopen the cell to continue and tap Save to send it to your computer. If the value has changed, tap Review unsaved edit in the database to copy the draft. Discard draft removes only that copy.
+
 ## Run it
 
 ```sh

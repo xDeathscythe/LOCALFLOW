@@ -95,7 +95,7 @@ export function createDatabases({ db, link, resolve, tree, values: storage }: Co
     changed: ids => cells.each((state, key) => {
       if (!ids || ids.includes(resolve(JSON.parse(key)[0])) || state.get().dependencies?.some(id => ids.includes(id))) state.get().refresh();
     }),
-    async patchRow(key, rowKey, requested, before) {
+    async patchRow(key, rowKey, requested, before, field) {
       const id = resolve(key), rowId = resolve(rowKey);
       if (link.state.get().phase !== 'online') throw new LinkError('offline', OFFLINE);
       let original = before;
@@ -111,6 +111,8 @@ export function createDatabases({ db, link, resolve, tree, values: storage }: Co
         for (let attempt = 1; ; attempt++) {
           const { value: { database, rows } } = await link.call<PageResult>('database.row', { id, rowId });
           const row = rows[0], values = writableValues(database.properties, requested);
+          if (field && (!Object.hasOwn(values, field.propertyId) || database.properties.find(item => item.id === field.propertyId)?.type !== field.type))
+            throw new Error('This property changed. Your draft is still on this phone.');
           if (!Object.keys(values).length) return;
           if (tree.get().byId.get(row?.pageId || rowId)?.presentation?.locked) throw new Error('Unlock this page before editing.');
           const theirs = Object.fromEntries(Object.keys(values).map(key => [key, row?.values[key] ?? null]));

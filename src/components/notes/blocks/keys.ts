@@ -6,7 +6,7 @@ import { allBlocks, blockAt, BlockSelection, deleteBlocks, duplicateBlocks, exte
 import { bridgeOf, openPage } from './bridge';
 import { applyColor, lastColor } from './colors';
 import { emojiNow, loadEmoji, rememberEmoji, searchEmoji, withTone, type Emoji } from './emoji';
-import { customEmojiNow } from './custom-emoji';
+import { customEmojiNow, loadCustomEmoji } from './custom-emoji';
 import { isMac } from './platform';
 import { repairCaret } from './caret-repair';
 
@@ -101,9 +101,21 @@ export const BlockKeys = Extension.create({
       new InputRule({ find: /^\[[xX]\]\s$/, handler: ({ range, chain }) => { chain().deleteRange(range).command(({ dispatch }) => { if (dispatch) queueMicrotask(() => { turnBlocks(editor, 'taskList'); const [at] = targetBlocks(editor.state); if (at !== undefined && editor.state.doc.nodeAt(at)?.type.name === 'taskItem') editor.view.dispatch(editor.state.tr.setNodeAttribute(at, 'checked', true)); }); return true; }).run(); } }),
       // :smile: becomes the emoji; before the list is loaded, a moment later.
       new InputRule({ find: /(?:^|[^\p{L}\p{N}:/]):([\w+-]{2,40}):$/u, handler: ({ state, range, match }) => {
-        const name = match[1], from = range.to - name.length - 1, own = customEmojiNow()?.find(emoji => emoji.name === name.toLowerCase()); if (own && state.schema.nodes.pageIcon) { state.tr.replaceWith(from, range.to, state.schema.nodes.pageIcon.create({ src: own.icon, alt: `:${own.name}:` })); return; } const known = emojiNow(), pick = (emojis: Emoji[]) => { const [found] = searchEmoji(emojis, name, 1); return found && withTone(found); };
-        if (known) { const char = pick(known); if (!char) return null; state.tr.insertText(char, from, range.to); rememberEmoji(char); return; }
-        void loadEmoji().then(emojis => { const char = pick(emojis), text = `:${name}:`; if (char && !editor.isDestroyed && editor.state.doc.textBetween(from, Math.min(from + text.length, editor.state.doc.content.size)) === text) editor.view.dispatch(editor.state.tr.insertText(char, from, from + text.length)); }); return null;
+        const name = match[1], from = range.to - name.length - 1, custom = customEmojiNow(), known = emojiNow();
+        const own = custom?.find(emoji => emoji.name === name.toLowerCase());
+        if (own && state.schema.nodes.pageIcon) { state.tr.replaceWith(from, range.to, state.schema.nodes.pageIcon.create({ src: own.icon, alt: `:${own.name}:` })); return; }
+        const pick = (emojis: Emoji[]) => { const [found] = searchEmoji(emojis, name, 1); return found && withTone(found); };
+        if (custom && known) { const char = pick(known); if (!char) return null; state.tr.insertText(char, from, range.to); rememberEmoji(char); return; }
+        // The first shortcut can finish before either library has loaded. The
+        // typed text must still be present when its replacement is ready.
+        void Promise.all([custom || loadCustomEmoji(), known || loadEmoji()]).then(([mine, emojis]) => {
+          const text = `:${name}:`, to = from + text.length;
+          if (editor.isDestroyed || to > editor.state.doc.content.size || editor.state.doc.textBetween(from, to) !== text) return;
+          const match = mine.find(emoji => emoji.name === name.toLowerCase()), icon = editor.state.schema.nodes.pageIcon;
+          if (match && icon) editor.view.dispatch(editor.state.tr.replaceWith(from, to, icon.create({ src: match.icon, alt: text })));
+          else { const char = pick(emojis); if (char) editor.view.dispatch(editor.state.tr.insertText(char, from, to)); }
+        });
+        return null;
       } }),
       // ~text~ strikes through like ~~text~~; a lone ~ (about, approx.) stays.
       new InputRule({ find: /(?:^|[^~\p{L}\p{N}])~([^~\s](?:[^~\n]*[^~\s])?)~$/u, handler: ({ state, range, match }) => { const { $from } = state.selection; if ($from.parent.type.spec.code || !state.schema.marks.strike) return null; const text = match[1], from = range.to - text.length - 1; state.tr.delete(from, from + 1).addMark(from, from + text.length, state.schema.marks.strike.create()).removeStoredMark(state.schema.marks.strike); } }),

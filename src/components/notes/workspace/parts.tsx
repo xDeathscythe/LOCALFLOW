@@ -5,7 +5,7 @@ import { Search, X } from 'lucide-react';
 import type { NoteNode } from '../../../lib/workspace';
 import { PageIcon } from '../PageIcon';
 import { foldText } from '../blocks/pages';
-import { flatNodes, lookOf, trailOf, type Toast } from './data';
+import { errorText, showToast, flatNodes, lookOf, trailOf, type Toast } from './data';
 
 export function Dialog({ label, close, children, wide, busy, className = '' }: { label: string; close: () => void; children: ReactNode; wide?: boolean; busy?: boolean; className?: string }) {
   const panel = useRef<HTMLDivElement>(null);
@@ -34,7 +34,7 @@ export function PagePicker({ items, label, close, choose, blocked = [], root, ki
 export function Toasts() {
   const [toast, setToast] = useState<(Toast & { key: number }) | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => { const show = (event: Event) => { const value = (event as CustomEvent<Toast>).detail; clearTimeout(timer.current); setToast({ ...value, key: Date.now() }); timer.current = setTimeout(() => setToast(null), value.action ? 9000 : 4500); }; window.addEventListener('localflow-notes-toast', show); return () => { window.removeEventListener('localflow-notes-toast', show); clearTimeout(timer.current); }; }, []);
-  return toast ? createPortal(<div className="wsToast" role={toast.error ? 'alert' : 'status'} key={toast.key} data-error={toast.error}><span>{toast.text}</span>{toast.action && <button type="button" onClick={() => { setToast(null); void toast.action!.run(); }}>{toast.action.label}</button>}<button type="button" aria-label="Dismiss" onClick={() => setToast(null)}><X size={13}/></button></div>, document.body) : null;
+  return toast ? createPortal(<div className="wsToast" role={toast.error ? 'alert' : 'status'} key={toast.key} data-error={toast.error}><span>{toast.text}</span>{toast.action && <button type="button" onClick={() => { setToast(null); void Promise.resolve().then(toast.action!.run).catch(error => showToast({ text: errorText(error), error: true })); }}>{toast.action.label}</button>}<button type="button" aria-label="Dismiss" onClick={() => setToast(null)}><X size={13}/></button></div>, document.body) : null;
 }
 /** Text with the matching parts marked. */
 export function Marked({ text, marks }: { text: string; marks: [number, number][] }) {

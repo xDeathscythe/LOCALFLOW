@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- On iOS and Android, unfinished database text and number edits stay available for review after restarting.
+- Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,
+  the draft is shown for copying. Escape cancels a new empty row even while it is being created. A cell
+  edited after undoing a paste has its own undo step. Switching views, restoring a backup and deleting
+  pages keep the latest selection when the store responds slowly.
+- Notes waits for the editor before moving from a new title into the page or starting a presentation.
+  Late replies keep custom emoji, chat answers and newly saved agents visible.
 - Meetings on Windows and macOS can read your notice aloud through speakers. Choose **Say it** or turn on playback at recording start in Meeting settings. With headphones, use **Copy notice** and paste it in chat.
 - Meetings on Windows and macOS group speakers locally after calls and uploads. Select a transcript heading to name a
   voice across the meeting, choose an attendee or merge speakers. Unclear lines stay unnamed. Switch separation off

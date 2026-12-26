@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import 'expo-sqlite/localStorage/install';
+import { useRef, useState, useSyncExternalStore } from 'react';
+import { createCellDrafts, matchesCell, sameCell } from './drafts';
 import { Linking, type KeyboardTypeOptions, ScrollView, StyleSheet, View } from 'react-native';
 import { type DatabaseProperty, patchRow } from '@/core';
 import { ActionList } from '@/ui/ActionList';
@@ -12,6 +14,27 @@ import { showError } from '@/ui/toast';
 import { MonthGrid } from './MonthGrid';
 import { StatusDot } from './StatusDot';
 import { canEdit, dateOf, dateText, isoDay, listOf, progressOf, propertyText, textOf } from './values';
+
+const drafts = createCellDrafts(globalThis.localStorage);
+
+export function UnfinishedCells({ id }: { id: string }) {
+  const entries = useSyncExternalStore(drafts.subscribe, drafts.read, drafts.read);
+  const entry = entries.find(item => item.databaseId === id);
+  if (!entry) return null;
+  return <Press style={{ paddingHorizontal: 16, paddingVertical: 8 }} onPress={() => openSheet(
+    <View style={styles.box}>
+      <T variant="heading">Unsaved edit to {entry.name}</T>
+      <T selectable>{entry.text}</T>
+      <T tone="soft">Open the cell to continue editing. If its value changed, you can copy your draft here.</T>
+      <DiscardDraft discard={() => drafts.drop(entry)} />
+    </View>
+  )}><T tone="moss">Review unsaved edit to {entry.name}</T></Press>;
+}
+
+function DiscardDraft({ discard }: { discard(): void }) {
+  const close = useCloseSheet();
+  return <Button quiet label="Discard draft" onPress={() => { discard(); close(); }} />;
+}
 
 type Editing = { databaseId: string; rowId: string; property: DatabaseProperty; value: unknown };
 /** Opens the right way to change this kind of value. A checkbox changes at once. */
@@ -32,7 +55,7 @@ export function editProperty(target: Editing) {
   }
   if (property.type === 'multi_select') return openSheet(<ManySheet property={property} value={listOf(value)} save={save} />);
   if (property.type === 'date') return openSheet(<DateSheet property={property} value={value} save={save} />);
-  return openSheet(<TextSheet property={property} value={value} save={save} />);
+  return openSheet(<TextSheet {...target} />);
 }
 type SheetProps = { property: DatabaseProperty; value: unknown; save(value: unknown): void };
 
@@ -44,17 +67,42 @@ const KEYBOARDS: Record<string, KeyboardTypeOptions> = { number: 'numbers-and-pu
 const LINKS: Record<string, { label: string; to(value: string): string }> = {
   url: { label: 'Open link', to: value => /^https?:\/\//i.test(value) ? value : `https://${value}` }, email: { label: 'Write email', to: value => `mailto:${value}` }, phone: { label: 'Call', to: value => `tel:${value}` },
 };
-function TextSheet({ property, value, save }: SheetProps) {
-  const start = value === null || value === undefined ? '' : typeof value === 'number' ? String(value) : textOf(value), [text, setText] = useState(start), close = useCloseSheet(), colors = useColors();
+function TextSheet({ databaseId, rowId, property, value }: Editing) {
+  const cell = { databaseId, rowId, propertyId: property.id };
+  const [previous] = useState(() => drafts.read().find(item => sameCell(item, cell)));
+  const entry = useRef(previous), conflict = previous && !matchesCell(previous, property.type, value);
+  const start = value === null || value === undefined ? '' : typeof value === 'number' ? String(value) : textOf(value), [text, setText] = useState(previous?.text ?? start), close = useCloseSheet(), colors = useColors();
   const long = property.type === 'text' || property.type === 'title', number = Number(text.trim().replace(',', '.')), wrong = property.type === 'number' && text.trim() !== '' && !Number.isFinite(number), link = LINKS[property.type];
-  const done = () => { if (wrong) return; close(); if (text !== start) save(property.type === 'number' ? text.trim() === '' ? null : number : text.trim()); };
+  if (conflict) return <View style={styles.box}>
+    <T variant="heading">{property.name} changed</T>
+    <T>Your draft was kept separately. Copy the text you need before discarding it.</T>
+    <T selectable>{previous.text}</T><DiscardDraft discard={() => drafts.drop(previous)} />
+  </View>;
+  const change = (next: string) => {
+    setText(next);
+    try {
+      if (next === start) { if (entry.current) drafts.drop(entry.current); entry.current = undefined; return; }
+      const draft = { ...cell, name: property.name, type: property.type, before: value, text: next };
+      drafts.keep(draft); entry.current = draft;
+    } catch (error) { showError(error); }
+  };
+  const done = () => {
+    if (wrong) return;
+    close();
+    const held = entry.current;
+    if (text === start) { if (held) drafts.drop(held); return; }
+    const next = property.type === 'number' ? text.trim() === '' ? null : number : text.trim();
+    void patchRow(databaseId, rowId, { [property.id]: next }, { [property.id]: value }, { propertyId: property.id, type: property.type }).then(() => { if (held) drafts.drop(held); }).catch(showError);
+  };
   return (
     <View style={styles.box}>
       <T variant="heading" accessibilityRole="header">{property.name}</T>
-      <Input autoFocus value={text} onChangeText={setText} multiline={long} keyboardType={KEYBOARDS[property.type]} autoCapitalize={long ? 'sentences' : 'none'} autoCorrect={long} onSubmitEditing={long ? undefined : done} returnKeyType="done"
+      {previous && <T tone="soft">Your unsaved edit is back. Tap Save to send it to your computer.</T>}
+      <Input autoFocus value={text} onChangeText={change} multiline={long} keyboardType={KEYBOARDS[property.type]} autoCapitalize={long ? 'sentences' : 'none'} autoCorrect={long} onSubmitEditing={long ? undefined : done} returnKeyType="done"
         accessibilityLabel={property.name} style={[styles.input, long && styles.long, { backgroundColor: colors.raised }]} />
       {wrong && <T variant="small" tone="kaki" accessibilityRole="alert">Write a number, for example 12 or 4.5.</T>}
       <View style={styles.buttons}>
+        {previous && <DiscardDraft discard={() => { if (entry.current) drafts.drop(entry.current); }} />}
         <Button label="Save" disabled={wrong} onPress={done} style={{ flex: 1 }} />
         {link && text.trim() !== '' && <Button quiet icon="open" label={link.label} onPress={() => void Linking.openURL(link.to(text.trim())).catch(showError)} />}
       </View>

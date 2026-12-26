@@ -7,9 +7,9 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { openApp, removeFolder } from './ui-harness.mjs';
 
-const [shots] = process.argv.slice(2); if (shots) mkdirSync(shots, { recursive: true });
+const [shots] = process.argv.slice(2).filter(value => !['--mac', '--windows'].includes(value)); if (shots) mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'localflow-ui-settings-')), backups = join(profile, 'backups-made-up'); mkdirSync(backups);
-const app = await openApp({ profile, theme: 'dark', platform: 'mac', viewport: { width: 1280, height: 820 } }), { page } = app;
+const app = await openApp({ profile, theme: 'dark', viewport: { width: 1280, height: 820 } }), { page } = app;
 const notes = (method, value = {}) => app.call('notes-call', method, value), shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
 const open = id => page.evaluate(detail => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail })), { id });
 try {

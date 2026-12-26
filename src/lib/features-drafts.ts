@@ -4,6 +4,9 @@ import type { MarkdownNote } from './workspace';
 
 export type DraftEntry = { id: string; revision: string; label: string; content: string; document?: JSONContent | null; at?: number };
 export interface DraftFeatures {
+  databaseDraftKeep(value: FieldDraft): Promise<boolean>;
+  databaseDraftDrop(value: { token: string }): Promise<boolean>;
+  databaseDraftRecover(): Promise<FieldRecovery>;
   draftKeep(value: DraftEntry): Promise<boolean>;
   draftDrop(value: { id: string }): Promise<boolean>;
   draftTake(value: { id: string }): Promise<DraftEntry | null>;
@@ -26,3 +29,10 @@ export async function restoredDraft(note: MarkdownNote): Promise<MarkdownNote | 
   if (entry.revision !== note.revision || (entry.content === note.content && entry.label === note.label && JSON.stringify(entry.document || null) === JSON.stringify(note.document || null))) { void window.localflow.notesCall('draftDrop', { id: note.id }).catch(() => {}); return null; }
   return { ...note, label: entry.label || note.label, content: entry.content, document: entry.document || undefined, html: undefined };
 }
+
+export type FieldTarget =
+  | { kind: 'cell'; rowId: string; property: string; type: string }
+  | { kind: 'view' | 'property'; id: string; field: 'name' | 'description' }
+  | { kind: 'description' };
+export type FieldDraft = { token: string; id: string; label: string; target?: FieldTarget; before: unknown; value: unknown };
+export type FieldRecovery = { restored: number; review: FieldDraft[] };

@@ -19,8 +19,8 @@ const open = (id, detail = {}) => page.evaluate(detail => window.dispatchEvent(n
 const title = page.getByRole('textbox', { name: 'Note title' }), dialog = () => page.getByRole('dialog').last(), button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
 const row = name => page.locator('.notesPageTreeRow').filter({ has: page.getByText(name, { exact: true }) }).first();
 const titled = text => page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text);
-// Opens a page and waits for it; once more if a reload that was still running (after an import or a restore) took the window back.
-const openPage = async (id, text) => { for (let turn = 0; ; turn++) { await open(id); try { await page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text, { timeout: 5000 }); return; } catch (error) { if (turn === 2) throw error; } } };
+// One request must suffice even immediately after a restore.
+const openPage = async (id, text) => { await open(id); await titled(text); };
 const times = {}, measure = async (name, work) => { const start = performance.now(); const value = await work(); times[name] = Math.round(performance.now() - start); return value; };
 const done = [], step = async (name, work) => {
   if (only.length && !only.includes(name)) return;
@@ -53,6 +53,7 @@ try {
     // Written by keyboard as in Notion: markdown shortcuts for headings, lists, to-dos and quotes (" and a space).
     await page.keyboard.press(`${mod}+n`); await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title');
     await page.keyboard.type('Field journal'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.closest('.noteProse'));
     const start = performance.now(); let typed = 0;
     for (let section = 1; section <= 12; section++) {
       for (const line of [`## Day ${section}`, `- Planted row ${section} with tomatoes and basil`, '- Watered the beds before noon', `[] Order seeds for bed ${section}`, `" The soil was dry under the mulch on day ${section}.`, `Plain notes for day ${section}: the weather was mild, the wind came from the west and the bees were busy around the lavender.`]) {
@@ -61,8 +62,10 @@ try {
       }
     }
     times['typing, per character'] = Math.round((performance.now() - start) / typed * 10) / 10;
-    await page.waitForTimeout(1200);
-    const saved = flatten((await app.call('notes-list')).items).find(item => item.label === 'Field journal'), note = await app.call('notes-read', saved.id), types = JSON.stringify(note.document);
+    await page.locator('.noteEditorHeader span[title]').filter({ hasText: /^Saved$/ }).first().waitFor();
+    const saved = flatten((await app.call('notes-list')).items).find(item => item.label === 'Field journal');
+    assert(saved, `Expected Field journal, current title is ${await title.inputValue()}`);
+    const note = await app.call('notes-read', saved.id), types = JSON.stringify(note.document);
     assert.equal((types.match(/"heading"/g) || []).length, 12, 'twelve headings');
     assert.equal((types.match(/"taskItem"/g) || []).length, 12, 'twelve to-dos');
     assert.equal((types.match(/"blockquote"/g) || []).length, 12, 'twelve quotes');
@@ -222,10 +225,12 @@ try {
 
   await step('keyboard', async () => {
     // Only keys: a new page, its text, search, moving it, closing and reopening its tab.
-    await page.locator('.noteProse').first().click(); await page.keyboard.press(`${mod}+n`); await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title');
-    await page.keyboard.type('Typed without a mouse'); await page.keyboard.press('Enter'); await page.keyboard.type('Only keys were used here.'); await page.waitForTimeout(900);
+    await page.locator('.noteProse').first().click(); await page.keyboard.press(`${mod}+n`); await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title' && document.activeElement.value === 'Untitled');
+    await page.keyboard.type('Typed without a mouse'); await page.keyboard.press('Enter');
+    await page.waitForFunction(() => document.activeElement?.closest('.noteProse'));
+    await page.keyboard.type('Only keys were used here.'); await page.locator('.noteEditorHeader span[title]').filter({ hasText: /^Saved$/ }).first().waitFor();
     await page.keyboard.press(`${mod}+Shift+P`); await page.keyboard.type('Garden'); await page.waitForTimeout(300); await page.keyboard.press('Enter'); await page.getByRole('status').filter({ hasText: /moved/ }).waitFor();
-    await page.keyboard.press(`${mod}+k`); await page.keyboard.type('Field journal'); await page.waitForTimeout(300); await page.keyboard.press('Enter'); await titled('Field journal');
+    await page.keyboard.press(`${mod}+k`); await page.keyboard.type('Field journal'); await page.getByRole('option').filter({ hasText: 'Field journal' }).first().waitFor(); await page.keyboard.press('Enter'); await titled('Field journal');
     await page.keyboard.press(`${mod}+[`); await titled('Typed without a mouse');
     await page.keyboard.press(`${mod}+w`); await page.keyboard.press(`${mod}+Shift+T`); await titled('Typed without a mouse');
     const garden = flatten((await app.call('notes-list')).items).find(item => item.label === 'Garden'); assert(garden.children.some(item => item.label === 'Typed without a mouse'));
@@ -241,7 +246,7 @@ try {
     // the changes are gathered. Counted rather than timed, so that a busy computer does not decide.
     const changes = app.events.slice(eventsBefore).filter(event => event.value?.type === 'notes-changed').length; times['change events for 2,000 pages'] = changes;
     assert(changes < 400, `${changes} change events reached the window for 2,000 new pages`);
-    await page.reload(); const start = performance.now(); await page.locator('[data-section="notes"]').first().waitFor({ timeout: 60000 }); times['window ready with 2,000 pages'] = Math.round(performance.now() - start); await page.waitForTimeout(300); await app.section('notes'); await row('Archive 20').waitFor({ timeout: 30000 }); times['opening Notes with 2,000 pages'] = Math.round(performance.now() - start);
+    await page.reload({ waitUntil: 'commit', timeout: 60000 }); const start = performance.now(); await page.locator('[data-section="notes"]').first().waitFor({ timeout: 60000 }); times['window ready with 2,000 pages'] = Math.round(performance.now() - start); await page.waitForTimeout(300); await app.section('notes'); await row('Archive 20').waitFor({ timeout: 30000 }); times['opening Notes with 2,000 pages'] = Math.round(performance.now() - start);
     await measure('expanding a parent of 99 pages', async () => { await row('Archive 07').getByRole('button', { name: 'Expand Archive 07' }).click(); await row('Note 07-99').waitFor(); });
     await page.keyboard.press(`${mod}+k`); const input = page.getByRole('combobox', { name: 'Search pages and commands' });
     await measure('search among 2,000 pages', async () => { await input.fill('seeds number 1350'); await page.getByRole('option').filter({ hasText: 'Note 13-50' }).first().waitFor(); });

@@ -23,7 +23,7 @@ const types = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/
 export async function removeFolder(folder) {
   for (let tries = 0; ; tries++) try { fs.rmSync(folder, { recursive: true, force: true }); return; } catch (error) { if (tries >= 40) { console.warn(`Left behind: ${folder} (${error.code})`); return; } await new Promise(resolve => setTimeout(resolve, 200)); }
 }
-export async function openApp({ meetingService, profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
+export async function openApp({ meetingService, profile, platform = process.argv.includes('--windows') ? 'windows' : 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
   // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows;
   // frameHosts adds test servers of this computer to its frame-src.
   const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp.replace(/frame-src ([^;]+)/, (_all, list) => `frame-src ${[list, ...frameHosts].join(' ')}`) : '';
@@ -46,7 +46,7 @@ export async function openApp({ meetingService, profile, platform = 'mac', theme
     if (method === 'get-edge-settings' || method === 'set-edge-settings') return args[0] || {};
     return null;
   };
-  const send = packet => child.stdin.write(JSON.stringify(packet) + '\n');
+  const send = packet => child.stdin.writable && child.stdin.write(JSON.stringify(packet) + '\n');
   // Host events reach every window, as the shell sends them to all.
   const replies = new Map(), windows = [], emit = (event, payload) => Promise.all(windows.map(each => each.evaluate(([event, payload]) => window.__harnessSend?.(event, payload), [event, payload]).catch(() => {})));
   createInterface({ input: child.stdout }).on('line', line => {
@@ -75,7 +75,7 @@ export async function openApp({ meetingService, profile, platform = 'mac', theme
       try {
         // LOCALFLOW_TEST_LATE=300 lets the answers of the host come up to that many milliseconds late, in their order as in the app.
         if (command === 'host_call') calls.push([value.method, value.args?.[0]]);
-        if (command === 'host_call' && late() > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * late()); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
+        if (command === 'host_call' && late() > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * late()); await new Promise(resolve => setTimeout(resolve, Math.max(0, due - Date.now()))); return { value: answer }; }
         if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
         if (command === 'native_call') return { value: native(value.method, value.args || []) };
         if (command === 'upload_note_assets') {
@@ -118,9 +118,12 @@ export async function openApp({ meetingService, profile, platform = 'mac', theme
   return { page, profile, call, emit, natives, calls, events, errors, answers, openWindow, flush, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
     async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
-    async close() {
+    async close({ crash = false } = {}) {
+      // No flush, blur or graceful shutdown before a forced stop.
+      if (crash) await new Promise(resolve => { child.once('exit', resolve); child.kill('SIGKILL'); });
       await browser.close(); server.closeAllConnections(); server.close();
-      await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); if (child.exitCode === null && child.signalCode === null) { const gone = new Promise(resolve => child.once('exit', resolve)); child.kill(); await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 5000))]); }
+      if (!crash) await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000).unref())]);
+      if (child.exitCode === null && child.signalCode === null) { const gone = new Promise(resolve => child.once('exit', resolve)); child.kill(); await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 5000).unref())]); }
       if (temporary) await removeFolder(profile);
     } };
 }

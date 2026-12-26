@@ -2,6 +2,8 @@
 import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, KeyboardEvent, ReactNode, SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
+import type { FieldTarget } from '../../../lib/features-drafts';
+import { useFieldDraft } from './fieldDraft';
 import { onFlush } from '../../../lib/pending-edits';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, X } from 'lucide-react';
 import { reorder, side, startDrag } from './drag';
@@ -71,14 +73,15 @@ export function Switch({ label, checked, change, disabled, hint }: { label: stri
 }
 export function Field({ label, children, stacked }: { label: string; children: ReactNode; stacked?: boolean }) { return <div className="dbField" data-stacked={stacked || undefined}><span>{label}</span><div>{children}</div></div>; }
 /** A text field that reports when it is left or Enter is pressed. */
-export function TextInput({ label, value, save, placeholder, multiline, autoFocus, disabled, type = 'text', className }: { label: string; value: string; save: (value: string) => void; placeholder?: string; multiline?: boolean; autoFocus?: boolean; disabled?: boolean; type?: string; className?: string }) {
+export function TextInput({ address, label, value, save, placeholder, multiline, autoFocus, disabled, type = 'text', className }: { address?: { id: string; target: FieldTarget }; label: string; value: string; save: (value: string) => void; placeholder?: string; multiline?: boolean; autoFocus?: boolean; disabled?: boolean; type?: string; className?: string }) {
+  const journal = useFieldDraft(), change = (text: string) => { setDraft(text); journal.keep(label, value, text, address); };
   const [draft, setDraft] = useState(value), latest = useRef({ draft, value, save }); latest.current = { draft, value, save };
   useEffect(() => setDraft(value), [value]);
-  const commit = () => { const now = latest.current; if (now.draft !== now.value) now.save(now.draft); };
+  const commit = () => { const now = latest.current; if (now.draft !== now.value) now.save(now.draft); journal.saved(); };
   useEffect(() => () => commit(), []);
   useEffect(() => onFlush(commit), []);
   const props = { 'aria-label': label, placeholder, disabled, className, value: draft, autoFocus, ...(autoFocus ? { 'data-autofocus': true } : {}), onBlur: commit };
-  return multiline ? <textarea {...props} rows={3} onChange={event => setDraft(event.target.value)}/> : <input {...props} type={type} onChange={event => setDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); commit(); } }}/>;
+  return multiline ? <textarea {...props} rows={3} onChange={event => change(event.target.value)}/> : <input {...props} type={type} onChange={event => change(event.target.value)} onKeyDown={event => { if (event.key === 'Enter' && !event.nativeEvent.isComposing) { event.preventDefault(); commit(); } }}/>;
 }
 export function NumberInput({ label, value, save, min, max, step = 'any', placeholder }: { label: string; value?: number; save: (value: number | undefined) => void; min?: number; max?: number; step?: number | 'any'; placeholder?: string }) {
   const clamp = (value: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, value));

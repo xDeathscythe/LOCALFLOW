@@ -26,16 +26,16 @@ try {
   await page.setViewportSize({ width: 900, height: 800 }); await page.locator('.noteTriggerMenu').waitFor({ state: 'detached' }); await page.keyboard.press(`${mod}+a`); await page.keyboard.press('Backspace');
 
   // A window that becomes narrow folds the sidebar away instead of laying it over the page; a click beside it closes it again.
-  await page.setViewportSize({ width: 420, height: 800 }); await page.locator('.notesTreePane').waitFor({ state: 'hidden' });
-  await page.locator('.windowNavigation [aria-label="Show sidebar"]').click(); await page.locator('.notesTreePane').waitFor();
-  await page.mouse.click(400, 500); await page.locator('.notesTreePane').waitFor({ state: 'hidden' });
-  await page.setViewportSize({ width: 1280, height: 820 }); await page.locator('.notesTreePane').waitFor();
+  await page.setViewportSize({ width: 420, height: 800 }); await page.locator('#workspace-sidebar').waitFor({ state: 'hidden' });
+  await page.getByRole('button', { name: 'Show sidebar', exact: true }).first().click(); await page.locator('#workspace-sidebar').waitFor();
+  await page.mouse.click(400, 500); await page.locator('#workspace-sidebar').waitFor({ state: 'hidden' });
+  await page.setViewportSize({ width: 1280, height: 820 }); await page.locator('#workspace-sidebar').waitFor();
   // Windows draws its own title strip: the header buttons under it answer clicks, and the caption buttons cover nothing.
   if (platform === 'win') {
-    await page.waitForTimeout(400); // the page slides over
+    await page.locator('.workspace').first().evaluate(element => Promise.all(element.getAnimations().map(animation => animation.finished)));
     const covered = await page.evaluate(() => [...document.querySelectorAll('.workspaceHeader button')].filter(button => { const box = button.getBoundingClientRect(); return box.width && document.elementFromPoint(box.x + box.width / 2, box.y + 6)?.closest('button') !== button; }).map(button => button.getAttribute('aria-label') || button.textContent));
     assert.deepEqual(covered, [], 'Header buttons under the title strip can be clicked.');
-    await page.keyboard.press(`${mod}+\\`); await page.locator('.windowNavigation [aria-label="Show sidebar"]').click(); await page.locator('.notesTreePane').waitFor();
+    await page.keyboard.press(`${mod}+\\`); await page.getByRole('button', { name: 'Show sidebar', exact: true }).click(); await page.locator('#workspace-sidebar').waitFor();
   }
 
   // A right-to-left title in the sidebar stays beside its icon.

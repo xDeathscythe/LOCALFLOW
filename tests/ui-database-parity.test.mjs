@@ -73,6 +73,8 @@ try {
   // ---- wiki: Owner, Verification and the views Home, All pages, Pages I own
   await settings(/^Database settings/); await panel.getByRole('button', { name: /^Turn into wiki/ }).click(); await until(async () => { const value = await meta(); return ['Home', 'All pages', 'Pages I own'].every(name => value.views.some(view => view.name === name)) && value.properties.some(property => property.name === 'Owner' && property.type === 'person'); }, 'the database becomes a wiki'); await close();
   const owner = (await meta()).properties.find(property => property.name === 'Owner').id; await app.call('notes-databasePatch', { id, revision: (await meta()).revision, rows: [{ id: db.ids[5], values: { [owner]: [{ id: 'me', name: 'Me' }] } }] });
+  const mine = page.locator('.dbTabs').getByRole('tab', { name: 'Pages I own', exact: true });
+  assert.equal(await mine.getAttribute('data-view'), (await meta()).views.find(item => item.name === 'Pages I own').id, 'the preview tab keeps its id when saved');
   await db.view('Pages I own'); await until(async () => await rows() === 1, 'Pages I own shows the pages of the person using this computer'); await db.view('Home'); await until(async () => await page.locator('.databaseCard').count() > 3, 'Home shows recent pages'); await shot('wiki');
 
   // ---- suggested properties when adding one

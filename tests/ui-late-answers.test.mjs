@@ -17,7 +17,25 @@ const starts = async turn => {
     await page.locator('.noteProse').first().getByText('Beans').click(); await page.keyboard.press('End');
     for (const [at, words] of [' and peas', ' and corn', ' and kale'].entries()) { await page.keyboard.type(words, { delay: 25 }); await app.call('notes-rename', { id: note.id, label: `Garden ${at}` }); await page.waitForTimeout(300); }
     await until(page, async () => (await app.call('notes-read', note.id)).content === 'Beans and peas and corn and kale', `start ${turn}: all words are saved`); await page.waitForTimeout(900);
-    const saved = await app.call('notes-read', note.id); assert.equal(saved.label, 'Garden 2', 'the new title stays'); assert.deepEqual(app.errors.filter(text => !/Failed to load resource|recorder state/.test(text)), []);
+    const saved = await app.call('notes-read', note.id); assert.equal(saved.label, 'Garden 2', 'the new title stays');
+    if (turn === 1) {
+      // Hold the refresh before it reaches the host, then remove the page under that read.
+      await page.evaluate(id => {
+        const invoke = window.__harnessInvoke;
+        window.__harnessInvoke = async (command, value) => {
+          if (value?.method !== 'notes-read' || value.args[0] !== id || window.resumeRead) return invoke(command, value);
+          await new Promise(resolve => { window.resumeRead = resolve; });
+          try { return await invoke(command, value); } finally { window.readFinished = true; }
+        };
+      }, note.id);
+      await app.call('notes-rename', { id: note.id, label: 'Removed while reading' });
+      await page.waitForFunction(() => !!window.resumeRead);
+      await app.call('notes-remove', note.id);
+      await page.evaluate(() => window.resumeRead());
+      await page.waitForFunction(id => window.readFinished && !document.querySelector(`[data-note-id="${id}"]`), note.id);
+      assert.equal(await page.locator('.errorBox').filter({ hasText: 'Note not found.' }).count(), 0);
+    }
+    assert.deepEqual(app.errors.filter(text => !/Failed to load resource|recorder state/.test(text)), []);
   } finally { await app.close(); }
 };
 // Undoing a paste takes several writes. What is pasted before the last one is through stays, and has its own undo step.
@@ -30,8 +48,41 @@ const undoes = async () => {
     await cell.click(); await page.keyboard.press('Escape'); await page.keyboard.press(`${mod}+z`); await paste('Written during the undo'); await until(page, async () => (await titles()).length === 6, 'the paste is undone'); await page.waitForTimeout(1500);
     assert.deepEqual(await titles(), before.map((title, at) => at === 1 ? 'Written during the undo' : title), 'the new value is not overwritten by the undo'); await until(page, async () => /Written during the undo/.test(await cell.innerText()), 'and shown');
     await page.keyboard.press(`${mod}+z`); await until(page, async () => (await titles())[1] === before[1], 'it has its own undo step');
+    // Hold the acknowledgement for the inserted rows. A plain edit after Undo
+    // must not be collected as another part of that still-open paste.
+    await page.evaluate(() => {
+      const invoke = window.__harnessInvoke;
+      window.__harnessInvoke = async (command, value) => {
+        const response = await invoke(command, value);
+        if (value?.method === 'notes-databasePageAction' && value.args[0].rows) {
+          await new Promise(resolve => { window.releasePaste = resolve; });
+        }
+        return response;
+      };
+    });
+    await page.locator(`.dbGridRow[data-row="${db.ids[0]}"] [data-property="title"]`).click();
+    await page.keyboard.press('Escape'); await paste(Array.from({ length: 9 }, (_, at) => `Again ${at}`).join('\n'));
+    await page.waitForFunction(() => Boolean(window.releasePaste));
+    await cell.click(); await page.keyboard.press('Escape'); await page.keyboard.press(`${mod}+z`);
+    await page.keyboard.type('Plain edit'); await page.keyboard.press('Enter');
+    await page.evaluate(() => window.releasePaste());
+    await until(page, async () => { const all = await titles(); return all.length === 6 && all[1] === 'Plain edit'; }, 'the plain cell edit survives the queued undo');
+    await page.keyboard.press(`${mod}+z`);
+    await until(page, async () => (await titles())[1] === before[1], 'undo takes back just the plain edit');
+    assert.deepEqual(await titles(), before);
+    // Leave the table before the add answer reaches it. No render should be required to cancel.
+    const removals = () => app.calls.filter(([name, method]) => name === 'notes-call' && method === 'databaseRowsRemove').length;
+    const removed = removals();
+    await page.locator('.dbNewRow button').last().click(); await page.keyboard.press('Escape');
+    await page.keyboard.press(`${mod}+k`);
+    await page.getByRole('combobox', { name: 'Search pages and commands' }).waitFor();
+    await page.keyboard.press('Escape');
+    await db.view('Board');
+    await until(page, () => removals() > removed, 'Escape cancels the pending request');
+    await until(page, async () => (await titles()).length === 6, 'the new empty row is gone');
+    assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
 };
 await Promise.all([...[1, 2].map(starts), undoes()]);
-console.log(`UI_LATE_ANSWERS_OK (${platform}): a page clicked during the start, text typed while the page is renamed, a paste during an undo`);
+console.log(`UI_LATE_ANSWERS_OK (${platform}): a page clicked during the start, text typed while the page is renamed, paste and cell edits during undo, Escape during row creation`);
 process.exit(0);

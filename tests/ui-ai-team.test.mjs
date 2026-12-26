@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { openApp, removeFolder } from './ui-harness.mjs';
 
-const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-team-'));
+const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2).filter(value => !['--mac', '--windows'].includes(value)), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-team-'));
 for (const folder of ['', 'niwa/writing', 'niwa/workspace']) { mkdirSync(join(profile, folder), { recursive: true }); copyFileSync(fileURLToPath(new URL('fixtures/codex-app-server.cjs', import.meta.url)), join(profile, folder, 'app-server')); }
 writeFileSync(join(profile, 'niwa/connectors.json'), JSON.stringify({ weather: { command: 'nothing', args: [], enabled: true } }));
 const app = await openApp({ profile, theme, viewport: { width: Number(width), height: 820 }, env: { LOCALFLOW_NIWA_CODEX_BIN: process.execPath, LOCALFLOW_CODEX_BIN: process.execPath, NODE_NO_WARNINGS: '1' } }), { page } = app;

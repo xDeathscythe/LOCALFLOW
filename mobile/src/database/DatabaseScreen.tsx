@@ -22,7 +22,7 @@ import { BoardView } from './BoardView';
 import { CalendarView } from './CalendarView';
 import { GalleryView } from './GalleryView';
 import { EmptyRows, ListView } from './ListView';
-import { PropertyRows } from './PropertySheet';
+import { PropertyRows, UnfinishedCells } from './PropertySheet';
 import { RangeView } from './RangeView';
 import { TableView } from './TableView';
 import { layoutOf, propertyText, textOf, titleOf } from './values';
@@ -56,6 +56,7 @@ export function DatabaseScreen({ id }: { id: string }) {
   const head = (
     <View>
       <View style={styles.title}>{node && <PageIcon node={node} size={29} />}<T variant="display" accessibilityRole="header" style={{ flex: 1 }}>{node?.label || 'Untitled'}</T></View>
+      <UnfinishedCells id={source} />
       {data.cachedAt !== undefined && <T variant="small" tone="soft" style={{ paddingHorizontal: EDGE, paddingBottom: 6 }}>{`As it was ${ago(data.cachedAt)}. Your computer is not reachable.`}</T>}
       {search !== undefined && <SearchField autoFocus value={search} onChangeText={setSearch} placeholder={`Search in ${node?.label ?? 'this database'}`} style={{ marginHorizontal: 16, marginTop: 6 }} />}
       {(tabs.length > 1 || view?.hidden) && <Tabs views={tabs} current={view?.id} onPick={pick} />}

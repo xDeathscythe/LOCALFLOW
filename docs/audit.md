@@ -154,6 +154,13 @@ pages that the crawl itself had just made and renamed could not always be clicke
 refreshed (they open normally by keyboard and mouse in `test:ui:workspace` and the Notes day), and “Turn into wiki”
 is greyed out for a page that is not a database parent, as intended.
 
+### Notes with delayed answers
+
+Closing the backup result refreshes the tree, tabs and workspace in place. The Notes day opens the next page once,
+without retrying. The database recovery check stops the host without flushing and reopens the same temporary profile.
+It checks separate windows, Escape, a newer stored value and the recovery notice. Run
+`npm run test:database-recovery` with the release interface. Set `LOCALFLOW_TEST_LATE=200` to exercise delayed replies.
+
 ### Screens and controls of this audit
 
 | Screen | Controls pressed (Mac form / Windows form) | Result |
