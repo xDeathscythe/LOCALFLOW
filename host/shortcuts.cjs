@@ -92,7 +92,7 @@ function watcherShortcuts(userDataPath) {
 }
 
 function saveShortcut(userDataPath, action, binding) {
-  if (!isAllowedAction(action)) throw new Error("Unknown shortcut action.");
+  if (!SHORTCUT_ACTIONS.has(action)) throw new Error("Unknown shortcut action.");
   if (binding === null) {
     if (!OPTIONAL_ACTIONS.has(action)) throw new Error("This shortcut cannot be turned off.");
     const config = readShortcuts(userDataPath);

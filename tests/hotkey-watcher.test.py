@@ -46,7 +46,12 @@ config = {"niwa-agent": {"keys": [0x11, 0x12], "label": "Ctrl + Alt"}} if "--ove
 os.environ["LOCALFLOW_SHORTCUTS_JSON"] = json.dumps(config)
 os.environ["LOCALFLOW_SHORTCUT_CAPTURE"] = "0"
 if "--no-hooks" in sys.argv:
-    sys.stdin = io.StringIO('{"type":"paste","id":"a"}\n{"type":"paste","id":"b"}\n')
+    user32.GetClipboardSequenceNumber = lambda: 42
+    sys.stdin = io.StringIO(
+        '{"type":"paste","id":"a","change":42}\n'
+        '{"type":"paste","id":"stale","change":41}\n'
+        '{"type":"paste","id":"b","change":42}\n'
+    )
     def send_input(count, events, size):
         assert [event.data.keyboard.key for event in events] == [17, 86, 86, 17]
         return next(results)
@@ -91,11 +96,12 @@ def events(count=0):
 
 if "--no-hooks" in arguments:
     deadline = time.monotonic() + 3
-    while len(printed) < 3 and time.monotonic() < deadline:
+    while len(printed) < 4 and time.monotonic() < deadline:
         time.sleep(0.01)
     assert printed[0]["access"] == {"listen": "blocked", "mouse": "blocked", "post": "unknown"}, printed
     assert printed[1] == {"type": "paste-result", "id": "a", "ok": True}
-    assert printed[2]["blocked"] and not printed[2]["ok"] and "Windows blocked" in printed[2]["error"]
+    assert printed[2]["id"] == "stale" and printed[2]["clipboardChanged"] and not printed[2]["ok"]
+    assert printed[3]["blocked"] and not printed[3]["ok"] and "Windows blocked" in printed[3]["error"]
     print("Windows paste works independently of hook installation and reports blocked input")
 elif "--overlap" in arguments:
     # Ctrl + Alt is the start of Ctrl + Alt + N: the longer one wins, and the shorter one still works.
