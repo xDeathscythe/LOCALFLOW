@@ -72,11 +72,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: runtime/browsers
-          key: browsers-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          key: browsers-${{ runner.os }}-${{ matrix.group == 'workspace' && 'full-' || '' }}${{ hashFiles('package-lock.json') }}
       - run: npm ci
       - name: Browser and interface for the tests
         run: |
-          npx playwright install chromium-headless-shell
+          # The web clipper is an extension, which only the full browser loads (without a window).
+          if [ "${{ matrix.group }}" = workspace ]; then npx playwright install chromium; else npx playwright install chromium-headless-shell; fi
           # The store group needs no interface.
           if [ "${{ matrix.group }}" != store ]; then npm run build:release; fi
       - name: Claude background tasks, shared host checks, history, AI for notes, local connections and security

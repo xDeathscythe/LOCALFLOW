@@ -21,8 +21,8 @@ for (const [platform, theme] of [['mac', 'dark'], ['windows', 'light']]) {
     await page.getByRole('option', { name: /Roadmap 2027/ }).waitFor();
     await shot(page, `command-${platform}-${theme}`);
     await page.keyboard.press('Enter');
-    await page.waitForFunction(() => true);
-    await new Promise(resolve => setTimeout(resolve, 100));
+    const times = async (name, count) => { for (const end = Date.now() + 8000; Date.now() < end && natives.filter(call => call[0] === name).length < count; ) await new Promise(resolve => setTimeout(resolve, 50)); };
+    await times('command-search-open', 1);
     assert.deepEqual(natives.filter(call => call[0].startsWith('command-search-')).at(-1), ['command-search-open', { ref: roadmap.id }], 'The page opens in the main window.');
     assert(!natives.some(call => call[0] === 'command-search-hide'), 'Opening a page does not hand the keyboard back to the app below.');
     // A new opening starts empty; a new page is made from the words typed.
@@ -31,12 +31,12 @@ for (const [platform, theme] of [['mac', 'dark'], ['windows', 'light']]) {
     await input.fill('>');
     for (const name of ['New page', 'Note anywhere', 'Open inbox', 'Show LocalFlow']) await page.getByRole('option', { name }).waitFor();
     await input.fill('Trip plan'); await page.getByRole('option', { name: /New page “Trip plan”/ }).click();
-    await page.waitForFunction(() => true); await new Promise(resolve => setTimeout(resolve, 300));
+    await times('command-search-open', 2);
     const created = (await call('notes-list')).items.find(item => item.label === 'Trip plan');
     assert(created, 'The page was made.'); assert.deepEqual(natives.filter(call => call[0] === 'command-search-open').at(-1), ['command-search-open', { ref: created.id }]);
     // Esc hands the keyboard back.
     await app.emit('command-search-closed'); await app.emit('command-search-open', 3); await input.waitFor(); await page.keyboard.press('Escape');
-    await new Promise(resolve => setTimeout(resolve, 100));
+    await times('command-search-hide', 1);
     assert.equal(natives.filter(call => call[0] === 'command-search-hide').length, 1);
     assert.deepEqual(app.errors, []);
   } finally { await app.close(); }
