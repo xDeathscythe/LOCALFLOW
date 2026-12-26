@@ -43,7 +43,7 @@ try {
   await notes.remove(plan.id); assert.deepEqual(await ids('ponedeljak'), [], 'a page in the trash is not found');
   await notes.restore(plan.id); assert.deepEqual(await ids('ponedeljak'), [child.id]);
   for (const bad of [undefined, {}, { query: 5 }, { query: 'a', limit: 0 }, { query: 'a', limit: 1e9 }, { query: 'a'.repeat(20_001) }]) await assert.rejects(notes.quickSearch(bad));
-  const stored = new DatabaseSync(join(root, 'notes', 'workspace.sqlite')), tables = stored.prepare("SELECT name FROM sqlite_master WHERE name LIKE 'search%'").all(); stored.close();
+  const stored = new DatabaseSync(join(root, 'notes', 'workspace.sqlite')), tables = stored.prepare("SELECT name FROM sqlite_master WHERE name IN ('search','vocabulary')").all(); stored.close();
   assert.equal(tables.length, 0, 'the index is not stored in the notes database');
   console.log('NOTES_SEARCH_OK: languages, diacritics, prefix, quote, some words, edits, trash, limits');
 } finally { await notes.close(); rmSync(root, { recursive: true, force: true, maxRetries: 5 }); }

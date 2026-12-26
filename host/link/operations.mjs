@@ -24,7 +24,7 @@ export function createOperations({ directory, notes, garden, status, transcriber
     async 'notes.upload'({ name, mime }, { payload }) {
       if (typeof name !== 'string' || name.length > 300) throw linkError('invalid', 'A file name is required.');
       const type = Object.keys(mimeTypes).find(extension => mimeTypes[extension] === mime);
-      return (await storeUploads(join(directory, 'notes'), [{ name: extname(name) || !type ? name : name + type, data: payload }]))[0];
+      return (await storeUploads(join(directory, 'notes'), [{ name: extname(name.replaceAll('\\', '/')) || !type ? name : name + type, data: payload }]))[0];
     },
     'database.page': args => notes.databasePage(args),
     'database.row': ({ id, rowId, pageId }) => notes.databaseRow({ id, rowId, pageId }),

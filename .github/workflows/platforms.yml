@@ -109,7 +109,8 @@ jobs:
           npm run test:account
           npm run test:sync
           npm run test:workspace
-          npm run test:brainstorm
+          npm run test:garden
+          npm run test:link
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |
