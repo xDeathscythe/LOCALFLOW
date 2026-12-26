@@ -35,6 +35,10 @@ try {
   await page.getByRole('button', { name: 'Close edit property' }).click(); await addProperty('Amount', 'number'); await page.keyboard.press('Escape');
   await page.locator('.dbNewRow').getByRole('button', { name: 'New row' }).click(); await page.keyboard.type('Big deal'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await page.keyboard.type('Acme'); await page.getByRole('menuitem', { name: 'Acme Test' }).or(page.getByRole('option', { name: 'Acme Test' })).first().waitFor(); await page.keyboard.press('Enter'); await page.keyboard.press('Escape');
   await page.keyboard.press('Tab'); await page.keyboard.type('1200'); await page.keyboard.press('Enter'); await until(async () => (await rows(deals.id))[0]?.values[(await meta(deals.id)).properties.find(property => property.name === 'Amount').id] === 1200, 'the deal has its amount');
+  // A sum is written like the numbers it adds: 1200 and 1200.5, not 1,200.50.
+  const amount = (await meta(deals.id)).properties.find(property => property.name === 'Amount').id; await page.locator('.dbNewRow').getByRole('button', { name: 'New row' }).click(); await page.keyboard.type('Small deal'); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.type('0.5'); await page.keyboard.press('Enter');
+  await page.locator('.dbGridHead [role=columnheader]').filter({ hasText: 'Amount' }).first().click(); await page.getByRole('menuitem', { name: /^Calculate/ }).click(); await page.getByRole('menuitemcheckbox', { name: 'Sum' }).click();
+  await until(async () => (await page.locator('.dbGridFoot').innerText()).includes('1200.5'), 'the sum looks like its numbers'); assert(amount);
   // A rollup that is not set up yet leaves its cells empty instead of "Error", and takes the only relation by itself.
   await page.locator('.notesPageTreeRow').filter({ hasText: 'Companies' }).first().click(); await page.waitForSelector('.dbGridRow'); await addProperty('Pipeline', 'rollup');
   await until(async () => (await meta(companies.id)).properties.find(property => property.name === 'Pipeline')?.relation, 'the rollup reads the only relation');
@@ -96,7 +100,13 @@ try {
   assert(band < 20, `${band}px of empty space under a table in a page`);
 
   // Timeline: a bar too short for its name has the name beside it; rows without sub-items show no open arrow; the month stays in sight.
-  await app.call('notes-call', 'databaseSubitems', { id, revision: (await meta(id)).revision, enabled: true }); await db.open(); await db.view('Timeline');
+  await app.call('notes-call', 'databaseSubitems', { id, revision: (await meta(id)).revision, enabled: true }); await db.open();
+  // Sub-items made from the row menu in a grouped view go into the group of their parent, in the order they were made.
+  await db.view('By priority'); const parent = page.locator(`.dbGridRow[data-row="${db.ids[0]}"]`); await parent.hover(); await parent.getByRole('button', { name: 'Row actions' }).click(); await page.getByRole('menuitem', { name: 'Add sub-item' }).click();
+  await until(() => page.locator('.dbGridInput[data-typing]').count(), 'a sub-item is being named'); await page.keyboard.type('Sub one'); await page.keyboard.press('Enter'); await page.keyboard.type('Sub two'); await page.keyboard.press('Escape');
+  const subitems = (await meta(id)).subitems; await until(async () => { const below = (await app.call('notes-databasePage', { id, viewId: 'grouped', parentRow: db.ids[0], limit: 50 })).rows; return below.map(row => `${row.values.title}:${row.values.priority}`).join(' | ') === 'Sub one:High | Sub two:High'; }, 'both sub-items are in the group of their parent, in order');
+  await until(async () => (await page.locator('.dbGridRow [data-type=title]').allInnerTexts()).join('|').includes('Sub one|Sub two'), 'they show in that order'); assert(subitems);
+  await db.view('Timeline');
   await page.locator('.dbBarBox').first().waitFor(); const short = page.locator('.timelineBar[data-outside]').first(); await short.waitFor();
   const [barBox, nameBox] = [await short.boundingBox(), await short.locator(':scope > span').boundingBox()]; assert(nameBox.x >= barBox.x + barBox.width - 1, 'the name of a short bar starts after the bar');
   assert.equal(await page.locator('.dbTimelineName .dbArrow[aria-expanded]:not([data-has])').count(), 0, 'no open arrow on rows without sub-items');

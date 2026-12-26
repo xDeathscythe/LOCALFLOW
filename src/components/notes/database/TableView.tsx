@@ -112,14 +112,21 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
     if (!db.fresh) return; const item = rowItems.find(item => item.row.id === db.fresh); if (!item) return; const title = titleOf(database), cell = { key: item.key, property: title.id }, pending = carry.current, name = valueOfRow(item.row, properties) + (pending?.text ?? '');
     carry.current = null; db.setFresh(null); select(cell); setTimeout(focusInput, 0);
     // Enter, Tab or Escape pressed before the row was there are carried out now, in the order they came.
-    if (pending?.then) { freshRow.current = null; const { key, rest } = pending.then; if (key === 'Escape') { if (name.trim()) change(item.row, title, fromInput(title, name)); else if (!valueOfRow(item.row, properties)) void db.removeRows([item.row.id], true); return; } if (name.trim()) change(item.row, title, fromInput(title, name)); if (key === 'Enter' && name.trim()) addFresh({ group: item.group, subgroup: item.subgroup, afterId: item.row.id, parentRow: item.level ? list(item.row.values[database.subitems?.parent || ''])[0] : undefined }, rest); else if (key === 'Enter') step(1, 0); else {
-      // After Tab the next cell is selected; what was typed after it opens that cell, as it would have once the row was there.
-      const next = { key: item.key, property: columns[Math.min(1, columns.length - 1)].property.id }, typed = rest.text || (rest.then?.key === 'Enter' ? rest.then.rest.text : null); select(next);
-      if (typed !== null) setTimeout(() => openEditorRef.current(next, typed || undefined), 0);
-    } return; }
+    if (pending?.then) { freshRow.current = null; const { key, rest } = pending.then; if (key === 'Escape') { if (name.trim()) change(item.row, title, fromInput(title, name)); else if (!valueOfRow(item.row, properties)) void db.removeRows([item.row.id], true); return; } if (name.trim()) change(item.row, title, fromInput(title, name)); if (key === 'Enter' && name.trim()) addFresh({ group: item.group, subgroup: item.subgroup, afterId: item.row.id, parentRow: item.level ? list(item.row.values[database.subitems?.parent || ''])[0] : undefined }, rest); else if (key === 'Enter') step(1, 0); else afterTab(item, rest); return; }
     setTyping(name); freshRow.current = item.row.id;
   }, [db.fresh, rowItems]);
   const freshRow = useRef<string | null>(null);
+  /** Keys typed after Tab while the new row was still being made are carried out as they would have been: more Tabs move on,
+   *  text fills the cell, and Enter or Tab after it keep it; a cell with a picker opens with the text. */
+  const afterTab = (item: RowItem, rest: Carry) => {
+    let column = Math.min(1, columns.length - 1), next: Carry = rest;
+    while (!next.text && next.then?.key === 'Tab') { column = Math.min(column + 1, columns.length - 1); next = next.then.rest; }
+    const cell = { key: item.key, property: columns[column].property.id }, property = columns[column].property; select(cell);
+    let text = next.text, then = next.then; if (!text && then?.key === 'Enter') { text = then.rest.text; then = then.rest.then; if (!text) { setTimeout(() => openEditorRef.current(cell), 0); return; } }
+    if (!text) return;
+    if (inline(property) && editable(property) && (then?.key === 'Enter' || then?.key === 'Tab')) { const value = fromInput(property, text); if (property.type !== 'number' || value !== null) change(item.row, property, value); if (then.key === 'Tab') select({ key: item.key, property: columns[Math.min(column + 1, columns.length - 1)].property.id }); return; }
+    setTimeout(() => openEditorRef.current(cell, text), 0);
+  };
   // A cell still being typed is kept when the window closes or the app quits.
   const commitRef = useRef(commit); commitRef.current = commit; useEffect(() => onFlush(() => { commitRef.current(); }), []);
   /** What is typed after Enter while the next row is still being made: it becomes the start of its name. */

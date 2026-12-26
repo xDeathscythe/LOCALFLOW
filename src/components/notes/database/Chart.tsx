@@ -5,7 +5,7 @@ import { ChartNoAxesColumn, Copy, Download, MoreHorizontal, Table2 } from 'lucid
 import type { ChartData, ChartSettings, Condition, DatabaseRow, DatabaseView, Property } from '../../../lib/database';
 import { call, errorText, toast } from './api';
 import { calculationText, groupCondition } from './engine';
-import { aggregationLabels, completeFilter, plainText, titleOf } from './model';
+import { aggregationLabels, completeFilter, plainText, titleOf, ungrouped } from './model';
 import { anchorOf, Dialog, Menu, type Anchor } from './ui';
 import { RowIcon } from './values';
 import { useDb } from './useDatabase';
@@ -91,7 +91,7 @@ export function ChartView({ height, title }: { height?: number; title?: string }
   useEffect(() => { db.setOrder(rows?.items || []); }, [rows?.items]);
   if (!settings || !data.chart) return <div className="dbNotice"><p>Choose what this chart shows.</p>{!db.locked && <button type="button" onClick={() => db.setSettings({ pane: 'chart' })}>Chart settings</button>}</div>;
   const filterOf = (filters: Condition[]): Condition | undefined => { const all = [completeFilter(view.filter), ...filters].filter((value): value is Condition => Boolean(value)); return all.length ? { operator: 'and', filters: all } : undefined; };
-  const drill = (title: string, filters: Condition[]) => { setRows({ title, filters, items: null, total: 0 }); void window.localflow.notesDatabasePage({ id: db.holder, viewId: view.id, limit: 200, ...(db.pageId ? { pageId: db.pageId } : {}), view: { type: 'table', filter: filterOf(filters) || { operator: 'and', filters: [] }, group: undefined, subgroup: undefined } }).then(result => setRows({ title, filters, items: result.rows, total: result.total }), error => { setRows(null); toast(errorText(error), true); }); };
+  const drill = (title: string, filters: Condition[]) => { setRows({ title, filters, items: null, total: 0 }); void window.localflow.notesDatabasePage({ id: db.holder, viewId: view.id, limit: 200, ...(db.pageId ? { pageId: db.pageId } : {}), view: { type: 'table', filter: filterOf(filters) || { operator: 'and', filters: [] }, ...ungrouped } }).then(result => setRows({ title, filters, items: result.rows, total: result.total }), error => { setRows(null); toast(errorText(error), true); }); };
   const saveView = () => { if (!rows) return; const next: DatabaseView = { id: crypto.randomUUID(), name: rows.title.slice(0, 80) || 'Rows', type: 'table', sorts: [], colors: [], ...(view.sourceId ? { sourceId: view.sourceId } : {}), filter: filterOf(rows.filters) }; void db.editViews(views => [...views, next], 'New view').then(() => db.selectView(next.id)); setRows(null); };
   return <><Chart data={data.chart} settings={settings} title={title || view.name} database={db.database} drill={drill} onHeight={height}/>{rows && <Dialog label={`Rows of ${rows.title}`} close={() => setRows(null)} className="dbDrill"><header><strong>{rows.title}</strong><small>{rows.items ? `${rows.total} ${rows.total === 1 ? 'row' : 'rows'}` : 'Loading…'}</small>{!db.locked && <button type="button" onClick={saveView}>Save as view</button>}<button type="button" data-autofocus className="dbPrimary" onClick={() => setRows(null)}>Close</button></header><div>{rows.items?.map(row => <button key={row.id} type="button" className="dbEntry" onClick={() => { setRows(null); db.openRow(row); }}><RowIcon row={row} fallback/><span>{plainText(row.values[titleOf(db.database).id]) || 'Untitled'}</span></button>)}</div></Dialog>}</>;
 }

@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Condition, DatabaseChange, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
 import { call, conflict, openPage, errorText, runEffects, store, toast, type OpenMode } from './api';
 import { onFlush } from '../../../lib/pending-edits';
-import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
+import { completeFilter, filterValues, groupingOf, ungrouped, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
 
 export type RowGroup = Omit<GroupSummary, 'subgroups'> & { rows: DatabaseRow[]; subgroups?: RowGroup[] };
 type Draft = { filter?: Condition | null; sorts?: Sort[] };
@@ -58,7 +58,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
         const next = await window.localflow.notesDatabasePage({ ...base, group: key, limit: Math.min(1000, limit) }); if (current !== sequence.current || !mounted.current) return; merge(result, next);
       }
       const nested: Record<string, DatabaseRow[]> = {};
-      await Promise.all(now.expanded.map(async parentRow => { const next = await window.localflow.notesDatabasePage({ ...base, view: { ...base.view, group: undefined, subgroup: undefined }, parentRow, limit: 1000 }); nested[parentRow] = next.rows; merge(result, { ...next, rows: [], rowGroups: undefined }); }));
+      await Promise.all(now.expanded.map(async parentRow => { const next = await window.localflow.notesDatabasePage({ ...base, view: { ...base.view, ...ungrouped }, parentRow, limit: 1000 }); nested[parentRow] = next.rows; merge(result, { ...next, rows: [], rowGroups: undefined, groups: undefined }); })); // sub-items never change the groups of the view
       if (current !== sequence.current || !mounted.current) return;
       // A write is on its way: what we just read is already old.
       if (writing.current) { schedule(); return; }

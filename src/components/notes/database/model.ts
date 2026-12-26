@@ -39,6 +39,8 @@ export function orderedProperties(database: Pick<NotesDatabase, 'properties'>, v
   return [...new Set([...(view.order || []), ...database.properties.map(property => property.id)])].map(id => database.properties.find(property => property.id === id)).filter((property): property is Property => Boolean(property));
 }
 export const visibleProperties = (database: Pick<NotesDatabase, 'properties'>, view: DatabaseView) => orderedProperties(database, view).filter(property => property.type === 'title' || (view.visible ? view.visible.includes(property.id) : true));
+/** View settings without grouping, for a request: undefined is not sent, so null says it. */
+export const ungrouped = { group: null, subgroup: null, groupBy: null } as unknown as Partial<DatabaseView>;
 export const groupingOf = (view: DatabaseView): Grouping | undefined => view.group || (view.groupBy ? { property: view.groupBy } : undefined);
 
 /** The type a value behaves like: formula and rollup columns follow their result. */

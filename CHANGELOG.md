@@ -27,6 +27,10 @@
   text typed right after inserting a linked view or a new database goes below it; no empty band under a table in a
   page; timeline bars too short for their name show it beside them, month names stay in sight, rows without
   sub-items show no open arrow; calendar day numbers stand under their weekday; a view loads once when it opens.
+- Grouped tables: opening a row with sub-items no longer empties its group ("Load more" with nothing above), and
+  sub-items made from the row menu go into the group of their parent, in the order made. Sums, averages and other
+  calculations are written in the format of their property (1200.5, not 1,200.50). Keys typed after Tab while a new
+  row is still being made (more Tabs, a number, Enter) are carried out instead of lost.
 - Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back
   what automations did after it and no longer starts them again (which made duplicate pages). Renaming a template
   renames its page; pages made by a repeating template are named like it; template actions open with the right arrow.
