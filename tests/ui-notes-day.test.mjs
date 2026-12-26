@@ -39,7 +39,8 @@ const fits = () => page.evaluate(() => {
 });
 
 try {
-  await app.section('notes'); await page.locator('.notesTreePane').waitFor();
+  await app.section('notes'); await page.locator('.notesTreePane').waitFor().catch(async error => { // says what stood there instead
+    throw new Error(`${error.message}\nscreen: ${(await page.locator('body').innerText()).slice(0, 600)}\nerrors: ${app.errors.join('\n')}\nlast calls: ${app.calls.slice(-12).map(call => JSON.stringify(call).slice(0, 120)).join('\n')}\nhost: ${String(app.logs()).slice(-1500)}`); });
   const sample = notionExport('html'), id = sample.ids;
 
   await step('import', async () => {
