@@ -27,7 +27,7 @@ for (const [platform, theme] of [['mac', 'dark'], ['windows', 'light']]) {
     assert(!natives.some(call => call[0] === 'command-search-hide'), 'Opening a page does not hand the keyboard back to the app below.');
     // A new opening starts empty; a new page is made from the words typed.
     await app.emit('command-search-closed'); await app.emit('command-search-open', 2);
-    await input.waitFor(); assert.equal(await input.inputValue(), '');
+    await page.waitForFunction(() => document.querySelector('.commandSearch [role=combobox]')?.value === '');
     await input.fill('>');
     for (const name of ['New page', 'Note anywhere', 'Open inbox', 'Show LocalFlow']) await page.getByRole('option', { name }).waitFor();
     await input.fill('Trip plan'); await page.getByRole('option', { name: /New page “Trip plan”/ }).click();
