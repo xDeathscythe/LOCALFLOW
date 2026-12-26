@@ -85,6 +85,6 @@ Agents run while LocalFlow is open. Rows about files out (PPTX), the local API, 
 | int.mcp-server | done | HTTP and stdio, tested with the official client (L); meeting notes are pages; memories are not offered |
 | int.cli | done | `bin/localflow-notes` (macOS) and `bin/localflow-notes.cmd` (Windows) with the bundled Node, packaged by both package scripts; search, find, read, create, append, files, people, rows, views, templates, any tool, MCP over stdio (L; the Windows wrapper not run) |
 | int.workers | not applicable | hosted code; webhooks and the API do it on this computer |
-| int.synced-db, int.slack, int.github, int.jira | other area | Settings → Connections with the own key, no registered app: see docs/parity/connect.md (Slack pages from /commands and new Jira issues from rows are not built) |
+| int.synced-db, int.slack, int.github, int.jira | other area | Settings → Connections with the own key, no registered app: see docs/parity/connect.md (new Jira issues from rows are opt-in, Slack pages from /commands still need a public callback) |
 | int.zapier, int.siri-ifttt | missing | these services cannot reach a computer; needs a public server. Webhooks can call their addresses |
 | int.gallery | not applicable | connections are listed under Settings → Connections |

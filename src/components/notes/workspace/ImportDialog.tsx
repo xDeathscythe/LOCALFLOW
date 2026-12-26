@@ -15,12 +15,13 @@ export function ReportList({ report }: { report: NonNullable<ImportJob['report']
     {report.missingLinks.length > 0 && <details><summary>Links without a target</summary><ul>{report.missingLinks.slice(0, 200).map((link, at) => <li key={at} dir="auto">{link.page.split('/').at(-1)}: {link.target}</li>)}</ul></details>}</>;
 }
 type Picked = { path: string; name: string; size: number; directory: boolean };
-type FromService = 'asana' | 'trello' | 'jira' | 'monday' | 'confluence';
+type FromService = 'asana' | 'trello' | 'jira' | 'monday' | 'confluence' | 'granola';
 const SERVICES: { id: FromService; name: string; field: 'query' | 'project' | 'board' | 'space'; ask: string; placeholder: string }[] = [
   { id: 'asana', name: 'Asana', field: 'project', ask: 'Link of the project', placeholder: 'https://app.asana.com/…/project/…' },
   { id: 'trello', name: 'Trello', field: 'board', ask: 'Link of the board', placeholder: 'https://trello.com/b/…' },
   { id: 'jira', name: 'Jira', field: 'query', ask: 'Project key or JQL query', placeholder: 'TEAM or project = TEAM AND created > -90d' },
   { id: 'monday', name: 'monday.com', field: 'board', ask: 'Link of the board', placeholder: 'https://your-team.monday.com/boards/…' },
+  { id: 'granola', name: 'Granola', field: 'query', ask: 'Notes created since (optional)', placeholder: 'YYYY-MM-DD' },
   { id: 'confluence', name: 'Confluence', field: 'space', ask: 'Space key or link of a page', placeholder: 'TEAM, or the link of a page with everything below it' },
 ];
 /** Choose files, see progress, answer the question about an earlier import, read the report. It can be closed meanwhile. */
@@ -43,9 +44,9 @@ export function ImportDialog({ items, parentId, job, close, open }: { items: Not
       {!picked.length && <section className="wsFromService" aria-label="Import from a service"><h3>From a service, with your key</h3><p>Straight from the service into a database or a page tree. The keys of Settings → Connections are used; nothing goes through LocalFlow servers.</p>
         <div className="wsServiceChoice" role="group" aria-label="Service">{SERVICES.map(item => <button key={item.id} type="button" aria-pressed={from === item.id} onClick={() => { setFrom(from === item.id ? null : item.id); setWhat(''); }}>{item.name}{connected[item.id] === false && <small>not set up</small>}</button>)}</div>
         {from && (() => { const item = SERVICES.find(entry => entry.id === from)!; return connected[from] === false ? <p role="status">Set up {item.name} in Settings → Connections first: the import uses its key.</p> : <form className="wsServiceForm" onSubmit={event => { event.preventDefault(); void run(async () => { setStarted(await window.localflow.notesCall('importService', { service: from, source: { [item.field]: what }, parentId: parent })); setFresh(false); }); }}>
-          <label>{item.ask}<input required autoFocus spellCheck={false} value={what} placeholder={item.placeholder} onChange={event => setWhat(event.target.value)}/></label>
+          <label>{item.ask}<input type={from === 'granola' ? 'date' : 'text'} required={from !== 'granola'} autoFocus spellCheck={false} value={what} placeholder={item.placeholder} onChange={event => setWhat(event.target.value)}/></label>
           <div className="wsFields"><span>Into</span><button type="button" onClick={() => setChoosing(true)}>{parent ? findNode(items, parent)?.label || 'Page' : 'Top level'}</button></div>
-          <div className="wsDialogActions"><button type="button" onClick={() => setFrom(null)}>Cancel</button><button disabled={busy || !what.trim()}>Import from {item.name}</button></div></form>; })()}
+          <div className="wsDialogActions"><button type="button" onClick={() => setFrom(null)}>Cancel</button><button disabled={busy || (from !== 'granola' && !what.trim())}>Import from {item.name}</button></div></form>; })()}
       </section>}</>}
     {current?.status === 'running' && <><Progress value={current.progress}/><p>You can keep working. The result appears here when it is ready.</p><div className="wsDialogActions"><button type="button" onClick={() => void run(() => window.localflow.notesCall('importCancel', { job: current.id }))}>Cancel import</button><button type="button" onClick={close}>Continue in background</button></div></>}{current?.status === 'saving' && <Progress value={current.progress}/>}
     {current?.status === 'question' && current.question && <><p><strong>{count(current.question.existing, 'page')}</strong> of this import {current.question.existing === 1 ? 'is' : 'are'} already here from an earlier one. ({count(current.question.pages, 'page')}, {count(current.question.databases, 'database')} in total)</p>

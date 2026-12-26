@@ -7,7 +7,7 @@ import { isMac } from '../notes/blocks/platform';
 import '../../styles/ai.css';
 import './connect.css';
 
-const ORDER: ServiceId[] = ['github', 'gitlab', 'jira', 'linear', 'asana', 'trello', 'zendesk', 'salesforce', 'confluence', 'monday', 'figma', 'dropbox', 'box', 'slack', 'mail'];
+const ORDER: ServiceId[] = ['github', 'gitlab', 'jira', 'linear', 'asana', 'trello', 'zendesk', 'salesforce', 'confluence', 'monday', 'clickup', 'granola', 'figma', 'dropbox', 'box', 'slack', 'mail'];
 const GROUPS: { group: ServiceState['group']; label: string }[] = [{ group: 'work', label: 'Work and tickets' }, { group: 'files', label: 'Files and design' }, { group: 'messages', label: 'Messages and mail' }];
 const KINDS: { kind: SyncKind; label: string; field: keyof SyncSource; placeholder: string; optional?: boolean }[] = [
   { kind: 'github', label: 'GitHub issues and pull requests', field: 'repos', placeholder: 'owner/name, owner/other' }, { kind: 'gitlab', label: 'GitLab issues', field: 'projects', placeholder: 'group/project' },
@@ -16,7 +16,7 @@ const KINDS: { kind: SyncKind; label: string; field: keyof SyncSource; placehold
   { kind: 'zendesk', label: 'Zendesk tickets', field: 'query', placeholder: 'status<solved (empty: all tickets)', optional: true }, { kind: 'salesforce', label: 'Salesforce records', field: 'query', placeholder: 'Opportunity or SELECT Id, Name FROM Account' },
   { kind: 'figma', label: 'Figma files of a project', field: 'project', placeholder: 'https://www.figma.com/files/…/project/…' }, { kind: 'table', label: 'CSV or JSON address', field: 'url', placeholder: 'https://example.org/data.csv' },
 ];
-const FIELDS: Record<WritableField, string> = { state: 'Status', title: 'Name', assignees: 'Assignees', due: 'Due date' };
+const FIELDS: Record<WritableField, string> = { state: 'Status', title: 'Name', assignees: 'Assignees', due: 'Due date', description: 'Description', priority: 'Priority', labels: 'Labels' };
 const COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'red', 'yellow', 'brown', 'gray'];
 const ago = (iso?: string) => iso ? when(Date.parse(iso)) : '';
 const status = (service: ServiceState) => !service.configured ? 'Off' : service.ok === false ? service.error || 'Not working' : service.detail || (service.account ? `Connected as ${service.account}` : 'Saved');
@@ -51,13 +51,13 @@ export function ServicesCard() {
     </article>{editing === id && form}</Fragment>; })}</Fragment>)}
 
     <h4>Synced databases</h4><p>Issues, pull requests, tasks, cards, tickets, records or files, or the rows of a table address, as a database in Notes. Jira, GitHub and Asana can also take changes back (Two-way…, off at first). Refreshed when LocalFlow starts and every 15 minutes; rows removed at the source are archived, properties you add stay yours.</p>
-    {state.syncs.map(sync => { const writable = sync.kind === 'table' ? undefined : state.services[sync.kind]?.writable; return <Fragment key={sync.id}><article data-sync={sync.kind}><Database size={15}/><div><strong>{sync.label || label(sync.databaseId)}</strong><small>{KINDS.find(kind => kind.kind === sync.kind)?.label} · {sync.source.repos || sync.source.projects || sync.source.project || sync.source.board || sync.source.query || sync.source.team || sync.source.url || 'all'}{sync.counts ? ` · ${sync.counts.rows} rows` : ''}{sync.error ? ` · ${sync.error}` : sync.lastSync ? ` · refreshed ${ago(sync.lastSync)}` : ''}{sync.rule ? ` · moves tasks in ${label(sync.rule.databaseId)}` : ''}{sync.writeBack ? ` · two-way: ${sync.writeBack.fields.map(field => FIELDS[field]).join(', ')}` : ''}</small>
+    {state.syncs.map(sync => { const writable = sync.kind === 'table' ? undefined : state.services[sync.kind]?.writable; return <Fragment key={sync.id}><article data-sync={sync.kind}><Database size={15}/><div><strong>{sync.label || label(sync.databaseId)}</strong><small>{KINDS.find(kind => kind.kind === sync.kind)?.label} · {sync.source.repos || sync.source.projects || sync.source.project || sync.source.board || sync.source.query || sync.source.team || sync.source.url || 'all'}{sync.counts ? ` · ${sync.counts.rows} rows` : ''}{sync.error ? ` · ${sync.error}` : sync.lastSync ? ` · refreshed ${ago(sync.lastSync)}` : ''}{sync.rule ? ` · moves tasks in ${label(sync.rule.databaseId)}` : ''}{sync.writeBack ? ` · two-way: ${sync.writeBack.fields.map(field => FIELDS[field]).join(', ')}${sync.writeBack.create ? ' · creates new rows' : ''}` : ''}</small>
         {sync.writeError && <small data-state="error" role="status">Not sent: {sync.writeError}</small>}</div>
       {writable && <button type="button" className="connectText" onClick={() => setWriting(writing?.id === sync.id ? null : sync)}>Two-way…</button>}
       {sync.kind === 'github' && <button type="button" className="connectText" onClick={() => setRule(rule?.sync.id === sync.id ? null : { sync, value: sync.rule || { databaseId: '', idProperty: '', statusProperty: '', open: '', merged: '' } })}>Move tasks…</button>}
       <button type="button" aria-label={`Refresh ${sync.label || 'synced database'}`} title="Refresh now" disabled={!!busy} onClick={() => void act(`sync-${sync.id}`, async () => { const result = await window.localflow.notesCall('connectSyncRun', { id: sync.id }); setNotice(`${result.rows} rows: ${result.added} new, ${result.updated} updated, ${result.archived} archived`); return window.localflow.notesCall('connectState'); })}><RefreshCw size={14} className={busy === `sync-${sync.id}` ? 'connectSpin' : undefined}/></button>
       <button type="button" aria-label={`Stop syncing ${sync.label || 'database'}`} title="Stop syncing. The database stays" onClick={() => void act('stop', () => window.localflow.notesCall('connectSyncRemove', { id: sync.id }), 'The database stays in Notes and is no longer refreshed.')}><Trash2 size={14}/></button>
-    </article>{writing?.id === sync.id && writable && <WriteBackForm sync={sync} name={state.services[sync.kind as ServiceId].name} fields={writable} close={() => setWriting(null)} save={fields => act('two-way', async () => { const result = await window.localflow.notesCall('connectSyncWriteBack', { id: sync.id, fields }); setWriting(null); return result; }, fields.length ? `Changes of ${fields.map(field => FIELDS[field].toLowerCase()).join(', ')} now go back to ${state.services[sync.kind as ServiceId].name}.` : `${state.services[sync.kind as ServiceId].name} is synced one way again.`)}/>}</Fragment>; })}
+    </article>{writing?.id === sync.id && writable && <WriteBackForm sync={sync} name={state.services[sync.kind as ServiceId].name} fields={writable} close={() => setWriting(null)} save={(fields, create, destination) => act('two-way', async () => { const result = await window.localflow.notesCall('connectSyncWriteBack', { id: sync.id, fields, create, destination }); setWriting(null); return result; }, fields.length ? `Changes of ${fields.map(field => FIELDS[field].toLowerCase()).join(', ')} now go back to ${state.services[sync.kind as ServiceId].name}.` : `${state.services[sync.kind as ServiceId].name} is synced one way again.`)}/>}</Fragment>; })}
     {rule && <RuleForm sync={rule.sync} value={rule.value} databases={tree.entries.filter(entry => entry.kind === 'database')} close={() => setRule(null)} save={next => act('rule', async () => { const result = await window.localflow.notesCall('connectSyncRule', { id: rule.sync.id, rule: next }); setRule(null); return result; }, next ? 'Pull requests now move the tasks they name.' : 'Tasks are no longer moved.')}/>}
     {adding ? <form className="aiForm connectForm" aria-label="New synced database" onSubmit={event => { event.preventDefault(); void act('add', async () => { const result = await window.localflow.notesCall('connectSyncAdd', { kind: adding.kind, source: adding.source, label: adding.label || undefined }); setAdding(null); setNotice(`Synced ${result.rows} rows into Notes.`); return result.state; }); }}>
       <label>Source<select value={adding.kind} onChange={event => setAdding({ ...adding, kind: event.target.value as SyncKind, source: {} })}>{KINDS.map(kind => <option key={kind.kind} value={kind.kind}>{kind.label}</option>)}</select></label>
@@ -107,11 +107,22 @@ function RuleForm({ sync, value, databases, close, save }: { sync: SyncedDatabas
 }
 
 /** Two-way: the fields changed in LocalFlow that go back to Jira, GitHub or Asana. */
-function WriteBackForm({ sync, name, fields, close, save }: { sync: SyncedDatabase; name: string; fields: WritableField[]; close: () => void; save: (fields: WritableField[]) => void }) {
+function WriteBackForm({ sync, name, fields, close, save }: { sync: SyncedDatabase; name: string; fields: WritableField[]; close: () => void; save: (fields: WritableField[], create?: boolean, destination?: string) => void }) {
+  const [create, setCreate] = useState(Boolean(sync.writeBack?.create));
+  const canCreate = sync.kind !== 'github' || sync.source.only !== 'pulls';
+  const projectNeeded = sync.kind === 'jira' && !/^[A-Z][A-Z0-9_]+$/.test(sync.source.query || '');
+  const repos = sync.kind === 'github' ? (sync.source.repos || '').split(/[,\n]/).map(repo => repo.trim()).filter(Boolean).slice(0, 20) : [];
+  const [destination, setDestination] = useState(sync.writeBack?.destination || '');
   const [chosen, setChosen] = useState<WritableField[]>(sync.writeBack?.fields || fields);
-  return <form className="aiForm connectForm" aria-label={`Two-way ${name}`} onSubmit={event => { event.preventDefault(); save(chosen); }}>
+  return <form className="aiForm connectForm" aria-label={`Two-way ${name}`} onSubmit={event => { event.preventDefault(); save(chosen, create, destination); }}>
     <p>Changes you make here go back to {name} a few seconds later{sync.kind === 'jira' ? '; a new status goes through the steps of the Jira workflow' : ''}. When {name} changed the same field meanwhile, its value is kept and yours is written as a comment on the row. A change {name} refuses stays here, and the inbox says why.</p>
     <div className="connectChecks">{fields.map(field => <label key={field} className="connectCheck"><input type="checkbox" checked={chosen.includes(field)} onChange={event => setChosen(event.target.checked ? [...chosen, field] : chosen.filter(item => item !== field))}/><span>{FIELDS[field]}</span></label>)}</div>
+    {canCreate ? <>
+      <label className="connectCheck"><input type="checkbox" checked={create} onChange={event => setCreate(event.target.checked)}/><span>Create {sync.kind === 'asana' ? 'tasks' : 'issues'} from new rows</span></label>
+      {create && projectNeeded && <label>Jira project key for new issues<input required pattern="[A-Z][A-Z0-9_]+" value={destination} onChange={event => setDestination(event.target.value.toUpperCase())}/></label>}
+      {create && repos.length > 1 && <label>Repository for new issues<select required value={destination} onChange={event => setDestination(event.target.value)}><option value="">Choose a repository</option>{repos.map(repo => <option key={repo}>{repo}</option>)}</select></label>}
+      {create && <p>New rows with a name and an empty ID are sent once, including the name and selected fields.{sync.kind === 'jira' && ' Type defaults to Task.'} Check {name} after an error. LocalFlow won’t retry creation.</p>}
+    </> : <p>This source includes only pull requests.</p>}
     <div className="aiButtons"><button className="primary" disabled={!chosen.length}>Send changes back</button>{sync.writeBack && <button type="button" onClick={() => save([])}>Switch off</button>}<button type="button" onClick={close}>Cancel</button></div>
   </form>;
 }

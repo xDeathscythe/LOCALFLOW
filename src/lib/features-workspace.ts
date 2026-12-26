@@ -46,7 +46,7 @@ export interface WorkspaceFeatures {
   importPickStorage(): string | null;
   importStart(value: { paths: string[]; parentId?: string; storage?: string; label?: string }): ImportJob;
   /** With the key of Settings → Connections: an Asana project, a Trello or monday.com board, Jira issues (key or JQL), a Confluence space or page. */
-  importService(value: { service: 'asana' | 'trello' | 'jira' | 'monday' | 'confluence'; source: { query?: string; project?: string; board?: string; space?: string }; parentId?: string; label?: string }): ImportJob;
+  importService(value: { service: 'asana' | 'trello' | 'jira' | 'monday' | 'confluence' | 'granola'; source: { query?: string; project?: string; board?: string; space?: string }; parentId?: string; label?: string }): ImportJob;
   importDecide(value: { job: string; mode: 'update' | 'copy'; replaceEdited?: boolean }): ImportJob;
   importCancel(value: { job: string }): ImportJob | null;
   importState(): ImportJob | null;

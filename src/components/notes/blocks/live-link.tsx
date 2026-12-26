@@ -3,7 +3,7 @@ import type { LiveCard } from '../../../lib/features-connect';
 import './live-link.css';
 
 const EVERY = 5 * 60_000;
-const NAMES: Record<LiveCard['service'], string> = { github: 'GitHub', gitlab: 'GitLab', jira: 'Jira', linear: 'Linear', asana: 'Asana', trello: 'Trello', zendesk: 'Zendesk', salesforce: 'Salesforce', figma: 'Figma', dropbox: 'Dropbox', box: 'Box', confluence: 'Confluence', monday: 'monday.com', slack: 'Slack', mail: 'Mail', zoom: 'Zoom' };
+const NAMES: Record<LiveCard['service'], string> = { github: 'GitHub', gitlab: 'GitLab', jira: 'Jira', linear: 'Linear', asana: 'Asana', trello: 'Trello', zendesk: 'Zendesk', salesforce: 'Salesforce', figma: 'Figma', dropbox: 'Dropbox', box: 'Box', confluence: 'Confluence', monday: 'monday.com', clickup: 'ClickUp', granola: 'Granola', slack: 'Slack', mail: 'Mail', zoom: 'Zoom' };
 const checked = (card: LiveCard) => `${card.service === 'zoom' ? 'Read from the Zoom address' : `Live from ${NAMES[card.service] || card.service}, checked ${new Date(card.checkedAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`}`;
 
 /** The live state of a link to an issue, pull request, repository, task, card, ticket, file, record, page, meeting or
@@ -20,7 +20,7 @@ export function LiveLink({ url }: { url: string }) {
   if (!card) return problem && !/unknown notes operation|not available/i.test(problem) ? <small className="noteLiveLink" data-problem title={problem}>Live state unavailable: {problem}</small> : null;
   return <span className="noteLiveLink" data-service={card.service} title={checked(card)}>
     {card.state && <span className="noteLiveState" data-tone={card.tone || 'gray'}>{card.state}</span>}
-    {card.number && <b>{card.number}</b>}{card.kind === 'message' && <span className="noteLiveTitle" dir="auto">{card.title}</span>}
+    {card.number && <b>{card.number}</b>}{(card.kind === 'message' || card.service === 'clickup') && <span className="noteLiveTitle" dir="auto">{card.title}</span>}
     {card.subtitle && <span dir="auto">{card.subtitle}</span>}{card.details.length > 0 && <span className="noteLiveDetails">{card.details.join(' · ')}</span>}
   </span>;
 }

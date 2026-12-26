@@ -41,7 +41,7 @@
     "test:meeting-ui": "node tests/meeting-ui.test.mjs && node tests/meeting-block-ui.test.mjs && node tests/meeting-block-ui.test.mjs --windows",
     "test:meetings": "node tests/meetings.test.mjs && node tests/meeting-host.test.mjs && node tests/meeting-abilities.test.mjs && node tests/meeting-restart.test.mjs && node tests/meeting-notes.test.mjs && node tests/meeting-summary.test.mjs && node tests/meeting-summary-isolation.test.mjs && node tests/meeting-calendar.test.mjs && node --test tests/meeting-browser-bridge.test.mjs && node scripts/run-python.cjs tests/meeting-transcription.test.py",
     "test:account": "node tests/account-remote.test.mjs",
-    "test:connect": "node tests/connect.test.mjs && node tests/connect-services.test.mjs",
+    "test:connect": "node tests/connect.test.mjs && node tests/connect-services.test.mjs && node tests/connect-previews.test.mjs",
     "test:ui-connect": "node tests/ui-connect.test.mjs && node tests/ui-connect.test.mjs --light && node tests/ui-connect.test.mjs --windows && node tests/ui-connect.test.mjs --windows --theme=static-white && node tests/ui-connect.test.mjs --theme=static-black",
     "test:sync:ui": "node tests/ui-sync.test.mjs",
     "test:sync": "node tests/sync-ai.test.mjs && node tests/sync-merge.test.mjs && node tests/sync-stores.test.mjs && node tests/sync-join.test.mjs && node tests/sync-hosts.test.mjs && node tests/sync-workspaces.test.mjs && node tests/sync-package.test.mjs",
