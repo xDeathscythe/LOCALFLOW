@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 804 done, 35 partial, 5 missing, 50 needs, 81 not applicable, 1 open.
+976 abilities: 805 done, 35 partial, 5 missing, 50 needs, 81 not applicable, 0 open.
 
 ## Workspace and sidebar
 
@@ -941,7 +941,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | notif.page-follow | Notify me per page: all comments, replies and mentions; database page: all updates, important updates | pre-2020 | people | not applicable | people |
 | notif.slack | Notices in Slack | 2023-04 | account | not applicable | account |
 | notif.teams | Notices in Microsoft Teams | 2026-10 | account | not applicable | account |
-| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | open |  |
+| notif.meeting-detect | Notice that offers notes when a call starts | 2025-05 | local | done | LocalFlow offers to record when an app uses the microphone and plays sound at the same time, on both systems (docs/meetings.md) |
 | notif.verification | Reminder when verification expires | 2023-04 | local | done | a notice the day after the verification ends (reminders.mjs) |
 
 ## AI writing and chat

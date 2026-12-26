@@ -107,3 +107,4 @@
 | cal.menu-bar | done | next event beside the menu bar icon (macOS) or in the tray tooltip (Windows), list of the next six, shortcut that joins the call (Ctrl + Option/Alt + J), choice of calendars. shell.test |
 | cal.command-menu | done | Cmd/Ctrl + K in the calendar: views, dates in words, calendars on and off, new event from words; ? lists the keys. ui-small-rows |
 | clip.extension | partial | extensions/web-clipper for Chrome, Edge and Firefox, run in a real Chromium against LocalFlow (ui-clipper). A Safari version needs an Apple developer account |
+| notif.meeting-detect | done | LocalFlow offers to record when an app uses the microphone and plays sound at the same time, on both systems (docs/meetings.md) |
