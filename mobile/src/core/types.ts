@@ -80,7 +80,7 @@ export interface CoreHooks {
   useSync(): SyncState;
   useSettings(): Settings;
   /** The page tree. Works offline. */
-  useTree(): { items: NoteNode[]; ready: boolean };
+  useTree(): { items: NoteNode[]; ready: boolean; byId: ReadonlyMap<string, NoteNode> };
   useNode(id: string): NoteNode | undefined;
   /** The page and its text. Loads from the computer when it is not on the phone yet. */
   usePage(id: string): { page?: Page; loading: boolean; error?: string };
@@ -95,6 +95,7 @@ export interface CoreHooks {
 }
 
 export interface CoreActions {
+  activity: import('./activity').Activity;
   start(): Promise<void>;     // open storage, restore the pairing, connect; called once by the root layout
   pair(code: string): Promise<{ computer: string }>;   // the QR text
   unpair(): Promise<void>;    // keeps the pages on the phone

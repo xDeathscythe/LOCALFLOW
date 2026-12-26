@@ -4,6 +4,10 @@
 
 - The hidden sidebar that shows at the window's edge closes again after a quick pointer, and stays while the pointer is
   over the pages of Notes (macOS and Windows).
+- iPhone and Android now show the paired Mac or Windows computer’s inbox and Notes AI chats.
+  Swipe to read or archive, hold to remind later, or use the page toolbar for mentions, shared
+  comments and block actions. Synced page and row reminders can alert you with the app closed.
+
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.
 - Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.

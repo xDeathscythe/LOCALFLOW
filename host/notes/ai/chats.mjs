@@ -61,7 +61,7 @@ export function createChats({ directory, client, notes: getNotes, emit, settings
     let timer; const deltas = () => { timer = undefined; emit({ type: 'delta', chatId: chat.id, messageId: reply.id, text: reply.text }); };
     let item;
     try {
-      const notes = await getNotes(), options = settings(), prepared = await context(notes, value);
+      const workspace = await getNotes(), notes = value.phone && workspace.main ? workspace.main : workspace, options = settings(), prepared = await context(notes, value);
       question.context = prepared.used; send(chat, question);
       const approve = (value.approval || options.approval) === 'auto' || chat.allowAll ? undefined : (request, abort) => new Promise(resolve => {
         if (chat.allowAll) return resolve(true);

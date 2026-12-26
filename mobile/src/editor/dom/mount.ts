@@ -231,6 +231,15 @@ export function mountSurface(first: EditorPage, writable: boolean, host: Surface
     },
     run(command: Command) {
       if ((!canWrite || broken) && command.do !== 'leave') return;
+      if (command.do === 'pick') {
+        const at = view.state.selection.from;
+        rest(); pick(editor, at); notify(); return;
+      }
+      if (command.do === 'mention') {
+        write(null);
+        editor.commands.insertContent({ type: 'mention', attrs: { kind: 'page', id: command.id, label: command.label } });
+        report(); return;
+      }
       if (command.do === 'listen') { if (document.activeElement === title) { if (view.state.doc.firstChild!.content.size) view.dispatch(view.state.tr.insert(0, view.state.schema.nodes.paragraph.create())); write(0); } return dictation.start(); }
       if (command.do === 'hear') return dictation.hear(command.phrases);
       if (command.do === 'heard') { dictation.stop(command.phrases); return report(); }

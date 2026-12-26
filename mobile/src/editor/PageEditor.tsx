@@ -5,6 +5,9 @@ import { AppState, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { KeyboardEvents, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import type { Page } from '@/core';
+import { Comments } from '@/activity/Comments';
+import { PagePicker } from '@/pages/PagePicker';
+import { openSheet } from '@/ui/sheets';
 import { feel } from '@/ui/feel';
 import { useColors } from '@/ui/theme';
 import { showError, showToast } from '@/ui/toast';
@@ -85,7 +88,13 @@ export function PageEditor({ page, parentLabel, theme, editable, topInset, botto
   const panel = dictation.on ? <ListeningStrip onStop={() => void dictation.stop()} />
     : state.block ? <BlockMenu block={state.block} run={run} />
     : asking ? <BlockList query={state.slash!} onPick={kind => void insert(kind)} onClose={() => run({ do: 'dismiss' })} />
-    : state.focus ? <Toolbar state={state} run={run} canTalk={dictation.free} onTalk={() => void dictation.start()} /> : null;
+    : state.focus ? <Toolbar image={() => void insert('image')}
+        mention={() => openSheet(<PagePicker title="Mention a page" onPick={node => {
+          if (node?.id.startsWith('local-')) return showToast('Sync this page before mentioning it.');
+          if (node) run({ do: 'mention', id: node.id, label: node.label || 'Untitled' });
+        }} />, { tall: true })}
+        comment={() => openSheet(<Comments pageId={id} />, { tall: true })}
+        state={state} run={run} canTalk={dictation.free} onTalk={() => void dictation.start()} /> : null;
   // The page ends where the tray begins, so the caret is never behind it.
   const room = panel ? (keyboard || bottomInset) + tray + GAP : keyboard;
 

@@ -17,7 +17,7 @@ const PORT = 47811, CONNECTIONS = 64, PER_ADDRESS = 24;
 const plain = (value, limit) => typeof value === 'string' ? value.replace(/\p{Cc}/gu, ' ').trim().slice(0, limit) : '';
 
 // docs/link-protocol.md. `account()` is the LocalFlow account's current state, or nothing.
-export function createLinkService({ directory, getMeetings, notes, transcription, garden, status, version = '', name = hostname, account = () => null, notify = () => {}, vault, tunnel: openTunnel = startTunnel, firewall = systemFirewall }) {
+export function createLinkService({ directory, ai, getMeetings, notes, transcription, garden, status, version = '', name = hostname, account = () => null, notify = () => {}, vault, tunnel: openTunnel = startTunnel, firewall = systemFirewall }) {
   const store = createLinkStore(directory, vault), pairing = createPairing(() => emit()), sessions = createSessions(), events = createEvents();
   const meetings = createMeetingUpload(directory, getMeetings);
   const transcriber = createTranscriber({ directory, transcription });
@@ -38,7 +38,7 @@ export function createLinkService({ directory, getMeetings, notes, transcription
   const endpoints = async () => { home = await homeEndpoints(port); const { address } = remoteAddress(); return address ? [...home, address] : home; };
   const describe = async () => ({ endpoints: await endpoints(), computer: { name: name(), platform: process.platform, version } });
 
-  const operations = createOperations({ directory, notes, garden, transcriber, meetings, events,
+  const operations = createOperations({ directory, ai, notes, garden, transcriber, meetings, events,
     status: async () => ({ computer: name(), version, platform: process.platform, ...await status(), endpoints: await endpoints() }) });
   const handle = createLinkHandler({ store, pairing, sessions, session: describe, perform: operations,
     async pair(publicKey, header) {

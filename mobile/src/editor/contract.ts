@@ -23,6 +23,8 @@ export type EditorState = {
 export const restState: EditorState = { focus: null, style: 'paragraph', marks: [], link: false, indent: false, outdent: false, undo: false, redo: false, slash: null, block: null };
 
 export type Command =
+  | { do: 'pick' }
+  | { do: 'mention'; id: string; label: string }
   | { do: 'mark'; mark: Mark }
   | { do: 'turn'; kind: string }                    // the block at the caret, or the picked one
   | { do: 'insert'; kind: string; image?: PickedImage }

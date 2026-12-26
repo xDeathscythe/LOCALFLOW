@@ -15,7 +15,7 @@ import { Press } from './Press';
 import { springs } from './spring';
 import { useMotion } from './use-motion';
 
-const HIDDEN = ['/welcome', '/pair', '/search', '/computer', '/share', '/trash'], AWAKE = 3500, Surface = Animated.createAnimatedComponent(Path);
+const HIDDEN = ['/inbox', '/chats', '/chat', '/welcome', '/pair', '/search', '/computer', '/share', '/trash'], AWAKE = 3500, Surface = Animated.createAnimatedComponent(Path);
 const isHidden = (path: string) => HIDDEN.includes(path) || (path.startsWith('/garden/') && path !== '/garden/');
 const width = (RAIL.depth + MARGIN) * SCALE, height = 2 * MIDDLE * SCALE;
 /** Where it starts below the status bar: high at the edge as on the computer, under the buttons of a page. */

@@ -1,3 +1,4 @@
+import { Bar } from '@/activity/Bar';
 import { FlashList } from '@shopify/flash-list';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -32,6 +33,7 @@ export default function Recordings() {
         ListHeaderComponent={<><T variant="display" accessibilityRole="header" style={styles.title}>Recordings</T><RoomMeetings /></>}
         ListEmptyComponent={<Notice title="No dictations yet" text="Open the notch at the side and tap the microphone. Voice messages you share from other apps land here too." action={{ label: 'Start talking', run: () => void beginVoice() }} />}
         renderItem={({ item }) => typeof item === 'string' ? <T variant="small" tone="soft" style={styles.day}>{item}</T> : <Line recording={item} />} />
+      <Bar />
     </Glass>
   );
 }

@@ -1,4 +1,5 @@
 // Sample data behind the real interface, for the web preview and for screens under construction.
+import { sampleActivity } from './activity';
 import { placeNear, arrange, groupsOf, sizeOf } from '~/src/garden/geometry.mjs';
 import type { Garden, GardenOp, Thought, Verb } from '~/src/garden/types';
 import { writableValues } from '../properties';
@@ -134,7 +135,14 @@ export function createFake(): { store: Store; actions: CoreActions } {
       content: '## Summary\n\nThe group will plant basil on Saturday.\n\n## Transcript\n\n### 00:00 · Speaker 1\n\nShall we plant basil on Saturday?\n\n### 00:04 · Speaker 2\n\nYes, I’ll bring the seeds.' });
     patchMeeting(id, { state: 'ready', title, noteId });
   }
+  const activity = sampleActivity(() => store.link.get().phase === 'online');
+  store.link.subscribe(() => {
+    const { phase } = store.link.get();
+    activity.select(phase === 'unpaired' ? '' : 'sample');
+    if (phase === 'online') void activity.refresh();
+  });
   const actions: CoreActions = {
+    activity,
     async start() {
       await wait(250); store.tree.set(buildTree(items, [], emptyTree)); pageCell.each((value, id) => value.set(read(id)));
       await wait(500); store.link.set({ phase: 'online', computer: 'Studio PC', via: 'home', model: 'large-v3', ai: true });

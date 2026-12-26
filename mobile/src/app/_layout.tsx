@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useReminders } from '@/activity/useReminders';
 import { start, useSettings } from '@/core';
 import { SideNotch } from '@/ui/SideNotch';
 import { setHaptics } from '@/ui/feel';
@@ -44,6 +45,7 @@ export default function Root() {
 }
 
 function Screens() {
+  useReminders();
   const { name, colors } = useTheme(), { haptics } = useSettings(), sheets = useSheets().length > 0, covered = useStoneVoice() !== false || sheets;
   useEffect(() => { setHaptics(haptics); }, [haptics]);
   useEffect(() => { void SystemUI.setBackgroundColorAsync(colors.ground); }, [colors]);

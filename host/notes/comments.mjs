@@ -42,21 +42,14 @@ export function createComments({ storage, find, emit }) {
       commentsAll({ resolved = false, limit = 200 } = {}) {
         return { threads: db.prepare('SELECT payload FROM comment_threads WHERE resolved=? ORDER BY created DESC LIMIT ?').all(resolved ? 1 : 0, Math.max(1, Math.min(1000, Number(limit) || 200))).map(row => JSON.parse(row.payload)).filter(thread => find(thread.pageId)).map(thread => ({ ...thread, page: find(thread.pageId).label })) };
       },
-      commentsSave({ pageId, thread }) {
-        page(pageId);
-        if (!thread || !kinds.includes(thread.kind) || !Array.isArray(thread.comments) || !thread.comments.length || thread.comments.length > 1000) throw new Error('Invalid comment thread.');
-        const existing = db.prepare('SELECT page_id,payload FROM comment_threads WHERE id=?').get(id(thread.id, 'thread ID'));
+      // A lost link reply can be retried after the desktop has already added replies.
+      commentCreate({ pageId, id: key, text }) {
+        const existing = db.prepare('SELECT page_id FROM comment_threads WHERE id=?').get(id(key, 'thread ID'));
         if (existing && existing.page_id !== pageId) throw new Error('This thread belongs to another page.');
-        const now = new Date().toISOString();
-        const value = {
-          id: thread.id, pageId, kind: thread.kind, ...(thread.blockId ? { blockId: id(thread.blockId, 'block ID') } : {}), ...(thread.property ? { property: string(thread.property, 200, 'property') } : {}),
-          ...(thread.quote ? { quote: string(thread.quote, 2000, 'quote') } : {}), ...(thread.suggestion ? { suggestion: id(thread.suggestion, 'suggestion ID') } : {}), resolved: Boolean(thread.resolved),
-          createdAt: existing ? JSON.parse(existing.payload).createdAt : string(thread.createdAt, 40, 'date') || now, updatedAt: now, comments: thread.comments.map(checkComment),
-        };
-        db.prepare('INSERT INTO comment_threads VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET resolved=excluded.resolved,payload=excluded.payload').run(value.id, pageId, value.createdAt, value.resolved ? 1 : 0, JSON.stringify(value));
-        emit({ ids: [pageId], tree: false });
-        return value;
+        if (!existing) save({ pageId, thread: { id: key, kind: 'page', comments: [{ id: key, text }] } });
+        return { id: key };
       },
+      commentsSave: save,
       /** Without commentId the whole thread goes; a thread without comments goes too. */
       commentsRemove({ pageId, threadId, commentId }) {
         const thread = threads(pageId).find(value => value.id === threadId);
@@ -69,4 +62,19 @@ export function createComments({ storage, find, emit }) {
       },
     },
   };
+  function save({ pageId, thread }) {
+    page(pageId);
+    if (!thread || !kinds.includes(thread.kind) || !Array.isArray(thread.comments) || !thread.comments.length || thread.comments.length > 1000) throw new Error('Invalid comment thread.');
+    const existing = db.prepare('SELECT page_id,payload FROM comment_threads WHERE id=?').get(id(thread.id, 'thread ID'));
+    if (existing && existing.page_id !== pageId) throw new Error('This thread belongs to another page.');
+    const now = new Date().toISOString();
+    const value = {
+      id: thread.id, pageId, kind: thread.kind, ...(thread.blockId ? { blockId: id(thread.blockId, 'block ID') } : {}), ...(thread.property ? { property: string(thread.property, 200, 'property') } : {}),
+      ...(thread.quote ? { quote: string(thread.quote, 2000, 'quote') } : {}), ...(thread.suggestion ? { suggestion: id(thread.suggestion, 'suggestion ID') } : {}), resolved: Boolean(thread.resolved),
+      createdAt: existing ? JSON.parse(existing.payload).createdAt : string(thread.createdAt, 40, 'date') || now, updatedAt: now, comments: thread.comments.map(checkComment),
+    };
+    db.prepare('INSERT INTO comment_threads VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET resolved=excluded.resolved,payload=excluded.payload').run(value.id, pageId, value.createdAt, value.resolved ? 1 : 0, JSON.stringify(value));
+    emit({ ids: [pageId], tree: false });
+    return value;
+  }
 }

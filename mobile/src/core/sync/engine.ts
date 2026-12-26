@@ -7,7 +7,7 @@ import { createPush } from './push';
 import { createWorkspace, type Workspace } from './workspace';
 
 export type Engine = { workspace: Workspace; start(): void; kick(): void; sendGardens(): void; idle(): Promise<void>; stop(): void };
-export type Neighbours = { databases(ids: string[]): void; gardens: { push(): Promise<void>; pull(ids?: string[]): Promise<void> } };
+export type Neighbours = { activity: { refresh(): Promise<void> }; databases(ids: string[]): void; gardens: { push(): Promise<void>; pull(ids?: string[]): Promise<void> } };
 
 /** One run at a time: local edits out, news in, missing text down. `kick` asks for another round. */
 export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
@@ -23,6 +23,7 @@ export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
     if (!server.revision()) await pull.snapshot();
     await push();
     await pull.changes();
+    void neighbours.activity.refresh();
     await pull.download();
   }
   const rest = (): SyncState['phase'] => sync.get().unsent ? 'waiting' : 'idle';

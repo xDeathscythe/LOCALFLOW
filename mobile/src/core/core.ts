@@ -1,3 +1,4 @@
+import { createActivity } from './activity';
 import { createAssets } from './assets';
 import { cell } from './cell';
 import { createDatabases } from './database';
@@ -31,8 +32,13 @@ export function createCore(platform: Platform): Core {
     aliases, resolve: id => aliases.get(id) ?? id,
     newId: kind => `${kind}-${encode(platform.random(12))}`,
   };
+  const activity = createActivity({
+    ...ctx, online: () => link.state.get().phase === 'online',
+    call: async <T>(hostId: string, op: string, args: object) => (await link.call<T>(op, args, { hostId })).value,
+  });
+  link.onPairing(pair => activity.select(pair?.hostId ?? ''));
   const databases = createDatabases(ctx), gardens = createGardens(ctx, () => engine.sendGardens());
-  const engine = createEngine(ctx, { databases: databases.changed, gardens });
+  const engine = createEngine(ctx, { activity, databases: databases.changed, gardens });
   const transcribe = createTranscribe(ctx), recordings = createRecordings(ctx, transcribe), listening = createListening(ctx, recordings, transcribe);
   const meetings = createMeetings(ctx, listening.voice, engine.kick);
   const { workspace } = engine;
@@ -61,6 +67,7 @@ export function createCore(platform: Platform): Core {
     page: workspace.page, search: createSearch(ctx, ctx.tree), database: databases.open, resolve: ctx.resolve,
   };
   const actions: CoreActions = {
+    activity,
     start: () => started ??= (async () => { meetings.start(); recordings.start(); engine.start(); await link.restore(); shareWithKeyboard(); workspace.refresh(); })(),
     pair: link.pair, unpair: link.unpair, reconnect: link.reconnect,
     setSettings: patch => settings.patch(patch),
