@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'nod
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-team-'));
 for (const folder of ['', 'niwa/writing', 'niwa/workspace']) { mkdirSync(join(profile, folder), { recursive: true }); copyFileSync(fileURLToPath(new URL('fixtures/codex-app-server.cjs', import.meta.url)), join(profile, folder, 'app-server')); }
@@ -42,4 +42,4 @@ try {
   await panel.getByText('New task', { exact: true }).waitFor({ timeout: 15_000 }); await panel.getByText(/^Done ·/).waitFor({ timeout: 15_000 }); await shot('agent-task'); assert.equal((await app.call('notes-databaseRow', { id, rowId: row.id })).database.rows[0].values.state, 'Done'); assert.equal((await notes('commentsList', { pageId: row.pageId })).threads[0].comments[0].by, 'Keeper');
   assert((await notes('workspaceRead')).people.some(person => person.name === 'Keeper' && person.agent), 'agents can be mentioned with @');
   assert.deepEqual(app.errors, []); console.log('UI_AI_TEAM_OK: people, days, chart, view change, tools, icon, talk as page, board task');
-} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); await removeFolder(profile); }

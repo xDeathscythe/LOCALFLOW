@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const [shots] = process.argv.slice(2); if (shots) mkdirSync(shots, { recursive: true });
 const profile = mkdtempSync(join(tmpdir(), 'localflow-ui-settings-')), backups = join(profile, 'backups-made-up'); mkdirSync(backups);
@@ -60,4 +60,4 @@ try {
   assert.deepEqual(app.errors, []);
   console.log('UI_SETTINGS_OK: start page, week start, date and time format, page look, spell check, notifications, trash, backup, connection texts');
 } catch (error) { await shot('failed'); throw error; }
-finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+finally { await app.close(); await removeFolder(profile); }

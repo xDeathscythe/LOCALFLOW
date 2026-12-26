@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 import { webStandIn } from './connect-standins.mjs';
 
 const platform = process.argv.includes('--windows') ? 'win' : 'mac', theme = process.argv.find(value => value.startsWith('--theme='))?.slice(8) || (process.argv.includes('--light') ? 'light' : 'dark'), shots = process.env.LOCALFLOW_SHOTS;
@@ -83,5 +83,5 @@ try {
   console.log(`ok - connections in the interface (${platform}, ${theme})`);
 } finally {
   await app.close(); await web.close(); if (mac) try { execFileSync('security', ['delete-keychain', keychain]); } catch { /* gone with the folder */ }
-  rmSync(work, { recursive: true, force: true });
+  await removeFolder(work);
 }

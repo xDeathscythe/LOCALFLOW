@@ -17,6 +17,10 @@ const { storeUploads } = await import('../host/notes/uploads.mjs');
 const { resolveAsset } = (await import('../host/notes/asset-path.cjs')).default;
 const types = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
 
+/** Windows keeps files of a program that has just ended for a moment. A folder that stays behind in the temporary files is no failed test. */
+export async function removeFolder(folder) {
+  for (let tries = 0; ; tries++) try { fs.rmSync(folder, { recursive: true, force: true }); return; } catch (error) { if (tries >= 40) { console.warn(`Left behind: ${folder} (${error.code})`); return; } await new Promise(resolve => setTimeout(resolve, 200)); }
+}
 export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
   // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows;
   // frameHosts adds test servers of this computer to its frame-src.
@@ -99,7 +103,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {
       await browser.close(); server.closeAllConnections(); server.close();
-      await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); child.kill();
-      if (temporary) fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+      await Promise.race([call('close').catch(() => {}), new Promise(resolve => setTimeout(resolve, 5000))]); if (child.exitCode === null && child.signalCode === null) { const gone = new Promise(resolve => child.once('exit', resolve)); child.kill(); await Promise.race([gone, new Promise(resolve => setTimeout(resolve, 5000))]); }
+      if (temporary) await removeFolder(profile);
     } };
 }

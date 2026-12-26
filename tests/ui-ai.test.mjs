@@ -5,7 +5,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const [shots, theme = 'dark', width = '1280'] = process.argv.slice(2), profile = mkdtempSync(join(tmpdir(), 'localflow-ui-ai-'));
 for (const folder of ['', 'niwa/writing', 'niwa/workspace']) { mkdirSync(join(profile, folder), { recursive: true }); copyFileSync(fileURLToPath(new URL('fixtures/codex-app-server.cjs', import.meta.url)), join(profile, folder, 'app-server')); }
@@ -53,4 +53,4 @@ try {
   await app.section('notes'); await panel.getByText('AI is turned off').first().waitFor(); assert.equal(await panel.getByRole('button', { name: 'Send' }).isDisabled(), true); await shot('off');
   assert(folder.id); const errors = app.errors; assert.deepEqual(errors, []);
   console.log('UI_AI_OK: chat, sources, approval, undo, stop, skills, agents, builders, layouts, settings, connections');
-} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+} catch (error) { await shot('failed'); console.error(app.errors.slice(-5)); throw error; } finally { await app.close(); await removeFolder(profile); }

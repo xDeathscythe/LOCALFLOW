@@ -7,7 +7,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url)), extension = path.join(root, 'extensions/web-clipper');
 const { chromium } = await import('playwright');
@@ -48,5 +48,5 @@ try {
   assert(page.html.includes(`${web}/beans`) && !/Paragraph/.test(page.html), page.html);
   assert.deepEqual(failures, []);
   console.log('UI_CLIPPER_OK: extension loaded in Chromium, paired with the host, article, selection and link clipped');
-} finally { await context.close(); await app.close(); site.close(); fs.rmSync(browserProfile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+} finally { await context.close(); await app.close(); site.close(); await removeFolder(browserProfile); }
 process.exit(0);

@@ -7,7 +7,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 import { seed } from './ui-database-fixture.mjs';
 
 const platform = process.argv.includes('--windows') ? 'windows' : 'mac', mod = platform === 'mac' ? 'Meta' : 'Control', theme = process.argv.includes('--light') ? 'light' : 'dark', shots = process.env.LOCALFLOW_SHOTS;
@@ -75,5 +75,5 @@ try {
   });
   assert.deepEqual(app.errors.filter(text => !/Failed to load resource/.test(text)), []);
   console.log(`UI_SMALL_ROWS_OK (${platform}, ${theme}): fill right, peek keys, AI and agent autofill, formula from words, Ask AI from search, assistant picture, calendar commands`);
-} finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+} finally { await app.close(); await removeFolder(profile); }
 process.exit(0);

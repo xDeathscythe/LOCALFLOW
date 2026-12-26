@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const platform = process.argv.includes('--windows') ? 'win' : 'mac', mod = platform === 'mac' ? 'Meta' : 'Control';
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-quality-'));
@@ -66,4 +66,4 @@ try {
   const errors = app.errors.filter(text => !/meeting recorder state|Failed to load resource|ERR_/.test(text)); assert.deepEqual(errors, []);
   await app.close();
   console.log(`UI_QUALITY_OK (${platform}): starter, slash menu on resize, narrow sidebar, Windows title strip, right-to-left titles and paragraphs, typing kept after a kill`);
-} finally { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+} finally { await removeFolder(profile); }

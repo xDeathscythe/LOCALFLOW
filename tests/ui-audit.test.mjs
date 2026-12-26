@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHistoryStore } from '../host/history-store.mjs';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const [shots] = process.argv.slice(2);
 if (shots) mkdirSync(shots, { recursive: true });
@@ -52,7 +52,7 @@ async function round({ theme, platform, viewport }) {
     await app.section('notes'); await page.getByRole('button', { name: 'Ask AI' }).click(); await page.locator('.askPanel').waitFor(); await look('ask');
     assert.deepEqual(app.errors.filter(error => !/A made-up host error/.test(error)), []);
   } catch (error) { if (shots) await page.screenshot({ path: join(shots, `failed-${tag}.png`) }); error.message = `${tag}: ${error.message}`; throw error; }
-  finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+  finally { await app.close(); await removeFolder(profile); }
 }
 // Two at a time: enough to be quick without loading the computer.
 await Promise.all([round({ theme: 'dark', platform: 'mac', viewport: { width: 1280, height: 820 } }), round({ theme: 'light', platform: 'win', viewport: { width: 900, height: 600 } })]);
