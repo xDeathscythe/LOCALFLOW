@@ -1,4 +1,4 @@
-import { MousePointer2, Pencil, Save, X } from "lucide-react";
+import { MousePointer2, Pencil, Power, Save, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ShortcutAction, ShortcutBinding, ShortcutConfig } from "@/types";
 
@@ -6,13 +6,18 @@ export type ShortcutRow = {
   action: ShortcutAction;
   title: string;
   description: string;
+  /** The shortcut can be turned off. */
+  optional?: boolean;
 };
+
+const isMac = navigator.platform.startsWith("Mac");
+const metaLabel = isMac ? "Cmd" : "Win", altLabel = isMac ? "Option" : "Alt";
 
 function keyboardLabel(event: KeyboardEvent) {
   const labels: Record<string, string> = {
-    AltLeft: "Alt", AltRight: "Alt", Backspace: "Backspace", CapsLock: "Caps Lock",
+    AltLeft: altLabel, AltRight: altLabel, Backspace: "Backspace", CapsLock: "Caps Lock",
     ControlLeft: "Ctrl", ControlRight: "Ctrl", Delete: "Delete", Enter: "Enter",
-    Escape: "Esc", MetaLeft: "Win", MetaRight: "Win", ShiftLeft: "Shift",
+    Escape: "Esc", MetaLeft: metaLabel, MetaRight: metaLabel, ShiftLeft: "Shift",
     ShiftRight: "Shift", Space: "Space", Tab: "Tab",
   };
   if (labels[event.code]) return labels[event.code];
@@ -48,13 +53,15 @@ export function ShortcutEditor({
       if (!keyCode) return;
       event.preventDefault();
       event.stopPropagation();
+      // Escape alone leaves the editor, so the keyboard can always get out.
+      if (event.key === "Escape" && !event.ctrlKey && !event.shiftKey && !event.altKey && !event.metaKey) { setEditingAction(null); setCandidate(null); return; }
       if (event.ctrlKey) heldKeys.current.set(0x11, "Ctrl");
       if (event.shiftKey) heldKeys.current.set(0x10, "Shift");
-      if (event.altKey) heldKeys.current.set(0x12, "Alt");
-      if (event.metaKey) heldKeys.current.set(0x5b, "Win");
+      if (event.altKey) heldKeys.current.set(0x12, altLabel);
+      if (event.metaKey) heldKeys.current.set(0x5b, metaLabel);
       heldKeys.current.set(keyCode, keyboardLabel(event));
       // Windows reports AltGr as Ctrl + Alt; the keyboard helper sees the difference and matches it as Alt.
-      if (!navigator.platform.startsWith("Mac") && event.getModifierState("AltGraph")) {
+      if (!isMac && event.getModifierState("AltGraph")) {
         heldKeys.current.delete(0x11);
         heldKeys.current.set(0x12, "AltGr");
       }
@@ -94,14 +101,14 @@ export function ShortcutEditor({
     setCandidate(null);
     setError("");
   };
-  const saveShortcut = async () => {
-    if (!editingAction || !candidate) return;
+  const saveShortcut = async (off = false) => {
+    if (!editingAction || (!candidate && !off)) return;
     setSaving(true);
     setError("");
     try {
-      const next = await window.localflow.setShortcut({ action: editingAction, binding: candidate });
+      const next = await window.localflow.setShortcut({ action: editingAction, binding: off ? null : candidate });
       onChange(next);
-      onStatus("Shortcut saved");
+      onStatus(off ? "Shortcut turned off" : "Shortcut saved");
       cancelEdit();
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -120,19 +127,20 @@ export function ShortcutEditor({
               <div className="shortcutSummary"><strong>{row.title}</strong><span>{row.description}</span></div>
               {editing ? (
                 <div className="shortcutCapture" aria-live="polite">
-                  {candidate ? <kbd>{candidate.label}</kbd> : <span>Press shortcut…</span>}
+                  {candidate ? <kbd>{candidate.label}</kbd> : <span>Press the shortcut · Esc cancels</span>}
                 </div>
               ) : (
-                <kbd className="shortcutBinding">{config ? config[row.action]?.label || "Not assigned" : "Loading…"}</kbd>
+                <kbd className="shortcutBinding">{config ? config[row.action]?.label || (row.optional ? "Off" : "Not assigned") : "Loading…"}</kbd>
               )}
               <div className="shortcutEditActions">
                 {editing ? (
                   <>
-                    <button onClick={saveShortcut} disabled={!candidate || saving} className="primary"><Save size={15} /> Save</button>
+                    <button onClick={() => void saveShortcut()} disabled={!candidate || saving} className="primary"><Save size={15} /> Save</button>
+                    {row.optional && config?.[row.action] && <button onClick={() => void saveShortcut(true)} disabled={saving} aria-label={`Turn off ${row.title}`} title="Turn off"><Power size={15} /></button>}
                     <button onClick={cancelEdit} disabled={saving} aria-label="Cancel shortcut edit" title="Cancel"><X size={15} /></button>
                   </>
                 ) : (
-                  <button onClick={() => beginEdit(row.action)} disabled={!config}><Pencil size={15} /> Edit</button>
+                  <button onClick={() => beginEdit(row.action)} disabled={!config} aria-label={`Edit ${row.title}`}><Pencil size={15} /> Edit</button>
                 )}
               </div>
             </article>

@@ -5,12 +5,17 @@ import { AppState, Platform, StyleSheet, useWindowDimensions, View } from 'react
 import { KeyboardEvents, KeyboardStickyView } from 'react-native-keyboard-controller';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import type { Page } from '@/core';
+import { Comments } from '@/activity/Comments';
+import { PagePicker } from '@/pages/PagePicker';
+import { openSheet } from '@/ui/sheets';
 import { feel } from '@/ui/feel';
 import { useColors } from '@/ui/theme';
 import { showError, showToast } from '@/ui/toast';
 import { BlockList } from './BlockList';
 import { BlockMenu } from './BlockMenu';
 import { type BlockKind, findBlocks } from './blocks';
+import { system } from '../../modules/localflow-system';
+import { readPicture } from '@/system/read-picture';
 import { type Command, type EditorPage, type EditorState, type PageChange, type PickedImage, restState, type SurfaceRef } from './contract';
 import Surface from './dom/Surface';
 import { ListeningStrip } from './ListeningStrip';
@@ -19,13 +24,13 @@ import { useDictation } from './useDictation';
 
 export type PageEditorRef = { insertMarkdown(markdown: string): void; focus(): void; flush(): Promise<void> };
 export type PageEditorProps = {
-  page: Page; theme: 'night' | 'day'; editable: boolean; onChange(value: PageChange): void; onOpenPage(id: string): void; onOpenLink(url: string): void;
+  page: Page; parentLabel?: string; theme: 'night' | 'day'; editable: boolean; onChange(value: PageChange): void; onOpenPage(id: string): void; onOpenLink(url: string): void;
   assetFile(url: string): Promise<string>; pickImage(): Promise<PickedImage | null>; topInset: number; bottomInset: number; onScroll?(y: number): void; ref?: Ref<PageEditorRef>;
 };
 const FLUSH_PATIENCE = 1000, GAP = 8;
 
 /** One page to read and write, one editor for each: its id may change while it is open, when the computer accepts a new page. It reaches down to the edge of the screen, and needs `KeyboardProvider` above it. */
-export function PageEditor({ page, theme, editable, topInset, bottomInset, onScroll, ref, ...actions }: PageEditorProps) {
+export function PageEditor({ page, parentLabel, theme, editable, topInset, bottomInset, onScroll, ref, ...actions }: PageEditorProps) {
   const colors = useColors(), { fontScale } = useWindowDimensions(), dom = useRef<SurfaceRef>(null), now = useRef(actions), waiting = useRef(new Map<number, () => void>()), scrolls = Boolean(onScroll);
   const [state, setState] = useState<EditorState>(restState), [keyboard, setKeyboard] = useState(0), [tray, setTray] = useState(0);
   now.current = actions;
@@ -66,11 +71,12 @@ export function PageEditor({ page, theme, editable, topInset, bottomInset, onScr
   useEffect(() => { if (held && !wasHeld.current) feel(); wasHeld.current = held; }, [held]);
 
   const { id, label, content, document, html, presentation, revision } = page;
-  const shown = useMemo<EditorPage>(() => ({ id, label, content, document, html, presentation, revision }), [id, label, content, document, html, presentation, revision]);
+  const shown = useMemo<EditorPage>(() => ({ id, parentLabel, label, content, document, html, presentation, revision }), [parentLabel, id, label, content, document, html, presentation, revision]);
   const surface = useMemo(() => (
     <Surface ref={dom} page={opened ? shown : undefined} theme={theme} editable={editable} topInset={topInset} bottomInset={bottomInset} fontScale={Platform.OS === 'ios' ? Math.min(fontScale, 1.6) : 1}
       onChange={async value => now.current.onChange(value)} onState={async next => setState(next)} onFlushed={async ticket => waiting.current.get(ticket)?.()}
       onReady={async () => { ready.current = true; for (const work of early.current.splice(0)) work(); }}
+      onReadPicture={system ? url => readPicture(url, now.current.assetFile) : undefined}
       onOpenPage={async to => now.current.onOpenPage(to)} onOpenLink={async url => openLink(url, now.current)} loadAsset={(url, inline) => loadAsset(url, inline, now.current.assetFile)}
       onCopy={async copied => { await Clipboard.setStringAsync(copied, { inputFormat: Clipboard.StringFormat.HTML }); feel(); }}
       {...(scrolls ? { onScroll: async (y: number) => scroll.current?.(y) } : {})}
@@ -85,7 +91,13 @@ export function PageEditor({ page, theme, editable, topInset, bottomInset, onScr
   const panel = dictation.on ? <ListeningStrip onStop={() => void dictation.stop()} />
     : state.block ? <BlockMenu block={state.block} run={run} />
     : asking ? <BlockList query={state.slash!} onPick={kind => void insert(kind)} onClose={() => run({ do: 'dismiss' })} />
-    : state.focus ? <Toolbar state={state} run={run} canTalk={dictation.free} onTalk={() => void dictation.start()} /> : null;
+    : state.focus ? <Toolbar image={() => void insert('image')}
+        mention={() => openSheet(<PagePicker title="Mention a page" onPick={node => {
+          if (node?.id.startsWith('local-')) return showToast('Sync this page before mentioning it.');
+          if (node) run({ do: 'mention', id: node.id, label: node.label || 'Untitled' });
+        }} />, { tall: true })}
+        comment={() => openSheet(<Comments pageId={id} />, { tall: true })}
+        state={state} run={run} canTalk={dictation.free} onTalk={() => void dictation.start()} /> : null;
   // The page ends where the tray begins, so the caret is never behind it.
   const room = panel ? (keyboard || bottomInset) + tray + GAP : keyboard;
 

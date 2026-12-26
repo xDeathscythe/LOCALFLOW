@@ -1,6 +1,6 @@
 {
   "name": "localflow-mobile",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "main": "index",
   "dependencies": {
     "@expo/dom-webview": "~58.0.2",
@@ -41,6 +41,7 @@
     "expo-linking": "~58.0.18",
     "expo-localization": "~58.0.5",
     "expo-network": "~58.0.6",
+    "expo-notifications": "~58.1.12",
     "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
     "expo-sharing": "~58.0.25",
@@ -72,6 +73,7 @@
     "start": "expo start",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "check:system:android": "node scripts/check-system-android.mjs",
     "export": "expo export --platform ios --platform android"
   },
   "private": true

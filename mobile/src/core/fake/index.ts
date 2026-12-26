@@ -1,12 +1,15 @@
+import { applyEdit, localView, sampleConversion } from '../layouts';
 // Sample data behind the real interface, for the web preview and for screens under construction.
+import { sampleActivity } from './activity';
 import { placeNear, arrange, groupsOf, sizeOf } from '~/src/garden/geometry.mjs';
 import type { Garden, GardenOp, Thought, Verb } from '~/src/garden/types';
+import { writableValues } from '../properties';
 import { cell, keyed, type Cell } from '../cell';
 import { editGarden, newGarden, summarize } from '../garden-ops';
 import { defaultSettings, idleVoice, type DatabaseState, type PageState, type Store, type TrashItem } from '../state';
 import { fold, quote } from '../text';
 import { buildTree, emptyTree, pathOf, type Tree, type TreeEdit } from '../tree';
-import type { CoreActions, DatabaseRow, NoteNode, Page, Recording, SearchHit, Settings, VoiceState } from '../types';
+import type { CoreActions, NoteNode, Page, Meeting, Recording, SearchHit, Settings, VoiceState } from '../types';
 import { sampleDatabases, type SampleDatabase } from './databases';
 import { sampleGarden } from './garden';
 import { samples, type Sample } from './pages';
@@ -27,6 +30,13 @@ export function createFake(): { store: Store; actions: CoreActions } {
     return made;
   };
   const items = samples.map(node);
+  const weekly = pages.get('work-0002')!;
+  const columns = ['This week', 'Next week'];
+  pages.set(weekly.id, { ...weekly, content: columns.join('\n\n'), document: {
+    type: 'doc', content: [{ type: 'columns', content: columns.map(text => ({
+      type: 'column', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+    })) }],
+  } });
   for (const database of databases.values()) {
     const find = (nodes: NoteNode[]): NoteNode | undefined => nodes.reduce<NoteNode | undefined>((found, item) => found ?? (item.id === database.id ? item : find(item.children)), undefined);
     find(items)?.children.push(...database.rows.map((row, i) => node({ id: row.id, label: String(row.values.title), hours: 10 + i * 9, content: i % 3 ? '' : 'Notes for this row live on its own page.' })));
@@ -38,7 +48,7 @@ export function createFake(): { store: Store; actions: CoreActions } {
   const store: Store = {
     link: cell({ phase: 'connecting' }), sync: cell({ phase: 'idle', done: 0, total: 0, unsent: 0, conflicts: 1, lastSync: Date.now() - 40_000 }),
     settings: cell<Settings>({ ...defaultSettings, favorites: ['trip-0001', 'ideas-0003', 'tasks-0001'] }), tree: cell<Tree>(emptyTree),
-    voice: cell<VoiceState>(idleVoice), recordings: cell<Recording[]>(sampleRecordings()),
+    voice: cell<VoiceState>(idleVoice), meetings: cell<Meeting[]>([]), recordings: cell<Recording[]>(sampleRecordings()),
     trash: cell<TrashItem[]>([{ id: 'gone-0001', label: 'Old shopping list', kind: 'note', deletedAt: new Date(Date.now() - 86_400_000).toISOString() }]),
     resolve: id => id,
     page: keyed(id => cell<PageState>(read(id))),
@@ -70,20 +80,18 @@ export function createFake(): { store: Store; actions: CoreActions } {
   };
 
   const databaseCells = keyed(key => {
-    const [id, viewId, needle] = JSON.parse(key) as [string, string | undefined, string | undefined];
+    const [id, viewId, needle, archived, pageId] = JSON.parse(key);
     const load = (): DatabaseState => {
       const value = databases.get(id), actions = { more: () => undefined, refresh: () => state.set(load()) };
       if (!value) return { database: { id, revision: '', properties: [], views: [] }, rows: [], total: 0, loading: false, error: 'This database is not on the computer any more.', ...actions };
-      const { rows: all, ...rest } = value, view = value.views.find(item => item.id === viewId) ?? value.views[0], filter = view.filter as { property: string; value: unknown } | undefined;
-      const sort = (view.sorts as { property: string; direction: string }[] | undefined)?.[0], key = (row: DatabaseRow): string => { const cellValue = sort && row.values[sort.property] as { start?: string } | string | null; return typeof cellValue === 'object' ? cellValue?.start ?? '9999' : String(cellValue ?? ''); };
-      const rows = all.filter(row => (!filter || row.values[filter.property] === filter.value) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
-      if (sort) rows.sort((a, b) => key(a).localeCompare(key(b)) * (sort.direction === 'desc' ? -1 : 1));
-      return { database: rest, rows, total: rows.length, viewId: view.id, loading: false, ...actions };
+      const { rows: all, ...rest } = value, view = value.views.find(item => item.id === viewId) ?? value.views[0];
+      const subset = all.filter(row => !archived && (!pageId || (row.pageId ?? row.id) === pageId) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
+      return { ...localView(rest, subset, view.id), ...(pageId ? { rows: subset } : {}), loading: false, ...actions };
     };
     const state = cell<DatabaseState>({ ...({} as DatabaseState) }); state.set(load());
     return state;
   });
-  const database: Store['database'] = (id, { viewId, search: needle }) => databaseCells(JSON.stringify([id, viewId, needle]));
+  const database: Store['database'] = (id, { viewId, search: needle, archived, pageId }) => databaseCells(JSON.stringify([id, viewId, needle, archived, pageId]));
   const refreshDatabases = (): void => databaseCells.each(value => value.get().refresh());
 
   const say = (garden: Garden, origin?: string): Garden => { gardens.set(garden.id, garden); gardenListeners.forEach(listener => listener({ id: garden.id, origin, garden })); return garden; };
@@ -124,7 +132,23 @@ export function createFake(): { store: Store; actions: CoreActions } {
     async write({ id }) { await wait(1800); const garden = openGarden(id), noteId = await actions.createPage({ label: garden.title || 'From the garden', content: garden.thoughts.map(thought => `- ${thought.text}`).join('\n') }); return { noteId, label: garden.title }; },
   };
 
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const patchMeeting = (id: string, patch: Partial<Meeting>) => store.meetings.set(store.meetings.get().map(m => m.id === id ? { ...m, ...patch } : m));
+  async function finishMeeting(id: string) {
+    patchMeeting(id, { state: 'sending' }); await wait(750);
+    patchMeeting(id, { state: 'transcribing' }); await wait(1200);
+    const title = 'Garden planning', noteId = await actions.createPage({ label: title,
+      content: '## Summary\n\nThe group will plant basil on Saturday.\n\n## Transcript\n\n### 00:00 · Speaker 1\n\nShall we plant basil on Saturday?\n\n### 00:04 · Speaker 2\n\nYes, I’ll bring the seeds.' });
+    patchMeeting(id, { state: 'ready', title, noteId });
+  }
+  const activity = sampleActivity(() => store.link.get().phase === 'online');
+  store.link.subscribe(() => {
+    const { phase } = store.link.get();
+    activity.select(phase === 'unpaired' ? '' : 'sample');
+    if (phase === 'online') void activity.refresh();
+  });
   const actions: CoreActions = {
+    activity,
     async start() {
       await wait(250); store.tree.set(buildTree(items, [], emptyTree)); pageCell.each((value, id) => value.set(read(id)));
       await wait(500); store.link.set({ phase: 'online', computer: 'Studio PC', via: 'home', model: 'large-v3', ai: true });
@@ -170,15 +194,52 @@ export function createFake(): { store: Store; actions: CoreActions } {
     async assetFile(_id, url) { return url.startsWith('localflow-asset:') ? 'https://picsum.photos/seed/localflow/900/600' : url; },
     async uploadAsset({ uri, name, mime }) { await wait(500); return { name, mime, url: uri, size: 120_000 }; },
     ...fakeVoice(store.voice, store.recordings),
-    async patchRow(id, rowId, values) {
+    async startMeeting(pageId) {
+      if (timer) return;
+      const id = newId('meeting');
+      store.meetings.set([{ id, startedAt: Date.now(), seconds: 0, state: 'recording', title: 'Room meeting', pageId }, ...store.meetings.get()]);
+      timer = setInterval(() => {
+        const m = store.meetings.get()[0];
+        if (m.state === 'recording') patchMeeting(id, { seconds: m.seconds + 1 });
+      }, 1000);
+    },
+    pauseMeeting() { patchMeeting(store.meetings.get()[0].id, { state: 'paused' }); },
+    resumeMeeting() { patchMeeting(store.meetings.get()[0].id, { state: 'recording' }); },
+    async stopMeeting() { clearInterval(timer); timer = undefined; void finishMeeting(store.meetings.get()[0].id); },
+    retryMeeting(id) { void finishMeeting(id); },
+    async editLayout(edit) {
+      const value = databases.get(edit.id)!;
+      if (value.revision !== edit.revision) throw new Error('This database changed elsewhere.');
+      const { rows, ...database } = value, next = applyEdit({ database, rows }, edit, String(Number(value.revision) + 1));
+      databases.set(edit.id, { ...next.database, rows: next.rows }); refreshDatabases();
+    },
+    resolveLayout() {},
+    async convertProperty(request) {
+      const value = databases.get(request.id)!;
+      if (request.revision !== value.revision) throw new Error('This database changed elsewhere.');
+      const { lost, rows } = sampleConversion({ database: value, rows: value.rows }, request);
+      if (!request.preview) {
+        databases.set(value.id, { ...value, rows, properties: value.properties.map(p => p.id === request.property ? { ...p, type: request.type } : p), revision: String(Number(value.revision) + 1) });
+        refreshDatabases();
+      }
+      return { lost };
+    },
+    async patchRow(id, rowId, values, before, field) {
       const value = databases.get(id); if (!value) return;
-      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: value.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...values } } : row) });
+      if (field) {
+        const row = value.rows.find(item => item.id === rowId), key = field.propertyId;
+        if (!row || value.properties.find(item => item.id === key)?.type !== field.type ||
+          JSON.stringify(row.values[key] ?? null) !== JSON.stringify(before?.[key] ?? null))
+          throw new Error('This cell changed. Your draft was kept.');
+      }
+      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: value.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...writableValues(value.properties, values) } } : row) });
       if ('title' in values) edit({ op: 'rename', page: rowId, value: { label: String(values.title) } });
       refreshDatabases();
     },
-    async addRow(id, label = 'Untitled', values = {}) {
+    async addRow(id, label = 'Untitled', values = {}, templateId) {
+      if (templateId === 'review') { label = 'Weekly review'; values = { status: 'Not started', priority: 'High', ...values }; }
       const rowId = await actions.createPage({ label, parentId: id }), value = databases.get(id)!, title = value.properties.find(property => property.type === 'title')!.id;
-      databases.set(id, { ...value, rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...values, [title]: label } }] }); refreshDatabases();
+      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...writableValues(value.properties, values), [title]: label } }] }); refreshDatabases();
       return rowId;
     },
     async garden<T>(action: string, value?: unknown) { if (!gardenActions[action]) throw new Error('The garden cannot do that yet.'); return await gardenActions[action]((value ?? {}) as GardenValue) as T; },

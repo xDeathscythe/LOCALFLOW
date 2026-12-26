@@ -1,6 +1,6 @@
 import { NodeSelection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
-import { currentBlock } from '~/src/components/notes/block-actions';
+import { currentBlock } from './blocks';
 import { pick, picked } from './commands';
 
 const HOLD = 380, SLOP = 8, EDGE = 96;

@@ -1,4 +1,5 @@
 // Sends the outbox in order. Every request can be repeated: the computer remembers operation ids.
+import { sendAttachments } from '../assets';
 import { isOffline, LinkError } from '../link/errors';
 import type { TrashItem } from '../state';
 import { rowOf, type Note } from '../store/documents';
@@ -42,7 +43,7 @@ export function createPush(ctx: Context, workspace: Workspace, { snapshot, known
       if (value.kind === 'note' && draft) {
         documents.put(rowOf(value), value.revision, value.updatedAt);
         // Edited since, or it has a look, which a new page cannot carry.
-        if (draft.version !== sent.version || draft.presentation) { documents.setDraft({ ...documents.draft(value.id)!, base: value.revision }); if (!outbox.open(value.id, 'save')) outbox.add('save', value.id); }
+        if (draft.version !== sent.version || draft.presentation) { documents.setDraft({ ...documents.draft(value.id)!, base: value.revision }); if (!outbox.open(value.id, 'save')) outbox.add('save', value.id, { schema: asked.schema }); }
         else documents.dropDraft(value.id);
       }
       known.set(value.id, cursor); workspace.follow(value.id, '', value.revision);
@@ -101,11 +102,14 @@ export function createPush(ctx: Context, workspace: Workspace, { snapshot, known
       if (!sent) {
         const made = request(entry);
         if (!made) { outbox.remove(entry.seq); workspace.refresh(entry.page); continue; }
+        // Resolve the captured draft, not a later edit made during upload.
+        // Preserve the exact request for idempotent retries after a lost reply.
+        if (entry.op === 'create' || entry.op === 'save') made.value = await sendAttachments(ctx, made.value);
         sent = { ...made, operationId: ctx.newId('op') }; outbox.send(entry.seq, sent);
       }
       let result: Applied;
       const count = (failures.get(entry.seq) ?? 0) + 1;
-      try { ({ value: result } = await link.call<Applied>('notes.apply', { operationId: sent.operationId, operation: entry.op, value: sent.value, treeRevision: server.revision() }, { timeout: 60_000 })); }
+      try { ({ value: result } = await link.call<Applied>('notes.apply', { operationId: sent.operationId, operation: entry.op, schema: entry.value.schema, value: sent.value, treeRevision: server.revision() }, { timeout: 60_000 })); }
       catch (error) {
         if (isOffline(error)) throw error;
         failures.set(entry.seq, count);

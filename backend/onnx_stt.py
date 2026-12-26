@@ -105,12 +105,16 @@ def canary_codes(languages: list[str]) -> dict[str, str]:
     return found
 
 
-def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages: list[str], familiar: list[str], heard: dict[str, float], check: Any) -> dict[str, Any]:
+def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages: list[str], familiar: list[str], heard: dict[str, float], check: Any, start: float | None = None) -> dict[str, Any]:
     """Canary translates speech into whatever language it is asked for, but is surest of itself in the
     spoken one. Parakeet writes the spoken language by itself and does not say which one that was."""
     import math
-    from meeting_speech import decide, speech
+    from meeting_speech import decide, speech, window
     waveform, duration = decode_audio(audio_path)
+    whole = None
+    if start is not None:
+        waveform, whole = window(waveform, start)
+        duration = len(waveform) / 16_000
     stretches = speech(waveform)
     seconds = [(end - start) / 16_000 for start, end in stretches]
     canary, answers = model_name == "nemo-canary-1b-v2", {}
@@ -146,4 +150,4 @@ def transcribe_meeting(model: Any, model_name: str, audio_path: Path, languages:
     evidence: dict[str, float] = {}
     for item, language, length in zip(found, spoken, seconds):
         evidence[language] = round(evidence.get(language, 0) + item[language] * length, 3)
-    return {"text": " ".join(segment["text"] for segment in segments), "language": max(set(spoken), key=spoken.count) if spoken else "auto", "duration": duration, "segments": segments, "heard": evidence}
+    return {"text": " ".join(segment["text"] for segment in segments), "language": max(set(spoken), key=spoken.count) if spoken else "auto", "duration": duration, "segments": segments, "heard": evidence, **({"fileDuration": whole} if whole is not None else {})}

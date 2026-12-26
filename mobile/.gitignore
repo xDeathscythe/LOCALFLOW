@@ -42,3 +42,6 @@ yarn-error.*
 
 # CanvasKit for the web preview, copied by `npm run web`
 /public/canvaskit.wasm
+
+# Generated Gradle outputs for local Expo modules
+/modules/*/android/build/

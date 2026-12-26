@@ -3,7 +3,7 @@ html, body { margin: 0; background: transparent; -webkit-text-size-adjust: 100%;
 .page {
   --ground: #000; --stone: #0D0D0E; --raised: #19191B; --ink: #E4E5E7; --soft: #96999F; --faint: #74777D; --line: rgba(255,255,255,.08); --edge: rgba(255,255,255,.2); --mark: #E4E5E7; --kaki: #F0764F; color-scheme: dark;
   --out: cubic-bezier(.23,1,.32,1);
-  position: relative; box-sizing: border-box; width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--top); overflow-wrap: anywhere;
+  container-type: inline-size; position: relative; box-sizing: border-box; width: 100%; min-height: 100dvh; display: flex; flex-direction: column; padding-top: var(--top); overflow-wrap: anywhere;
   font: 400 calc(16px * var(--scale))/1.6 Manrope, system-ui, -apple-system, Roboto, "Noto Sans", sans-serif; letter-spacing: -.005em; color: var(--ink);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-font-smoothing: antialiased;
 }
@@ -102,7 +102,7 @@ html, body { margin: 0; background: transparent; -webkit-text-size-adjust: 100%;
 .prose [data-type=details]:not(.is-open) > div > [data-type=detailsContent] { display: none; }
 .prose [data-type=columns] { display: flex; flex-direction: column; gap: .9em; margin: .9em 0; }
 .prose [data-type=column] { width: 100%; flex: none !important; }
-@media (min-width: 700px) { .prose [data-type=columns] { flex-direction: row; gap: 28px; } .prose [data-type=column] { flex: 1 1 0 !important; min-width: 0; } }
+@container (min-width: 460px) { .prose [data-type=columns] { flex-direction: row; gap: 28px; } .prose [data-type=column] { flex: 1 1 0 !important; min-width: 0; } }
 
 .prose .row { display: flex; align-items: center; gap: 11px; min-height: 52px; margin: .7em 0; padding: 8px 14px; border-radius: 14px; background: var(--stone); font-weight: 600; line-height: 1.35; transition: background-color 130ms ease, transform 160ms var(--out); }
 .prose .row > span:nth-child(2) { flex: 1; min-width: 0; }
@@ -162,3 +162,30 @@ html, body { margin: 0; background: transparent; -webkit-text-size-adjust: 100%;
 .ask button:not([type]) { background: var(--mark); color: var(--ground); } .ask input[aria-invalid=true] { box-shadow: inset 0 0 0 1.75px var(--kaki); } .ask .close { width: 40px; padding: 0; display: grid; place-items: center; } .ask .close svg { width: 19px; height: 19px; }
 
 @media (prefers-reduced-motion: reduce) { .page *, .page *::before { transition-duration: 1ms !important; } .hearing i { animation-duration: 2.4s; } }
+
+.prose .blockCard { margin: .8em 0; padding: 12px 14px; border: 1px solid var(--edge); border-radius: 12px; overflow-wrap: anywhere; }
+.prose .blockCard > strong, .prose small { display: block; color: var(--soft); font: 700 .82em/1.6 Manrope, sans-serif; }
+.prose .blockCard > button, .prose .mention button, .prose aside > button { border: 0; background: none; font: inherit; color: inherit; padding: 5px; }
+.prose .blockCard > button { display: block; text-align: start; }
+.prose aside[data-type=callout] { display: flex; align-items: flex-start; gap: 8px; }
+.prose aside > div { flex: 1; min-width: 0; }
+.prose aside > button { max-width: 30%; overflow-wrap: anywhere; }
+.prose .mention { background: var(--raised); padding: .12em .3em; border-radius: .4em; }
+.prose .mention button { color: var(--soft); }
+.page[data-locked=true] .mention button { display: none; }
+.prose .noteCommentMark { border-bottom: 2px solid #d8bd65; }
+.prose ins[data-suggestion] { background: #70af8b38; }
+.prose del[data-suggestion] { background: #dd787838; }
+.prose blockquote[data-size=large] { font-size: 1.22em; }
+.prose [data-text-tone=gray] { color: #969696; }
+.prose [data-text-tone=brown] { color: #b28765; }
+.prose [data-text-tone=orange] { color: #db9453; }
+.prose [data-text-tone=yellow] { color: #d8bd65; }
+.prose [data-text-tone=green] { color: #70af8b; }
+.prose [data-text-tone=blue] { color: #76aadd; }
+.prose [data-text-tone=purple] { color: #ad89d3; }
+.prose [data-text-tone=pink] { color: #d988b1; }
+.prose [data-text-tone=red] { color: #dd7878; }
+
+.prose .picture .readPicture { display: none; position: absolute; right: 8px; bottom: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--stone); color: var(--ink); font: inherit; font-size: .85em; }
+.prose .picture[data-state=shown] .readPicture { display: block; }

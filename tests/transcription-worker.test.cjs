@@ -3,9 +3,15 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { mock } = require("node:test");
-const { createTranscriptionWorker } = require("../host/transcription-worker.cjs");
+const { createTranscriptionWorker, exitReason } = require("../host/transcription-worker.cjs");
 
 async function main() {
+  // A failure reaches the person as a sentence, not as a Python trace.
+  assert.equal(exitReason(1, "Traceback (most recent call last):\n  File x\nModuleNotFoundError: No module named 'numpy'"), "The speech engine is incomplete: its part “numpy” is missing. Install LocalFlow again to repair it.");
+  assert.match(exitReason(1, 'MemoryError'), /not enough memory/);
+  assert.equal(exitReason(3, 'RuntimeError: CUDA failed'), 'The speech engine stopped unexpectedly (code 3): CUDA failed');
+  assert.equal(exitReason(9, ''), 'The speech engine stopped unexpectedly (code 9).');
+
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "localflow-worker-"));
   const script = path.join(dir, "worker.cjs");
   fs.writeFileSync(script, `
@@ -36,12 +42,12 @@ async function main() {
     assert.equal((await meeting).pid, first.pid, 'Cancelling dictation preserves a concurrent meeting job');
     const scoped = assert.rejects(worker.send('transcribe', { delay: 1000 }, 'meeting-cancel', { owner: 'meeting' }), /cancelled/);
     worker.cancel('meeting-cancel'); await scoped;
-    await assert.rejects(worker.send("exit"), /exited/);
+    await assert.rejects(worker.send("exit"), /The speech engine stopped unexpectedly \(code 7\)/);
     await worker.send("warmup");
     await assert.rejects(timed.send("transcribe", { delay: 2000 }), /timed out/);
     await timed.send("warmup");
     const missing = createTranscriptionWorker({ ...options, python: { command: path.join(dir, "missing.exe"), args: [] } });
-    await assert.rejects(missing.send("warmup"), /ENOENT/);
+    await assert.rejects(missing.send("warmup"), /could not start because its program is missing/);
     missing.stop();
     worker.stop();
     mock.timers.enable({ apis: ["setTimeout"] });

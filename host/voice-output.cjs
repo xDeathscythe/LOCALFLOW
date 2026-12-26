@@ -9,19 +9,19 @@ const ALLOWED_VOICE_OUTPUT_MODELS = new Set(["xtts", "xvasynth", "piper", "omniv
 const MODEL_METADATA = Object.freeze({
   piper: {
     label: "Piper",
-    description: "Brz ženski English glas. Ne zauzima GPU.",
+    description: "Fast female English voice. Does not use the GPU.",
   },
   xtts: {
     label: "XTTS",
-    description: "Voice cloning sa English Niwa odgovorima.",
+    description: "Voice cloning for English answers.",
   },
   omnivoice: {
     label: "OmniVoice",
-    description: "Voice cloning sa podrškom za više od 600 jezika.",
+    description: "Voice cloning for more than 600 languages.",
   },
   xvasynth: {
     label: "xVASynth",
-    description: "Character voice engine. Zahteva Steam aplikaciju i voice pack.",
+    description: "Character voices. Needs the Steam app and a voice pack.",
   },
 });
 
@@ -118,16 +118,16 @@ function inspectVoiceOutputModels() {
         id: "xvasynth",
         ...MODEL_METADATA.xvasynth,
         available: Boolean(xvaRoot && xvaVoice),
-        detail: process.platform === "darwin" ? "xVASynth je dostupan na Windowsu" : xvaRoot
-          ? (xvaVoice ? `${path.basename(xvaVoice, ".json")} · ${xvaRoot}` : "Aplikacija instalirana · voice pack nedostaje")
-          : "Prijava na Steam i voice pack su još potrebni",
+        detail: process.platform === "darwin" ? "Available on Windows only" : xvaRoot
+          ? (xvaVoice ? `${path.basename(xvaVoice, ".json")} · ${xvaRoot}` : "App installed · voice pack missing")
+          : "Install it from Steam, then add a voice pack",
         python: piperPython,
       },
     ],
   };
 }
 
-function createVoiceOutputManager(appRoot, { startupTimeoutMs = 120000, speechTimeoutMs = 360000, idleTimeoutMs = 300000 } = {}) {
+function createVoiceOutputManager(appRoot, { language, startupTimeoutMs = 120000, speechTimeoutMs = 360000, idleTimeoutMs = 300000 } = {}) {
   let worker = null;
   let workerEngine = null;
   let workerBuffer = "";
@@ -226,7 +226,10 @@ function createVoiceOutputManager(appRoot, { startupTimeoutMs = 120000, speechTi
     });
     const child = spawn(option.python, ["-u", script, "--engine", engine], {
       cwd: appRoot,
-      env: { ...process.env, PYTHONPATH: "" },
+      env: { ...process.env, PYTHONPATH: "", ...(language ? {
+        LOCALFLOW_XTTS_LANGUAGE: language === "zh" ? "zh-cn" : language,
+        LOCALFLOW_OMNIVOICE_LANGUAGE: new Intl.DisplayNames(["en"], { type: "language" }).of(language),
+      } : {}) },
       windowsHide: true,
       stdio: ["pipe", "pipe", "pipe"],
     });

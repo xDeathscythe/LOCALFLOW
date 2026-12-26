@@ -1,10 +1,13 @@
+import { groupValue, viewGrouping } from '~/host/notes/database-engine.mjs';
+import type { Property, DatabaseView } from '~/src/lib/database';
+import { Movable, RowOrder } from './RowOrder';
 import { FlashList } from '@shopify/flash-list';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { FadeOut, measure, scrollTo, type SharedValue, useAnimatedRef, useAnimatedStyle, useFrameCallback, useScrollOffset, useSharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { type DatabaseProperty, type DatabaseRow, patchRow } from '@/core';
+import { type DatabaseProperty, type DatabaseRow, editLayout } from '@/core';
 import { ActionList } from '@/ui/ActionList';
 import { feel } from '@/ui/feel';
 import { Press } from '@/ui/Press';
@@ -15,21 +18,27 @@ import { showError } from '@/ui/toast';
 import type { ViewProps } from './DatabaseScreen';
 import { PropertyValue } from './PropertyValue';
 import { StatusDot } from './StatusDot';
-import { progressOf, telling, textOf, titleOf } from './values';
+import { progressOf, telling, propertyText, textOf, titleOf } from './values';
 
 const GAP = 10, PAD = 12, TURN = 620;
-type Column = { name: string; rows: DatabaseRow[] };
+type Column = { key?: string; count?: number; name: string; rows: DatabaseRow[] };
 type Drag = { x: SharedValue<number>; y: SharedValue<number>; dx: SharedValue<number>; dy: SharedValue<number>; on: SharedValue<boolean> };
 
 /** Columns to swipe between. Hold a card to lift it; carry it to the edge to turn to the next column. */
-export function BoardView({ databaseId, properties, view, rows, open, space, head }: ViewProps) {
-  const { width } = useWindowDimensions(), wide = Math.min(width * .8, 340), pitch = wide + GAP, colors = useColors();
-  const group = properties.find(property => property.id === view?.groupBy) ?? properties.find(property => property.type === 'status' || property.type === 'select');
+export function BoardView({ revision, databaseId, properties, view, rows, groups, more, open, space, head }: ViewProps) {
+  const [pane, resize] = useState(0), screen = useWindowDimensions(), width = pane || screen.width, wide = Math.min(width * .8, 340), pitch = wide + GAP, colors = useColors();
+  const group = properties.find(property => property.id === (view?.group?.property ?? view?.groupBy)) ?? properties.find(property => property.type === 'status' || property.type === 'select');
   const columns = useMemo<Column[]>(() => {
     if (!group) return [];
+    if (groups?.length) {
+      const byId = new Map(rows.map(row => [row.id, row]));
+      return groups.filter(column => !column.hidden).map(column => ({
+        key: column.key, name: column.label, count: column.count, rows: (column.rowIds ?? []).flatMap(id => byId.get(id) ?? []),
+      }));
+    }
     const names = [...new Set([...(group.options ?? []).map(option => option.name), ...rows.map(row => textOf(row.values[group.id]))])], none = names.includes('') || rows.some(row => !textOf(row.values[group.id]));
     return [...names.filter(Boolean), ...(none ? [''] : [])].map(name => ({ name, rows: rows.filter(row => textOf(row.values[group.id]) === name) }));
-  }, [group, rows]);
+  }, [group, groups, rows]);
   const told = telling(properties, view).filter(property => property.id !== group?.id);
 
   const [lifted, setLifted] = useState<DatabaseRow>(), board = useAnimatedRef<Animated.View>(), scroller = useAnimatedRef<Animated.ScrollView>(), offset = useScrollOffset(scroller);
@@ -41,7 +50,7 @@ export function BoardView({ databaseId, properties, view, rows, open, space, hea
   const { setActive } = useFrameCallback(({ timestamp }) => {
     'worklet';
     if (!drag.on.get()) return;
-    const x = drag.x.get();
+    const x = drag.x.get() - (measure(board)?.pageX ?? 0);
     target.set(Math.max(0, Math.min(count - 1, Math.floor((offset.get() + x - PAD) / pitch))));
     const way = x > width - 46 ? 1 : x < 46 ? -1 : 0;
     if (!way) turned.set(timestamp - TURN * .55);
@@ -49,7 +58,12 @@ export function BoardView({ databaseId, properties, view, rows, open, space, hea
   }, false);
   useEffect(() => { setActive(Boolean(lifted)); }, [lifted, setActive]);
 
-  const put = (row: DatabaseRow, name: string) => { if (group && textOf(row.values[group.id]) !== name) void patchRow(databaseId, row.id, { [group.id]: name }).catch(showError); };
+  const put = (row: DatabaseRow, name: string) => {
+    if (!revision || !group || group.readonly || !['select', 'status', 'checkbox'].includes(group.type)) return;
+    const column = columns.find(c => c.name === name);
+    const value = groupValue(group as Property, viewGrouping(view as DatabaseView) ?? {}, column?.key ?? name);
+    if (value !== undefined && value !== row.values[group.id]) void editLayout({ id: databaseId, revision, rows: [{ id: row.id, values: { [group.id]: value } }] }).catch(showError);
+  };
   const drop = (row: DatabaseRow, at: number, moved: boolean) => {
     setLifted(undefined);
     if (moved && columns[at]) { feel(); put(row, columns[at].name); }
@@ -58,27 +72,31 @@ export function BoardView({ databaseId, properties, view, rows, open, space, hea
   };
   const ghost = useAnimatedStyle(() => ({ transform: [{ translateX: drag.x.get() - drag.dx.get() }, { translateY: drag.y.get() - drag.dy.get() }, { rotate: '1.4deg' }, { scale: 1.02 }] }));
 
-  if (!group) return <View>{head}<T tone="soft" style={{ padding: EDGE }}>A board needs a status or a choice to group by. Add one on your computer.</T></View>;
+  if (!group) return <View>{head}<T tone="soft" style={{ padding: EDGE }}>A board needs a status or a choice to group by. Add one in Manage properties.</T></View>;
   return (
     <View style={{ flex: 1 }}>
       {head}
-      <Animated.View ref={board} style={{ flex: 1 }} collapsable={false}>
+      <Animated.View onLayout={event => resize(event.nativeEvent.layout.width)} ref={board} style={{ flex: 1 }} collapsable={false}>
         <Animated.ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={pitch} scrollEnabled={!lifted} contentContainerStyle={{ paddingHorizontal: PAD, gap: GAP }}>
           {columns.map((column, at) => (
-            <Pile key={column.name} at={at} target={target} width={wide}>
+            <Pile key={column.key ?? column.name} at={at} target={target} width={wide}>
               <View style={styles.head}>
                 {group.type === 'status' && <StatusDot progress={progressOf(group, column.name)} size={17} />}
-                <T variant="label" style={{ flexShrink: 1 }} numberOfLines={1}>{column.name || `No ${group.name}`}</T><T variant="label" tone="soft" style={styles.count}>{column.rows.length}</T>
+                <T variant="label" style={{ flexShrink: 1 }} numberOfLines={1}>{column.name || `No ${group.name}`}</T><T variant="label" tone="soft" style={styles.count}>{column.count ?? column.rows.length}</T>
               </View>
-              <FlashList data={column.rows} keyExtractor={row => row.id} extraData={lifted} contentContainerStyle={{ paddingBottom: space, paddingHorizontal: 6 }} showsVerticalScrollIndicator={false}
+              <RowOrder databaseId={databaseId} revision={revision} rows={column.rows} view={view}>
+              <FlashList onEndReached={more} data={column.rows} keyExtractor={row => row.id} extraData={lifted} contentContainerStyle={{ paddingBottom: space, paddingHorizontal: 6 }} showsVerticalScrollIndicator={false}
                 ListEmptyComponent={<T variant="small" tone="soft" style={{ padding: 10 }}>Empty</T>}
                 renderItem={({ item }) => (
+                  <Movable row={item} label={titleOf(item, properties)} databaseId={databaseId} revision={revision} rows={column.rows}>
                   <Lift drag={drag} board={board} target={target} onLift={() => { feel(); setLifted(item); }} onDrop={(to, moved) => drop(item, to, moved)}>
                     <Press onPress={() => open(item)} style={lifted?.id === item.id && { opacity: .3 }} accessibilityActions={columns.map(({ name }) => ({ name, label: `Move to ${name || 'none'}` }))} onAccessibilityAction={event => put(item, event.nativeEvent.actionName)}>
                       <Card row={item} properties={properties} told={told} />
                     </Press>
                   </Lift>
+                  </Movable>
                 )} />
+              </RowOrder>
             </Pile>
           ))}
         </Animated.ScrollView>
@@ -110,7 +128,7 @@ function Lift({ drag, board, target, onLift, onDrop, children }: { drag: Drag; b
 }
 
 function Card({ row, properties, told, raised }: { row: DatabaseRow; properties: DatabaseProperty[]; told: DatabaseProperty[]; raised?: string }) {
-  const colors = useColors(), values = told.filter(property => textOf(row.values[property.id])).slice(0, 3);
+  const colors = useColors(), values = told.filter(property => propertyText(property, row.values[property.id])).slice(0, 3);
   return (
     <View style={[styles.card, { backgroundColor: raised ?? colors.stone, borderColor: colors.hairline }]}>
       <T variant="label" style={{ fontSize: 16, lineHeight: 21.5 }} numberOfLines={4}>{titleOf(row, properties)}</T>

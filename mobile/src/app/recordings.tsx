@@ -1,3 +1,4 @@
+import { Bar } from '@/activity/Bar';
 import { FlashList } from '@shopify/flash-list';
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -15,6 +16,7 @@ import { EDGE } from '@/ui/theme';
 import { clock, dayName, hour } from '@/ui/time';
 import { showError } from '@/ui/toast';
 import { TopBar } from '@/ui/TopBar';
+import { RoomMeetings } from '@/voice/RoomMeetings';
 import { PlayButton } from '@/voice/PlayButton';
 import { beginVoice, openResult } from '@/voice/session';
 import { WordShapes } from '@/voice/WordShapes';
@@ -28,9 +30,10 @@ export default function Recordings() {
     <Glass>
       <TopBar title="Recordings" quietTitle />
       <FlashList data={rows} keyExtractor={row => typeof row === 'string' ? row : row.id} getItemType={row => typeof row} contentContainerStyle={{ paddingBottom: space }}
-        ListHeaderComponent={<T variant="display" accessibilityRole="header" style={styles.title}>Recordings</T>}
-        ListEmptyComponent={<Notice title="Nothing recorded yet" text="Open the notch at the side and tap the microphone. Voice messages you share from other apps land here too." action={{ label: 'Start talking', run: () => void beginVoice() }} />}
+        ListHeaderComponent={<><T variant="display" accessibilityRole="header" style={styles.title}>Recordings</T><RoomMeetings /></>}
+        ListEmptyComponent={<Notice title="No dictations yet" text="Open the notch at the side and tap the microphone. Voice messages you share from other apps land here too." action={{ label: 'Start talking', run: () => void beginVoice() }} />}
         renderItem={({ item }) => typeof item === 'string' ? <T variant="small" tone="soft" style={styles.day}>{item}</T> : <Line recording={item} />} />
+      <Bar />
     </Glass>
   );
 }

@@ -53,7 +53,7 @@
   --niwa-color-surface-sunken: rgba(0,0,0,.08);
   --niwa-color-text-primary: #f1f1f1;
   --niwa-color-text-secondary: #a0a0a0;
-  --niwa-color-text-tertiary: #8c8c8c;
+  --niwa-color-text-tertiary: #9b9b9b; /* 4.5:1 also on menus and the sidebar */
   --niwa-color-text-inverse: #30332f;
   --niwa-color-text-link: var(--niwa-color-text-primary);
   --niwa-color-border-default: rgba(255,255,255,.06);
@@ -84,8 +84,10 @@
 :root[data-theme="light"], :root[data-theme="static-white"] {
   color-scheme: light;
   --niwa-color-error: #b42330;
-  --niwa-color-primary: #ffffff;
-  --niwa-color-primary-active: #f0f1ef;
+  /* White buttons disappeared on the white workspace. */
+  --niwa-color-primary: #26302a;
+  --niwa-color-primary-active: #3a463e;
+  --niwa-color-text-inverse: #ffffff;
   --niwa-color-primary-subtle: rgba(30,40,32,.12);
   --niwa-color-surface-base: #ffffff;
   --niwa-color-surface-raised: #f3f3f3;
@@ -135,7 +137,7 @@
   --niwa-color-primary-active: #383838;
   --niwa-color-text-primary: #171717;
   --niwa-color-text-secondary: #575757;
-  --niwa-color-text-tertiary: #656565;
+  --niwa-color-text-tertiary: #5a5a5a; /* 4.5:1 also on grey menus */
   --niwa-color-text-inverse: #ffffff;
   --niwa-control-hover: #dedede;
 }
@@ -178,3 +180,8 @@
   --focus-ring: 0 0 0 3px color-mix(in srgb, var(--niwa-color-border-focus) 28%, transparent);
   --font-mono: "Cascadia Mono", "SFMono-Regular", Consolas, monospace;
 }
+
+/* High contrast, chosen in the notes settings or by the system. */
+:root[data-contrast="high"] { --niwa-color-text-secondary: #d6d6d6; --niwa-color-text-tertiary: #c4c4c4; --niwa-color-border-default: rgba(255,255,255,.34); --niwa-color-border-subtle: rgba(255,255,255,.34); }
+:root[data-contrast="high"]:is([data-theme="light"], [data-theme="static-white"]) { --niwa-color-text-primary: #000; --niwa-color-text-secondary: #232323; --niwa-color-text-tertiary: #333; --niwa-color-border-default: rgba(0,0,0,.45); --niwa-color-border-subtle: rgba(0,0,0,.45); }
+:root[data-contrast="high"] .sidebar { --color-text-soft: var(--niwa-color-text-secondary); }

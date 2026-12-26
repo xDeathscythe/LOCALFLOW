@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <receiver android:name=".FlowPage" android:exported="false" android:label="@string/flow_page">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/flow_page" />
+    </receiver>
+    <receiver android:name=".FlowFavorites" android:exported="false" android:label="@string/flow_favorites">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/flow_favorites" />
+    </receiver>
+    <receiver android:name=".FlowRecent" android:exported="false" android:label="@string/flow_recent">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/flow_recent" />
+    </receiver>
+    <receiver android:name=".FlowActions" android:exported="false" android:label="@string/flow_actions">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/flow_actions" />
+    </receiver>
+    <receiver android:name=".FlowQuick" android:exported="false" android:label="@string/flow_quick">
+      <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/flow_quick" />
+    </receiver>
+  </application>
+</manifest>

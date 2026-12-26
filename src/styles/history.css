@@ -1,0 +1,36 @@
+.historyPage { gap: 18px; align-content: start; }
+.historyTools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; font-size: 12px; }
+.historyTools > button, .historyConfirm button, .historyNote button, .historyMore { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px; border-radius: 8px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; }
+.historyTools > button:hover:not(:disabled), .historyConfirm button:hover, .historyNote button:hover, .historyMore:hover { background: var(--niwa-control-hover); }
+.historySearch { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; padding: 0 11px; height: 34px; border: 1px solid var(--color-border); border-radius: 9px; background: var(--niwa-color-surface-sunken); color: var(--color-text-soft); }
+.historySearch:focus-within { border-color: var(--color-border-strong); }
+.historySearch input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--color-text); }
+.historySwitch, .historySelect { display: inline-flex; align-items: center; gap: 8px; color: var(--color-text-soft); }
+.historySwitch input { accent-color: var(--color-text-soft); }
+.historySelect select { border: 1px solid var(--color-border); border-radius: 7px; padding: 6px 8px; background: var(--niwa-control-bg); color: var(--color-text); font: inherit; }
+.historyUsage { margin-left: auto; color: var(--color-text-soft); }
+.historyClear { margin-left: auto; }
+.historyConfirm { display: inline-flex; gap: 6px; }
+.historyPage button.danger { background: var(--color-danger-soft); color: var(--color-danger-text); }
+.historyNote { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--color-text-soft); font-size: 12px; overflow-wrap: anywhere; }
+.historyEntries h3 { margin: 18px 0 6px; font-size: 12px; font-weight: 600; color: var(--color-text-soft); }
+.historyEntries > div:first-child h3 { margin-top: 0; }
+.historyEntries article { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: 12px; padding: 11px 8px; border-bottom: 1px solid var(--color-border); }
+.historyEntries article:hover { background: color-mix(in srgb, var(--niwa-control-bg) 45%, transparent); }
+.historyEntries article[data-missing] { opacity: .7; }
+.historyPlay { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--niwa-control-bg); color: var(--color-text); }
+.historyPlay:hover:not(:disabled) { background: var(--niwa-control-hover); }
+.historyText { min-width: 0; font-size: 13px; }
+.historyText strong { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.historyText small { display: block; margin-top: 4px; font-size: 11px; color: var(--color-text-soft); overflow-wrap: anywhere; }
+.historyText form { display: flex; gap: 6px; }
+.historyText form input { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--color-border-strong); border-radius: 7px; background: transparent; color: var(--color-text); }
+.historyText form button { padding: 0 8px; border-radius: 7px; background: var(--niwa-control-bg); color: var(--color-text); }
+.historyOpen { display: block; width: 100%; padding: 0; text-align: left; background: transparent; color: var(--color-text); }
+.historyOpen p { display: -webkit-box; margin-top: 3px; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.5; color: var(--color-text-soft); }
+.historyActions { display: flex; gap: 2px; }
+.historyActions > button { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.historyActions > button:hover:not(:disabled) { background: var(--niwa-control-hover); color: var(--color-text); }
+.historyEmpty { display: grid; justify-items: center; gap: 8px; padding: 64px 16px; text-align: center; color: var(--color-text-soft); font-size: 12px; }
+.historyEmpty strong { color: var(--color-text); font-size: 13px; }
+.historyMore { margin: 14px auto 0; display: flex; }

@@ -10,6 +10,7 @@ import { openSheet } from '@/ui/sheets';
 import { T } from '@/ui/Text';
 import { showError, showToast } from '@/ui/toast';
 import { ago } from '@/ui/time';
+import { offerMeeting } from '@/voice/RoomMeetings';
 import { PageIcon } from './PageIcon';
 import { PagePicker } from './PagePicker';
 
@@ -51,15 +52,16 @@ function PageActions({ node, inside }: { node: NoteNode; inside: boolean }) {
       </View>}
       actions={[
         !inside && { icon: 'open', label: 'Open', run: () => openPage(node.id) },
+        node.kind === 'note' && { icon: 'mic', label: 'Record a meeting', run: () => offerMeeting(node.id) },
         { icon: 'star', label: favorite ? 'Remove from favourites' : 'Add to favourites', run: () => toggleFavorite(node.id, favorites) },
-        node.kind !== 'database' && { icon: 'plus', label: 'New page inside', run: () => void newPage(node.id) },
-        { icon: 'rename', label: 'Rename', run: () => rename(node) },
-        { icon: 'move', label: 'Move', run: () => move(node) },
+        node.kind !== 'database' && !node.presentation?.locked && { icon: 'plus', label: 'New page inside', run: () => void newPage(node.id) },
+        !node.presentation?.locked && { icon: 'rename', label: 'Rename', run: () => rename(node) },
+        !node.presentation?.locked && { icon: 'move', label: 'Move', run: () => move(node) },
         text && { icon: 'duplicate', label: 'Duplicate', run: () => void createPage({ label: `${node.label} (copy)`, parentId: node.parentId, content: text.content }).then(id => showToast('Duplicated', { label: 'Open', run: () => openPage(id) }), showError) },
         text && { icon: 'share', label: 'Share as text', run: () => void Share.share({ title: node.label, message: asMarkdown(text.label, text.content) }).catch(showError) },
         text && { icon: 'copy', label: 'Copy as Markdown', run: () => void Clipboard.setStringAsync(asMarkdown(text.label, text.content)).then(() => showToast('Copied'), showError) },
         text && { icon: 'export', label: 'Export as a Markdown file', run: () => void exportMarkdown(text.label, text.content) },
-        { icon: 'trash', label: 'Delete', danger: true, run: () => { if (inside) router.back(); void removePage(node); } },
+        !node.presentation?.locked && { icon: 'trash', label: 'Delete', danger: true, run: () => { if (inside) router.back(); void removePage(node); } },
       ]} />
   );
 }

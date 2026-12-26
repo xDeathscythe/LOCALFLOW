@@ -6,6 +6,7 @@ import { createEvents } from './events.mjs';
 import { firewall as systemFirewall } from './firewall.mjs';
 import { createLinkHandler } from './http.mjs';
 import { homeEndpoints, listen } from './network.mjs';
+import { createMeetingUpload } from './meetings.mjs';
 import { createOperations } from './operations.mjs';
 import { createPairing } from './pairing.mjs';
 import { createSessions } from './sessions.mjs';
@@ -16,8 +17,9 @@ const PORT = 47811, CONNECTIONS = 64, PER_ADDRESS = 24;
 const plain = (value, limit) => typeof value === 'string' ? value.replace(/\p{Cc}/gu, ' ').trim().slice(0, limit) : '';
 
 // docs/link-protocol.md. `account()` is the LocalFlow account's current state, or nothing.
-export function createLinkService({ directory, notes, transcription, garden, status, version = '', name = hostname, account = () => null, notify = () => {}, vault, tunnel: openTunnel = startTunnel, firewall = systemFirewall }) {
+export function createLinkService({ directory, ai, getMeetings, notes, transcription, garden, status, version = '', name = hostname, account = () => null, notify = () => {}, vault, tunnel: openTunnel = startTunnel, firewall = systemFirewall }) {
   const store = createLinkStore(directory, vault), pairing = createPairing(() => emit()), sessions = createSessions(), events = createEvents();
+  const meetings = createMeetingUpload(directory, getMeetings);
   const transcriber = createTranscriber({ directory, transcription });
   let server = null, port = 0, phase = 'off', error = '', closed = false, home = [], wall = firewall ? 'unknown' : 'none', codeTimer;
   let tunnel = null, away = { status: 'off', address: '', error: '' }, serial = Promise.resolve();
@@ -36,7 +38,7 @@ export function createLinkService({ directory, notes, transcription, garden, sta
   const endpoints = async () => { home = await homeEndpoints(port); const { address } = remoteAddress(); return address ? [...home, address] : home; };
   const describe = async () => ({ endpoints: await endpoints(), computer: { name: name(), platform: process.platform, version } });
 
-  const operations = createOperations({ directory, notes, garden, transcriber, events,
+  const operations = createOperations({ directory, ai, notes, garden, transcriber, meetings, events,
     status: async () => ({ computer: name(), version, platform: process.platform, ...await status(), endpoints: await endpoints() }) });
   const handle = createLinkHandler({ store, pairing, sessions, session: describe, perform: operations,
     async pair(publicKey, header) {
@@ -114,7 +116,7 @@ export function createLinkService({ directory, notes, transcription, garden, sta
       const value = { v: 1, n: name(), h: store.hostId(), k: store.keys().publicKey.toString('base64url'), s: secret.toString('base64url'), e: await endpoints() };
       emit(); return { text: `localflow://pair#${Buffer.from(JSON.stringify(value)).toString('base64url')}`, expiresAt };
     },
-    async remove({ id }) { if (!store.device(id)) return; const removed = store.remove(id); sessions.endDevice(id); transcriber.forget(id); emit(); await removed.catch(() => { throw new Error('The phone is disconnected, but the change could not be saved. Remove it again after LocalFlow restarts.'); }); },
+    async remove({ id }) { if (!store.device(id)) return; const removed = store.remove(id); sessions.endDevice(id); transcriber.forget(id); meetings.forget(id); emit(); await removed.catch(() => { throw new Error('The phone is disconnected, but the change could not be saved. Remove it again after LocalFlow restarts.'); }); },
     away: ({ enabled }) => { if (typeof enabled !== 'boolean') throw new Error('Choose on or off.'); return inTurn(() => { store.save({ away: enabled }); return updateAway(); }); },
     firewall: () => { void checkFirewall(); }, // Takes seconds; the state says when it is done.
     async allowFirewall() { if (!firewall || !server) return; await firewall.allow(port); await checkFirewall(); },

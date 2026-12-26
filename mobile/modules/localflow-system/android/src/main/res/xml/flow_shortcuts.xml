@@ -1,0 +1,14 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut android:shortcutId="new" android:shortcutShortLabel="@string/flow_new" android:icon="@drawable/flow_new">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.localflow.mobile" android:targetClass="app.localflow.mobile.MainActivity" android:data="localflow://quick/new" />
+  </shortcut>
+  <shortcut android:shortcutId="dictate" android:shortcutShortLabel="@string/flow_dictate" android:icon="@drawable/flow_dictate">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.localflow.mobile" android:targetClass="app.localflow.mobile.MainActivity" android:data="localflow://quick/dictate" />
+  </shortcut>
+  <shortcut android:shortcutId="meeting" android:shortcutShortLabel="@string/flow_meeting" android:icon="@drawable/flow_meeting">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.localflow.mobile" android:targetClass="app.localflow.mobile.MainActivity" android:data="localflow://quick/meeting" />
+  </shortcut>
+  <shortcut android:shortcutId="search" android:shortcutShortLabel="@string/flow_search" android:icon="@drawable/flow_search">
+    <intent android:action="android.intent.action.VIEW" android:targetPackage="app.localflow.mobile" android:targetClass="app.localflow.mobile.MainActivity" android:data="localflow://quick/search" />
+  </shortcut>
+</shortcuts>

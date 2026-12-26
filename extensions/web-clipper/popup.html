@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Save to LocalFlow</title><link rel="stylesheet" href="popup.css"></head><body>
+<form id="pair" hidden><h1>Connect LocalFlow</h1><p>In LocalFlow open Notes, then Settings, then Web clipper. Create a code and paste it here.</p><input id="code" aria-label="Connection code" autocomplete="off" placeholder="localflow-clip:…" required><button>Connect</button></form>
+<form id="clip" hidden><h1>Save to LocalFlow</h1><label>Title<input id="title" maxlength="300" required></label>
+<fieldset><legend>Save</legend><label><input type="radio" name="mode" value="article" checked>Article</label><label id="selectionChoice" hidden><input type="radio" name="mode" value="selection">Selection</label><label><input type="radio" name="mode" value="page">Whole page</label><label><input type="radio" name="mode" value="link">Link only</label></fieldset>
+<label>Place<input id="find" type="search" placeholder="Search pages and databases" autocomplete="off"></label><div id="places" role="listbox" aria-label="Places"></div>
+<button id="save">Save</button><button type="button" id="disconnect" class="quiet">Disconnect</button></form>
+<p id="status" role="status"></p><script src="popup.js"></script></body></html>

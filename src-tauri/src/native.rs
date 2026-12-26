@@ -5,14 +5,40 @@ use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_opener::OpenerExt;
 
-pub fn theme() -> Result<String, String> {
+const THEMES: [&str; 4] = ["dark", "light", "static-black", "static-white"];
+/// The saved choice: one of the four themes or "system".
+pub fn choice() -> Result<String, String> {
     let file = crate::paths::profile()?.join("appearance.json");
     Ok(std::fs::read(file)
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .and_then(|value| value["theme"].as_str().map(str::to_owned))
-        .filter(|theme| ["dark", "light", "static-black", "static-white"].contains(&theme.as_str()))
+        .filter(|theme| theme == "system" || THEMES.contains(&theme.as_str()))
         .unwrap_or("dark".into()))
+}
+/// The theme the windows show: "system" becomes the dark or light glass of the system's choice.
+pub fn theme() -> Result<String, String> {
+    let choice = choice()?;
+    Ok(if choice == "system" { if crate::shell::system::light() { "light".into() } else { "dark".into() } } else { choice })
+}
+static SHOWN: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+/// Every window takes the theme at once.
+pub fn apply(app: &tauri::AppHandle, theme: &str) -> Result<(), String> {
+    *SHOWN.lock().unwrap() = theme.to_owned();
+    appearance(&app.get_webview_window("main").ok_or("Main window unavailable")?, theme)?;
+    let _ = tauri::Emitter::emit_to(app, "main", "appearance", theme);
+    crate::edge::update(app, json!({"theme":theme}))?;
+    crate::quick_note::appearance(app, theme);
+    crate::notes_shell::theme(app, theme);
+    crate::command_search::appearance(app, theme);
+    Ok(())
+}
+/// The system changed between light and dark.
+pub fn follow_system(app: &tauri::AppHandle) {
+    if choice().ok().as_deref() != Some("system") { return; }
+    let Ok(theme) = theme() else { return };
+    if *SHOWN.lock().unwrap() == theme { return; }
+    if let Err(error) = apply(app, &theme) { eprintln!("Theme: {error}"); }
 }
 pub fn appearance(window: &WebviewWindow, theme: &str) -> Result<(), String> {
     let glass = matches!(theme, "dark" | "light");
@@ -115,6 +141,45 @@ fn text(value: &Value) -> Result<&str, String> {
         .filter(|v| v.len() <= 2_000_000)
         .ok_or("Invalid text.".into())
 }
+/** Whether a WebView2 permission request comes from LocalFlow's own page (http://tauri.localhost), not from an embed. */
+#[cfg(windows)]
+unsafe fn own_page(args: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PermissionRequestedEventArgs) -> windows::core::Result<bool> {
+    let mut raw = windows::core::PWSTR::null();
+    args.Uri(&mut raw)?;
+    let uri = raw.to_string().unwrap_or_default();
+    windows::Win32::System::Com::CoTaskMemFree(Some(raw.0 as _));
+    Ok(tauri::Url::parse(&uri).is_ok_and(|url| url.host_str() == Some("tauri.localhost")))
+}
+/** Windows of single pages: their place editors may ask for the position; everything else keeps WebView2's default. */
+#[cfg_attr(not(windows), allow(unused_variables))]
+pub fn location_permission(window: &WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    window
+        .with_webview(|platform| unsafe {
+            use webview2_com::{Microsoft::Web::WebView2::Win32::*, PermissionRequestedEventHandler};
+            let configure = || -> windows::core::Result<()> {
+                let view = platform.controller().CoreWebView2()?;
+                let handler = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                    if let Some(args) = args {
+                        let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                        args.PermissionKind(&mut kind)?;
+                        if kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION {
+                            args.SetState(if own_page(&args)? { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY })?;
+                        }
+                    }
+                    Ok(())
+                }));
+                let mut token = 0;
+                view.add_PermissionRequested(&handler, &mut token)?;
+                Ok(())
+            };
+            if let Err(error) = configure() {
+                eprintln!("Location permission setup: {error}");
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
 // macOS: WKWebView grants page microphone requests by default; the system asks once for the app.
 #[cfg_attr(not(windows), allow(unused_variables))]
 pub fn microphone(window: &WebviewWindow) -> Result<(), String> {
@@ -130,7 +195,9 @@ pub fn microphone(window: &WebviewWindow) -> Result<(), String> {
                     if let Some(args) = args {
                         let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
                         args.PermissionKind(&mut kind)?;
-                        args.SetState(if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                        // The position for "Current location" of places, asked by LocalFlow's own page, never by a frame.
+                        let own = kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION && own_page(&args)?;
+                        args.SetState(if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE || own {
                             COREWEBVIEW2_PERMISSION_STATE_ALLOW
                         } else {
                             COREWEBVIEW2_PERMISSION_STATE_DENY
@@ -153,25 +220,23 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
     let first = &args[0];
     match method {
         "text-tools-selection" | "text-tools-open" | "text-tools-close" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize" => crate::text_tools::dispatch(app, method, first.clone()).await,
+        "spell-check" | "spell-learn" => crate::spelling::dispatch(app, method, first).await,
+        "location-current" => crate::location::current(app).await,
         "get-appearance" => Ok(json!(theme()?)),
+        "get-appearance-choice" => Ok(json!(choice()?)),
         "set-appearance" => {
-            let theme = text(first)?;
-            if !["dark", "light", "static-black", "static-white"].contains(&theme) {
+            let choice = text(first)?;
+            if choice != "system" && !THEMES.contains(&choice) {
                 return Err("Unknown appearance theme.".into());
             }
             let root = crate::paths::profile()?;
             std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
             let temporary = root.join("appearance.json.tmp");
-            std::fs::write(&temporary, json!({"theme":theme}).to_string())
+            std::fs::write(&temporary, json!({"theme":choice}).to_string())
                 .map_err(|e| e.to_string())?;
             std::fs::rename(temporary, root.join("appearance.json")).map_err(|e| e.to_string())?;
-            appearance(
-                &app.get_webview_window("main")
-                    .ok_or("Main window unavailable")?,
-                theme,
-            )?;
-            crate::edge::update(app, json!({"theme":theme}))?;
-            crate::quick_note::appearance(app, theme);
+            let theme = theme()?;
+            apply(app, &theme)?;
             Ok(json!(theme))
         }
         "window-minimize" => {
@@ -200,6 +265,10 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
         "application-quit" => {
             crate::quit(app.clone());
             Ok(Value::Null)
+        }
+        "open-dialog" | "save-dialog" if crate::test_driver::enabled() => {
+            // The window test answers dialogs itself; nothing opens on the screen.
+            crate::test_driver::dialog().ok_or_else(|| "The test gave no answer for this dialog.".into())
         }
         "open-dialog" => {
             let app = app.clone();
@@ -265,6 +334,22 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             let model = text(first)?.to_owned();
             tauri::async_runtime::spawn_blocking(move || Ok(json!(app.dialog().message(format!("{model} is not installed. Download this model now? The current model remains selected if you cancel.")).title("Download transcription model").buttons(MessageDialogButtons::OkCancel).blocking_show()))).await.map_err(|e| e.to_string())?
         }
+        "prepare-paste" => Ok(json!(crate::paste::prepare(text(first)?)?)),
+        "finish-paste" => {
+            crate::paste::finish(first.as_u64().ok_or("Missing clipboard change number.")?, args[1] == true)?;
+            Ok(Value::Null)
+        }
+        #[cfg(target_os = "macos")]
+        "input-settings" => {
+            let pane = match text(first)? {
+                "listen" => "Privacy_ListenEvent",
+                "post" => "Privacy_Accessibility",
+                _ => return Err("Unknown input permission.".into()),
+            };
+            app.opener().open_url(format!("x-apple.systempreferences:com.apple.preference.security?{pane}"), None::<&str>)
+                .map_err(|e| e.to_string())?;
+            Ok(Value::Null)
+        }
         "copy-text" => {
             app.clipboard()
                 .write_text(text(first)?)
@@ -288,7 +373,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
         }
         "open-url" => {
             let url = text(first)?;
-            if !["https:", "http:", "mailto:"]
+            if !["https:", "http:", "mailto:", "tel:"]
                 .iter()
                 .any(|prefix| url.starts_with(prefix))
             {
@@ -370,6 +455,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             crate::edge::ready(app, "recording")?;
             Ok(Value::Null)
         }
+        "notes-window" | "notes-badge" | "notes-notify" | "notes-files" => crate::notes_shell::dispatch(app, method, first),
         "meeting-call" => crate::meeting::dispatch(app, first.clone()).await,
         "edge-meeting-action" => {
             let action = first["action"].as_str().ok_or("Choose a meeting action.")?;
@@ -379,6 +465,8 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             if action == "open-note" { crate::show(app); }
             app.state::<crate::Desktop>().bridge.call(app, "meeting-call", json!([action, first])).await
         }
+        "command-search-toggle" | "command-search-ready" | "command-search-hide" | "command-search-open" | "command-search-main" => crate::command_search::dispatch(app, method, first),
+        "shell-settings" | "shell-tray" | "shell-tray-title" | "shell-login" | "tray-events" => crate::shell::dispatch(app, method, first),
         "quick-note-toggle" | "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" => crate::quick_note::dispatch(app, method, first),
         "get-edge-settings" | "set-edge-settings" | "edge-ready" | "edge-hover" | "edge-action"
         | "overlay-state" | "agent-state" | "meeting-state" | "edge-region" => crate::edge::dispatch(app, method, first),

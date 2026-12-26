@@ -3,9 +3,10 @@ import CoreGraphics
 
 let environment = ProcessInfo.processInfo.environment
 let shortcutData = Data((environment["LOCALFLOW_SHORTCUTS_JSON"] ?? "{}").utf8)
-let shortcuts = ((try? JSONSerialization.jsonObject(with: shortcutData)) as? [String: [String: Any]] ?? [:])
-    .compactMap { action, binding -> (String, String, [Int])? in
-        guard let label = binding["label"] as? String,
+// An action that is off has `false` instead of its keys (host/shortcuts.cjs).
+let shortcuts = ((try? JSONSerialization.jsonObject(with: shortcutData)) as? [String: Any] ?? [:])
+    .compactMap { action, value -> (String, String, [Int])? in
+        guard let binding = value as? [String: Any], let label = binding["label"] as? String,
               let keys = binding["keys"] as? [Int], !keys.isEmpty else { return nil }
         return (action, label, keys)
     }.sorted { $0.2.count == $1.2.count ? $0.0 < $1.0 : $0.2.count > $1.2.count }
@@ -145,7 +146,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     else { down.remove(key) }
     updateShortcut()
     // The note must not receive the letter that opened it, and neither must the app below.
-    if type == .keyDown, let index = active, shortcuts[index].0 == "quick-note", shortcuts[index].2.contains(key) { swallowed.insert(key) }
+    if type == .keyDown, let index = active, ["quick-note", "command-search", "join-call", "voice-prompt", "paste-audio"].contains(shortcuts[index].0), shortcuts[index].2.contains(key) { swallowed.insert(key) }
     if type != .flagsChanged && swallowed.contains(key) {
         if type == .keyUp { swallowed.remove(key) }
         return nil
@@ -153,14 +154,108 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     return Unmanaged.passUnretained(event)
 }
 
-// Runs lines of key events ("down 45", "up 45", "flags 59 <flags>", "wait 0.3") through the callback without
+let replaying = CommandLine.arguments.contains("--replay")
+var passive = false
+var lastAccess: [String: String] = [:]
+
+// An active tap can suppress shortcut keys, but needs more access than observation.
+func installTap(listen: Bool, post: Bool) -> Bool {
+    if let current = tap {
+        if listen && passive == !post && CGEvent.tapIsEnabled(tap: current) { return true }
+        CFMachPortInvalidate(current)
+        tap = nil
+        waiting?.timer.cancel()
+        waiting = nil
+        down.removeAll()
+        swallowed.removeAll()
+        spent.removeAll()
+        release()
+    }
+    guard listen else { return false }
+    for option in post ? [CGEventTapOptions.defaultTap, .listenOnly] : [.listenOnly] {
+        guard let current = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+            options: option, eventsOfInterest: mask, callback: callback, userInfo: nil) else { continue }
+        let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, current, 0)
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        CGEvent.tapEnable(tap: current, enable: true)
+        if CGEvent.tapIsEnabled(tap: current) {
+            tap = current
+            passive = option == .listenOnly
+            return true
+        }
+        CFMachPortInvalidate(current)
+    }
+    return false
+}
+
+func reportAccess(listen: Bool, post: Bool, tapped: Bool, trusted: Bool) {
+    // A checked box can refer to an earlier signature. Prefer effective access.
+    let access = ["listen": tapped ? "ready" : listen ? "refused" : "blocked",
+                  "post": post ? "ready" : trusted ? "refused" : "blocked"]
+    if access != lastAccess {
+        lastAccess = access
+        emit(["type": "input-access", "access": access])
+    }
+}
+
+func refresh() {
+    let listen = CGPreflightListenEventAccess()
+    let post = CGPreflightPostEventAccess()
+    reportAccess(listen: listen, post: post, tapped: installTap(listen: listen, post: post), trusted: AXIsProcessTrusted())
+}
+
+func paste(_ id: String, change: Int?) {
+    var reply: [String: Any] = ["type": "paste-result", "id": id, "ok": false]
+    defer { emit(reply) }
+    guard lastAccess["post"] == "ready" else {
+        reply["error"] = "Accessibility access is required."
+        return
+    }
+    if !replaying, let change = change, NSPasteboard.general.changeCount != change {
+        reply["clipboardChanged"] = true
+        reply["error"] = "Clipboard changed before paste. Your new copy was kept."
+        return
+    }
+    guard let press = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
+          let release = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) else {
+        reply["error"] = "Could not create paste events."
+        return
+    }
+    for event in [press, release] {
+        event.flags = .maskCommand
+        event.setIntegerValueField(.eventSourceUserData, value: marker)
+        if !replaying { event.post(tap: .cgSessionEventTap) }
+    }
+    reply["ok"] = true
+}
+
+// Runs lines of key and mouse events ("down 45", "up 45", "flags 59 <flags>", "mouse down 3", "wait 0.3") through the callback without
 // posting them, for tests/macos-input.test.cjs. Needs no privacy permission.
-if CommandLine.arguments.contains("--replay") {
+if replaying {
     func replay() {
         guard let line = readLine() else { output.sync {}; exit(0) }
         let words = line.split(separator: " ").map(String.init)
+        if words[0] == "access" {
+            reportAccess(listen: words[1] == "1", post: words[2] == "1", tapped: words[3] == "1", trusted: words[4] == "1")
+            DispatchQueue.main.async(execute: replay)
+            return
+        }
+        if words[0] == "paste" {
+            paste(words[1], change: nil)
+            DispatchQueue.main.async(execute: replay)
+            return
+        }
         if words[0] == "wait" {
             DispatchQueue.main.asyncAfter(deadline: .now() + Double(words[1])!, execute: replay)
+            return
+        }
+        // "mouse down 3" / "mouse up 3": a side button (3 back, 4 forward, 2 middle).
+        if words[0] == "mouse" {
+            let type: CGEventType = words[1] == "down" ? .otherMouseDown : .otherMouseUp
+            let event = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .center)!
+            event.setIntegerValueField(.mouseEventButtonNumber, value: Int64(words[2])!)
+            emit(["type": "replayed", "line": line, "passed": callback(CGEventTapProxy(bitPattern: 1)!, type, event, nil) != nil])
+            DispatchQueue.main.async(execute: replay)
             return
         }
         let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(words[1])!, keyDown: words[0] != "up")!
@@ -174,21 +269,8 @@ if CommandLine.arguments.contains("--replay") {
     CFRunLoopRun()
 }
 
-guard let eventTap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
-                                       options: .defaultTap, eventsOfInterest: mask,
-                                       callback: callback, userInfo: nil) else {
-    // The host retries until access is granted; only its first attempt shows the system prompts.
-    if environment["LOCALFLOW_INPUT_PROMPT"] != "0" {
-        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-        _ = CGRequestListenEventAccess()
-    }
-    FileHandle.standardError.write(Data("Enable LocalFlow in Privacy & Security → Accessibility and Input Monitoring.\n".utf8))
-    exit(2)
-}
-tap = eventTap
-let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, eventTap, 0)
-CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-CGEvent.tapEnable(tap: eventTap, enable: true)
+// Keep the command channel alive even when no tap could be installed.
+refresh()
 DispatchQueue.global().async {
     while let line = readLine() {
         guard let command = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
@@ -199,26 +281,15 @@ DispatchQueue.global().async {
                 updateShortcut()
                 emit(["type": "capture-state", "active": capture])
             }
+            if command["type"] as? String == "refresh" { refresh() }
             if command["type"] as? String == "paste", let id = command["id"] as? String {
-                var reply: [String: Any] = ["type": "paste-result", "id": id, "ok": false]
-                if CGPreflightPostEventAccess(),
-                   let press = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: true),
-                   let release = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: false) {
-                    for event in [press, release] {
-                        event.flags = .maskCommand
-                        event.setIntegerValueField(.eventSourceUserData, value: marker)
-                        event.post(tap: .cgSessionEventTap)
-                    }
-                    reply["ok"] = true
-                } else {
-                    _ = CGRequestPostEventAccess()
-                    reply["error"] = "Allow LocalFlow in Privacy & Security → Accessibility to paste."
-                }
-                emit(reply)
+                refresh()
+                paste(id, change: command["change"] as? Int)
             }
         }
     }
-    DispatchQueue.main.async { exit(0) }
+    DispatchQueue.main.async { output.sync {}; exit(0) }
 }
 emit(["type": "ready"])
+RunLoop.main.add(NSMachPort(), forMode: .common)
 CFRunLoopRun()

@@ -1,6 +1,7 @@
 import type { NotesIndex, NoteNode, MarkdownNote, Projects, ProjectFolder } from './lib/workspace';
 import type { NiwaSettings, NiwaSnapshot, NiwaEvent, NiwaMemory, NiwaModel } from './lib/niwa';
 import type { ClaudeEntry, ClaudeStatus, ClaudeTask } from './lib/claude';
+export type InputAccess = Partial<Record<'post' | 'listen' | 'mouse', 'ready' | 'refused' | 'blocked' | 'unknown' | 'offline'>>;
 export type CleanupLevel = "none" | "light" | "medium" | "high";
 export type TranscriptionLanguage = "sr" | "en" | "sr-en" | "auto";
 
@@ -53,7 +54,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'voice-prompt' | 'paste-audio' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note';
+export type ShortcutAction = 'dictation' | 'voice-prompt' | 'paste-audio' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
 
 export type ShortcutBinding = {
   keys: number[];
@@ -63,6 +64,8 @@ export type ShortcutBinding = {
 export type ShortcutConfig = Partial<Record<ShortcutAction, ShortcutBinding | null>>;
 
 export type AppearanceTheme = "dark" | "light" | "static-black" | "static-white";
+/** A theme, or "system": the dark or light glass of the system's choice. */
+export type AppearanceChoice = AppearanceTheme | "system";
 
 export type VoiceOutputModel = "xtts" | "xvasynth" | "piper" | "omnivoice";
 
@@ -112,10 +115,14 @@ declare global {
     localflow: {
       getTranscriptionConfig: () => Promise<NonNullable<WorkerProgress["config"]> | null>;
       getAppearance: () => Promise<AppearanceTheme>;
-      setAppearance: (theme: AppearanceTheme) => Promise<AppearanceTheme>;
+      setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string; microphone?: boolean }) => Promise<string>;
-      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult>;
+      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind']; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
+      historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
+      onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
+      onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;
+      onNotesAi: (callback: (event: import('./lib/features-ai').AiEvent) => void) => () => void;
       cancelTranscription: (requestId?: string) => Promise<void>;
       meetingCall: <T = import('./lib/meetings').MeetingState>(method: string, value?: unknown) => Promise<T>;
       onMeetingEvent: (callback: (event: import('./lib/meetings').MeetingEvent) => void) => () => void;
@@ -140,24 +147,35 @@ declare global {
       setVoiceOutputModel: (model: VoiceOutputModel) => Promise<VoiceOutputConfig>;
       exportText: (payload: { text: string; defaultName?: string }) => Promise<string | null>;
       copyText: (text: string) => Promise<boolean>;
+      /** The system's spell checker (src-tauri/src/spelling.rs); null in a browser without the shell. */
+      spellCheck: (value: { word: string; language?: string }) => Promise<{ misspelled: boolean; suggestions: string[] } | null>;
+      spellLearn: (value: { word: string; language?: string }) => Promise<null>;
+      /** macOS: the position from CoreLocation (errors 'denied', 'off', 'timeout'); null where the web view's geolocation is used (Windows). */
+      locationCurrent: () => Promise<{ lat: number; lon: number; accuracy?: number } | null>;
+      getInputAccess: () => Promise<InputAccess>;
+      onInputAccess: (callback: (access: InputAccess) => void) => () => void;
+      openInputSettings: (name: 'listen' | 'post') => Promise<void>;
       getShortcuts: () => Promise<ShortcutConfig>;
       setShortcutCapture: (active: boolean) => Promise<void>;
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;
-      setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding }) => Promise<ShortcutConfig>;
+      setShortcut: (payload: { action: ShortcutAction; binding: ShortcutBinding | null }) => Promise<ShortcutConfig>;
       openPath: (filePath: string) => Promise<string>;
+      openUrl: (url: string) => Promise<void>;
+      appInfo: () => Promise<{ data: string; models: string; system: string }>;
       pasteText: (text: string) => Promise<boolean>;
       pasteAudio: (path: string) => Promise<boolean>;
       getEdgeSettings: () => Promise<{ enabled: boolean; autoHide: boolean }>;
       setEdgeSettings: (value: { enabled: boolean; autoHide: boolean }) => Promise<{ enabled: boolean; autoHide: boolean }>;
       onOpenNote: (callback: (id: string) => void) => () => void;
       onEdgeAction: (callback: (action: 'agent' | 'microphone' | 'transcribe') => void) => () => void;
+      /** Feature methods; their types are in src/lib/notes-features.ts. */
+      notesCall: <K extends keyof import('./lib/notes-features').NotesFeatures>(method: K, ...value: Parameters<import('./lib/notes-features').NotesFeatures[K]>) => Promise<Awaited<ReturnType<import('./lib/notes-features').NotesFeatures[K]>>>;
       notesList: () => Promise<NotesIndex>;
       notesTrash: () => Promise<{id:string;label:string;kind:string;deletedAt:string}[]>;
       notesRestore: (id:string) => Promise<NotesIndex>;
       notesHistory: (id:string) => Promise<{revision:string;label:string;updatedAt?:string;preview:string}[]>;
       notesRestoreVersion: (value:{id:string;revision:string}) => Promise<MarkdownNote>;
       notesSkill: (value: { skill: string; text: string; prompt?: string }) => Promise<string>;
-      notesImportNotion: () => Promise<(NotesIndex & { alreadyImported?: boolean; report: { pages: number; databases: number; rows: number; warnings: unknown[] } }) | null>;
       notesOpenAsset: (url: string) => Promise<void>;
       notesPickAssets: () => Promise<{name:string;url:string;mime:string;size:number}[]>;
       notesUploadAssets: (files:{name:string;data:Uint8Array}[]) => Promise<{name:string;url:string;mime:string;size:number}[]>;
@@ -174,8 +192,8 @@ declare global {
       notesDatabaseRead: (id: string) => Promise<import('./lib/database').NotesDatabase>;
       notesDatabasePage: (value: import('./lib/database').DatabasePageRequest) => Promise<import('./lib/database').DatabasePageResult>;
       notesDatabaseRow: (value: {id:string;rowId?:string;pageId?:string}) => Promise<import('./lib/database').DatabasePageResult>;
-      notesDatabasePatch: (value: import('./lib/database').DatabasePatch) => Promise<{revision:string}>;
-      notesDatabasePageAction: (value: import('./lib/database').DatabasePageAction) => Promise<{revision:string}>;
+      notesDatabasePatch: (value: import('./lib/database').DatabasePatch) => Promise<{revision:string;undo?:import('./lib/database').DatabaseChange}>;
+      notesDatabasePageAction: (value: import('./lib/database').DatabasePageAction) => Promise<import('./lib/database').DatabasePageActionResult>;
       notesDatabaseOptions: (id: string) => Promise<{value:string;label:string}[]>;
       notesDatabaseExport: (value: import('./lib/database').DatabasePageRequest) => Promise<string>;
       notesDatabaseSave: (value: import('./lib/database').NotesDatabase) => Promise<import('./lib/database').NotesDatabase>;
@@ -200,6 +218,8 @@ declare global {
       niwaInterrupt: () => Promise<void>;
       niwaConfigure: (patch: Partial<NiwaSettings>) => Promise<NiwaSettings>;
       niwaSaveConnector: (config: unknown) => Promise<NiwaSnapshot['connectors']>;
+      niwaToggleConnector: (id: string, enabled: boolean) => Promise<NiwaSnapshot['connectors']>;
+      niwaRemoveConnector: (id: string) => Promise<NiwaSnapshot['connectors']>;
       niwaForget: (id: string) => Promise<NiwaMemory>;
       niwaRespond: (id: string, answer: unknown) => Promise<void>;
       claudeTasks: () => Promise<ClaudeTask[]>;
@@ -210,6 +230,14 @@ declare global {
       claudeRespond: (id: string, approvalId: string, answer: unknown) => Promise<void>;
       claudeRemove: (id: string) => Promise<void>;
       claudeRefresh: () => Promise<ClaudeStatus>;
+      /** Size of everything in this window, 0.5 to 2. */
+      setZoom: (factor: number) => Promise<void>;
+      /** Markdown files opened with LocalFlow from the system, given out once. */
+      openedFiles: () => Promise<{ name: string; path: string; text: string }[]>;
+      /** Progress of imports, exports and backups, clipped pages, links opened from outside. */
+      onNotesEvent: (callback: (event: import('./lib/features-workspace').NotesEvent) => void) => () => void;
+      onNotesInbox: (callback: (event: import('./lib/features-workspace').InboxEvent) => void) => () => void;
+      onNotesEffects: (callback: (value: import('./lib/database').NotesEffects) => void) => () => void;
       onNiwaEvent: (callback: (event: NiwaEvent) => void) => () => void;
       setRecordingOverlayState: (state: RecordingOverlayState) => void;
       onWindowVisibility: (callback: (visible: boolean) => void) => () => void;

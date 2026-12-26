@@ -31,15 +31,18 @@ if(!fs.existsSync(shell))throw Error('Build the release shell first: npx tauri b
 fs.copyFileSync(shell,path.join(contents,'MacOS/LocalFlow'));
 fs.chmodSync(path.join(contents,'MacOS/LocalFlow'),0o755);
 
-for(const directory of ['desktop','host','backend','tts','licenses','extensions','docs'])copy(directory);
+for(const directory of ['desktop','host','bin','backend','tts','licenses','extensions','docs'])copy(directory);
 for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statSync(path.join(root,'assets',file)).isFile()))copy('assets/'+file);
 copy('assets/tts/README.md');
+execFileSync(process.execPath,[path.join(root,'scripts/stage-speakers.mjs')],{stdio:'inherit',windowsHide:true});
+copy('runtime/speakers/wespeaker.onnx','assets/wespeaker.onnx');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
-for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh','src/garden/geometry.mjs'])copy(file);
+for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh','build/faster-whisper-1.2.1-single-pass.patch','src/garden/geometry.mjs'])copy(file);
 copy('runtime/node/node');
 copy('runtime/tools/localflow-input');
 copy('runtime/tools/localflow-ocr');
+copy('runtime/tools/cloudflared');
 if(fs.existsSync(path.join(root,'runtime/tools/uv')))copy('runtime/tools/uv');
 copy('runtime/native-host/node_modules','node_modules');
 copy('runtime/native-host/manifest.json','host-manifest.json');
@@ -78,11 +81,12 @@ const info={
   LSMinimumSystemVersion:'11.0',NSHighResolutionCapable:true,NSSupportsAutomaticGraphicsSwitching:true,...usage,
 };
 const escape=value=>String(value).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'})[c]);
+const plist=value=>typeof value==='boolean'?`<${value}/>`:Array.isArray(value)?`<array>${value.map(plist).join('')}</array>`:typeof value==='object'?`<dict>${Object.entries(value).map(([key,item])=>`<key>${escape(key)}</key>${plist(item)}`).join('')}</dict>`:`<string>${escape(value)}</string>`;
 fs.writeFileSync(path.join(contents,'Info.plist'),`<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-${Object.entries(info).map(([key,value])=>`  <key>${escape(key)}</key>\n  ${typeof value==='boolean'?`<${value}/>`:`<string>${escape(value)}</string>`}`).join('\n')}
+${Object.entries(info).map(([key,value])=>`  <key>${escape(key)}</key>\n  ${plist(value)}`).join('\n')}
 </dict>
 </plist>
 `);
@@ -91,10 +95,7 @@ run('plutil',['-lint',path.join(contents,'Info.plist')]);
 fs.writeFileSync(path.join(resources,'release-manifest.json'),JSON.stringify({version,platform:`macOS ${process.arch}`,shell:'Tauri 2 / system WKWebView',node:process.version,
   executableSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(contents,'MacOS/LocalFlow'))).digest('hex')},null,2));
 
-// A stable signing identity keeps macOS privacy permissions across updates; ad-hoc signing is the fallback.
-const identity=process.env.LOCALFLOW_CODESIGN_IDENTITY||'-';
-run('codesign',['--force','--deep','--sign',identity,app]);
-run('codesign',['--verify','--deep','--strict',app]);
+require('./sign-macos.cjs').signPackage(app, info.CFBundleIdentifier);
 
 // Replace the previous build of this version only after the new one is complete.
 const previous=path.join(releaseDir,`.${name}-previous-${process.pid}`);

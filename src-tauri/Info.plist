@@ -6,7 +6,54 @@
   <string>LocalFlow uses the microphone for dictation, voice conversations and meetings you record.</string>
   <key>NSAudioCaptureUsageDescription</key>
   <string>LocalFlow records the other participants of a meeting while you record it.</string>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>LocalFlow connects to your other computers in your home network when you allow it in the sync settings.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>LocalFlow fills in your current location when you choose “Current location” for a place in your notes.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>LocalFlow fills in your current location when you choose “Current location” for a place in your notes.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>LocalFlow uses Apple Events for desktop actions you request.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>LocalFlow opens and saves the files you choose or drop on a page.</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Markdown document</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>LSItemContentTypes</key>
+      <array>
+        <string>net.daringfireball.markdown</string>
+      </array>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>md</string>
+        <string>markdown</string>
+        <string>mdown</string>
+        <string>mkdn</string>
+        <string>mkd</string>
+        <string>rmd</string>
+      </array>
+    </dict>
+  </array>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>LocalFlow page</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>localflow-note</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>

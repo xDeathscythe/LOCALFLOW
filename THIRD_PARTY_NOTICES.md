@@ -3,6 +3,11 @@
 LocalFlow's original code is released under the [MIT license](LICENSE). This
 does not replace the licenses of dependencies, fonts, model weights or voices.
 
+## Meeting speaker separation
+
+The Windows and macOS packages include the unmodified [WeSpeaker VoxCeleb ResNet34 ONNX model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34/tree/ff1ac5bca8ef11e90662b879aa923979e0bd277b)
+from the WeSpeaker project under the [Apache License 2.0](licenses/wespeaker-Apache-2.0.txt).
+
 ## Adapted Niwa modules and skills
 
 The local agent modules were adapted from the project owner's Niwa Code 0.3.1.
@@ -25,8 +30,29 @@ revision `846d9a32dfa0167da57b59ecd236b13457ae5195`, copyright 2026 Lucas Marque
 Its SVG geometry and animation core retain the [MIT license](licenses/hairline.txt).
 LocalFlow adds real folder entries, captions, navigation and multiple trays.
 
+## cloudflared
+
+The packages for Windows and macOS include
+[cloudflared](https://github.com/cloudflare/cloudflared) 2026.11.1 under the
+[Apache License 2.0](licenses/cloudflared-Apache-2.0.txt), copyright Cloudflare, Inc.
+It is used unmodified for the tunnel of Remote Notes and the sync between your own
+computers, and runs only while one of them is on. Version and SHA-256 are pinned in
+`scripts/stage-cloudflared.cjs`; the program itself is not part of this repository.
+
 The springs of the notch follow the island of [Veylit](https://veylit.app), under the
 [MIT license](licenses/veylit.txt).
+
+## Code formatters
+
+"Tidy code" in code blocks uses, only when a language is tidied for the first time and only on this computer:
+[prettier](https://prettier.io) with [@prettier/plugin-php](https://github.com/prettier/plugin-php) and
+[prettier-plugin-rust](https://github.com/jinxdash/prettier-plugin-rust) (with prettier 2.8.8 under the name
+`prettier2`), [sql-formatter](https://github.com/sql-formatter-org/sql-formatter),
+[xml-formatter](https://github.com/chrisbottin/xml-formatter) and the WebAssembly builds of clang-format, Ruff,
+gofmt, shfmt and zig fmt by [wasm-fmt](https://github.com/wasm-fmt). Their npm notices travel with the packages
+(`scripts/stage-dependency-notices.cjs`); the notices of the upstream projects inside the WebAssembly files are in
+[licenses/code-formatters.txt](licenses/code-formatters.txt). clang-format is part of LLVM (Apache License 2.0 with
+LLVM Exceptions). The grammars in `src/components/notes/blocks/code-grammars.ts` and the TOML formatter are LocalFlow's own.
 
 ## Manrope
 
@@ -81,6 +107,9 @@ The optional en_US-kristin-medium voice was trained by Bryce Beattie using
 LibriVox recordings. The publisher's [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)
 identifies the training dataset as public domain. Personal voice references and
 XTTS/OmniVoice weights are excluded from the standard package.
+
+The emoji names and search words in `src/assets/emoji.json` come from
+[emojibase-data 18.0.0](https://github.com/milesj/emojibase), Copyright (c) 2017-2019 Miles Johnson, under MIT.
 
 ## Phone app
 

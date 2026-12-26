@@ -10,11 +10,16 @@ import { StatusDot } from './StatusDot';
 import { covers, dateOf, isoDay, progressOf, titleOf } from './values';
 
 /** A month with small stones under the busy days, and the chosen day's rows below it. */
-export function CalendarView({ databaseId, properties, view, open, space, head, search }: ViewProps & { search?: string }) {
+export function CalendarView({ databaseId, containerId, parentRow, properties, view, open, space, head, search, rows: cached }: ViewProps & { search?: string }) {
   const colors = useColors(), today = isoDay(new Date()), [month, setMonth] = useState(today.slice(0, 7)), [day, setDay] = useState(today);
-  const { rows } = useDatabase(databaseId, { viewId: view?.id, month, search }), date: DatabaseProperty | undefined = properties.find(property => property.id === view?.dateProperty) ?? properties.find(property => property.type === 'date'), status = properties.find(property => property.type === 'status');
-  if (!date) return <ScrollView>{head}<T tone="soft" style={{ padding: EDGE }}>A calendar needs a date property. Add one on your computer.</T></ScrollView>;
-  const on = (at: string) => rows.filter(row => covers(dateOf(row.values[date.id]), at)), list = on(day);
+  const result = useDatabase(containerId ?? databaseId, { viewId: view?.id, month, search, parentRow }), date: DatabaseProperty | undefined = properties.find(property => property.id === view?.dateProperty) ?? properties.find(property => property.type === 'date'), status = properties.find(property => property.type === 'status');
+  const rows = result.database.revision ? result.rows : cached;
+  if (!date) return <ScrollView>{head}<T tone="soft" style={{ padding: EDGE }}>A calendar needs a date property. Add one in Manage properties.</T></ScrollView>;
+  const on = (at: string) => rows.filter(row => {
+    const range = dateOf(row.values[date.id]);
+    const end = typeof view?.endProperty === 'string' && dateOf(row.values[view.endProperty]).start;
+    return covers(end ? { ...range, end } : range, at);
+  }), list = on(day);
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: space }}>
       {head}

@@ -9,10 +9,11 @@ const { store, actions }: { store: Store; actions: CoreActions } = process.env.E
   ? (require('./fake') as typeof import('./fake')).createFake()
   : (require('./real') as typeof import('./real')).createReal();
 
-export const { useLink, useSync, useSettings, useTree, useNode, usePage, useRecent, useSearch, useVoice, useRecordings, useDatabase, useTrash } = createHooks(store);
+export const { useLink, useSync, useSettings, useTree, useNode, usePage, useRecent, useSearch, useVoice, useMeetings, useRecordings, useDatabase, useTrash } = createHooks(store);
 export const {
-  start, pair, unpair, reconnect, setSettings,
+  activity, start, pair, unpair, reconnect, setSettings,
   createPage, savePage, appendToPage, renameNode, moveNode, removeNode, restoreNode, resolveConflict, assetFile, uploadAsset,
+  startMeeting, pauseMeeting, resumeMeeting, stopMeeting, retryMeeting,
   startVoice, stopVoice, cancelVoice, onLevel, importAudio, retryRecording, removeRecording,
-  patchRow, addRow, garden, onGarden,
+  editLayout, resolveLayout, convertProperty, patchRow, addRow, garden, onGarden,
 } = actions;
