@@ -46,6 +46,7 @@ export async function openApp({ meetingService, profile, platform = process.argv
     if (method === 'get-edge-settings' || method === 'set-edge-settings') return args[0] || {};
     return null;
   };
+  child.stdin.on('error', () => {}); // A test may kill the host while an answer is on its way to it.
   const send = packet => child.stdin.writable && child.stdin.write(JSON.stringify(packet) + '\n');
   // Host events reach every window, as the shell sends them to all.
   const replies = new Map(), windows = [], emit = (event, payload) => Promise.all(windows.map(each => each.evaluate(([event, payload]) => window.__harnessSend?.(event, payload), [event, payload]).catch(() => {})));
