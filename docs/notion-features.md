@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 786 done, 34 partial, 1 missing, 49 needs, 80 not applicable, 26 open.
+976 abilities: 804 done, 35 partial, 5 missing, 50 needs, 81 not applicable, 1 open.
 
 ## Workspace and sidebar
 
@@ -429,8 +429,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | prop.place | Place: address, place name, current location | 2025-11 | hosted | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` · stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
 | prop.verification | Verification with expiry, and Owner | 2023-04 | local | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` · expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
 | prop.connected | Connected properties: Google Drive file, Figma file, Zendesk ticket, GitHub pull request | 2023-08 | account | partial | A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). Google Drive, Figma and Zendesk properties and a live state inside the table cell are not built. · Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). · Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). |
-| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | partial | `autofillRun`, on create, on update, now, undo (A); the setting in the property belongs to the database area · PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
-| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | partial | an agent with web, connectors and a schedule or "row added" fills properties with its tools (A for the parts); it is not a setting inside the property · AI area / other people · settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
+| prop.ai-autofill | AI autofill for text, select, multi-select: summary, key info, tags, translation, own prompt; run on create, on update, or now | 2023-05 | hosted | done | set in the property, runs on create, on update or now, with undo. ui-small-rows with a stand-in for the account |
+| prop.ai-agent-autofill | Autofill by agent: many steps, web and workspace sources, on a schedule | 2026-04 | hosted | done | "Agent with search" in the property: notes and web, again every day or week. ai-agent-autofill, ui-small-rows with a stand-in for the account |
 | prop.add | Add property: pick type first, search types, insert left or right | 2022-09 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
 | prop.rename | Rename property | pre-2020 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · formulas follow the new name; `tests/database-views.test.mjs` |
 | prop.icon | Property icon | 2022-11 | local | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` · stored with the property |
@@ -606,7 +606,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | formula.lists | List values [1, 2, 3] | 2023-09 | local | done | Language of the engine; listed with examples in the editor; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.in-actions | Formulas inside automations and buttons, with "Trigger page" and "This page" and who clicked | 2024-10 | local | done | ActionsEditor.tsx; a button that sets a value by formula; `tests/ui-database-parity.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 | formula.format-result | Number format and bar/ring for formula results | 2022-08 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
-| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | partial | FormulaEditor.tsx asks aiBuild of the AI area; hidden when that is missing or off; not run here · belongs to the AI area; `formulaCheck` can check what a model writes |
+| formula.ai | Write, fix, explain formula from plain words | 2025-09 | hosted | done | "Describe the formula" writes, fixes and explains it. ui-small-rows with a stand-in for the account |
 | formula.type-error | Shows what is missing or what type is expected | 2023-09 | local | done | FormulaEditor.tsx, formula-help.ts; `tests/ui-database-setup.test.mjs` · `formulaCheck`, `formula-language.mjs`; `tests/database-formulas.test.mjs` |
 
 ## Formulas: functions
@@ -807,9 +807,9 @@ The abilities and their sources are in `notion-features-raw.md`.
 | search.open-options | Open result in new tab or window; copy its link | pre-2020 | local | done | Mod+Enter tab, Alt+Enter side, Mod+L link |
 | search.cjk | Chinese, Japanese, Korean search | 2020-01 | local | done | Chinese, Japanese, Korean, Thai, Lao, Khmer, Burmese; accents are ignored. notes-workspace.test |
 | search.pdf | Text inside uploaded PDFs is found | 2025-05 | local | done | text of attached PDF files (unpdf in its own thread). The reader is tested through the PDF import; scanned PDFs have no text |
-| search.command | Global search window from any app by hotkey, tray or menu bar | 2023-11 | local | partial | from the tray or menu bar ("Search notes") it opens the search in the main window; no small window of its own and no hotkey |
+| search.command | Global search window from any app by hotkey, tray or menu bar | 2023-11 | local | done | own small search window above any app (Cmd/Ctrl + Shift + K, tray or menu bar entry "Search…"), src-tauri/src/command_search.rs; ui-native-shell, native-notes |
 | search.connected-apps | Search across connected apps (Slack, Drive, GitHub, Jira, Gmail, Teams, SharePoint, OneDrive, Linear, Box, Salesforce, Asana, Zendesk, calendars) | 2025-05 | hosted | not applicable | hosted |
-| search.ai | Ask a question, answer with sources | 2023-11 | hosted | open |  |
+| search.ai | Ask a question, answer with sources | 2023-11 | hosted | done | Cmd/Ctrl + K offers `Ask AI: “…”` for every text; the answer with its sources comes in the Ask AI panel. ui-small-rows |
 | search.voice | Search and ask by voice on phone† | 2026-04 | hosted | not applicable | hosted |
 
 ## Import
@@ -845,7 +845,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | export.view-filter | Export only what the filtered view shows | 2022-04 | local | done | "As the first view shows them" |
 | export.workspace | Export the whole workspace (HTML, Markdown, CSV) with index.html, private pages by choice | pre-2020 | local | done | Notes settings or command, with index.html |
 | export.members | Member list as CSV | 2020-01 | admin | not applicable | admin |
-| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | open |  |
+| export.chart-image | Chart as PNG or SVG (see charts) | 2024? | local | done | menu of the chart: Save as PNG, Save as SVG, copy (Chart.tsx) |
 | export.scheduled-api | Start exports by admin API | 2026? | admin | not applicable | admin |
 | backup.snapshots | Server backups, support restores up to 30 days back | pre-2020 | hosted | done | own backup file with everything, automatic daily backup with folder and count, restore with a safety copy. notes-export.test, ui-workspace.test step settings |
 
@@ -858,8 +858,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.copy-page-link | cmd/ctrl+L: copy page link | pre-2020 | local | done | NotesPage.tsx |
 | key.back | cmd/ctrl+[ : back | pre-2020 | local | done | ui-workspace.test |
 | key.forward | cmd/ctrl+] : forward | pre-2020 | local | done | ui-workspace.test |
-| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | open |  |
-| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | open |  |
+| key.peek-prev | ctrl+shift+K (Mac), ctrl+K (Windows): previous row in peek | 2022-01 | local | done | Ctrl + Shift + K on both systems, buttons in the side page. ui-small-rows |
+| key.peek-next | ctrl+shift+J (Mac), ctrl+J (Windows): next row in peek | 2022-01 | local | done | Ctrl + Shift + J on both systems. ui-small-rows |
 | key.dark-mode | cmd/ctrl+shift+L: dark/light | pre-2020 | local | done | NotesPage.tsx |
 | key.sidebar | cmd/ctrl+\ : sidebar | pre-2020 | local | done | ui-workspace.test |
 | key.new-page | cmd/ctrl+N: new page | pre-2020 | local | done | ui-workspace.test |
@@ -899,8 +899,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | key.zoom-out | cmd/ctrl+- : zoom out | pre-2020 | local | done | see set.zoom |
 | key.zoom-reset | cmd/ctrl+0: 100 percent | 2020-01 | local | done | see set.zoom |
 | key.parent-page | cmd/ctrl+shift+U: up to parent page | pre-2020 | local | done | NotesPage.tsx |
-| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | open |  |
-| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | open |  |
+| key.fill-right | cmd/ctrl+R in selected cells: fill right | 2022-08 | local | done | Cmd/Ctrl + R in selected cells. ui-small-rows |
+| key.fill-down | cmd/ctrl+D in selected cells: fill down | 2022-08 | local | done | Cmd/Ctrl + D in selected cells (TableView.tsx) |
 | key.alt-drag | option/alt+drag: duplicate | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.esc | Esc: select block, clear selection, close menu | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
 | key.select-block | cmd/ctrl+A once: block, again: whole page | pre-2020 | local | done | keys.ts; `ui-editor` keys (Mac and Windows scheme) |
@@ -974,7 +974,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | ai.undo | Undo what the agent did | 2025-09 | hosted | done | per answer, per agent run, per build and autofill (A, U) |
 | ai.instructions | Own instructions page, several, templates | 2025-09 | hosted | done | text and several pages in Settings → Notes (A, U) |
 | ai.memory | Memories: list, edit, delete, off switch; shared with MCP tools | 2026-10 | hosted | done | uses Niwa's memories, with an off switch (A); list and delete are in Niwa's chat settings |
-| ai.personalize | Name, face, accessories of the agent | 2025-09 | local | partial | a name; no face |
+| ai.personalize | Name, face, accessories of the agent | 2025-09 | local | done | name and picture of the assistant (AssistantFace.tsx). ui-small-rows |
 | ai.skills | Skills: pages with reusable instructions; run from selection, / in chat, block menu, or by themselves; library; download to other agents | 2026-03 | hosted | done | "/" in the chat, own page as instruction, download as SKILL file (A, U) |
 | ai.routines | Routines: agent work on a schedule | 2026? | hosted | done | agents with a schedule (A) |
 | ai.browser | Agent uses web browser and own computer (code, files) | 2026-10 | hosted | partial | a separate browser without the user's sign-ins in the notes chat and for agents, asks for every new site and the first action on it (A with a stand-in browser; the interface switch U). Own computer and code: Niwa in Brainstorm → Chat |
@@ -1009,24 +1009,24 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| meet.block | /meet block or own meeting page | 2025-05 | local | open |  |
-| meet.record | Record microphone and system sound; pause, resume, stop; stops when the call ends | 2025-05 | local | open |  |
-| meet.transcribe | Live transcript with a new line at each speaker change, 20+ languages | 2025-05 | local | open |  |
-| meet.summary | Summary with action items from transcript and own notes | 2025-05 | hosted | open |  |
-| meet.citations | Summary points link to the place in the transcript | 2025-11 | hosted | open |  |
-| meet.speakers | Speaker names (own microphone vs others, calendar name, Zoom, Google Meet add-on) | 2026-07 | local | open |  |
-| meet.instructions | Summary kinds: auto, sales, standup, team, own instructions, default, retry | 2026-03 | hosted | open |  |
-| meet.upload | Transcribe audio file (AAC, M4A, MP3, WAV) | 2026-07 | local | open |  |
-| meet.save-audio | Keep audio on the device, download it | 2026? | local | open |  |
-| meet.consent | Consent text to copy, spoken message, play by itself | 2026-03 | local | open |  |
-| meet.skills | Buttons: catch me up, suggest questions, recap decisions, more detail, make tasks, finish my action items | 2026? | hosted | open |  |
-| meet.database | Default meetings database, Filed in menu, keep a series in one place; title, date, attendees | 2025-11 | local | open |  |
-| meet.tab | Meetings tab: upcoming events, history, search, filter, group | 2025-11 | local | open |  |
-| meet.calendar-link | Notes linked with calendar event, join and transcribe | 2025-05 | account | open |  |
-| meet.auto-start | Start by itself from calendar | 2026-12 | account | open |  |
-| meet.share | Share with event participants | 2025? | people | open |  |
-| meet.mobile | Record on phone, also with locked screen | 2026-01 | local | open |  |
-| meet.agent-after | Agent runs after the meeting | 2026-07 | hosted | open |  |
+| meet.block | /meet block or own meeting page | 2025-05 | local | partial | Every meeting has its own page in Notes / Meetings. There is no `/meet` block inside another page yet; it needs an editor block that starts a meeting and shows it (NoteEditor belongs to the Notion session). |
+| meet.record | Record microphone and system sound; pause, resume, stop; stops when the call ends | 2025-05 | local | done | Microphone and call audio with pause, resume, mute and finish, on the notch and on the Meetings page. A call known from the browser extension stops the recording when it ends; for other apps the notch says that the call has ended and offers Finish. |
+| meet.transcribe | Live transcript with a new line at each speaker change, 20+ languages | 2025-05 | local | done | Text appears at every pause in speech, with a new heading when the side changes and the language decided for each stretch. Whisper covers about 100 languages. |
+| meet.summary | Summary with action items from transcript and own notes | 2025-05 | hosted | partial | Overview, action items, topics, decisions, open questions and next steps from the transcript, in the language of the meeting. Text typed into the note is kept but is not read by the summary. |
+| meet.citations | Summary points link to the place in the transcript | 2025-11 | hosted | done | Every point of the summary has the time of its source and opens that place in the transcript. |
+| meet.speakers | Speaker names (own microphone vs others, calendar name, Zoom, Google Meet add-on) | 2026-07 | local | partial | You and Others are recorded separately. Naming each other participant needs speaker separation on the call audio, or names from a Zoom or Meet add-on. |
+| meet.instructions | Summary kinds: auto, sales, standup, team, own instructions, default, retry | 2026-03 | hosted | partial | Summary language and Write the summary again. Kinds of summary and own instructions are missing: a setting that is added to the summary request. |
+| meet.upload | Transcribe audio file (AAC, M4A, MP3, WAV) | 2026-07 | local | partial | The Transcribe page takes audio files, but does not make a meeting with a summary from them. |
+| meet.save-audio | Keep audio on the device, download it | 2026? | local | partial | Audio stays on the computer by default and can be deleted per meeting. There is no button that saves it as one file. |
+| meet.consent | Consent text to copy, spoken message, play by itself | 2026-03 | local | missing | A text to copy or a spoken message that says the call is transcribed. |
+| meet.skills | Buttons: catch me up, suggest questions, recap decisions, more detail, make tasks, finish my action items | 2026? | hosted | missing | Buttons such as catch me up or recap decisions; each is one request over the transcript through the existing summary path. |
+| meet.database | Default meetings database, Filed in menu, keep a series in one place; title, date, attendees | 2025-11 | local | partial | All meetings are in one folder with title and date. A database with attendees and series is missing. |
+| meet.tab | Meetings tab: upcoming events, history, search, filter, group | 2025-11 | local | done | The Meetings page: upcoming events, history grouped by day, search. Filters beyond search are not there. |
+| meet.calendar-link | Notes linked with calendar event, join and transcribe | 2025-05 | account | partial | A calendar event gives the offer and the title of the meeting. A join button is missing. |
+| meet.auto-start | Start by itself from calendar | 2026-12 | account | not applicable | LocalFlow asks when a scheduled meeting begins, by design: nothing is recorded before the user agrees. |
+| meet.share | Share with event participants | 2025? | people | needs | Sending notes to participants needs a mail or sharing service. |
+| meet.mobile | Record on phone, also with locked screen | 2026-01 | local | missing | There is no LocalFlow phone app on GitHub. A phone can record a meeting in the room; iPhone does not let an app record the audio of other apps' calls. |
+| meet.agent-after | Agent runs after the meeting | 2026-07 | hosted | missing | Starting a Niwa task when a meeting ends. |
 
 ## Calendar (Notion Calendar app)
 
@@ -1044,8 +1044,8 @@ The abilities and their sources are in `notion-features-raw.md`.
 | cal.scheduling | Scheduling links: one-off, repeating, avoid conflicts, expiry, booking window, reschedule, cancel | 2024-01 | hosted | needs | booking links need a server others can reach; "Free times" writes the free hours as text |
 | cal.blocking | Block time on another calendar, one event or all, with or without details | 2024-01 | account | not applicable | account |
 | cal.timezones | Several time zones with names, travel to a zone | 2024-01 | local | done | times in another zone and a second hour column with its short name in week and day views. ui-calendar-site.test |
-| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | partial | the menu of the menu bar or tray icon lists the next six calendar events (Google calendar of the account) with a click that joins the video call or opens the event (host/tray-events.cjs, shell.rs; `tests/shell.test.cjs`). No changing title in the menu bar and no join hotkey |
-| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | partial | keys T, M, W, D, A, 2–9 and arrows, and the common search; no own command menu of the calendar |
+| cal.menu-bar | Next event in menu bar, join by hotkey, which events count | 2024-01 | local | done | next event beside the menu bar icon (macOS) or in the tray tooltip (Windows), list of the next six, shortcut that joins the call (Ctrl + Option/Alt + J), choice of calendars. shell.test |
+| cal.command-menu | Command menu (cmd/ctrl+K), shortcut list with ?; known keys: S scheduling, T today, O open database, Z time zone | 2024-01 | local | done | Cmd/Ctrl + K in the calendar: views, dates in words, calendars on and off, new event from words; ? lists the keys. ui-small-rows |
 | cal.widgets | Phone home and lock screen widgets | 2024-01 | local | not applicable | phone |
 | cal.settings | Theme, language, time format, week start, start with system, notice time and sound | 2024-01 | local | done | week start, theme and notices are common settings; time format (system, 12 or 24 hours), days of the days view, hours for free times in the panel "Calendars" |
 | cal.manage-colors | Hide, colour, order, default calendar | 2024-01 | local | done | panel "Calendars": hide and color each database, each Google calendar and reminders. ui-calendar-site.test |
@@ -1135,7 +1135,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| clip.extension | Clipper for Chrome and Safari (Firefox†): choose workspace, page or database, title, save text and pictures | pre-2020 | local | partial | extensions/web-clipper for Chrome, Edge and Firefox: article, selection, page or link, any page or database, pictures stored locally. The LocalFlow side is tested (notes-clipper.test); the extension was not loaded into a browser. No Safari version (needs an app extension and an Apple developer account) |
+| clip.extension | Clipper for Chrome and Safari (Firefox†): choose workspace, page or database, title, save text and pictures | pre-2020 | local | partial | extensions/web-clipper for Chrome, Edge and Firefox, run in a real Chromium against LocalFlow (ui-clipper). A Safari version needs an Apple developer account |
 | clip.url-prop | Adds URL property; new links database | pre-2020 | local | done | notes-clipper.test |
 | clip.recipes | Recipe sites: recipe first | 2022-10 | local | done | notes-clipper.test |
 | clip.mobile | Clip through share menu on phone | pre-2020 | local | not applicable | phone app |
@@ -1184,7 +1184,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | adm.security-switches | Turn off export, public pages and forms, guests, moving pages out, webhooks | pre-2020 | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |
 | adm.org-console | Organisation console over many workspaces | 2025-03 | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |
 | adm.content-search | Content search, take over and restore pages | 2022-08 | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |
-| adm.retention | Own times for trash and deleted content | 2023? | admin | open |  |
+| adm.retention | Own times for trash and deleted content | 2023? | admin | done | Settings, "Delete pages in the Trash for good" after a chosen number of days; off at first |
 | adm.legal-hold | Legal hold | 2025-07 | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |
 | adm.ip | Allowed IP addresses | 2025? | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |
 | adm.workspace-analytics | Workspace, search and AI statistics | 2023-02 | admin | not applicable | Company administration of many members. LocalFlow keeps one person's notes on their own computer. |

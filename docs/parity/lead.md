@@ -87,3 +87,23 @@
 | page.last-edited | done | date everywhere; "by whom" is the owner, other people need sharing |
 | page.analytics | done | own views per day; views of other people need sharing |
 | int.tokens | done | own tokens with scope and page list; OAuth would need a server |
+
+# Built across areas
+
+| id | status | where, or what it takes |
+| --- | --- | --- |
+| search.ai | done | Cmd/Ctrl + K offers `Ask AI: “…”` for every text; the answer with its sources comes in the Ask AI panel. ui-small-rows |
+| search.command | done | own small search window above any app (Cmd/Ctrl + Shift + K, tray or menu bar entry "Search…"), src-tauri/src/command_search.rs; ui-native-shell, native-notes |
+| export.chart-image | done | menu of the chart: Save as PNG, Save as SVG, copy (Chart.tsx) |
+| key.peek-prev | done | Ctrl + Shift + K on both systems, buttons in the side page. ui-small-rows |
+| key.peek-next | done | Ctrl + Shift + J on both systems. ui-small-rows |
+| key.fill-right | done | Cmd/Ctrl + R in selected cells. ui-small-rows |
+| key.fill-down | done | Cmd/Ctrl + D in selected cells (TableView.tsx) |
+| adm.retention | done | Settings, "Delete pages in the Trash for good" after a chosen number of days; off at first |
+| ai.personalize | done | name and picture of the assistant (AssistantFace.tsx). ui-small-rows |
+| prop.ai-autofill | done | set in the property, runs on create, on update or now, with undo. ui-small-rows with a stand-in for the account |
+| prop.ai-agent-autofill | done | "Agent with search" in the property: notes and web, again every day or week. ai-agent-autofill, ui-small-rows with a stand-in for the account |
+| formula.ai | done | "Describe the formula" writes, fixes and explains it. ui-small-rows with a stand-in for the account |
+| cal.menu-bar | done | next event beside the menu bar icon (macOS) or in the tray tooltip (Windows), list of the next six, shortcut that joins the call (Ctrl + Option/Alt + J), choice of calendars. shell.test |
+| cal.command-menu | done | Cmd/Ctrl + K in the calendar: views, dates in words, calendars on and off, new event from words; ? lists the keys. ui-small-rows |
+| clip.extension | partial | extensions/web-clipper for Chrome, Edge and Firefox, run in a real Chromium against LocalFlow (ui-clipper). A Safari version needs an Apple developer account |
