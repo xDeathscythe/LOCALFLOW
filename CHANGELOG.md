@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
+  text was being pasted could be ignored.
 - Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.
 
 - On iOS and Android, unfinished database text and number edits stay available for review after restarting.

@@ -48,6 +48,14 @@ try {
   });
   await page.waitForFunction(() => window.audioPasted === 'synthetic.wav');
   assert.equal(await page.evaluate(() => window.transcriptions), 1);
+  // Press to talk: the next dictation can begin while the last text is still being pasted.
+  await page.getByRole('button', { name: /^Press to speak/ }).click();
+  await page.evaluate(() => { window.pasted = ''; window.localflow.pasteText = text => new Promise(resolve => { window.pasted = text; window.finishPaste = resolve; }); });
+  await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.capturing);
+  await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.pasted === 'Blue notebook' && !window.capturing);
+  await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.capturing);
+  await page.evaluate(() => { window.pasted = ''; window.finishPaste(true); });
+  await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.pasted === 'Blue notebook' && !window.capturing);
   assert.deepEqual(app.errors, []);
   console.log('DICTATION_RELEASE_AND_PASTE_OK', platform);
 } finally {

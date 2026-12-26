@@ -331,9 +331,8 @@ export function App() {
     optionsRef.current = options;
   }, [options]);
 
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
+  // The shortcut can come before the next drawing, so it has to see the new state at once.
+  const enter = (next: RunState) => { stateRef.current = next; setState(next); };
 
   useEffect(() => {
     hotkeyModeRef.current = hotkeyMode;
@@ -473,7 +472,7 @@ export function App() {
       const mode = action === "niwa-agent" ? "niwa" : action;
       if (payload.event === "pressed") {
         if (hotkeyRecordingRef.current && recordingModeRef.current !== mode) return;
-        if (action !== 'niwa-agent' && hotkeyModeRef.current === "press" && hotkeyRecordingRef.current) {
+        if (action !== 'niwa-agent' && hotkeyModeRef.current === "press" && hotkeyRecordingRef.current && (stateRef.current === "starting" || stateRef.current === "recording")) {
           stopHotkeyRecording();
           return;
         }
@@ -527,7 +526,7 @@ export function App() {
     activeRequest.current = requestId;
     setAudioPath(path);
     setAudioName(name);
-    setState("processing");
+    enter("processing");
     setError("");
     setResult(null);
     setExportedPath("");
@@ -545,7 +544,7 @@ export function App() {
       }
       if (data.duration !== undefined) setRecordingSeconds(data.duration);
       setStatus("Transcript ready");
-      setState("done");
+      enter("done");
       return data;
     } catch (transcriptionError) {
       if (activeRequest.current !== requestId) return null;
@@ -553,7 +552,7 @@ export function App() {
       const message = transcriptionError instanceof Error ? transcriptionError.message : String(transcriptionError);
       setError(message);
       setStatus("Transcription failed");
-      setState("error");
+      enter("error");
       return null;
     }
   };
@@ -607,8 +606,7 @@ export function App() {
   const startRecording = async (mode: RecordingMode = "manual") => {
     if (mediaRecorderRef.current || stateRef.current === "starting" || microphoneOwner.current === 'niwa') return;
     microphoneOwner.current = 'dictation';
-    stateRef.current = "starting";
-    setState("starting");
+    enter("starting");
     setStatus("Opening microphone");
     recordingModeRef.current = mode;
     const shareable = mode === "manual" || mode === "dictation" || mode === "voice-prompt";
@@ -625,16 +623,14 @@ export function App() {
       if (generation !== recordingGeneration.current) { recorder.stop(); return; }
       mediaRecorderRef.current = recorder;
       startedAtRef.current = Date.now();
-      stateRef.current = "recording";
-      setState("recording");
+      enter("recording");
       setStatus("Recording");
       if (mode !== "manual" && hotkeyStopRequestedRef.current) stopRecording();
       const blob = await recorder.complete;
       if (generation !== recordingGeneration.current) return;
       mediaRecorderRef.current = null;
       cleanupRecordingResources();
-      stateRef.current = "saving";
-      setState("saving");
+      enter("saving");
       setStatus("Saving local recording");
       const buffer = await blob.arrayBuffer();
       const extension = audioExtensionFromMime(blob.type);
@@ -647,7 +643,7 @@ export function App() {
         setAudioName(name);
         setStatus("Audio recorded");
         await pasteRecording();
-        if (generation === recordingGeneration.current) setState("ready");
+        if (generation === recordingGeneration.current) enter("ready");
         return;
       }
       const data = await transcribePath(savedPath, name, mode === "manual" || mode === "voice-prompt" ? "recording" : mode);
@@ -686,7 +682,7 @@ export function App() {
       const message = recordingError instanceof Error ? recordingError.message : String(recordingError);
       setError(`Microphone recording failed: ${message}`);
       setStatus("Recording failed");
-      setState("error");
+      enter("error");
     } finally {
       if (generation === recordingGeneration.current) {
         hotkeyRecordingRef.current = false;
@@ -763,7 +759,7 @@ export function App() {
     activeRequest.current = null;
     hotkeyRecordingRef.current = false;
     cleanupRecordingResources();
-    setState("idle");
+    enter("idle");
     setAudioPath("");
     setAudioName("New transcription");
     setResult(null);
@@ -778,7 +774,7 @@ export function App() {
     try {
       const session = await window.localflow.historyCall("read", { id });
       setAudioPath(session.available ? session.path : ""); setAudioName(session.name); setResult(session.result);
-      setRecordingSeconds(session.duration); setState("done"); setStatus("Transcript ready");
+      setRecordingSeconds(session.duration); enter("done"); setStatus("Transcript ready");
       setError(""); setActiveSection("transcribe");
     } catch (openError) { setError(openError instanceof Error ? openError.message : String(openError)); }
   };
