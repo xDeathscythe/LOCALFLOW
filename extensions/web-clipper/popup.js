@@ -1,5 +1,5 @@
 const api = globalThis.browser ?? chrome, element = id => document.getElementById(id), status = text => { element('status').textContent = text; };
-const send = async message => { const reply = await api.runtime.sendMessage(message); if (reply?.error) throw new Error(reply.error); return reply.value; };
+const send = async message => { const reply = await api.runtime.sendMessage(message); if (!reply) throw new Error('Reload the extension and try again.'); if (reply.error) throw new Error(reply.error); return reply.value; };
 let page, target = null, timer;
 function show(places) {
   const list = element('places'); list.replaceChildren(); const entries = [{ id: null, title: 'Notes (top level)', path: '' }, { id: 'new-links', title: 'New “Web clips” database', path: 'Title, address and date of each clip' }, ...places];

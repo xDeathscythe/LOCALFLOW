@@ -94,12 +94,14 @@ let wanted: Moments = {}; export const setMoments = (value: Moments) => { wanted
 type Moment = Date | number | string;
 const moment = (value: Moment) => typeof value === 'string' ? toDate(value) : new Date(value);
 // A stored local time stays what it says; a moment such as "edited at" is shown in the chosen time zone.
-const options = (value: Moment) => ({ ...(wanted.zone && !(typeof value === 'string' && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(value.slice(10))) ? { timeZone: wanted.zone } : {}) });
-const hours = () => wanted.time ? { hourCycle: wanted.time === '12' ? 'h12' as const : 'h23' as const } : {};
-export const showTime = (value: Moment) => moment(value).toLocaleTimeString(wanted.time === '12' ? 'en-US' : undefined, { hour: wanted.time === '24' ? '2-digit' : 'numeric', minute: '2-digit', ...hours(), ...options(value) });
+const options = (value: Moment, own: Own = {}) => own.zone ? { timeZone: own.zone } : ({ ...(wanted.zone && !(typeof value === 'string' && !/[zZ]$|[+-]\d{2}:?\d{2}$/.test(value.slice(10))) ? { timeZone: wanted.zone } : {}) });
+const hours = (time = wanted.time) => time ? { hourCycle: time === '12' ? 'h12' as const : 'h23' as const } : {};
+/** A view with its own choice (the calendar): its time format, and a zone that every moment is shown in. */
+export type Own = { time?: '12' | '24'; zone?: string };
+export const showTime = (value: Moment, own: Own = {}) => { const time = own.time || wanted.time; return moment(value).toLocaleTimeString(time === '12' ? 'en-US' : undefined, { hour: time === '24' ? '2-digit' : 'numeric', minute: '2-digit', ...hours(time), ...options(value, own) }); };
 /** "short" leaves out this year; "long" names the month, with the weekday when asked for. */
-export function showDay(value: Moment, { length = 'normal', weekday }: { length?: 'short' | 'normal' | 'long'; weekday?: 'short' | 'long' } = {}) {
-  const date = moment(value); if (Number.isNaN(date.getTime())) return ''; const zone = options(value), part = (name: 'day' | 'month' | 'year', style: string) => date.toLocaleDateString('en', { [name]: style, ...zone });
+export function showDay(value: Moment, { length = 'normal', weekday, zone: own }: { length?: 'short' | 'normal' | 'long'; weekday?: 'short' | 'long'; zone?: string } = {}) {
+  const date = moment(value); if (Number.isNaN(date.getTime())) return ''; const zone = options(value, { zone: own }), part = (name: 'day' | 'month' | 'year', style: string) => date.toLocaleDateString('en', { [name]: style, ...zone });
   const before = weekday ? `${date.toLocaleDateString(wanted.date ? 'en' : undefined, { weekday, ...zone })}, ` : '', [day, month, year] = [part('day', 'numeric').padStart(2, '0'), part('month', 'numeric').padStart(2, '0'), part('year', 'numeric')], here = length === 'short' && year === String(new Date().getFullYear());
   if (wanted.date === 'dmy') return `${before}${day}/${month}${here ? '' : `/${year}`}`; if (wanted.date === 'mdy') return `${before}${month}/${day}${here ? '' : `/${year}`}`; if (wanted.date === 'ymd') return `${before}${here ? '' : `${year}-`}${month}-${day}`;
   if (length === 'normal' && !weekday && !wanted.date) return date.toLocaleDateString(undefined, zone);

@@ -146,7 +146,7 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
     else { down.remove(key) }
     updateShortcut()
     // The note must not receive the letter that opened it, and neither must the app below.
-    if type == .keyDown, let index = active, ["quick-note", "command-search"].contains(shortcuts[index].0), shortcuts[index].2.contains(key) { swallowed.insert(key) }
+    if type == .keyDown, let index = active, ["quick-note", "command-search", "join-call"].contains(shortcuts[index].0), shortcuts[index].2.contains(key) { swallowed.insert(key) }
     if type != .flagsChanged && swallowed.contains(key) {
         if type == .keyUp { swallowed.remove(key) }
         return nil

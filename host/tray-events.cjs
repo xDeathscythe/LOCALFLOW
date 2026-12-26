@@ -9,7 +9,13 @@ function trayEvents(events = [], now = Date.now(), locale = undefined) {
     const title = String(event.summary || 'Scheduled meeting').replace(/\s+/g, ' ').trim().slice(0, 60);
     const video = event.hangoutLink || event.conferenceData?.entryPoints?.find(point => point?.entryPointType === 'video')?.uri;
     const url = [video, event.htmlLink].find(link => typeof link === 'string' && link.startsWith('https://')) || '';
-    return [{ startMs, label: `${startMs <= now ? 'Now' : time.format(startMs)} · ${title}`, url, endMs }];
-  }).sort((a, b) => a.startMs - b.startMs).slice(0, 6).map(({ startMs, ...event }) => event);
+    const at = time.format(startMs);
+    return [{ startMs, label: `${startMs <= now ? 'Now' : at} · ${title}`, url, endMs, title, at, video: typeof video === 'string' && video.startsWith('https://') ? video : '' }];
+  }).sort((a, b) => a.startMs - b.startMs).slice(0, 6);
 }
-module.exports = { trayEvents };
+/** The call to join with the shortcut: the one running now (the latest that started), else the next one today. */
+function callToJoin(events = [], now = Date.now()) {
+  const calls = trayEvents(events, now).filter(event => event.video), running = calls.filter(event => event.startMs <= now).at(-1);
+  return running || calls.find(event => event.startMs - now <= 12 * 3_600_000) || null;
+}
+module.exports = { trayEvents, callToJoin };

@@ -68,6 +68,7 @@
     "test:data-safety": "node tests/notes-data-safety.test.mjs && node tests/notes-crash.test.mjs && node tests/notes-versions-back.test.mjs",
     "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs",
     "test:ui:quality": "node tests/ui-quality.test.mjs && node tests/ui-quality.test.mjs --windows",
+    "test:ui:clipper": "node tests/ui-clipper.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
     "test:tabs": "node --experimental-strip-types --no-warnings tests/tabs-previews.test.mjs",
     "test:ui:tabs": "node tests/ui-tabs.test.mjs && node tests/ui-tabs.test.mjs --windows",

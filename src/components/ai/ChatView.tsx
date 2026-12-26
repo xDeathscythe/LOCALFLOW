@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AssistantFace } from './AssistantFace';
 import { ArrowUp, AtSign, Check, ChevronRight, CircleStop, Clipboard, Download, FileText, Globe, ListPlus, Paperclip, Pencil, RotateCcw, Sparkles, TextSelect, ThumbsDown, ThumbsUp, Undo2, X, Hammer, User, CalendarDays, Plug, Star } from 'lucide-react';
 import type { AiApproval, AiChat, AiMessage, ChatMode } from '../../lib/features-ai';
 import { MarkdownContent } from '../MarkdownContent';
@@ -38,12 +39,13 @@ export function Changes({ changes, undone, undo }: { changes: AiMessage['changes
 }
 export const Sources = ({ sources }: { sources: AiMessage['sources'] }) => sources?.length ? <div className="aiSources" aria-label="Sources"><small>Sources</small>{sources.map(source => <button key={source.id} className="aiSource" title={source.title} onClick={event => openPage(source.id, event.metaKey || event.ctrlKey)}><FileText size={12} /><span>{source.title}</span></button>)}</div> : null;
 
-function Answer({ message, pageId, pageTitle, retry, undo, rate, notify }: { message: AiMessage; pageId: string; pageTitle?: string; retry: () => void; undo: () => Promise<unknown>; rate: (rating: 1 | -1 | 0) => void; notify: (text: string) => void }) {
+function Answer({ message, pageId, pageTitle, retry, undo, rate, notify, by }: { message: AiMessage; pageId: string; pageTitle?: string; /** name and picture of the assistant, when the user set them */ by?: { name: string; icon: string }; retry: () => void; undo: () => Promise<unknown>; rate: (rating: 1 | -1 | 0) => void; notify: (text: string) => void }) {
   const [copied, setCopied] = useState(false), [save, setSave] = useState(false), running = message.status === 'running';
   const run = async (work: () => Promise<string | null | void>) => { setSave(false); try { const text = await work(); if (text) notify(text); } catch (error) { notify(errorText(error)); } };
   const title = () => message.text.match(/^#+\s+(.+)$/m)?.[1]?.replace(/[*_`[\]]/g, '').slice(0, 100) || 'AI answer';
   const append = async () => { await saveDraft(); await window.localflow.notesCall('aiInsert', { pageId, markdown: message.text }); return `Added to “${pageTitle}”.`; };
   return <article className="aiMessage assistant" aria-label="Answer" aria-busy={running}>
+    {by && (by.name || by.icon) && <header className="aiAnswerBy"><AssistantFace icon={by.icon} size={16} /><span>{by.name || 'AI'}</span></header>}
     <Steps steps={message.steps} running={running} seconds={message.endedAt && Math.round((message.endedAt - message.at) / 1000)} />
     {message.text && <MarkdownContent content={message.text} streaming={running} />}
     <AnswerCharts charts={message.charts} />
@@ -100,7 +102,7 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
   return <>
     <div className="aiLog" ref={log} aria-live="polite" onScroll={event => { const element = event.currentTarget; follow.current = element.scrollHeight - element.scrollTop - element.clientHeight < 80; }}>
       {!messages.length && <div className="aiWelcome"><NotConnected ai={ai} onSettings={onSettings} />
-        <h3>Ask about your notes</h3>
+        {ai.settings?.icon && <AssistantFace icon={ai.settings.icon} size={32} />}<h3>{ai.settings?.name ? `Ask ${ai.settings.name} about your notes` : 'Ask about your notes'}</h3>
         <div className="aiSuggestions">{suggestions.map(item => <button key={item.label} disabled={!ready} onClick={() => void send({ text: item.text })}><Sparkles size={13} />{item.label}</button>)}
           <button disabled={!ready || (!page && !selected)} aria-expanded={picker === 'translate'} onClick={() => setPicker(picker === 'translate' ? '' : 'translate')}><Globe size={13} />Translate…</button>
           {picker === 'translate' && <div className="aiLanguages" role="group" aria-label="Translate into">{LANGUAGES.map(language => <button key={language} onClick={() => { setPicker(''); void send({ text: `Translate ${subject} into ${language}. Return the full translation here.` }); }}>{language}</button>)}</div>}
@@ -110,7 +112,7 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
       {messages.map(message => message.role === 'user' ? <article key={message.id} className="aiMessage user" aria-label="Your message">
         {editing?.id === message.id ? <form onSubmit={event => { event.preventDefault(); const value = editing; setEditing(null); void window.localflow.notesCall('aiChatRetry', { chatId, messageId: value.id, text: value.text }).then(() => load(chatId)).catch(failure => setError(errorText(failure))); }}><textarea autoFocus aria-label="Edit message" value={editing.text} onChange={event => setEditing({ ...editing, text: event.target.value })} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setEditing(null); } }} /><div className="aiButtons"><button className="primary" disabled={!editing.text.trim()}>Ask again</button><button type="button" onClick={() => setEditing(null)}>Cancel</button></div></form>
           : <><p dir="auto">{message.text}</p>{Boolean(message.context?.length) && <div className="aiContext">{message.context!.map((item, index) => <span key={`${item.id || item.title}-${index}`}>{item.kind === 'file' ? <Paperclip size={11} /> : item.kind === 'person' ? <User size={11} /> : item.kind === 'date' ? <CalendarDays size={11} /> : item.kind === 'selection' ? <TextSelect size={11} /> : <FileText size={11} />}{item.title}</span>)}</div>}{!running && <button className="aiEdit" title="Edit and ask again" aria-label="Edit message" onClick={() => setEditing({ id: message.id, text: message.text })}><Pencil size={12} /></button>}</>}
-      </article> : <Answer key={message.id} message={message} pageId={pageId} pageTitle={page?.kind === 'note' ? page.title : undefined} notify={setNotice} retry={() => void window.localflow.notesCall('aiChatRetry', { chatId, messageId: message.id }).then(() => load(chatId)).catch(failure => setError(errorText(failure)))} undo={() => window.localflow.notesCall('aiChatUndo', { chatId, messageId: message.id })} rate={rating => void window.localflow.notesCall('aiChatFeedback', { chatId, messageId: message.id, rating }).catch(failure => setError(errorText(failure)))} />)}
+      </article> : <Answer key={message.id} message={message} by={ai.settings ? { name: ai.settings.name, icon: ai.settings.icon } : undefined} pageId={pageId} pageTitle={page?.kind === 'note' ? page.title : undefined} notify={setNotice} retry={() => void window.localflow.notesCall('aiChatRetry', { chatId, messageId: message.id }).then(() => load(chatId)).catch(failure => setError(errorText(failure)))} undo={() => window.localflow.notesCall('aiChatUndo', { chatId, messageId: message.id })} rate={rating => void window.localflow.notesCall('aiChatFeedback', { chatId, messageId: message.id, rating }).catch(failure => setError(errorText(failure)))} />)}
       {approvals.map(approval => <ApprovalCard key={approval.id} chat approval={approval} answer={allow => void window.localflow.notesCall('aiChatApprove', { chatId, id: approval.id, allow }).catch(failure => setError(errorText(failure)))} />)}
     </div>
     <form className="aiComposer" onSubmit={event => { event.preventDefault(); if (!running) void send({ text }); }}>

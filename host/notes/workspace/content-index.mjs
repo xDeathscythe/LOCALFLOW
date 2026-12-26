@@ -66,7 +66,8 @@ export const createContentIndex = context => {
   return { methods: {
     searchIndex({ budget = 60 } = {}) { return { left: work(Math.min(500, budget)) }; },
     /** filters: { title, in, database, kind: [], createdFrom, createdTo, editedFrom, editedTo, archived }; sort: best, edited, edited_old, created, created_old */
-    search({ query = '', scope, filters = {}, sort = 'best', limit = 30 } = {}) {
+    /** `accept(id)`: a further test of other modules (the people filter), applied to every match before the limit. */
+    search({ query = '', scope, filters = {}, sort = 'best', limit = 30, accept } = {}) {
       const left = work(), { terms, match } = parseQuery(query), within = filters.in || scope, max = Math.min(200, Math.max(1, Number(limit) || 30)), scores = new Map(); if (query.trim() && !terms.length) return { results: [], left, total: 0 };
       const inside = id => { for (let item = parentOf(id); item; item = parentOf(item.id)) if (item.id === within) return true; return false; };
       const narrow = Boolean(within || filters.database || filters.kind?.length || filters.createdFrom || filters.createdTo || filters.editedFrom || filters.editedTo || sort !== 'best');
@@ -82,7 +83,7 @@ export const createContentIndex = context => {
         list.push({ item, score, created, edited });
       }
       const order = { best: (a, b) => b.score - a.score || (b.edited > a.edited ? 1 : -1), edited: (a, b) => (b.edited > a.edited ? 1 : -1), edited_old: (a, b) => (a.edited > b.edited ? 1 : -1), created: (a, b) => (b.created > a.created ? 1 : -1), created_old: (a, b) => (a.created > b.created ? 1 : -1) }[sort] || ((a, b) => b.score - a.score);
-      list.sort(order); const results = [], total = list.length;
+      list.sort(order); if (typeof accept === 'function') list = list.filter(entry => accept(entry.item.id)); const results = [], total = list.length;
       for (const { item, created, edited } of list) {
         const state = stateOf(item.id); if (state === 'hidden' || state === 'gone' || (state === 'archived' && !filters.archived)) continue;
         const entry = item.kind === 'note' ? statements.document.get(item.id) : null, parent = parentOf(item.id); let text = entry ? plainText(entry.content.slice(0, 400_000)) : '', cut = snippetOf(text, terms);

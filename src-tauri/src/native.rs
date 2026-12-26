@@ -392,7 +392,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
             app.state::<crate::Desktop>().bridge.call(app, "meeting-call", json!([action, first])).await
         }
         "command-search-toggle" | "command-search-ready" | "command-search-hide" | "command-search-open" | "command-search-main" => crate::command_search::dispatch(app, method, first),
-        "shell-settings" | "shell-tray" | "shell-login" | "tray-events" => crate::shell::dispatch(app, method, first),
+        "shell-settings" | "shell-tray" | "shell-tray-title" | "shell-login" | "tray-events" => crate::shell::dispatch(app, method, first),
         "quick-note-toggle" | "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" => crate::quick_note::dispatch(app, method, first),
         "get-edge-settings" | "set-edge-settings" | "edge-ready" | "edge-hover" | "edge-action"
         | "overlay-state" | "agent-state" | "meeting-state" | "edge-region" => crate::edge::dispatch(app, method, first),

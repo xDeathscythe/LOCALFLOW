@@ -31,7 +31,8 @@ async function handle(message) {
   throw new Error('Unknown request.');
 }
 api.runtime.onMessage.addListener((message, sender, reply) => {
-  if (sender.id !== api.runtime.id || sender.tab) return false;
+  // Only pages of this extension (the popup, also when it is opened in a tab); there are no content scripts.
+  if (sender.id !== api.runtime.id || !String(sender.url || '').startsWith(api.runtime.getURL(''))) return false;
   handle(message || {}).then(value => reply({ value }), error => reply({ error: error.message })); return true;
 });
 api.runtime.onInstalled.addListener(() => { api.contextMenus.create({ id: 'selection', title: 'Save selection to LocalFlow', contexts: ['selection'] }); api.contextMenus.create({ id: 'page', title: 'Save page to LocalFlow', contexts: ['page'] }); });

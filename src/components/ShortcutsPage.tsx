@@ -8,6 +8,7 @@ const fixedRows: ShortcutRow[] = [
   { action: "dictation", title: "Quick dictation", description: "Start and stop dictation using the recording mode selected in Settings." },
   { action: 'quick-note', title: 'Note anywhere', description: 'Open a small note above any app. It is saved in Notes. Press Esc to close it.', optional: true },
   { action: 'command-search', title: 'Command search', description: 'Search your pages and run commands above any app. Pages open in LocalFlow. Press Esc to close it.', optional: true },
+  { action: 'join-call', title: 'Join call', description: 'Open the video link of the call that is running, or of the next call today, from your Google Calendar.', optional: true },
   { action: "import-audio", title: "Import audio", description: "Choose an audio file to transcribe. Works while LocalFlow is in front." },
   { action: "reset-session", title: "Reset session", description: "Stop and clear the current recording or transcript." },
 ];

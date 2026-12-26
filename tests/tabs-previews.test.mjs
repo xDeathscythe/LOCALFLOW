@@ -72,6 +72,9 @@ try {
   assert.deepEqual(titles({ people: ['Grace Example', 'Linus Example'] }), ['Roadmap', 'Write report'], 'any of them');
   assert.deepEqual(titles({ people: ['Grace Example'] }, 'groceries'), []); assert.deepEqual(titles({ people: ['Nobody'] }), []);
   assert.ok(titles({}).includes('Water plants'), 'without people the search is as before');
+  // Every match counts, not only the first 200: the one row of Linus comes after 260 others.
+  for (let at = 0; at < 260; at++) store.create({ label: `Plain page ${at}`, content: 'plain words' }); store.databaseAddRow({ id: tasks.id, label: 'Plain row of Linus', values: { owner: [{ name: 'Linus Example' }] } });
+  const plain = store.search({ query: 'plain', filters: { people: ['Linus Example'] }, sort: 'created_old' }); assert.deepEqual(plain.results.map(result => result.title), ['Plain row of Linus']); assert.equal(plain.total, 1);
   store.close();
   console.log('tabs and previews: ok');
 } finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
