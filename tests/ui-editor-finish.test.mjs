@@ -54,6 +54,14 @@ const parts = {
     await atEnd(); await slash('meeting notes', 'Meeting notes'); await page.waitForSelector('.meetingBlock'); assert.equal(find(await json(), 'meetingBlock').length, 1);
     await atEnd(); await slash('open meetings', 'Open Meetings'); await page.waitForSelector('.workspace[data-page="meetings"]'); await app.section('notes'); await page.waitForSelector('.notesPageTree');
   },
+  async menuFollows() {
+    // A block above loads and moves the page while / is typed: the menu stays at its line; scrolled out of view it closes.
+    await open(Array.from({ length: 60 }, (_, index) => p(`Line ${index}`))); const scroll = by => page.evaluate(by => { document.querySelector('.noteProse').closest('.noteDocumentScroll').scrollTop -= by; }, by), box = async () => (await page.locator('.noteTriggerMenu').boundingBox()).y;
+    const line = await inEditor(editor => { let at = 0; editor.state.doc.descendants((node, pos) => { if (node.isText && node.text === 'Line 40') at = pos + node.nodeSize; }); editor.chain().focus().insertContentAt(at, { type: 'paragraph' }).setTextSelection(at + 2).run(); return at; }); assert(line > 0); await wait(150); await scroll(-350); await wait(100);
+    await type('/he'); await page.waitForSelector('.noteTriggerMenu'); const before = await box(); await scroll(60); await wait(100);
+    assert.equal(await page.locator('.noteTriggerMenu').count(), 1, 'the menu stays'); assert(Math.abs(await box() - before - 60) < 3, `and goes along with the line: ${await box() - before}`); await type('ading 2'); await key('Enter'); assert.equal((await json()).content[41].attrs.level, 2);
+    await key('Enter'); await type('/he'); await page.waitForSelector('.noteTriggerMenu'); await scroll(1500); await page.waitForSelector('.noteTriggerMenu', { state: 'detached' });
+  },
   async addresses() {
     // A long pasted address is shown short; the first undo brings back the whole address, the menu still offers its choices.
     const url = 'https://www.example.com/docs/guides/2026/a-really-long-article-name-about-notes.html?ref=share';
