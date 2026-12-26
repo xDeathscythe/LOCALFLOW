@@ -5,11 +5,12 @@ const { createTranscriptionWorker } = require('../host/transcription-worker.cjs'
 const { mkdtempSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
-const value = { action: 'translate', target_language: 'ja', text: '今日は良い天気です。' };
-assert.deepEqual(parseCleanup('{"action":"translate","target_language":"ja"}\n' + value.text), value);
+const value = { text: '今日は良い天気です。' };
+assert.deepEqual(parseCleanup('{"action":"dictate"}\n' + value.text), value);
 assert.throws(() => parseCleanup('{"action":"partial"'), /invalid cleanup header/);
-assert.throws(() => parseCleanup('{"action":"dictate","target_language":null}'), /no cleaned text/);
+assert.throws(() => parseCleanup('{"action":"dictate"}'), /no cleaned text/);
 assert.throws(() => parseCleanup('{"action":"execute","text":"bad","target_language":null}'), /invalid cleanup result/);
+assert.throws(() => parseCleanup('{"action":"translate","target_language":"ja"}\nTranslated.'), /invalid cleanup result/);
 assert.equal(LIVE_MODEL, 'gpt-live-1-codex');
 assert(!LIVE_VOICES.includes('shimmer'));
 const directory = mkdtempSync(join(tmpdir(), 'duplex-worker-test-'));

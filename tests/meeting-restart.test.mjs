@@ -57,6 +57,7 @@ for (const state of ['recording', 'paused']) {
     const current = await until(() => service.call('status'), value => value.active?.processedChunks === 2);
     assert.deepEqual(calls.map(call => call.action), ['status']);
     assert.equal(current.active.id, session.id); assert.equal(current.active.noteId, noteId); assert.equal(current.active.state, state);
+    assert.deepEqual((await service.call('read', { id: session.id })).transcript.map(row => row.source), ['microphone', 'remote']);
     assert.equal(current.active.elapsedMs, 42_000); assert.equal(current.active.muted, true); assert.deepEqual(current.active.sources, sources);
     assert.equal(current.active.interrupted, undefined); assert.equal(current.active.endedAt, undefined); assert.equal(summaries, 0, 'An attached active meeting must not be summarized.');
     assert.deepEqual(readFileSync(part), bytes); assert(existsSync(`${part}.json`)); assert.equal(jobs.length, 2, 'Pending work and a missed finalized journal chunk must both resume.');

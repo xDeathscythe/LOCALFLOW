@@ -6,7 +6,7 @@ import { readNoteAsset } from './assets.mjs';
 import { openRemote, publicEncryptionKey, sealRemote } from './envelope.mjs';
 
 /** allows: what the owner turned on, asked for every request. replica: the sync of the notes (host/sync/manager.mjs). direct: sessions inside the home network, see host/sync/direct.mjs. */
-export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0, allows = () => ({ notes: true, sync: false }), replica = null, direct = null }) {
+export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0, allows = () => ({ notes: true, sync: false }), replica = null, direct = null, link = () => false }) {
   const sessions = new Map(), key = createLocalJWKSet(configuration.jwks), hostKey = await calculateJwkThumbprint(publicEncryptionKey(encryptionKey));
   let active = 0, windowStart = performance.now(), requests = 0;
   const session = (claims, extra = {}) => {
@@ -16,6 +16,9 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
     sessions.set(token, { claims, expiresAt, used: new Map(), ...extra }); return { token, expiresAt, hostId, workspaceId, protocol: 1, compression: true };
   };
   const handle = async (request, response) => {
+    if (link(request, response)) return; // LocalFlow Link has its own keys, limits and answers.
+    // Notes bodies keep their own deadline; the server's allows for a recording from the phone.
+    const deadline = setTimeout(() => { if (!request.complete) request.destroy(); }, 30_000); response.once('close', () => clearTimeout(deadline));
     if (performance.now() - windowStart >= 10_000) { windowStart = performance.now(); requests = 0; }
     // Bound desktop memory and crypto work before reading untrusted encrypted bodies.
     const overloaded = active >= 2 || ++requests > 60, oversized = Number(request.headers['content-length']) > 16_000_000;
@@ -92,8 +95,8 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
   // Encrypting an error can itself fail (invalid client key, closed socket).
   const listen = async (address, port) => {
     const server = createServer((request, response) => { void handle(request, response).catch(() => response.destroy()); });
-    server.maxConnections = 16;
-    server.requestTimeout = 30_000; server.headersTimeout = 15_000;
+    server.maxConnections = 48;
+    server.requestTimeout = 180_000; server.headersTimeout = 15_000;
     await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, address, resolve); }); return server;
   };
   const stop = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });

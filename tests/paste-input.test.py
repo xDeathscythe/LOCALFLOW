@@ -15,13 +15,14 @@ sys.path.insert(0, str(root / "backend"))
 import hotkey_watcher as native
 
 captured = []
+test_marker = 0x54455354
 
 
 @native.HOOK_CALLBACK
 def intercept(code, message, pointer):
     if code >= 0:
         data = ctypes.cast(pointer, ctypes.POINTER(native.KeyboardHookData)).contents
-        if data.extra_info == native.LOCALFLOW_INJECTED_MARKER:
+        if data.extra_info in (native.LOCALFLOW_INJECTED_MARKER, test_marker):
             captured.append((data.vk_code, message))
             return 1
     return native.user32.CallNextHookEx(None, code, message, pointer)
@@ -65,6 +66,23 @@ try:
 
     threading.Thread(target=read_events, daemon=True).start()
     assert next_event()["type"] == "ready"
+    for trigger, action in ((0x77, "voice-prompt"), (0x78, "paste-audio"), (0x76, "voice-prompt")):
+        if trigger == 0x76:
+            child.stdin.write('{"shortcuts":{"voice-prompt":{"keys":[17,118],"label":"Ctrl + F7"}},"capture":false}\n')
+            child.stdin.flush()
+            assert next_event() == {"type": "capture-state", "active": False}
+        captured.clear()
+        for key, flags in ((0x11, 0), (trigger, 0), (trigger, 0), (0x11, 2), (trigger, 2)):
+            native.user32.keybd_event(key, 0, flags, test_marker)
+        for edge in ("pressed", "released"):
+            event = next_event()
+            assert (event["action"], event["event"]) == (action, edge), event
+        assert [key for key, _ in captured] == [0xA2, 0xA2], captured
+    captured.clear()
+    child.stdin.write('{"type":"paste","id":"stale","sequence":-1}\n')
+    child.stdin.flush()
+    result = next_event()
+    assert result["id"] == "stale" and not result["ok"] and not captured, result
     times = []
     for request_id in ("first", "second"):
         captured.clear()

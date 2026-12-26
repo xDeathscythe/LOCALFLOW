@@ -109,7 +109,8 @@ jobs:
           npm run test:account
           npm run test:sync
           npm run test:workspace
-          npm run test:brainstorm
+          npm run test:garden
+          npm run test:link
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |
@@ -142,8 +143,11 @@ jobs:
           npm run test:edge
           npm run test:quick-note
           node tests/shortcut-config.test.cjs
+          npm run test:stt:device
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
+          python tests/hotkey-watcher.test.py --no-hooks
+          npm run test:paste
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
       - name: Meetings
         if: contains(matrix.group, 'input')
@@ -223,7 +227,7 @@ jobs:
       - name: Build the interface
         run: npm run build:release
       - name: Compile the desktop shell
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
       - name: Rules of the shell
         run: cargo test --release --manifest-path src-tauri/Cargo.toml
       - name: Keyboard hook on Windows
@@ -233,12 +237,22 @@ jobs:
       - name: Build the package
         run: |
           npm run runtime:native
-          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; node scripts/package-macos.cjs; fi
+          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; LOCALFLOW_CODESIGN_IDENTITY=- node scripts/package-macos.cjs; fi
       - name: Check that nothing is missing in the package
         run: |
           if [ "$RUNNER_OS" = Windows ]; then package=$(ls -d release/LocalFlow-*-Windows-x64 | grep -v -- '-update$' | head -n1); root="$package"; else package=$(ls -d release/LocalFlow-*-macOS-*/LocalFlow.app | head -n1); root="$package/Contents/Resources"; fi
           node scripts/check-package.cjs "$root"
           echo "LOCALFLOW_PACKAGE=$PWD/$package" >> "$GITHUB_ENV"
+      # The Mac app as a download of the run, for trying it.
+      - name: Zip the macOS app
+        if: runner.os == 'macOS'
+        run: ditto -c -k --keepParent "$LOCALFLOW_PACKAGE" "$(dirname "$LOCALFLOW_PACKAGE").zip"
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: LocalFlow-macOS
+          path: release/LocalFlow-*-macOS-*.zip
+          if-no-files-found: error
       # From here on real windows open: only after a graphical change.
       - name: Notes in the packaged app
         if: needs.changes.outputs.graphical == 'true'

@@ -20,7 +20,7 @@ const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/l
       const tone = context.createOscillator(); tone.connect(output); tone.start(); await context.resume();
       remote.addTrack(output.stream.getAudioTracks()[0], output.stream);
       let captured;
-      Object.defineProperty(navigator, 'mediaDevices', { value: { getUserMedia: async () => {
+      Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
         const input = context.createMediaStreamDestination(); tone.connect(input); captured = input.stream; return captured;
       } } });
       const errors = [], voice = new exports.NiwaVoice(message => errors.push(message));
@@ -55,6 +55,7 @@ const source = ts.transpileModule(fs.readFileSync(path.join(__dirname, '../src/l
       result.resumed = local.getSenders()[0].track === captured.getAudioTracks()[0];
       voice.close(); remote.close(); await context.close(); window.Audio=NativeAudio;window.RTCPeerConnection=NativePeer;window.localflow=originalApi;if(mediaDescriptor)Object.defineProperty(navigator,"mediaDevices",mediaDescriptor);else delete navigator.mediaDevices;return result;
     })()`);
+    assert(await page.evaluate(() => typeof navigator.mediaDevices.enumerateDevices === 'function'), 'Restore the WebView microphone after the duplex test');
     assert(result.stopped, 'Release closes actual capture');
     assert(result.after.sent > result.before.sent, `Release must keep sending silence, not stop RTP: ${JSON.stringify(result)}`);
     assert(result.silent, 'Released input contains only digital silence');
