@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **More services with your own key** (Settings → Connections, everything off until a key is entered): live links and
+  table cells for Asana, Trello, Figma, Zendesk, Salesforce, Dropbox, Box and Confluence, Zoom links without a key or any
+  request; synced databases of Asana projects, Trello boards, Zendesk tickets, Salesforce objects or queries and Figma
+  projects. Jira, GitHub and Asana can be two-way per synced database (off at first): status (Jira through its
+  transitions), name, assignee and due date go back; when both sides changed a field the service wins and your value
+  becomes a comment on the row, a refused change stays here with a notice in the inbox. GitHub pull request comments and
+  reviews become comments on the task they name. A web address in a table shows the live state of the pull request, file
+  or ticket it names (a switch on the URL property turns it off). Import → From a service brings an Asana project, a
+  Trello or monday.com board, Jira issues or a Confluence space straight into a database or page tree.
 - **Notes can replace Notion for one person.** `docs/notion-features.md` compares 976 abilities one by one and says
   where each is, or what it would take. In short:
   - Import: Notion exports (HTML and Markdown & CSV, zips in zips, a newer export updates the first), Word, Evernote,

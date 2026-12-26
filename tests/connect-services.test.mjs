@@ -266,6 +266,12 @@ test('imports with the own key: Asana, Trello, Jira, monday.com into databases, 
   assert.ok(!JSON.stringify(job).includes('cf-madeup'), 'the key is not in the job');
 });
 
+test('a URL property keeps its switch for live states; earlier databases open unchanged', async () => {
+  const { id } = await notes.call('create', { kind: 'database', label: 'Links' }), source = await notes.call('databaseSource', { id });
+  await notes.call('databasePatch', { id, revision: source.revision, properties: [{ id: 'title', name: 'Name', type: 'title' }, { id: 'link', name: 'Link', type: 'url', liveState: false }, { id: 'other', name: 'Other', type: 'url' }] });
+  const properties = (await notes.call('databaseSource', { id })).properties; assert.equal(properties.find(property => property.id === 'link').liveState, false); assert.equal('liveState' in properties.find(property => property.id === 'other'), false);
+});
+
 test('keys stay out of the notes, the state and the interface', async () => {
   const secrets = ['2/madeup-asana', 'madeup-token', 'figd_madeup', 'zd-madeup', '00Dmadeup!token', 'sl.madeup', 'box-madeup', 'cf-madeup', 'ghp_madeup', 'monday-madeup'];
   assert.ok(secrets.every(secret => vaultText.includes(secret)));

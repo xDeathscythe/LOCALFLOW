@@ -98,7 +98,7 @@ Speed with 49 990 rows that each have a page (`npm run test:databases:performanc
 | prop.button | done | `tests/database-features.test.mjs` |
 | prop.place | partial | stored, shown, filtered, grouped; looking up an address or the current location needs a map service |
 | prop.verification | done | expiry works by the clock; `tests/database-views.test.mjs` `tests/database-formulas.test.mjs` |
-| prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). |
+| prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A web address in a database cell shows the live state of what it names: pull request, Figma file, Zendesk ticket, and every other link of block.link-preview, one answer per address shared for three minutes, at most three asked at a time; a switch on the URL property turns it off (`LiveState`, `liveState: false`; ui-connect "live-cells", connect-services). A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`). Google Drive files are not built: LocalFlow reads Drive only through a Google sign-in it does not have for files. |
 | prop.ai-autofill | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.ai-agent-autofill | missing | settings are stored (property.autofill); running belongs to the AI area (`autofillRun`) |
 | prop.add | interface only | interface, no store work |
