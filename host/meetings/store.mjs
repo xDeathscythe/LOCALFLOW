@@ -13,6 +13,8 @@ export function writeRecord(path, value) {
 
 const read = (path, fallback) => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
 const sessionId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
+/** Formats an uploaded recording may have; the speech worker reads them all. */
+export const importedAudio = /\.(wav|mp3|m4a|mp4|aac|ogg|oga|opus|webm|flac)$/i;
 
 export function createMeetingStore(directory) {
   const root = resolve(directory, 'meetings');
@@ -37,9 +39,10 @@ export function createMeetingStore(directory) {
     const id = `${event.source}-${event.index}`;
     if (session.chunks.some(chunk => chunk.id === id)) return false;
     const path = realpathSync(event.path), base = realpathSync(audioDirectory(session.id));
-    const child = relative(base, path);
-    if (!child || child.startsWith('..') || isAbsolute(child) || !path.endsWith('.wav') || !statSync(path).isFile()) throw new Error('Recorded audio is outside this meeting.');
-    const chunk = { id, source: event.source, index: event.index, path, startMs: event.startMs, endMs: event.endMs, status: 'pending' };
+    const child = relative(base, path), imported = event.imported === true && session.imported;
+    if (!child || child.startsWith('..') || isAbsolute(child) || !(imported ? importedAudio.test(path) : path.endsWith('.wav')) || !statSync(path).isFile()) throw new Error('Recorded audio is outside this meeting.');
+    // An uploaded file is read in windows of one file; the worker ends each at a pause and reports its real length.
+    const chunk = { id, source: event.source, index: event.index, path, startMs: event.startMs, endMs: event.endMs, status: 'pending', ...(imported ? { imported: true } : {}) };
     if (existsSync(chunkPath(session.id, chunk))) chunk.status = 'done';
     session.chunks.push(chunk);
     session.chunks.sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
@@ -99,6 +102,7 @@ export function createMeetingStore(directory) {
   }
   function completeChunk(session, chunk, result) {
     if (session.deleted) return;
+    if (chunk.imported && Number.isFinite(result.duration) && result.duration > 0) chunk.endMs = chunk.startMs + Math.round(result.duration * 1000);
     const duration = chunk.endMs - chunk.startMs;
     const source = Array.isArray(result.segments) ? result.segments : [];
     const segments = source.filter(segment => typeof segment.text === 'string' && segment.text.trim() && Number.isFinite(segment.start) && Number.isFinite(segment.end) && segment.end > segment.start).map((segment, index) => ({

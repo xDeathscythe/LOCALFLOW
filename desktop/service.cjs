@@ -75,6 +75,8 @@ async function getMeetings() {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
     meetings = await createMeetingService({ directory, notes:(await getNotes()).meetings, transcription, native,
       binary:runtime.resolveNiwaCodexBinary, getSettings:async () => (await getAgent()).snapshot().settings,
+      // The Notes agent chosen in Meeting settings, after a meeting's notes are written.
+      runAgent:value => notesHost.agentRun(value),
       notify:value => {
         notify('meeting-event', value);
         // The notch needs only the running recording and what it shows, not every saved meeting each second.

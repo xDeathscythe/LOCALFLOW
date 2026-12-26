@@ -3,6 +3,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import StarterKit from '@tiptap/starter-kit';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
+import { fillMeetingRow } from './database.mjs';
 
 const markdown = new MarkdownManager({ extensions: [StarterKit.configure({ link: { protocols: ['localflow-note'] } }), TaskList, TaskItem] });
 const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([key, item]) => item !== null && !(Array.isArray(item) && !item.length) && !(key === 'target' && item === '_blank') && !(key === 'rel' && item === 'noopener noreferrer nofollow')).sort(([a], [b]) => a.localeCompare(b)).map(([key, item]) => [key, canonical(item)])) : value;
@@ -13,13 +14,15 @@ export const timecode = ms => {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   return `${String(Math.floor(seconds / 3600)).padStart(2, '0')}:${String(Math.floor(seconds / 60) % 60).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 };
-const evidence = (ids, noteId) => ids.map(id => `[${escape(id)}](localflow-note://${noteId}#block-meeting-segment-${id})`).join(' ');
+// Points taken from the user's own notes have no place in the transcript to link to.
+const evidence = (ids, noteId) => ids.filter(id => id !== 'own-notes').map(id => `[${escape(id)}](localflow-note://${noteId}#block-meeting-segment-${id})`).join(' ');
 const defaultLabels = { overview: 'Summary', topics: 'Topics', keyPoints: 'Key points', decisions: 'Decisions', actions: 'Action items', openQuestions: 'Open questions', nextSteps: 'Next steps', transcript: 'Transcript', microphone: 'Microphone', remote: 'Remote audio', owner: 'Owner', dueDate: 'Due' };
 
 export function meetingMarkdown(session, transcript, summary) {
-  const labels = { ...defaultLabels, ...summary?.labels };
+  const labels = { ...defaultLabels, ...summary?.labels, ...(session.imported ? { remote: 'Recording' } : {}) };
   const lines = [`${new Date(session.startedAt).toISOString()} · ${timecode(session.elapsedMs || 0)}`];
   if (session.application) lines.push(escape(session.application));
+  if (session.imported?.name) lines.push(escape(session.imported.name));
   if (session.errors?.length) lines.push('', ...session.errors.map(error => `> ${escape(error)}`));
   if (summary) {
     for (const key of ['actions', 'overview', 'topics', 'decisions', 'openQuestions', 'nextSteps']) {
@@ -60,12 +63,34 @@ export function createMeetingNotes({ notes, store, settings, persistSettings }) 
     settings.folderId = created.id; persistSettings();
     return created.id;
   }
+  /** The meetings database when new notes are filed there and it still exists, otherwise the Meetings folder. */
+  async function home() {
+    if (settings.fileIn === 'database' && settings.databaseId) {
+      const tree = await notes.list(), find = items => items.some(item => item.id === settings.databaseId && item.kind === 'database' || find(item.children || []));
+      if (find(tree.items)) return settings.databaseId;
+    }
+    return folder();
+  }
   async function ensure(session) {
     if (session.noteId) return session.noteId;
-    if (!session.noteCreate) { session.noteCreate = { parentId: await folder(), label: session.title, content: '' }; store.save(session); }
+    if (!session.noteCreate) { session.noteCreate = { parentId: await home(), label: session.title, content: '' }; store.save(session); }
     const note = await createOnce(`meeting-note-${session.id}`, session.noteCreate);
     session.noteId = note.id; session.generatedTitle = note.label; store.save(session);
+    if (session.noteCreate.parentId === settings.databaseId) await fillRow(session);
     return note.id;
+  }
+  /** Date, attendees and series of a note that is a row of the meetings database. */
+  async function fillRow(session) {
+    try { await fillMeetingRow(notes, settings.databaseId, session.noteId, session); session.rowError = null; }
+    catch (error) { session.rowError = error.message; }
+    store.save(session);
+  }
+  /** What the user wrote into the meeting note themselves: everything except the part LocalFlow wrote. */
+  async function userText(session) {
+    if (!session.noteId) return '';
+    const current = await notes.read(session.noteId).catch(() => null), previous = store.readGenerated(session.id);
+    if (!current?.content || !previous?.content || !current.content.includes(previous.content)) return '';
+    return current.content.replace(previous.content, '').replace(/\n-{3,}\s*$/, '').trim();
   }
   async function sync(session, transcript, summary) {
     await ensure(session);
@@ -113,7 +138,7 @@ export function createMeetingNotes({ notes, store, settings, persistSettings }) 
       }
     }
   }
-  return { ensure, sync: (...args) => {
+  return { ensure, folder, home, fillRow, userText, sync: (...args) => {
     const id = args[0].id, operation = (pending.get(id) || Promise.resolve()).then(() => sync(...args));
     const settled = operation.catch(() => {}).finally(() => { if (pending.get(id) === settled) pending.delete(id); });
     pending.set(id, settled); return operation;

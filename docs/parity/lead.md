@@ -79,7 +79,6 @@
 | notif.push | needs | the phone app and a push service |
 | set.open-links-app | not applicable | localflow-note links always open the app; there is no browser version to choose |
 | set.beta-channel | not applicable | LocalFlow has one release line |
-| block.meeting-notes | other area | docs/parity/meetings.md on the meetings branch |
 | int.zapier | needs | these services cannot reach a home computer; a public server is needed. Webhooks from LocalFlow can call their addresses |
 | int.siri-ifttt | needs | a public server and an app at these services |
 | site.publish | needs | a host: the website export writes a complete folder that any host can serve |

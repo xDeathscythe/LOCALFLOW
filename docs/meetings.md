@@ -48,14 +48,38 @@ Silence and noise gave no invented text. On the processor of a busy M1 Pro the n
 
 Both send the text, never the audio, to Codex with the account of LocalFlow, in a session without tools. The summary is written in the language that was spoken most, or in the one chosen in the settings. Every point names its place in the transcript. A translation is stored next to the original and can be made for one meeting or for all. Without Codex the transcript is complete and the summary can be written later.
 
+## Kinds of summary and your own notes
+
+Meeting settings choose the kind of summary for new meetings: automatic, sales call, stand-up, team meeting, or own instructions written there. A meeting is written again in another kind from the selector above its summary. What you type into the meeting block, or into the meeting page outside the part LocalFlow wrote, goes with the transcript; points taken from it are marked "Your notes" instead of a time.
+
+## Meeting notes in any page
+
+`/meet` (Meeting notes) puts a meeting block into a page. **Start transcribing** starts the recorder first and links the block once it records; **Link a meeting** shows an existing one. The block has three tabs: Summary, Notes (ordinary blocks of the page, typed during the meeting) and Transcript. In Markdown the block is `<div data-type="meeting" data-attrs='{"meetingId":"…"}'>` around the notes, so other programs still show them. The meeting keeps its own page in Notes / Meetings.
+
+## Questions about a meeting
+
+Over the summary and the transcript: **Catch me up** (also during the meeting), **Decisions**, **Questions to ask**, **More detail** on a topic, and **Make tasks**, which turns the action items into pages of a chosen database, each once, linked back to the meeting. Each is one request through the same isolated Codex session as the summary, with the newest part of the transcript that fits and the summary for what came before. An answer can be copied or added to the notes of a block.
+
+## Uploads, audio files and filing
+
+**Upload a recording** on the Meetings page makes a meeting from WAV, MP3, M4A, MP4, AAC, OGG, Opus, WebM or FLAC. The file is copied into the meeting and recognised by the same worker and language rules; a long file is read in parts of about ten minutes that end at a pause (`window` in `backend/meeting_speech.py`). **Save the audio** writes both sides of a meeting as one WAV file on the recording clock (24 kHz mono, pauses silent); an uploaded file is saved as it was.
+
+Meeting settings can make a meetings database in the Meetings folder: Date, Attendees and Series, with views by series and in a calendar. New meetings can be filed there; **Filed in** on a meeting page moves a meeting into any folder, page or database. Earlier meetings and their notes stay where they are until you move them.
+
+## Calendar, notice and agents
+
+An upcoming event with a Meet or video link has **Join**: it opens the link and the notch asks whether to transcribe; nothing is recorded before you agree. The attendees and the series of a repeating event are kept with the meeting. **Copy notice** puts a short text on the clipboard that tells the others the call is transcribed; its wording is yours in Meeting settings. **After a meeting** in the settings starts one of your Notes agents once with the meeting note when the summary is written; it is off until you choose one.
+
+The Meetings page filters by open action items, problems, recorded or uploaded and time, and groups by day, week, month, series or app.
+
 ## Phone
 
 There is no LocalFlow phone app yet. Meeting notes are ordinary Notes pages, so they sync like the others, and the pages work in a narrow window. A phone app could record a meeting in the room. iOS does not let an app record the audio of another app's call, so calls on an iPhone cannot be recorded this way.
 
 ## Checks
 
-- `npm run test:meetings`: host, transcript, summary, translation, calls, language decisions.
-- `npm run build:release && npm run test:meeting-ui`: the interface against the real host in a hidden browser.
+- `npm run test:meetings`: host, transcript, summary, translation, calls, language decisions, and the abilities above (`tests/meeting-abilities.test.mjs`).
+- `npm run build:release && npm run test:meeting-ui`: the interface against the real host in a hidden browser, also the meeting block, skills, uploads, joining, filters and settings in the Mac and the Windows form (`tests/meeting-block-ui.test.mjs`).
 - `cargo test --manifest-path src-tauri/Cargo.toml meeting`: recorder and detection.
 - `python tests/meeting-speech-benchmark.py`: language, words, invented text and speed on known speech.
 - Windows: `npm run test:native:meetings`. macOS: `npm run test:native:meetings:mac -- <speech.wav>` runs a whole meeting with a stand-in call and a hidden main window.
