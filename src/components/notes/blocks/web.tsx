@@ -1,20 +1,16 @@
+import { Bookmark as BookmarkNode, EmbedBlock as EmbedBlockNode } from './node-schema';
 import { useEffect, useState } from 'react';
-import { Node, mergeAttributes } from '@tiptap/core';
 import { ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Bookmark as BookmarkIcon, ExternalLink, Globe, RefreshCw } from 'lucide-react';
 import { assetUrl } from '../../../lib/asset-url';
 import { checkEmbed, embedFor, pageEmbed } from './embeds';
 import type { EmbedCheck } from '../../../lib/features-editor';
 import { openLink } from './image';
-import { inControl, mediaAttributes, MediaFrame } from './MediaFrame';
-import { registerBox, writeBox } from './markdown';
+import { inControl, MediaFrame } from './MediaFrame';
 import { message } from './platform';
 import { LiveLink } from './live-link';
 
-const data = (name: string, number = false) => ({ default: null, parseHTML: (element: HTMLElement) => { const value = element.getAttribute(`data-${name}`); return number ? Number(value) || null : value; }, renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: attrs[name] } : {} });
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
-registerBox('bookmark', { node: 'bookmark', atom: true, attributes: ['url', 'title', 'description', 'image', 'icon', 'site', 'caption', 'align', 'width', 'blockId'] });
-registerBox('embed', { node: 'embed', atom: true, attributes: ['url', 'width', 'height', 'caption', 'align', 'blockId'] });
 
 /** Addresses added a moment ago. Older bookmarks without a title are not read again by themselves: opening a page changes nothing. */
 const added = new Set<string>();
@@ -57,19 +53,5 @@ function EmbedView(props: NodeViewProps) {
       : <div ref={setBox} className="noteFileCard"><Globe size={17}/><strong>{page?.provider || host(url)}</strong><small>This site cannot be shown inside a page.</small>{refused && <small className="noteEmbedReason">{refused}</small>}<button type="button" onClick={bookmark} disabled={!editor.isEditable}>Use a bookmark</button>{check?.retry && !page?.closed && <button type="button" onClick={force} disabled={forcing}>{forcing ? 'Trying…' : 'Try to show it anyway'}</button>}</div>}
   </MediaFrame>;
 }
-export const Bookmark = Node.create({
-  name: 'bookmark', group: 'block', atom: true, draggable: true,
-  addAttributes: () => ({ url: { default: '', parseHTML: element => element.getAttribute('data-url') }, title: data('title'), description: data('description'), image: data('image'), icon: data('icon'), site: data('site'), width: data('width', true), ...mediaAttributes }),
-  parseHTML: () => [{ tag: 'div[data-type="bookmark"]' }, { tag: 'a.bookmark', priority: 2000, getAttrs: element => ({ url: element.getAttribute('href'), title: element.querySelector('.bookmark-title')?.textContent || null, description: element.querySelector('.bookmark-description')?.textContent || null }) }],
-  renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'bookmark', 'data-url': node.attrs.url }), ['a', { href: node.attrs.url }, node.attrs.title || node.attrs.url]],
-  renderMarkdown: node => writeBox('bookmark', node.attrs, `[${String(node.attrs?.title || node.attrs?.url).replace(/[[\]]/g, '\\$&')}](${node.attrs?.url})`),
-  addNodeView: () => ReactNodeViewRenderer(BookmarkView, { stopEvent: inControl }),
-});
-export const EmbedBlock = Node.create({
-  name: 'embed', group: 'block', atom: true, draggable: true,
-  addAttributes: () => ({ url: { default: '', parseHTML: element => element.getAttribute('data-url') }, width: data('width', true), height: data('height', true), ...mediaAttributes }),
-  parseHTML: () => [{ tag: 'div[data-type="embed"]' }, { tag: 'iframe[src]', getAttrs: element => { const src = element.getAttribute('src') || ''; return embedFor(src) || /^https:\/\//i.test(src) ? { url: src } : false; } }],
-  renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'embed', 'data-url': node.attrs.url }), ['a', { href: node.attrs.url }, node.attrs.url]],
-  renderMarkdown: node => writeBox('embed', node.attrs, `<${node.attrs?.url}>`),
-  addNodeView: () => ReactNodeViewRenderer(EmbedView, { stopEvent: inControl }),
-});
+export const Bookmark = BookmarkNode.extend({ addNodeView: () => ReactNodeViewRenderer(BookmarkView, { stopEvent: inControl }) });
+export const EmbedBlock = EmbedBlockNode.extend({ addNodeView: () => ReactNodeViewRenderer(EmbedView, { stopEvent: inControl }) });

@@ -1,11 +1,11 @@
 /// <reference types="expo/types" />
 import type { DOMImperativeFactory } from 'expo/dom';
-import type { Page, Phrase } from '@/core/types';
+import type { Page, Phrase, EditorSchema } from '@/core/types';
 
 /** What the page looks like to its editor. */
-export type EditorPage = Pick<Page, 'id' | 'label' | 'content' | 'document' | 'html' | 'presentation' | 'revision'>;
+export type EditorPage = Pick<Page, 'id' | 'label' | 'content' | 'document' | 'html' | 'presentation' | 'revision'> & { parentLabel?: string };
 /** `document` is the page and `content` its Markdown. `html` is empty once the text was changed, as on the desktop. `revision` is the one these words were written on. */
-export type PageChange = { label: string; content: string; document: unknown; html: string; revision: string };
+export type PageChange = { schema: EditorSchema; label: string; content: string; document: unknown; html: string; revision: string };
 export type PickedImage = { url: string; name: string };
 
 export type Mark = 'bold' | 'italic' | 'underline' | 'strike' | 'code';

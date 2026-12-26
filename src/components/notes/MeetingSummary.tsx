@@ -5,10 +5,11 @@ type Props = { detail: MeetingDetail; busy: boolean; editable: boolean; jump: (i
 /** The summary of a meeting: overview, action items and topics; every point leads to its place in the transcript. */
 export function MeetingSummary({ detail, busy, editable, jump, onCheck }: Props) {
   const { summary, session } = detail, labels = summary?.labels || {};
-  const starts = new Map(detail.transcript.map(segment => [segment.id, segment.startMs]));
+  const segments = new Map(detail.transcript.map(segment => [segment.id, segment]));
   const evidence = (ids: string[]) => {
-    const first = ids.find(id => id !== OWN_NOTES && starts.has(id));
-    return <>{first && <button className="meetingSource" title="Go to this part of the conversation" aria-label={`Go to ${meetingClock(starts.get(first) || 0)} in the transcript`} disabled={busy} onClick={() => jump(first)}>{meetingClock(starts.get(first) || 0)}</button>}
+    const first = ids.find(id => id !== OWN_NOTES && segments.has(id));
+    const source = first ? segments.get(first) : null;
+    return <>{first && <button className="meetingSource" title="Go to this part of the conversation" aria-label={`Go to ${meetingClock(source?.startMs || 0)} in the transcript`} disabled={busy} onClick={() => jump(first)}>{source?.speaker && <bdi>{source.speaker} · </bdi>}{meetingClock(source?.startMs || 0)}</button>}
       {ids.includes(OWN_NOTES) && <span className="meetingSource meetingFromNotes" title="From what you wrote in the note"><NotebookPen size={11} />Your notes</span>}</>;
   };
   const points = (items: MeetingPoint[]) => <ul>{items.map((point, index) => <li key={index}><span dir="auto">{point.text}</span>{evidence(point.evidence)}</li>)}</ul>;

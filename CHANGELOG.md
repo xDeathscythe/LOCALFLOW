@@ -7,6 +7,22 @@
   the draft is shown for copying. Escape cancels a new empty row even while it is being created. A cell
   edited after undoing a paste has its own undo step. Switching views, restoring a backup and deleting
   pages keep the latest selection when the store responds slowly.
+- Notes waits for the editor before moving from a new title into the page or starting a presentation.
+  Late replies keep custom emoji, chat answers and newly saved agents visible.
+- Meetings on Windows and macOS can read your notice aloud through speakers. Choose **Say it** or turn on playback at recording start in Meeting settings. With headphones, use **Copy notice** and paste it in chat.
+- Meetings on Windows and macOS group speakers locally after calls and uploads. Select a transcript heading to name a
+  voice across the meeting, choose an attendee or merge speakers. Unclear lines stay unnamed. Switch separation off
+  in Meeting settings or run it later on saved audio.
+- In Settings → Connections → Two-way, you can let new rows create Jira or GitHub issues and Asana tasks.
+  This starts off for each source. LocalFlow tries each row once and tells you if creation fails.
+  You can also send descriptions and labels, including existing Asana tags, and Jira priority.
+- Direct imports from Jira, Asana, Trello, monday.com and Confluence now copy attachments into pages.
+  Asana dependencies connect tasks in the same project. Granola personal keys import meeting notes and available transcripts.
+- ClickUp task links show live status with your token. Public bookmarks from OneDrive, SharePoint, Pitch, Amplitude,
+  Hex, GRID, Lucid and Whimsical show available metadata and explain when a preview is private.
+- Board tasks and comment mentions can start a signed-in Claude Code, Codex CLI or Cursor Agent in a folder you choose. External workers start off. Follow progress or stop a run in Ask AI → Agents.
+- Compare models now shows local response times, words per second and answer counts. Notes chat can send a reviewed draft to Niwa for computer and code tasks.
+- Notes on iPhone and Android use the same rich page format as Windows and macOS. Unsupported pages open read-only, and the computer refuses incompatible phone saves. The phone shows database calculations, sub-items, archived rows and templates, and keeps both values when a cell changes on both devices.
 - Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
   Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow

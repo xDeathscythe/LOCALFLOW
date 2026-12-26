@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createAiClient } from './client.mjs';
+import { createBoardWorkers } from './board-workers.mjs';
 import { createAgents } from './agents.mjs';
 import { createAutofill } from './autofill.mjs';
 import { createChats } from './chats.mjs';
@@ -15,7 +16,7 @@ const DEFAULTS = { enabled: true, name: '', icon: '', model: '', effort: '', pin
 const TURNED_OFF = 'AI is turned off. Turn it on in Settings → Notes.';
 
 /** Everything behind notesCall('ai…'), autofillRun and the agents. */
-export function createAiService({ directory, binary, getNotes, getAgentSettings = async () => ({}), getMemory = async () => [], claude, external, calendar, inbox, native, notify, Client, timing = {} }) {
+export function createAiService({ directory, binary, getNotes, getAgentSettings = async () => ({}), getMemory = async () => [], claude, external, calendar, inbox, native, notify, Client, workers = createBoardWorkers(), timing = {} }) {
   const root = join(directory, 'notes', 'ai'), file = createJsonFile(join(root, 'settings.json'), DEFAULTS), prompts = createFolderStore(join(root, 'prompts')), running = new Map(), undoable = new Map();
   const emit = event => notify('notes-ai', event);
   const client = createAiClient({ directory, binary, Client, getSettings: async () => { const { model, effort } = file.get(), shared = await getAgentSettings(); return { model: model || shared.model, effort: effort || shared.effort }; } });
@@ -27,7 +28,7 @@ export function createAiService({ directory, binary, getNotes, getAgentSettings 
     const data = item.result?.length > 200 ? Buffer.from(item.result.replace(/^data:[^,]*,/, ''), 'base64') : item.savedPath ? await readFile(item.savedPath) : null; if (!data?.length) return null;
     const type = data[0] === 0xff ? 'jpg' : data.subarray(8, 12).toString() === 'WEBP' ? 'webp' : 'png', [saved] = await storeUploads(join(directory, 'notes'), [{ name: `picture-${Date.now()}.${type}`, data: new Uint8Array(data) }]); return { name: (item.revisedPrompt || 'Picture').replace(/[[\]\n]/g, ' ').slice(0, 100), url: saved.url };
   };
-  const agents = createAgents({ directory: root, client, notes: getNotes, emit, settings, memory, calendar, saveImage, external, claude, inbox, ...timing.agents });
+  const agents = createAgents({ directory: root, workers, client, notes: getNotes, emit, settings, memory, calendar, saveImage, external, claude, inbox, ...timing.agents });
   const chats = createChats({ directory: root, client, notes: getNotes, emit, settings, memory, calendar, saveImage, external, handOver: agents.handOver });
   const autofill = createAutofill({ client, notes: getNotes, emit, settings, state: createJsonFile(join(root, 'autofill.json'), {}), ...timing.autofill });
   const remember = changes => { if (!changes?.length) return undefined; const id = randomUUID(); undoable.set(id, changes); if (undoable.size > 50) undoable.delete(undoable.keys().next().value); return id; };
@@ -80,6 +81,8 @@ export function createAiService({ directory, binary, getNotes, getAgentSettings 
   const own = methods => Object.fromEntries(Object.entries(methods).map(([name, method]) => [name, async value => method(value ?? {})]));
   const capital = name => name[0].toUpperCase() + name.slice(1);
   const methods = {
+    aiModelSpeeds: () => client.speeds(),
+    aiBoardWorkers: () => { settings().assertEnabled(); return workers.list(); },
     async aiStatus({ refresh } = {}) { const value = file.get(); return value.enabled ? { enabled: true, claude: Boolean(claude), connectors: external?.list() || [], ...await client.status({ refresh }) } : { enabled: false, connected: false, models: [] }; },
     aiSettings: () => file.get(),
     aiSettingsSave(patch) {

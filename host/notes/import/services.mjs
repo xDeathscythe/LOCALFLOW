@@ -5,17 +5,17 @@
 // host/notes/connect/ (asana.cjs, trello.cjs, services.cjs for Jira, monday.cjs, confluence.cjs).
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { documentOf, escapeHtml, markdownOf, normalizeHtml } from './html.mjs';
+import { documentOf, escapeHtml, markdownOf, markdownToHtml, normalizeHtml } from './html.mjs';
 import { optionsOf } from './guess.mjs';
 import { readDocuments } from './documents.mjs';
 import { child, children, parseXml, textOf } from './xml.mjs';
-import { storedPath } from './files.mjs';
+import { serviceFiles } from './service-files.mjs';
 
 const require = createRequire(import.meta.url);
 const { services } = require('../connect/services.cjs');
 const { patient, clean } = require('../connect/common.cjs');
 
-export const serviceImports = ['asana', 'trello', 'jira', 'monday', 'confluence'];
+export const serviceImports = ['asana', 'trello', 'jira', 'monday', 'confluence', 'granola'];
 const hash = value => createHash('sha256').update(value).digest('hex').slice(0, 32);
 const stamp = value => { const date = value ? new Date(value) : null; return date && !Number.isNaN(date.getTime()) ? date.toISOString() : undefined; };
 const day = value => { const text = String(value || ''); return /^\d{4}-\d{2}-\d{2}/.test(text) ? { start: text.length > 10 && /T\d/.test(text) ? stamp(text) : text.slice(0, 10), end: null } : null; };
@@ -32,18 +32,51 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
   const make = (key, title, kind = 'note') => ({ id: `import-${hash(`${sourceId}\0${key}`)}`, kind, label: clean(title, 300) || 'Untitled', children: [], ...(kind === 'note' ? { content: '', html: '' } : {}) });
   const link = value => /^(https?:|mailto:|tel:|localflow-asset:|localflow-note:)/i.test(value || '') ? value : '';
   const setHtml = (item, html) => { const document = documentOf(html || ''); normalizeHtml(document.body, link, report); for (const anchor of [...document.querySelectorAll('a:not([href])')]) anchor.replaceWith(...anchor.childNodes); item.html = document.body.innerHTML.trim(); item.content = markdownOf(document.body); };
-  const store = (name, data) => { let path = `_embedded/${storedPath(String(name).replace(/[/\\]/g, '_'), 120)}`; for (let count = 2; extra.has(path) && !extra.get(path).equals(data); count++) path = `_embedded/${count}-${storedPath(String(name).replace(/[/\\]/g, '_'), 120)}`; extra.set(path, data); report.assets++; return `localflow-asset://${sourceId}/${path.split('/').map(encodeURIComponent).join('/')}`; };
   const database = (item, properties, rows, views, format) => { item.kind = 'database'; delete item.content; delete item.html; item.database = { id: item.id, properties, views, rows, source: { format } }; report.databases++; report.rows += rows.length; return item; };
   const call = work => patient(work);
   const adapter = services[id];
+  if (!settings?.token) throw new Error('Enter the service key in Settings → Connections first.');
+
+  if (id === 'granola') {
+    const root = make('granola', label || 'Granola meetings');
+    for await (const note of adapter.notes(settings, source, endpoints)) {
+      const page = make(`granola\0${note.id}`, note.title);
+      const participants = (note.attendees || []).map(entry => entry.name || entry.email).filter(Boolean);
+      const date = stamp(note.calendar_event?.scheduled_start_time || note.created_at);
+      let body = `<p>${escapeHtml([date, ...participants].filter(Boolean).join(' · '))}</p>`;
+      body += note.summary_markdown ? markdownToHtml(note.summary_markdown) : `<p>${escapeHtml(note.summary_text || '')}</p>`;
+      if (note.private_notes_markdown || note.private_notes_text) body += '<h2>Private notes</h2>' + (note.private_notes_markdown ? markdownToHtml(note.private_notes_markdown) : `<p>${escapeHtml(note.private_notes_text)}</p>`);
+      if (note.transcript?.length) body += '<h2>Transcript</h2>' + note.transcript.map(line => `<p><strong>${escapeHtml(line.speaker?.name || line.speaker?.source || 'Speaker')}</strong> ${escapeHtml(line.text)}</p>`).join('');
+      else if (!note.transcript) lose(`${page.label}: no transcript was available.`);
+      if (note.attachments?.length) lose(`${page.label}: meeting photos stay in Granola.`);
+      setHtml(page, body); page.sourceUrl = note.web_url; page.createdAt = stamp(note.created_at); page.updatedAt = stamp(note.updated_at);
+      root.children.push(page); report.pages++;
+      progress({ phase: 'Reading Granola notes', done: report.pages, total: report.pages + 1 });
+    }
+    if (!root.children.length) throw new Error('Granola returned no summarized notes. Check the date and key permissions.');
+    report.pages++;
+    return { items: [root], report, assets: [], extra: [] };
+  }
+
+  const downloads = serviceFiles({ id, settings, endpoints, adapter, sourceId, extra, report, lose });
 
   // ── Trello: the board as Trello's own export, read by the file importer. ──
   if (id === 'trello') {
     progress({ phase: 'Reading the board from Trello', done: 0, total: 1 });
-    const board = await call(() => adapter.exportBoard(settings, source, endpoints)), name = `${String(board.name || 'Trello board').replace(/[/\\]/g, ' ')}.json`, bytes = Buffer.from(JSON.stringify(board));
+    const board = await call(() => adapter.exportBoard(settings, source, endpoints));
+    for (const card of board.cards || []) for (const file of card.attachments || []) {
+      if (!file.isUpload) continue;
+      const name = file.fileName || file.name || 'attachment';
+      const address = `${adapter.api(endpoints)}/cards/${encodeURIComponent(card.id)}/attachments/${encodeURIComponent(file.id)}/download/${encodeURIComponent(name)}`;
+      const url = await downloads.copy({ label: card.name }, name, address, file.bytes);
+      if (url) file.url = url;
+      file.isUpload = false;
+    }
+    const name = `${String(board.name || 'Trello board').replace(/[/\\]/g, ' ')}.json`, bytes = Buffer.from(JSON.stringify(board));
     const files = { names: [name], read: () => bytes, size: () => bytes.length, save: async () => {}, close() {} };
     const bundle = await readDocuments(files, sourceId, { label: label || board.name, progress, single: true });
     for (const item of bundle.items) if (item.kind === 'database') item.sourceUrl = board.url;
+    bundle.extra = [...bundle.extra, ...extra]; bundle.report.assets += report.assets; bundle.report.lost.push(...report.lost);
     return bundle;
   }
 
@@ -51,7 +84,7 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
   if (id === 'jira') {
     const text = clean(source.query, 2000); if (!text) throw new Error('Enter a project key or a JQL query.');
     const jql = /^[A-Z][A-Z0-9_]+$/.test(text) ? `project = ${text} ORDER BY key ASC` : text, cloud = adapter.cloud(settings), base = adapter.base(settings), issues = []; let token, start = 0;
-    const fields = 'summary,status,assignee,reporter,priority,issuetype,labels,duedate,created,updated,parent,description,comment,resolution';
+    const fields = 'summary,status,assignee,reporter,priority,issuetype,labels,duedate,created,updated,parent,description,comment,resolution,attachment';
     for (let page = 0; page < 100; page++) {
       const path = cloud ? `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=100&fields=${fields}&expand=renderedFields${token ? `&nextPageToken=${encodeURIComponent(token)}` : ''}` : `/rest/api/2/search?jql=${encodeURIComponent(jql)}&maxResults=100&startAt=${start}&fields=${fields}&expand=renderedFields`;
       const { json } = await call(() => adapter.call(settings, path)); issues.push(...(json.issues || [])); start += (json.issues || []).length; token = json.nextPageToken;
@@ -71,14 +104,19 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     const values = key => rows.map(row => row.values[key]).filter(Boolean);
     database(item, [{ id: 'p0', name: 'Summary', type: 'title' }, { id: 'p1', name: 'Key', type: 'text' }, { id: 'p2', name: 'Status', type: 'status', options: [...statuses.values()] }, { id: 'p3', name: 'Type', type: 'select', options: optionsOf(values('p3')) }, { id: 'p4', name: 'Priority', type: 'select', options: optionsOf(values('p4')) }, { id: 'p5', name: 'Assignee', type: 'person' }, { id: 'p6', name: 'Reporter', type: 'person' }, { id: 'p7', name: 'Labels', type: 'multi_select', options: optionsOf(rows.flatMap(row => row.values.p7)) }, { id: 'p8', name: 'Due', type: 'date' }, { id: 'p9', name: 'Created', type: 'date' }, { id: 'p10', name: 'Updated', type: 'date' }, { id: 'p11', name: 'Parent', type: 'text' }, { id: 'p12', name: 'Jira link', type: 'url' }, { id: 'p13', name: 'Resolution', type: 'select', options: optionsOf(values('p13')) }],
       rows, [{ id: 'board', name: 'Board', type: 'board', groupBy: 'p2', sorts: [], colors: [] }, { id: 'all', name: 'All issues', type: 'table', sorts: [], colors: [] }], 'jira');
-    if (issues.some(issue => issue.fields?.attachment?.length)) lose('Files attached to Jira issues stay in Jira.');
+    for (const [at, issue] of issues.entries()) {
+      if (!issue.fields?.attachment?.length) continue;
+      const page = item.children[at];
+      const files = await downloads.append(page, issue.fields.attachment, file => [file.filename, cloud ? `${base}/rest/api/2/attachment/content/${encodeURIComponent(file.id)}?redirect=false` : file.content, file.size]);
+      setHtml(page, page.html + files);
+    }
     if (issues.some(issue => issue.fields?.parent)) report.warnings.push('Sub-tasks keep the key of their parent in the Parent column.'); item.sourceUrl = base;
     return { items: [item], report, assets: [], extra: [...extra] };
   }
 
   // ── Asana: the tasks of a project, by section, with subtasks and comments. ──
   if (id === 'asana') {
-    const project = adapter.project(source), fields = 'name,html_notes,notes,completed,assignee.name,due_on,due_at,start_on,created_at,modified_at,memberships.section.name,memberships.project.gid,tags.name,custom_fields.name,custom_fields.display_value,custom_fields.resource_subtype,custom_fields.number_value,num_subtasks,permalink_url';
+    const project = adapter.project(source), fields = 'name,dependencies.gid,html_notes,notes,completed,assignee.name,due_on,due_at,start_on,created_at,modified_at,memberships.section.name,memberships.project.gid,tags.name,custom_fields.name,custom_fields.display_value,custom_fields.resource_subtype,custom_fields.number_value,num_subtasks,permalink_url';
     const { data: info } = await call(() => adapter.call(settings, `/projects/${project}?opt_fields=name,notes,permalink_url`, endpoints)), tasks = []; let offset = '';
     for (let page = 0; page < 100; page++) {
       const json = await call(() => adapter.call(settings, `/projects/${project}/tasks?opt_fields=${fields}&limit=100${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`, endpoints)); tasks.push(...(json.data || []));
@@ -90,6 +128,11 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     for (const [at, task] of tasks.entries()) {
       const page = make(`asana\0${task.gid}`, task.name); let body = task.html_notes ? task.html_notes.replace(/^<body>|<\/body>$/g, '') : task.notes ? `<p>${escapeHtml(task.notes).replace(/\n/g, '<br>')}</p>` : '';
       if (task.num_subtasks) { const { data: subtasks } = await call(() => adapter.call(settings, `/tasks/${task.gid}/subtasks?opt_fields=name,completed,assignee.name,due_on&limit=100`, endpoints)); if (subtasks?.length) body += `<h3>Subtasks</h3><ul data-type="taskList">${subtasks.map(entry => `<li data-type="taskItem" data-checked="${Boolean(entry.completed)}">${escapeHtml(entry.name)}${entry.assignee?.name ? ` · ${escapeHtml(entry.assignee.name)}` : ''}${entry.due_on ? ` · due ${entry.due_on}` : ''}</li>`).join('')}</ul>`; }
+      try { body += await downloads.asana(page, task.gid); }
+      catch (error) {
+        if (error.retryAfter || error.status === 429) throw error;
+        lose(`${page.label}: Asana attachments could not be listed.`);
+      }
       setHtml(page, body);
       const { data: stories } = await call(() => adapter.call(settings, `/tasks/${task.gid}/stories?opt_fields=type,resource_subtype,text,created_by.name,created_at&limit=100`, endpoints));
       page.comments = (stories || []).filter(story => story.type === 'comment' || story.resource_subtype === 'comment_added').map(story => ({ text: story.text, author: story.created_by?.name, time: story.created_at })).filter(entry => entry.text);
@@ -106,7 +149,22 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     database(item, [{ id: 'p0', name: 'Name', type: 'title' }, { id: 'p1', name: 'Section', type: 'select', options: optionsOf(rows.map(row => row.values.p1).filter(Boolean)) }, { id: 'p2', name: 'Completed', type: 'checkbox' }, { id: 'p3', name: 'Assignee', type: 'person' }, { id: 'p4', name: 'Due', type: 'date' }, { id: 'p5', name: 'Start', type: 'date' }, { id: 'p6', name: 'Tags', type: 'multi_select', options: optionsOf(rows.flatMap(row => row.values.p6)) }, { id: 'p7', name: 'Created', type: 'date' }, { id: 'p8', name: 'Updated', type: 'date' }, { id: 'p9', name: 'Asana link', type: 'url' }, ...extraProps],
       rows, [{ id: 'board', name: 'Board', type: 'board', groupBy: 'p1', sorts: [], colors: [] }, { id: 'all', name: 'All tasks', type: 'table', sorts: [], colors: [] }], 'asana');
     if (info.notes) item.database.description = clean(info.notes, 2000); item.sourceUrl = info.permalink_url;
-    lose('Files attached to Asana tasks, dependencies and the order inside a section stay in Asana.');
+    if (tasks.some(task => Array.isArray(task.dependencies))) {
+      const byGid = new Map(tasks.map((task, at) => [task.gid, rows[at]]));
+      const dependencies = { blockedBy: 'blockedBy', blocking: 'blocking', shift: 'none', dateProperty: 'p4' };
+      item.database.dependencies = dependencies;
+      item.database.properties.push(
+        { id: 'blockedBy', name: 'Blocked by', type: 'relation', target: item.id, inverse: 'blocking' },
+        { id: 'blocking', name: 'Blocking', type: 'relation', target: item.id, inverse: 'blockedBy' });
+      for (const row of rows) Object.assign(row.values, { blockedBy: [], blocking: [] });
+      for (const [at, task] of tasks.entries()) for (const dependency of task.dependencies || []) {
+        const before = byGid.get(dependency.gid), after = rows[at];
+        if (!before || before === after) { lose(`${task.name}: a dependency outside this project or on itself was skipped.`); continue; }
+        if (after.values.blockedBy.includes(before.id)) continue;
+        after.values.blockedBy.push(before.id); before.values.blocking.push(after.id);
+      }
+    }
+    report.warnings.push('Asana section order may differ.');
     return { items: [item], report, assets: [], extra: [...extra] };
   }
 
@@ -140,22 +198,40 @@ export async function readService({ id, settings, source, endpoints = {} }, sour
     database(item, properties, rows, [{ id: 'table', name: 'Main table', type: 'table', sorts: [], colors: [], group: { property: 'group' } }, ...(status ? [{ id: 'board', name: 'Kanban', type: 'board', groupBy: status.key, sorts: [], colors: [] }] : [])], 'monday');
     if (board.description) item.database.description = clean(board.description, 2000); item.sourceUrl = board.url;
     const odd = [...new Set(columns.filter(column => !types[column.type]).map(column => column.type))]; if (odd.length) report.warnings.push(`Columns of the kinds ${odd.join(', ')} were taken over as text.`);
-    lose('Files in monday.com columns and updates stay in monday.com; formulas and mirrored columns keep their last value as text.');
+    for (const [at, entry] of items.entries()) {
+      const page = item.children[at];
+      const assets = new Map([...(entry.assets || []), ...(entry.updates || []).flatMap(update => update.assets || [])].map(asset => [asset.id, asset]));
+      if (assets.size) setHtml(page, page.html + await downloads.append(page, assets.values(), file => [file.name, file.public_url, file.file_size]));
+    }
+    if (odd.some(type => ['formula', 'mirror'].includes(type))) lose('Formulas and mirrored columns keep their last value as text.');
     return { items: [item], report, assets: [], extra: [...extra] };
   }
 
   // ── Confluence: a space or a page with everything below it, as a page tree. ──
-  const exported = await adapter.exportSpace(settings, source, progress), { space, pages } = exported;
+  const exported = await call(() => adapter.exportSpace(settings, source, progress)), { space, pages } = exported;
   if (!pages.length) throw new Error('There are no pages to import here.');
   const root = make(`confluence\0${space.key}`, label || space.name || space.key), byId = new Map(), byTitle = new Map();
   for (const entry of pages) { const page = make(`confluence\0${entry.id}`, entry.title); page.createdAt = stamp(entry.createdAt); page.updatedAt = stamp(entry.updatedAt); page.sourceUrl = entry.url; byId.set(entry.id, page); if (!byTitle.has(entry.title.toLowerCase())) byTitle.set(entry.title.toLowerCase(), page); }
   let done = 0; const commentsFor = pages.length <= 500;
   for (const entry of pages) {
     const tree = parseXml(decodeEntities(entry.storage)), files = new Map();
-    for (const name of attachmentsOf(tree)) { if (report.assets >= 400) { lose('More than 400 files: the rest stay in Confluence.'); break; } try { const data = await call(() => exported.download(entry.id, name)); if (data) files.set(name, store(`${entry.id}-${name}`, data)); else lose(`${entry.title}: the file “${name}” was not found.`); } catch (error) { lose(`${entry.title}: the file “${name}” could not be read (${error.message}).`); } }
+    const page = byId.get(entry.id), referenced = new Set(attachmentsOf(tree));
+    let other = '';
+    try {
+      for (const file of await call(() => exported.attachments(entry.id))) {
+        const url = await downloads.copy(page, file.title, file.address, file.fileSize);
+        if (!url) continue;
+        files.set(file.title, url);
+        if (!referenced.has(file.title)) other += downloads.link(file.title, url);
+      }
+    } catch (error) {
+      if (error.retryAfter || error.status === 429) throw error;
+      lose(`${entry.title}: the attachments could not be listed.`);
+    }
+    for (const name of referenced) if (!files.has(name)) lose(`${entry.title}: “${name}” was unavailable.`);
     const html = storageHtml(tree, { files, page: title => { const target = byTitle.get(String(title || '').toLowerCase()); if (target) { report.links++; return `localflow-note://${target.id}`; } report.missingLinks.push({ page: entry.title, target: title }); return ''; }, lost: what => lose(`${entry.title}: ${what}`) });
-    const page = byId.get(entry.id); setHtml(page, html); report.pages++;
-    if (commentsFor) { try { page.comments = []; for (const comment of await call(() => exported.comments(entry.id))) { const text = textOf(parseXml(decodeEntities(comment.storage))).trim(); if (text) page.comments.push({ text, author: comment.author || await exported.person(comment.authorId), time: comment.time }); } report.comments += page.comments.length; } catch (error) { lose(`${entry.title}: the comments could not be read (${error.message}).`); } }
+    setHtml(page, html + other); report.pages++;
+    if (commentsFor) { try { page.comments = []; for (const comment of await call(() => exported.comments(entry.id))) { const text = textOf(parseXml(decodeEntities(comment.storage))).trim(); if (text) page.comments.push({ text, author: comment.author || await exported.person(comment.authorId), time: comment.time }); } report.comments += page.comments.length; } catch (error) { if (error.retryAfter || error.status === 429) throw error; lose(`${entry.title}: the comments could not be read (${error.message}).`); } }
     progress({ phase: 'Converting pages', done: ++done, total: pages.length });
   }
   if (!commentsFor) lose('Comments are read for spaces of up to 500 pages; they stay in Confluence here.');

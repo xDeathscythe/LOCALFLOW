@@ -1,7 +1,7 @@
 import { Mark, mergeAttributes } from '@tiptap/core';
 import Link from '@tiptap/extension-link';
 import { BackgroundColor, Color } from '@tiptap/extension-text-style';
-import { mentionFromLink } from './mention';
+import { mentionFromLink } from './mention-schema';
 
 // Text colors are stored as the hex values of earlier versions and shown in the shade that fits the theme.
 export const textColors: Record<string, string> = { gray: '#a0a0a0', brown: '#a77b61', orange: '#d99b52', yellow: '#d8bd65', green: '#70af8b', blue: '#76aadd', purple: '#ad89d3', pink: '#d988b1', red: '#dd7878' };

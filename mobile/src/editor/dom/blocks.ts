@@ -8,7 +8,7 @@ export function currentBlock(editor: Editor, position = editor.state.selection.f
   if (editor.state.selection instanceof NodeSelection && position === editor.state.selection.from) return { from: position, to: position + editor.state.selection.node.nodeSize, node: editor.state.selection.node };
   for (let depth = $pos.depth; depth > 0; depth--) {
     if (['listItem', 'taskItem'].includes($pos.node(depth).type.name)) return { from: $pos.before(depth), to: $pos.after(depth), node: $pos.node(depth) };
-    if (['doc', 'column', 'detailsContent', 'callout'].includes($pos.node(depth - 1).type.name)) return { from: $pos.before(depth), to: $pos.after(depth), node: $pos.node(depth) };
+    if (['doc', 'column', 'detailsContent', 'callout', 'tab', 'aiBlock', 'meetingBlock'].includes($pos.node(depth - 1).type.name)) return { from: $pos.before(depth), to: $pos.after(depth), node: $pos.node(depth) };
   }
   const node = doc.nodeAt(position);
   return node ? { from: position, to: position + node.nodeSize, node } : null;
@@ -29,19 +29,7 @@ export function moveBlock(editor: Editor, direction: -1 | 1) {
   return true;
 }
 
-export function changeColumns(editor: Editor, count: number) {
-  const { $from } = editor.state.selection;
-  let depth = $from.depth;
-  while (depth > 0 && $from.node(depth).type.name !== 'columns') depth--;
-  if (!depth) return false;
-  const node = $from.node(depth), columns = node.content.content.map(child => child.toJSON());
-  // Removing a column retains its blocks in the final remaining column.
-  if (count < columns.length) columns[count - 1].content = [...(columns[count - 1].content || []), ...columns.slice(count).flatMap(column => column.content || [])];
-  while (columns.length < count) columns.push({ type: 'column', content: [{ type: 'paragraph' }] });
-  return editor.chain().focus().insertContentAt({ from: $from.before(depth), to: $from.after(depth) }, count === 1 ? columns[0].content! : { type: 'columns', content: columns.slice(0, count) }).run();
-}
-
-export function selectBlockText(editor: Editor) {
+function selectBlockText(editor: Editor) {
   const block = currentBlock(editor);
   if (!block) return;
   const start = TextSelection.near(editor.state.doc.resolve(block.from + 1), 1);
@@ -49,13 +37,7 @@ export function selectBlockText(editor: Editor) {
   editor.commands.setTextSelection({ from: start.from, to: end.to });
 }
 
-export function blockContent(editor: Editor) {
-  const block = currentBlock(editor);
-  if (!block) return [];
-  return ['listItem', 'taskItem'].includes(block.node.type.name) ? block.node.toJSON().content! : [block.node.toJSON()];
-}
-
-export function replaceCurrentBlock(editor: Editor, content: JSONContent[]) {
+function replaceCurrentBlock(editor: Editor, content: JSONContent[]) {
   const block = currentBlock(editor);
   if (!block) return false;
   if (!['listItem', 'taskItem'].includes(block.node.type.name)) return editor.commands.insertContentAt({ from: block.from, to: block.to }, content);
@@ -65,10 +47,23 @@ export function replaceCurrentBlock(editor: Editor, content: JSONContent[]) {
   return editor.commands.insertContentAt({ from: $from.before(), to: $from.after() }, [...(before.length ? [wrap(before, 0)] : []), ...content, ...(after.length ? [wrap(after, index + 1)] : [])]);
 }
 
-export function insertAfterBlock(editor: Editor) {
-  const block = currentBlock(editor);
-  const at = block?.to ?? editor.state.doc.content.size;
-  const tr = editor.state.tr.insert(at, editor.schema.nodes.paragraph.create());
-  tr.setSelection(TextSelection.create(tr.doc, at + 1));
-  editor.view.dispatch(tr.scrollIntoView()); editor.commands.focus();
+export function transformBlock(editor: Editor, kind: string) {
+  const original = currentBlock(editor);
+  if (original && ['listItem', 'taskItem'].includes(original.node.type.name) && ['bulletList', 'orderedList', 'taskList'].includes(kind)) {
+    const list = editor.state.doc.resolve(original.from).parent;
+    if (list.type.name === kind) return true;
+    return replaceCurrentBlock(editor, [{ type: kind, content: [{ type: kind === 'taskList' ? 'taskItem' : 'listItem', attrs: original.node.attrs, content: original.node.toJSON().content }] }]);
+  }
+  if (original && ['listItem', 'taskItem'].includes(original.node.type.name)) selectBlockText(editor);
+  const chain = editor.chain().focus();
+  if (kind === 'paragraph') return chain.clearNodes().setParagraph().run();
+  if (/^h[1-6]$/.test(kind)) return chain.clearNodes().setHeading({ level: Number(kind[1]) as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+  if (kind === 'bulletList') return chain.toggleBulletList().run();
+  if (kind === 'orderedList') return chain.toggleOrderedList().run();
+  if (kind === 'taskList') return chain.toggleTaskList().run();
+  if (kind === 'blockquote') return chain.toggleBlockquote().run();
+  if (kind === 'codeBlock') return chain.toggleCodeBlock().run();
+  if (kind === 'details') return editor.isActive('details') ? chain.unsetDetails().run() : chain.setDetails().run();
+  if (kind === 'callout') return editor.isActive('callout') ? chain.lift('callout').run() : chain.wrapIn('callout').run();
+  return false;
 }

@@ -18,7 +18,7 @@ export function createHooks(store: Store): CoreHooks {
     useSearch: query => useCell(useMemo(() => store.search(query), [query])),
     useVoice: () => useCell(store.voice),
     useRecordings: () => useCell(store.recordings),
-    useDatabase: (id, { viewId, search, month } = {}) => useCell(useMemo(() => store.database(id, { viewId, search, month }), [id, viewId, search, month])),
+    useDatabase: (id, { viewId, search, month, archived, parentRow, pageId } = {}) => useCell(useMemo(() => store.database(id, { viewId, search, month, archived, parentRow, pageId }), [id, viewId, search, month, archived, parentRow, pageId])),
     useTrash: () => useCell(store.trash),
   };
 }

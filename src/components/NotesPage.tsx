@@ -151,20 +151,10 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     if (!target.view) { const parents = trailOf(itemsRef.current, target.id).slice(0, -1); if (parents.length && parents.every(item => item.kind !== 'database')) expandInTree(parents.map(item => item.id)); } await load(next);
   };
   const go = (by: number) => void run(async () => { const current = tabsRef.current.find(item => item.key === activeRef.current); if (!current) return; const at = current.at + by; if (at < 0 || at >= current.stack.length) return; await flush(); setTabs(list => list.map(item => item.key === current.key ? { ...item, at } : item)); await load(current.stack[at]); });
-  // Give the active tab first use of the history keys. At either end, the
-  // window's own section history can still handle the shortcut on macOS.
-  useEffect(() => {
-    const history = (event: KeyboardEvent) => {
-      if (!visible || !tab || event.defaultPrevented || !modKey(event) || event.altKey || event.shiftKey) return;
-      const by = event.code === 'BracketLeft' || event.key === '[' ? -1 : event.code === 'BracketRight' || event.key === ']' ? 1 : 0;
-      if (!by || !tab.stack[tab.at + by] || document.querySelector('.notesDialogBackdrop,.wsPaletteShade')) return;
-      event.preventDefault();
-      event.stopPropagation();
-      go(by);
-    };
-    document.addEventListener('keydown', history);
-    return () => document.removeEventListener('keydown', history);
-  });
+  // The arrows at the top of the window, the side buttons of the mouse and their keys go through the pages of the tab.
+  const place = tabs.find(item => item.key === activeKey), canBack = Boolean(place && place.at > 0), canForward = Boolean(place && place.at < place.stack.length - 1), historyRef = useRef({ go, canBack, canForward, visible }); historyRef.current = { go, canBack, canForward, visible };
+  useEffect(() => { window.dispatchEvent(new CustomEvent('localflow-notes-history-state', { detail: { back: canBack, forward: canForward } })); }, [canBack, canForward]);
+  useEffect(() => { const move = (event: Event) => { const now = historyRef.current, by = (event as CustomEvent<number>).detail; if (!now.visible || !(by < 0 ? now.canBack : now.canForward)) return; event.preventDefault(); now.go(by); }; window.addEventListener('localflow-notes-history', move); return () => window.removeEventListener('localflow-notes-history', move); }, []);
   // Whatever happened in between, the page of the open tab is the page that is shown.
   useEffect(() => { if (!ready || pending || !selectedId || note?.id === selectedId || findNode(items, selectedId)?.kind !== 'note') return; const timer = setTimeout(() => { if (!dirty.current) void load(ref).catch(error => setError(errorText(error))); }, 60); return () => clearTimeout(timer); }, [ready, pending, ref, note?.id, items]);
   // The keys held during a click decide where a link opens, also for links inside the text.
@@ -333,7 +323,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       // Text selected in the editor turns Mod+K into a link; that belongs to the editor.
       if (!event.shiftKey && letter('k')) { const selection = getSelection(); if (target.closest?.('.noteProse') && selection && !selection.isCollapsed) return; return take(() => setPalette('open')); }
       if (event.shiftKey) { if (letter('p') && selectedId) take(() => command(selectedId, 'move')); else if (letter('n')) take(() => selectedId ? openWindow(selectedId) : undefined); else if (letter('t')) take(() => tabAction('', 'reopen')); else if (letter('u')) take(() => { if (owner) select(owner.id); }); else if (letter('l')) take(toggleTheme); return; }
-      if (letter('p')) take(() => setPalette('open')); else if (letter('n')) take(() => create()); else if (letter('t')) take(openTab); else if (letter('s')) take(() => void run(flush)); else if (letter('w')) take(() => tabAction(activeKey, 'close')); else if (event.key === '\\' || code === 'Backslash') take(toggleSidebar);
+      if (letter('p')) take(() => setPalette('open')); else if (letter('n')) take(() => create()); else if (letter('t')) take(openTab); else if (letter('s')) take(() => void run(flush)); else if (letter('w')) take(() => tabAction(activeKey, 'close')); else if (event.key === '[' || code === 'BracketLeft') take(() => go(-1)); else if (event.key === ']' || code === 'BracketRight') take(() => go(1)); else if (event.key === '\\' || code === 'Backslash') take(toggleSidebar);
       else if (letter('l') && selectedId && !target.closest?.('.wsPalette')) take(() => command(selectedId, 'link')); else if (letter('d') && selectedId && !typing) take(() => command(selectedId, 'duplicate')); else if (letter('r')) take(() => void flush().then(() => location.reload()).catch(error => setError(errorText(error)))); else if (/^[1-9]$/.test(event.key)) take(() => { const next = event.key === '9' ? tabs.at(-1) : tabs[Number(event.key) - 1]; if (next) void run(() => activate(next.key)); });
       else if (event.key === '=' || event.key === '+' || event.key === '-' || event.key === '0') take(() => void saveWorkspace({ settings: { zoom: event.key === '0' ? 1 : Math.max(.5, Math.min(2, Number(((settings.zoom || 1) + (event.key === '-' ? -.1 : .1)).toFixed(1)))) } }));
     };

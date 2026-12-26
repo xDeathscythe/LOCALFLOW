@@ -1,8 +1,23 @@
+import { formatValue } from '../../../host/notes/database-values.mjs';
+import type { Property } from '../../../src/lib/database';
 import type { DatabaseProperty, DatabaseRow, DatabaseView } from '@/core';
 
 export type DateValue = { start?: string | null; end?: string | null };
-const READ_ONLY = new Set(['formula', 'rollup', 'relation', 'person', 'files', 'button']);
-export const canEdit = (property: DatabaseProperty): boolean => !property.readonly && !READ_ONLY.has(property.type);
+export { canWriteProperty as canEdit } from '../core/properties.ts';
+
+export const layoutOf = (type?: string) => {
+  switch (type) {
+    case 'list': case 'feed': case 'timeline': case 'map': case 'board': case 'gallery': case 'calendar': return type;
+    default: return 'table';
+  }
+};
+
+export function propertyText(property: DatabaseProperty, value: unknown) {
+  if (property.type === 'button') return String(property.buttonLabel || property.name);
+  if (property.type === 'verification' && (value as { state?: string })?.state === 'unverified') return 'Unverified';
+  if (property.type === 'files') return textOf(value);
+  return formatValue(property as Property, value);
+}
 
 export const listOf = (value: unknown): string[] => Array.isArray(value) ? value.map(item => textOf(item)).filter(Boolean) : textOf(value) ? [textOf(value)] : [];
 export const dateOf = (value: unknown): DateValue => value && typeof value === 'object' && !Array.isArray(value) ? value as DateValue : { start: typeof value === 'string' ? value : undefined };
@@ -23,24 +38,32 @@ export function textOf(value: unknown): string {
   if (value === true) return 'Yes';
   if (typeof value === 'number') return value.toLocaleString('en-GB', { maximumFractionDigits: 6 });
   if (Array.isArray(value)) return value.map(textOf).filter(Boolean).join(', ');
-  if (typeof value === 'object') { const item = value as Record<string, unknown>; return 'start' in item ? dateText(item as DateValue) : textOf(item.name ?? item.label ?? item.title ?? item.url ?? item.email); }
+  if (typeof value === 'object') { const item = value as Record<string, unknown>;
+    if (Array.isArray(item.rich)) return item.rich.map(part => part.text).join('');
+    if (item.state) return String(item.state);
+    if (item.address || item.lat != null) return [item.name, item.address].filter(Boolean).join(', ') || [item.lat, item.lon].join(', ');
+    return 'start' in item ? dateText(item as DateValue) : textOf(item.name ?? item.label ?? item.title ?? item.url ?? item.email); }
   return String(value);
 }
 
-export const titleOf = (row: DatabaseRow, properties: DatabaseProperty[]): string => textOf(row.values[properties.find(property => property.type === 'title')?.id ?? 'title']) || 'Untitled';
+export const titleOf = (row: DatabaseRow, properties: DatabaseProperty[]): string => (textOf(row.values[properties.find(property => property.type === 'title')?.id ?? 'title']) || 'Untitled') + (row.children ? `  › ${row.children}` : '');
 /** How far along a status is, 0–1, from the order of its options. */
 export function progressOf(property: DatabaseProperty, value: unknown): number {
   const at = property.options?.findIndex(option => option.name === textOf(value)) ?? -1, last = (property.options?.length ?? 1) - 1;
   return at < 0 || last < 1 ? 0 : at / last;
 }
 
-const WORTH = ['date', 'select', 'multi_select', 'number', 'person', 'text', 'url', 'email', 'phone', 'checkbox', 'formula', 'rollup', 'relation', 'files'];
+const WORTH = ['date', 'select', 'multi_select', 'number', 'person', 'text', 'url', 'email', 'phone', 'checkbox', 'formula', 'rollup', 'relation', 'files', 'unique_id', 'place', 'verification', 'created_time', 'created_by', 'last_edited_time', 'last_edited_by'];
 /** The properties that say most about a row, in reading order. A view's own choice comes first. */
 export function telling(properties: DatabaseProperty[], view?: DatabaseView): DatabaseProperty[] {
   const chosen = Array.isArray(view?.visible) ? properties.filter(property => (view.visible as string[]).includes(property.id)) : [], from = chosen.length ? chosen : properties;
   return from.filter(property => WORTH.includes(property.type)).sort((a, b) => WORTH.indexOf(a.type) - WORTH.indexOf(b.type));
 }
-export const shownIn = (properties: DatabaseProperty[], view?: DatabaseView): DatabaseProperty[] => properties.filter(property => property.type !== 'title' && (!Array.isArray(view?.visible) || (view.visible as string[]).includes(property.id)));
+export const shownIn = (properties: DatabaseProperty[], view?: DatabaseView): DatabaseProperty[] => {
+  const order = Array.isArray(view?.order) ? view.order : [];
+  return properties.filter(property => property.type !== 'title' && (!Array.isArray(view?.visible) || view.visible.includes(property.id)))
+    .sort((a, b) => (order.includes(a.id) ? order.indexOf(a.id) : Infinity) - (order.includes(b.id) ? order.indexOf(b.id) : Infinity));
+};
 
 /** Weeks of a month as ISO days; days of the neighbouring months fill the first and last week. */
 export function monthDays(month: string, firstWeekday: number): string[] {

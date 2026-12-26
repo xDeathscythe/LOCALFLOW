@@ -1,9 +1,11 @@
 import { type Editor, type NodeViewRendererProps } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
 import type { Assets } from './assets';
+import { mentionText, type MentionAttrs } from '~/src/components/notes/blocks/mention-schema';
+import type { Ask } from './mount';
 import type { Views } from './schema';
 
-type Host = { assets: Assets; /** False on locked pages, true while reading a page that can be written. */ canEdit(): boolean };
+type Host = { ask(value: Ask): void; breadcrumb(): string; assets: Assets; /** False on locked pages, true while reading a page that can be written. */ canEdit(): boolean };
 const make = (tag: string, attributes: Record<string, unknown> = {}, ...children: (globalThis.Node | string)[]) => {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) if (value != null && value !== false) element.setAttribute(name, String(value));
@@ -24,7 +26,70 @@ const sameLook = (a: Node, b: Node, ...free: string[]) => a.type === b.type && O
 const row = (icon: string, text: (node: Node) => string, target: (node: Node) => Record<string, string>) => ({ node }: NodeViewRendererProps) =>
   ({ dom: make('div', { class: 'row', role: 'link', contenteditable: 'false', dir: 'auto', ...target(node) }, glyph(icon), make('span', {}, text(node)), glyph(CHEVRON)) });
 
+// A card never runs desktop buttons, HTML or embedded scripts.
+const card = (title: string, ...fields: string[]) => ({ node }: NodeViewRendererProps) => {
+  const { attrs } = node;
+  const dom = make('div', { class: 'blockCard', contenteditable: 'false', dir: 'auto', 'data-type': node.type.name,
+    'data-link': /^https?:\/\//i.test(attrs.url) ? attrs.url : null }, make('strong', {}, title));
+  for (const key of fields) if (attrs[key]) dom.append(make('div', {}, String(attrs[key])));
+  return { dom };
+};
+const section = (title: string, field: string) => ({ node, HTMLAttributes }: NodeViewRendererProps) => {
+  const content = make('div'), label = [title, node.attrs[field]].filter(Boolean).join(' · ');
+  const dom = make('div', { ...HTMLAttributes, class: 'blockCard', dir: 'auto' }, make('strong', { contenteditable: 'false' }, label), content);
+  return { dom, contentDOM: content };
+};
+
 export const phoneViews = (host: Host): Views => ({
+  bookmark: card('Bookmark', 'title', 'description', 'url', 'caption'),
+  embed: card('Embedded page', 'url', 'caption'),
+  htmlBlock: card('Interactive HTML · Open on computer', 'caption'),
+  buttonBlock: card('Button · Run on computer', 'label'),
+  pageLink: row(FILE, node => node.attrs.label || 'Untitled', node => ({ 'data-page': node.attrs.id })),
+  aiBlock: section('AI', 'prompt'), meetingBlock: section('Meeting notes', 'meetingId'), tab: section('', 'title'),
+  breadcrumb: () => ({ dom: make('div', { class: 'blockCard', contenteditable: 'false' }, host.breadcrumb()) }),
+  tableOfContents: ({ editor }) => {
+    const dom = make('nav', { class: 'blockCard', contenteditable: 'false' });
+    const paint = () => {
+      dom.replaceChildren(make('strong', {}, 'Table of contents'));
+      editor.state.doc.descendants((node, pos) => {
+        if (node.type.name !== 'heading') return;
+        const button = make('button', { type: 'button' }, node.textContent || 'Heading');
+        button.onclick = () => (editor.view.nodeDOM(pos) as HTMLElement | null)?.scrollIntoView({ block: 'center' });
+        dom.append(button);
+      });
+    };
+    paint(); editor.on('update', paint);
+    return { dom, ignoreMutation: () => true, destroy: () => { editor.off('update', paint); } };
+  },
+  codeBlock: ({ node, HTMLAttributes }) => {
+    const code = make('code'), dom = make('div', {}, make('small', {}, node.attrs.language || 'Code'), make('pre', HTMLAttributes, code));
+    if (node.attrs.caption) dom.append(make('small', {}, node.attrs.caption));
+    return { dom, contentDOM: code };
+  },
+  callout: ({ node, HTMLAttributes, getPos }) => {
+    const icon = node.attrs.icon, button = make('button', { type: 'button', 'aria-label': 'Callout icon', contenteditable: 'false' }, !icon || icon === 'none' ? '+' : icon);
+    if (/^(localflow-asset|https?):/.test(icon)) {
+      const image = make('img', { alt: 'Icon', width: 20, height: 20 }) as HTMLImageElement;
+      button.replaceChildren(image); void host.assets.show(image, icon).catch(() => { button.textContent = '◆'; });
+    }
+    button.onclick = () => { if (host.canEdit()) host.ask({ kind: 'icon', value: icon || '', at: getPos() }); };
+    const content = make('div'), dom = make('aside', { ...HTMLAttributes, 'data-type': 'callout', dir: 'auto' }, button, content);
+    return { dom, contentDOM: content, stopEvent: event => button.contains(event.target as globalThis.Node) };
+  },
+  mention: ({ node, getPos }) => {
+    const attrs = node.attrs as MentionAttrs, date = attrs.kind === 'date';
+    const dom = make('span', { class: 'mention', contenteditable: 'false', 'data-kind': attrs.kind });
+    const label = make('span', { 'data-page': attrs.kind === 'page' && attrs.id, 'data-link': attrs.kind === 'link' && attrs.url }, mentionText(attrs));
+    dom.append(label);
+    if (!attrs.template) {
+      const edit = make('button', { type: 'button', 'aria-label': date ? 'Edit date' : 'Edit mention' }, '✎');
+      edit.onclick = () => { if (host.canEdit()) host.ask({ kind: date ? 'date' : 'mention', value: date ? attrs.value?.start?.slice(0, 10) || '' : attrs.label || '', at: getPos() }); };
+      if (!['page', 'link'].includes(attrs.kind)) label.onclick = event => { event.stopPropagation(); edit.click(); };
+      dom.append(edit);
+    }
+    return { dom, ignoreMutation: () => true };
+  },
   taskItem: ({ node, HTMLAttributes, getPos, editor }) => {
     const box = make('input', { type: 'checkbox' }) as HTMLInputElement, content = make('div', { class: 'taskText' });
     const label = make('label', { contenteditable: 'false' }, box, glyph(TICK)), dom = make('li', { ...HTMLAttributes, 'data-type': 'taskItem' }, label, content);
@@ -48,6 +113,7 @@ export const phoneViews = (host: Host): Views => ({
   image: ({ node, HTMLAttributes }) => {
     const { src, alt, title, width, height } = node.attrs, image = make('img', { alt: alt ?? '', title }) as HTMLImageElement, { src: _src, ...attributes } = HTMLAttributes;
     const dom = make('div', { ...attributes, width: null, height: null, class: 'picture', contenteditable: 'false' }, image);
+    if (node.attrs.caption) dom.append(make('small', {}, node.attrs.caption));
     if (width) dom.style.width = `${width}px`;
     if (width && height) dom.style.aspectRatio = `${width} / ${height}`;
     const load = () => { dom.dataset.state = 'loading'; host.assets.show(image, src ?? '').then(() => { dom.dataset.state = 'shown'; }, () => { dom.dataset.state = 'missing'; }); };
@@ -62,6 +128,6 @@ export const phoneViews = (host: Host): Views => ({
     return { dom, ignoreMutation: () => true };
   },
   databaseEmbed: row(DATABASE, node => node.attrs.label || 'Database', node => ({ 'data-page': node.attrs.id })),
-  syncedBlock: row(SYNCED, () => 'Synced block, open its page', node => ({ 'data-page': node.attrs.sourceId })),
-  attachment: row(FILE, node => node.attrs.title, node => ({ 'data-link': node.attrs.href })),
+  syncedBlock: row(SYNCED, node => node.textContent ? 'Synced block · ' + node.textBetween(0, node.content.size, ' ') : 'Synced block, open its page', node => ({ 'data-page': node.attrs.sourceId })),
+  attachment: row(FILE, node => [node.attrs.title, node.attrs.caption].filter(Boolean).join(' · '), node => ({ 'data-link': node.attrs.href })),
 });

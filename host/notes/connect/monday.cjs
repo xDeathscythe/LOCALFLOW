@@ -7,7 +7,8 @@ const { clean, wait } = require('./common.cjs');
 
 const VERSION = '2026-10', PAGE = 100, MAX_ITEMS = 10_000;
 const VALUES = 'column_values { id type text value }';
-const ITEM = `id name created_at updated_at group { id } ${VALUES} subitems { id name ${VALUES} } updates(limit: 50) { text_body body created_at creator { name } }`;
+const ASSETS = 'assets { id name file_size public_url }';
+const ITEM = `id name ${ASSETS} created_at updated_at group { id } ${VALUES} subitems { id name ${VALUES} } updates(limit: 50) { ${ASSETS} text_body body created_at creator { name } }`;
 const monday = {
   name: 'monday.com', kind: 'pages', group: 'work',
   fields: [{ key: 'token', label: 'Personal API token', secret: true }],

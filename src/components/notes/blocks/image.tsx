@@ -1,18 +1,16 @@
+import { NoteImage as NoteImageNode } from './node-schema';
 import { useEffect, useRef, useState } from 'react';
-import Image from '@tiptap/extension-image';
 import { ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Crop, Download, ExternalLink, Link, Maximize2, MoreHorizontal, RefreshCw, Shapes, Type } from 'lucide-react';
 import { assetUrl } from '../../../lib/asset-url';
 import { bridgeOf, openPage } from './bridge';
 import { Lightbox, saveAsset, type Picture } from './Lightbox';
-import { inControl, mediaAttributes, MediaFrame } from './MediaFrame';
-import { registerBox, writeBox } from './markdown';
+import { inControl, MediaFrame } from './MediaFrame';
 import { below, moveFocus, Popover, type Anchor } from './Popover';
 
 type CropBox = { x: number; y: number; w: number; h: number };
 const full: CropBox = { x: 0, y: 0, w: 1, h: 1 };
 export const masks: Record<string, string> = { rounded: 'inset(0 round 24px)', circle: 'ellipse(50% 50%)', arch: 'inset(0 round 999px 999px 0 0)', diamond: 'polygon(50% 0,100% 50%,50% 100%,0 50%)', hexagon: 'polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)', star: 'polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)' };
-registerBox('image', { node: 'image', tag: 'figure', atom: true, attributes: ['src', 'alt', 'title', 'width', 'height', 'caption', 'align', 'link', 'crop', 'mask', 'blockId'] });
 
 function CropDialog({ src, value, done, close }: { src: string; value: CropBox; done: (crop: CropBox | null) => void; close: () => void }) {
   const [box, setBox] = useState(value), stage = useRef<HTMLDivElement>(null);
@@ -59,15 +57,4 @@ function ImageView(props: NodeViewProps) {
 }
 export function openLink(href: string) { const link = document.createElement('a'); link.href = href; link.target = '_blank'; link.rel = 'noreferrer'; document.body.append(link); link.click(); link.remove(); }
 
-export const NoteImage = Image.extend({
-  addAttributes() {
-    const json = (name: string) => ({ default: null, parseHTML: (element: HTMLElement) => { try { return JSON.parse(element.getAttribute(`data-${name}`) || 'null'); } catch { return null; } }, renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: JSON.stringify(attrs[name]) } : {} });
-    const text = (name: string) => ({ default: null, parseHTML: (element: HTMLElement) => element.getAttribute(`data-${name}`), renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: attrs[name] } : {} });
-    return { ...this.parent?.(), src: { default: null, parseHTML: (element: HTMLElement) => element.getAttribute('data-asset-src') || element.getAttribute('src'), renderHTML: (attrs: Record<string, string>) => ({ src: assetUrl(attrs.src), 'data-asset-src': attrs.src }) }, ...mediaAttributes, link: text('link'), mask: text('mask'), crop: json('crop') };
-  },
-  renderMarkdown(node, helpers) {
-    const { caption, align, link, crop, mask, width } = node.attrs || {}, plain = (Image.config.renderMarkdown as (node: unknown, helpers: unknown) => string)(node, helpers);
-    return caption || align || link || crop || mask || width ? writeBox('image', node.attrs, plain) : plain;
-  },
-  addNodeView() { return ReactNodeViewRenderer(ImageView, { stopEvent: inControl }); },
-});
+export const NoteImage = NoteImageNode.extend({ addNodeView() { return ReactNodeViewRenderer(ImageView, { stopEvent: inControl }); } });

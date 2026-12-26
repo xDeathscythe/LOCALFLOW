@@ -4,13 +4,14 @@
 export type NodeKind = 'folder' | 'note' | 'database';
 /** Mirrors PagePresentation in the desktop's src/lib/workspace.ts. */
 export type Presentation = {
-  font?: 'default' | 'serif' | 'mono'; small?: boolean; locked?: boolean; wiki?: boolean; wide?: boolean;
+  font?: 'default' | 'serif' | 'mono'; small?: boolean; locked?: boolean; archived?: string; template?: string; wiki?: boolean; wide?: boolean;
   cover?: string; icon?: string; iconText?: string; coverPosition?: number;
 };
 export type NoteNode = {
   id: string; kind: NodeKind; label: string; updatedAt?: string; icon?: string; sourceUrl?: string;
   presentation?: Presentation; parentId?: string; children: NoteNode[];
 };
+export type EditorSchema = { nodes: Record<string, string[]>; marks: Record<string, string[]> };
 export type Page = Omit<NoteNode, 'children'> & {
   content: string;            // Markdown
   document?: unknown;         // Tiptap JSON; absent for pages that only exist as Markdown
@@ -56,10 +57,15 @@ export type Recording = {
 
 /** Same shapes as src/lib/database.ts on the desktop. */
 export type DatabaseProperty = { id: string; name: string; type: string; options?: { id?: string; name: string; color?: string }[]; [key: string]: unknown };
-export type DatabaseView = { id: string; name: string; type: string; [key: string]: unknown };
-export type DatabaseRow = { id: string; pageId?: string; values: Record<string, unknown> };
+export type DatabaseView = { map?: { property?: string }; group?: { property: string }; dashboard?: { widgets: { viewId: string; title?: string }[] }; form?: { title?: string; description?: string; questions?: { title?: string; property: string; required?: boolean }[] }; defaultTemplate?: string; hidden?: boolean; id: string; name: string; type: string; [key: string]: unknown };
+export type DatabaseRow = { children?: number; errors?: Record<string, string>; page?: { preview?: string }; id: string; pageId?: string; values: Record<string, unknown> };
+export type DatabaseConflict = { rowId: string; label: string; mine: Record<string, unknown>; theirs: Record<string, unknown> };
 export type DatabaseResult = {
-  database: { id: string; revision: string; properties: DatabaseProperty[]; views: DatabaseView[] };
+  groups?: import('../../../src/lib/database').GroupSummary[];
+  conflicts?: DatabaseConflict[]; dismissConflict?(entry: DatabaseConflict): void;
+  dependencies?: string[];
+  chart?: { total: number | null; points: { label: string; value: number | null; series?: { label: string; value: number }[] }[] };
+  database: { id: string; revision: string; properties: DatabaseProperty[]; views: DatabaseView[]; templates?: { id: string; name: string }[]; defaultTemplate?: string; subitems?: { parent: string; children: string } };
   rows: DatabaseRow[]; total: number; viewId?: string; loading: boolean; error?: string; cachedAt?: number;
 };
 
@@ -79,7 +85,7 @@ export interface CoreHooks {
   useSearch(query: string): { hits: SearchHit[]; searching: boolean };
   useVoice(): VoiceState;
   useRecordings(): Recording[];
-  useDatabase(id: string, options?: { viewId?: string; search?: string; month?: string }): DatabaseResult & { more(): void; refresh(): void };
+  useDatabase(id: string, options?: { viewId?: string; search?: string; month?: string; archived?: boolean; parentRow?: string; pageId?: string }): DatabaseResult & { more(): void; refresh(): void };
   useTrash(): { id: string; label: string; kind: NodeKind; deletedAt: string }[];
 }
 
@@ -92,7 +98,7 @@ export interface CoreActions {
 
   createPage(value: { label?: string; parentId?: string; content?: string; kind?: NodeKind }): Promise<string>;
   /** `revision` is the `page.revision` these words were written on; with it, a newer version from the computer is never overwritten. */
-  savePage(value: { id: string; label: string; content: string; document?: unknown; html?: string; presentation?: Presentation; revision?: string }): Promise<void>;
+  savePage(value: { schema?: EditorSchema; id: string; label: string; content: string; document?: unknown; html?: string; presentation?: Presentation; revision?: string }): Promise<void>;
   appendToPage(id: string, markdown: string): Promise<void>;
   renameNode(id: string, label: string): Promise<void>;
   moveNode(id: string, parentId?: string, beforeId?: string): Promise<void>;
@@ -114,8 +120,8 @@ export interface CoreActions {
   retryRecording(id: string): Promise<void>;
   removeRecording(id: string): Promise<void>;
 
-  patchRow(databaseId: string, rowId: string, values: Record<string, unknown>, expected?: { propertyId: string; type: string; before: unknown }): Promise<void>;
-  addRow(databaseId: string, label?: string, values?: Record<string, unknown>): Promise<string>;
+  patchRow(databaseId: string, rowId: string, values: Record<string, unknown>, before?: Record<string, unknown>, field?: { propertyId: string; type: string }): Promise<void>;
+  addRow(databaseId: string, label?: string, values?: Record<string, unknown>, templateId?: string): Promise<string>;
 
   /** docs/garden.md. Opening and editing work offline; Niwa's actions need the computer. */
   garden<T = unknown>(action: string, value?: unknown): Promise<T>;

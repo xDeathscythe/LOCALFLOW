@@ -23,7 +23,7 @@ const types = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/
 export async function removeFolder(folder) {
   for (let tries = 0; ; tries++) try { fs.rmSync(folder, { recursive: true, force: true }); return; } catch (error) { if (tries >= 40) { console.warn(`Left behind: ${folder} (${error.code})`); return; } await new Promise(resolve => setTimeout(resolve, 200)); }
 }
-export async function openApp({ profile, platform = process.argv.includes('--windows') ? 'windows' : 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
+export async function openApp({ meetingService, profile, platform = process.argv.includes('--windows') ? 'windows' : 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
   // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows;
   // frameHosts adds test servers of this computer to its frame-src.
   const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp.replace(/frame-src ([^;]+)/, (_all, list) => `frame-src ${[list, ...frameHosts].join(' ')}`) : '';
@@ -55,7 +55,7 @@ export async function openApp({ profile, platform = process.argv.includes('--win
     else if (packet.event) { events.push(packet); void emit(packet.event, packet.value); }
     else { const request = pending.get(packet.id); pending.delete(packet.id); if (packet.error) request?.reject(new Error(packet.error)); else request?.resolve(packet.value); }
   });
-  const call = (method, ...args) => new Promise((resolve, reject) => { const id = ++sequence; pending.set(id, { resolve, reject }); send({ id, method, args }); });
+  const call = (method, ...args) => meetingService && method === 'meeting-call' ? meetingService.call(...args) : new Promise((resolve, reject) => { const id = ++sequence; pending.set(id, { resolve, reject }); send({ id, method, args }); });
   const server = http.createServer((request, response) => {
     const target = path.join(ui, decodeURIComponent(new URL(request.url, 'http://x').pathname));
     if (!target.startsWith(ui) || !fs.existsSync(target) || !fs.statSync(target).isFile()) { response.writeHead(404).end(); return; }

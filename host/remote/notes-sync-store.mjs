@@ -1,10 +1,32 @@
 import { createHash } from 'node:crypto';
 
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
+// Old clients can change Markdown, but cannot prove that they understood a rich page.
+// Check inside the revision transaction, including saves queued before an app update.
+function checkPhoneSave(current, next, schema) {
+  if (current.presentation?.archived || current.presentation?.template || current.presentation?.locked) throw new Error('This page cannot be edited on the phone.');
+  if (current.content === next.content && (current.html || '') === (next.html || '') && JSON.stringify(current.document ?? null) === JSON.stringify(next.document ?? null)) return;
+  const unsupported = () => { throw new Error('This page uses features your phone cannot save. Update LocalFlow or keep a separate copy.'); };
+  if (!schema && !current.document && (current.html || /<\w+ data-type=|localflow-(?:date|person|agent):/.test(current.content))) unsupported();
+  if (!current.document) return;
+  // Plain paragraphs without any formatting have a complete Markdown representation.
+  if (!schema && current.document.type === 'doc' && !current.document.attrs && current.document.content?.every(block =>
+    block.type === 'paragraph' && !block.attrs && !block.marks && (block.content || []).every(word => word.type === 'text' && !word.attrs && !word.marks))) return;
+  // Sharing text to a page appends paragraphs without reserializing the existing blocks.
+  if (!schema && next.content.startsWith(current.content + '\n\n') && JSON.stringify(next.document?.content?.slice(0, current.document.content.length)) === JSON.stringify(current.document.content)) return;
+  if (!schema || !next.document || next.document.type !== 'doc') unsupported();
+  const check = (item, types) => {
+    const attrs = types?.[item.type];
+    if (!Array.isArray(attrs) || Object.keys(item.attrs || {}).some(key => !attrs.includes(key))) unsupported();
+    for (const mark of item.marks || []) check(mark, schema.marks);
+    for (const child of item.content || []) check(child, schema.nodes);
+  };
+  check(current.document, schema?.nodes);
+}
 const clean = value => {
   if (Array.isArray(value)) return value.map(clean);
   if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(Object.entries(value).filter(([key]) => !['path', 'directory'].includes(key)).map(([key, item]) => [key, clean(item)]));
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !['path', 'directory'].includes(key)).map(([key, item]) => [key, key === 'document' ? item : clean(item)]));
 };
 
 // Lives in the canonical Notes transaction: a retry cannot commit a second edit.
@@ -42,7 +64,7 @@ export function createNotesSync(storage, methods) {
       }
       return { notes, missing, remaining: ids.slice(at) };
     },
-    syncApply({ deviceId, operationId, operation, value, treeRevision: expectedTree }) {
+    syncApply({ deviceId, operationId, operation, value, phone = false, schema, treeRevision: expectedTree }) {
       if (![deviceId, operationId].every(id => typeof id === 'string' && /^[\w-]{8,100}$/.test(id))) throw new Error('Invalid sync operation identity.');
       if (!['create', 'save', 'rename', 'move', 'remove', 'restore'].includes(operation)) throw new Error('Unsupported sync operation.');
       const hash = digest({ operation, value });
@@ -55,6 +77,15 @@ export function createNotesSync(storage, methods) {
       if (operation === 'save') {
         const current = methods.read(value?.id);
         if (value?.revision !== current.revision) return { conflict: true, current: clean(current) };
+        if (phone) checkPhoneSave(current, value, schema);
+      }
+      if (phone && ['move', 'remove', 'rename', 'create'].includes(operation)) {
+        const ids = [operation === 'remove' ? value : value?.id, value?.parentId].filter(Boolean);
+        for (const id of ids) {
+          const raw = db.prepare('SELECT metadata FROM pages WHERE id=?').get(id);
+          const look = raw && JSON.parse(raw.metadata).presentation;
+          if (look?.locked || look?.archived || look?.template) throw new Error('This page cannot be changed on the phone.');
+        }
       }
       const result = { value: clean(methods[operation](value)), cursor: cursor(), treeRevision: treeRevision() };
       db.prepare('INSERT INTO remote_sync_operations VALUES(?,?,?,?)').run(deviceId, operationId, hash, JSON.stringify(result));

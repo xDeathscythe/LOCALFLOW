@@ -3,7 +3,7 @@
 const { request, ServiceError } = require('./net.cjs');
 const { MAX_PAGES, MAX_ITEMS, clean, day, issueColumns, names, normal } = require('./common.cjs');
 
-const TASK = 'name,completed,completed_at,assignee.name,due_on,due_at,projects.name,memberships.section.name,memberships.project.gid,permalink_url,created_at,modified_at,num_subtasks,tags.name,workspace.gid';
+const TASK = 'notes,name,completed,completed_at,assignee.name,due_on,due_at,projects.name,memberships.section.name,memberships.project.gid,permalink_url,created_at,modified_at,num_subtasks,tags.name,workspace.gid';
 const asana = {
   name: 'Asana', kind: 'tracker', group: 'work',
   fields: [{ key: 'token', label: 'Personal access token', secret: true, placeholder: '2/1200…' }],
@@ -36,7 +36,7 @@ const asana = {
   project(source) { const text = clean(source.project || source.query, 300), found = /\/project\/(\d+)/.exec(text)?.[1] || /^https?:\/\/app\.asana\.com\/0\/(\d+)/.exec(text)?.[1] || (/^\d+$/.test(text) ? text : ''); if (!found) throw new ServiceError('Enter the link or the ID of an Asana project.'); return found; },
   row(task) {
     const section = task.memberships?.find(entry => entry.section?.name)?.section?.name || '';
-    return { title: clean(task.name) || 'Untitled', key: task.gid, state: task.completed ? 'Completed' : 'Open', section, assignees: task.assignee?.name || '', labels: names((task.tags || []).map(tag => tag.name)), due: day(task.due_on || task.due_at), created: day(task.created_at), updated: day(task.modified_at), link: task.permalink_url || `https://app.asana.com/0/0/${task.gid}` };
+    return { description: task.notes || '', title: clean(task.name) || 'Untitled', key: task.gid, state: task.completed ? 'Completed' : 'Open', section, assignees: task.assignee?.name || '', labels: names((task.tags || []).map(tag => tag.name)), due: day(task.due_on || task.due_at), created: day(task.created_at), updated: day(task.modified_at), link: task.permalink_url || `https://app.asana.com/0/0/${task.gid}` };
   },
   async issues(settings, source, endpoints) {
     const project = asana.project(source), items = []; let offset = '';
@@ -45,16 +45,48 @@ const asana = {
       for (const task of json.data || []) items.push(asana.row(task));
       offset = json.next_page?.offset; if (!offset || items.length >= MAX_ITEMS) break;
     }
-    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'section', name: 'Section', type: 'select' }, { key: 'due', name: 'Due', type: 'date' }]) };
+    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'section', name: 'Section', type: 'select' }, { key: 'due', name: 'Due', type: 'date' }, { key: 'description', name: 'Description', type: 'text' }]) };
   },
   // Two-way: name, Completed or Open, assignee (by name or mail address), due date.
-  writable: ['state', 'title', 'assignees', 'due'],
-  async current(settings, key, endpoints) {
-    const { data } = await asana.call(settings, `/tasks/${encodeURIComponent(key)}?opt_fields=name,completed,assignee.name,due_on`, endpoints);
-    return { title: clean(data.name), state: data.completed ? 'Completed' : 'Open', assignees: normal('assignees', data.assignee?.name || ''), due: day(data.due_on) };
+  writable: ['state', 'title', 'assignees', 'due', 'description', 'labels'],
+  destination: source => asana.project(source),
+  async create(settings, source, values, endpoints) {
+    const project = asana.project(source);
+    const body = await asana.payload(settings, `/projects/${project}`, values, endpoints);
+    const { data } = await asana.call(settings, '/tasks?opt_fields=permalink_url', endpoints, { method: 'POST', body: { ...body, projects: [project] } });
+    if (!data?.gid) throw new ServiceError('Asana returned no task ID.');
+    return { key: data.gid, link: data.permalink_url || `https://app.asana.com/0/0/${data.gid}` };
   },
-  async write(settings, key, changes, endpoints) {
+  async current(settings, key, endpoints) {
+    const { data } = await asana.call(settings, `/tasks/${encodeURIComponent(key)}?opt_fields=${TASK}`, endpoints);
+    return { title: clean(data.name), description: data.notes || '', labels: names((data.tags || []).map(tag => tag.name)), state: data.completed ? 'Completed' : 'Open', assignees: normal('assignees', data.assignee?.name || ''), due: day(data.due_on || data.due_at) };
+  },
+  async payload(settings, path, changes, endpoints) {
     const body = {};
+    if ('description' in changes) body.notes = changes.description;
+    let parent;
+    if ('labels' in changes || (changes.assignees && !changes.assignees.includes('@'))) {
+      const task = path.startsWith('/tasks/');
+      ({ data: parent } = await asana.call(settings, `${path}?opt_fields=workspace.gid${task ? ',tags.name' : ''}`, endpoints));
+      if ('labels' in changes) {
+        const known = new Map((parent.tags || []).map(tag => [tag.name, tag.gid]));
+        const wanted = changes.labels.split(',').map(tag => tag.trim()).filter(Boolean);
+        let offset;
+        for (let page = 0; page < MAX_PAGES && wanted.some(name => !known.has(name)); page++) {
+          const tags = await asana.call(settings, `/workspaces/${parent.workspace.gid}/tags?opt_fields=name&limit=100${offset ? '&offset=' + encodeURIComponent(offset) : ''}`, endpoints);
+          for (const tag of tags.data) known.set(tag.name, tag.gid);
+          offset = tags.next_page?.offset; if (!offset) break;
+        }
+        const ids = wanted.map(name => known.get(name));
+        if (ids.some(id => !id)) throw new ServiceError('Choose existing Asana tags from this workspace.');
+        if (!task) body.tags = ids;
+        else {
+          const old = (parent.tags || []).map(tag => tag.gid);
+          for (const tag of ids.filter(id => !old.includes(id))) await asana.call(settings, `${path}/addTag`, endpoints, { method: 'POST', body: { tag } });
+          for (const tag of old.filter(id => !ids.includes(id))) await asana.call(settings, `${path}/removeTag`, endpoints, { method: 'POST', body: { tag } });
+        }
+      }
+    }
     if ('title' in changes) { if (!changes.title) throw new ServiceError('Asana needs a task name.'); body.name = changes.title; }
     if ('state' in changes) { if (!['completed', 'open'].includes(changes.state.toLowerCase())) throw new ServiceError(`An Asana task is Completed or Open, not “${changes.state}”.`); body.completed = changes.state.toLowerCase() === 'completed'; }
     if ('due' in changes) body.due_on = changes.due || null;
@@ -63,13 +95,17 @@ const asana = {
       if (!name.length) body.assignee = null;
       else if (name[0].includes('@')) body.assignee = name[0];
       else {
-        const { data: task } = await asana.call(settings, `/tasks/${encodeURIComponent(key)}?opt_fields=workspace.gid`, endpoints);
-        const { data: people } = await asana.call(settings, `/workspaces/${task.workspace.gid}/typeahead?resource_type=user&count=20&query=${encodeURIComponent(name[0])}&opt_fields=name,email`, endpoints);
+        const { data: people } = await asana.call(settings, `/workspaces/${parent.workspace.gid}/typeahead?resource_type=user&count=20&query=${encodeURIComponent(name[0])}&opt_fields=name,email`, endpoints);
         const person = (people || []).find(entry => String(entry.name).toLowerCase() === name[0].toLowerCase()) || (people?.length === 1 ? people[0] : null);
         if (!person) throw new ServiceError(`Asana has nobody called “${name[0]}” in this workspace.`); body.assignee = person.gid;
       }
     }
-    await asana.call(settings, `/tasks/${encodeURIComponent(key)}`, endpoints, { method: 'PUT', body });
+    return body;
+  },
+  async write(settings, key, changes, endpoints) {
+    const path = `/tasks/${encodeURIComponent(key)}`;
+    const body = await asana.payload(settings, path, changes, endpoints);
+    if (Object.keys(body).length) await asana.call(settings, path, endpoints, { method: 'PUT', body });
   },
 };
 

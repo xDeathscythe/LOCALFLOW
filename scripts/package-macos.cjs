@@ -34,6 +34,8 @@ fs.chmodSync(path.join(contents,'MacOS/LocalFlow'),0o755);
 for(const directory of ['desktop','host','bin','backend','tts','licenses','extensions','docs'])copy(directory);
 for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statSync(path.join(root,'assets',file)).isFile()))copy('assets/'+file);
 copy('assets/tts/README.md');
+execFileSync(process.execPath,[path.join(root,'scripts/stage-speakers.mjs')],{stdio:'inherit',windowsHide:true});
+copy('runtime/speakers/wespeaker.onnx','assets/wespeaker.onnx');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
 for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh','build/faster-whisper-1.2.1-single-pass.patch','src/garden/geometry.mjs'])copy(file);

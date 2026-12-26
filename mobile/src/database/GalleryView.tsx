@@ -9,13 +9,13 @@ import { T } from '@/ui/Text';
 import { useColors } from '@/ui/theme';
 import type { ViewProps } from './DatabaseScreen';
 import { PropertyValue } from './PropertyValue';
-import { telling, textOf, titleOf } from './values';
+import { telling, propertyText, titleOf } from './values';
 
 /** Two columns of cards with the page's cover, when it has one. */
 export function GalleryView({ properties, view, rows, open, more, space, head, empty }: ViewProps) {
   return (
     <FlashList data={rows} numColumns={2} masonry keyExtractor={row => row.id} onEndReached={more} contentContainerStyle={{ paddingHorizontal: 10, paddingBottom: space }} ListHeaderComponent={head && <View style={{ marginHorizontal: -10, paddingBottom: 8 }}>{head}</View>} ListEmptyComponent={empty}
-      renderItem={({ item }) => <Card row={item} properties={properties} told={telling(properties, view).concat(properties.filter(property => property.type === 'status')).filter(property => textOf(item.values[property.id])).slice(0, 3)} onPress={() => open(item)} />} />
+      renderItem={({ item }) => <Card row={item} properties={properties} told={telling(properties, view).concat(properties.filter(property => property.type === 'status')).filter(property => propertyText(property, item.values[property.id])).slice(0, 3)} onPress={() => open(item)} />} />
   );
 }
 

@@ -1,13 +1,12 @@
+import { NoteCode as NoteCodeNode } from './node-schema';
 import { CaptionField } from './caption';
 import { useEffect, useId, useRef, useState } from 'react';
-import CodeBlock from '@tiptap/extension-code-block';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from '@tiptap/react';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view';
 import { Captions, Check, Copy, ListOrdered, MoreHorizontal, WandSparkles, WrapText } from 'lucide-react';
 import { codeLanguages, formatCode, formatters, grammarOf, languageId, languageName } from './code-languages';
-import { registerBox, writeBox } from './markdown';
 import { message } from './platform';
 import { below, moveFocus, Popover, type Anchor } from './Popover';
 
@@ -90,10 +89,7 @@ const recent = () => { try { return JSON.parse(localStorage.getItem('localflow.n
 const remember = (name: string) => { try { localStorage.setItem('localflow.notes.recent-languages', JSON.stringify([name, ...recent().filter(value => value !== name)].slice(0, 4))); } catch { /* Only a convenience. */ } };
 export const lastLanguage = () => recent()[0];
 
-registerBox('code', { node: 'codeBlock', tag: 'figure', attributes: ['caption', 'wrap', 'lineNumbers', 'view', 'blockId'], build: (attrs, content) => ({ ...content[0], type: 'codeBlock', attrs: { ...content[0]?.attrs, ...attrs }, content: content[0]?.type === 'codeBlock' ? content[0].content : undefined }) });
-const flag = (name: string, initial: unknown) => ({ default: initial, parseHTML: (element: HTMLElement) => { const value = element.getAttribute(`data-${name}`); return value === null ? initial : value === 'true' ? true : value === 'false' ? false : value; }, renderHTML: (attrs: Record<string, unknown>) => { const value = attrs[name]; return value === null || value === undefined ? {} : { [`data-${name}`]: String(value) }; } });
-export const NoteCode = CodeBlock.extend({
-  addAttributes() { return { ...this.parent?.(), wrap: flag('wrap', null), caption: flag('caption', null), view: flag('view', null), lineNumbers: { ...flag('lineNumbers', null), parseHTML: element => element.getAttribute('data-linenumbers') === 'true' || null } }; },
+export const NoteCode = NoteCodeNode.extend({
   addNodeView: () => ReactNodeViewRenderer(CodeView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('.noteCodeTools,figcaption,.noteDiagram')) }),
   addProseMirrorPlugins() { return [...(this.parent?.() || []), codeColors()]; },
   addKeyboardShortcuts() {
@@ -108,8 +104,4 @@ export const NoteCode = CodeBlock.extend({
       },
     };
   },
-  renderMarkdown(node, helpers, context) {
-    const code = node.content?.map(child => child.text || '').join('') || '', fence = '`'.repeat(Math.max(3, ...[...code.matchAll(/`{3,}/g)].map(match => match[0].length + 1))), plain = `${fence}${node.attrs?.language || ''}\n${code}\n${fence}`; void helpers; void context;
-    const { caption, wrap, lineNumbers, view } = node.attrs || {}; return caption || wrap || lineNumbers || view ? writeBox('code', node.attrs, plain) : plain;
-  },
-}).configure({ enableTabIndentation: true, tabSize: 2, HTMLAttributes: {} });
+});

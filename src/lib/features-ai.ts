@@ -3,6 +3,8 @@ import type { ChartData, ChartSettings, Condition, Property, Repeat } from './da
 
 export type AiTask = 'improve' | 'proofread' | 'shorter' | 'longer' | 'tone' | 'simplify' | 'explain' | 'summarise' | 'translate' | 'action_items' | 'continue' | 'reformat' | 'suggest' | 'title' | 'ask'
   | 'draft' | 'outline' | 'brainstorm' | 'pros_cons' | 'email' | 'agenda' | 'blog' | 'social' | 'story' | 'poem' | 'table' | 'diagram' | 'flowchart';
+export type BoardWorker = 'claude' | 'codex' | 'cursor';
+export type ModelSpeed = { model: string; count: number; first: number; rate: number };
 export type AiModel = { model: string; label: string; description?: string; isDefault: boolean; efforts: string[]; defaultEffort?: string; images: boolean };
 export type AiStatus = { enabled: boolean; /** the Claude add-on is set up: aiHandOver starts one of its background tasks */ claude?: boolean; connected: boolean; models: AiModel[]; /** the account makes pictures */ images?: boolean; /** MCP connectors from Settings → Connections */ connectors?: { id: string; enabled: boolean; transport: string }[]; error?: string };
 export type AiSettings = { enabled: boolean; name: string; icon: string; model: string; effort: string; pinnedModels: string[]; approval: 'ask' | 'auto'; web: boolean; memory: boolean; instructions: string; instructionPages: string[]; style: string; stylePages: string[] };
@@ -19,8 +21,8 @@ export type AiChat = { id: string; title: string; icon?: string; pinned?: boolea
 export type AiChatRequest = { chatId?: string; text: string; skillId?: string; mode?: ChatMode; pageId?: string; pageIds?: string[]; people?: string[]; dates?: { from: string; to?: string; label?: string }[]; /** ids of connectors this question may use; every tool asks first */ connectors?: string[]; /** a separate browser; every site asks first */ browser?: boolean; selection?: string; files?: string[]; web?: boolean; write?: boolean; approval?: 'ask' | 'auto'; model?: string; effort?: string };
 
 export type AgentTrigger = { type: 'manual' } | { type: 'schedule'; repeat: Repeat } | { type: 'page_added' | 'page_removed' | 'page_changed' | 'comment_added'; targetId: string } | { type: 'property_changed'; targetId: string; property: string; /** only when it becomes this value */ value?: string }
-  /** a row whose property gets this value is a task; `working` and `done` are set at the start and the end */ | { type: 'task'; targetId: string; property: string; value: string; working?: string; done?: string } | { type: 'meeting_finished' };
-export type AgentInput = { id?: string; name: string; icon?: string; instructions: string; pages: 'all' | string[]; write: boolean; /** review: AI checks each change and asks about doubtful ones */ approval: 'ask' | 'auto' | 'review'; web: boolean; model?: string; effort?: string; trigger: AgentTrigger; paused?: boolean; /** answers in a comment when its name is mentioned with @ */ mention?: boolean; /** claude: runs as a background task of the Claude add-on */ engine?: 'claude'; /** agents it may hand work to */ helpers?: string[]; connectors?: string[]; browser?: boolean; /** sites and connector tools that no longer ask */ allowed?: string[] };
+  /** a row whose property gets this value is a task; `working` and `done` are set at the start and the end */ | { type: 'task'; targetId: string; property: string; value: string; statusProperty?: string; working?: string; done?: string; failed?: string } | { type: 'meeting_finished' };
+export type AgentInput = { id?: string; name: string; icon?: string; instructions: string; pages: 'all' | string[]; write: boolean; /** review: AI checks each change and asks about doubtful ones */ approval: 'ask' | 'auto' | 'review'; web: boolean; model?: string; effort?: string; trigger: AgentTrigger; paused?: boolean; /** answers in a comment when its name is mentioned with @ */ mention?: boolean; /** claude: runs as a background task of the Claude add-on */ engine?: 'claude'; worker?: BoardWorker; folder?: string; /** agents it may hand work to */ helpers?: string[]; connectors?: string[]; browser?: boolean; /** sites and connector tools that no longer ask */ allowed?: string[] };
 export type Agent = AgentInput & { id: string; createdAt: number; nextAt?: number; lastRunAt?: number; error?: string; running: boolean; /** the computer it runs on, when that is not this one */ elsewhere?: string };
 export type AgentRun = { id: string; agentId: string; reason: string; startedAt: number; endedAt?: number; status: 'running' | 'waiting' | 'done' | 'failed' | 'stopped'; text: string; /** the agent or chat that handed the work over */ from?: string; steps: AiStep[]; sources?: AiSource[]; charts?: AiChart[]; changes?: AiChange[]; undone?: boolean; error?: string; approvals: AiApproval[] };
 
@@ -39,6 +41,8 @@ export type Webhook = { id: string; name: string; url: string; events: string[];
 export type ConnectionsState = { enabled: boolean; running: boolean; port: number; url: string; error: string; tokens: Connection[]; webhooks: Webhook[]; log: { at: number; token: string; action: string; write?: boolean; ok: boolean; error?: string }[] };
 
 export interface AiFeatures {
+  aiBoardWorkers(): { id: BoardWorker; label: string; error?: string }[];
+  aiModelSpeeds(): ModelSpeed[];
   aiStatus(value?: { refresh?: boolean }): AiStatus;
   aiSettings(): AiSettings;
   aiSettingsSave(patch: Partial<AiSettings>): AiSettings;

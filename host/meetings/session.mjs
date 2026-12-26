@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'nod
 import { randomUUID } from 'node:crypto';
 import { basename, extname, isAbsolute, join } from 'node:path';
 import { createMeetingStore, importedAudio } from './store.mjs';
+import { editSpeaker, remoteFiles } from './speakers.mjs';
 import { createMeetingNotes, meetingActionId } from './notes.mjs';
 import { askCodex, summarizeMeeting, summaryKinds } from './summary.mjs';
 import { runMeetingSkill } from './skills.mjs';
@@ -25,14 +26,15 @@ export const DEFAULT_CONSENT = 'Hi everyone, I am transcribing this call with Lo
 const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'mp4', 'aac', 'ogg', 'opus', 'webm', 'flac'];
 const fileName = value => String(value || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Meeting';
 
-export async function createMeetingService({ directory, notes, transcription, native, binary, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting, translate = translateMeeting, ask = askCodex, runAgent = null, familiar = systemLanguages(), pollMs = 4000 }) {
+export async function createMeetingService({ directory, notes, transcription, native, binary, announce, separateSpeakers, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting, translate = translateMeeting, ask = askCodex, runAgent = null, familiar = systemLanguages(), pollMs = 4000 }) {
   const store = createMeetingStore(directory);
   // Settings written by earlier versions lack the newer fields; these defaults fill them in.
-  const settings = { automaticOffers: true, retainAudio: true, summaryLanguage: 'auto', languages: [], translateTo: null, consentText: '', summaryKind: 'auto', summaryInstructions: '', afterAgent: null, fileIn: 'folder', databaseId: null, ...store.readSettings() };
+  const settings = { automaticOffers: true, separateSpeakers: true, retainAudio: true, summaryLanguage: 'auto', languages: [], translateTo: null, consentText: '', sayNotice: false, summaryKind: 'auto', summaryInstructions: '', afterAgent: null, fileIn: 'folder', databaseId: null, ...store.readSettings() };
   const persistSettings = () => store.saveSettings(settings);
   const writer = createMeetingNotes({ notes, store, settings, persistSettings });
   let activeId = null, offer = null, capabilities = null, candidates = [], calendarEvents = [], closing = false, browser = null;
   let actions = Promise.resolve(), draining = null, summarizing = null, timer, currentJob = null, working = null, published = '';
+  let separating = null;
   const suppressed = new Map();
   // Applications that use the microphone now, by how many polls in a row they were seen (or missed).
   let detected = new Map(), detecting = null, watchedCall = null, watchedMissing = 0;
@@ -50,7 +52,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     return { excerpt, actionCount: actions.length, openActionCount: actions.filter(id => !session.completedActions?.[id]).length };
   };
   const publicSession = session => {
-    const { chunks, directory: privateDirectory, noteCreate, readable, typedNotes, ...value } = session;
+    const { chunks, notices, speakerTurns, directory: privateDirectory, noteCreate, readable, typedNotes, ...value } = session;
     return { ...value, ...digest(session), chunkCount: chunks.length, processedChunks: chunks.filter(chunk => chunk.status === 'done').length, pendingChunks: chunks.filter(chunk => ['pending', 'processing'].includes(chunk.status)).length, failedChunks: chunks.filter(chunk => chunk.status === 'error').length };
   };
   const detail = (session, language) => {
@@ -74,13 +76,51 @@ export async function createMeetingService({ directory, notes, transcription, na
     }
     return null;
   }
-  const status = () => ({ active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null, focus: focus(),
+  let speech = null, noticeError = '';
+  const status = () => ({ speakingNotice: Boolean(speech), noticeError, active: active() ? publicSession(active()) : null, offer: offer ? { ...offer } : null, focus: focus(),
     sessions: [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).slice(0, 100).map(publicSession), settings: { ...settings }, consent: settings.consentText || DEFAULT_CONSENT, capabilities, candidates, browser: browser?.status() || null, errors: store.errors });
   const publish = () => {
     if (closing) return;
     const value = status(), text = JSON.stringify(value);
     if (text !== published) { published = text; notify({ type: 'meeting-state', ...value }); }
   };
+  // Keep playback outside the recorder queue. A manual notice can straddle the start of capture.
+  function trackNotice(session) {
+    if (!speech || speech.range) return;
+    const range = { text: speech.text, startMs: session.elapsedMs };
+    speech.started = Date.now();
+    speech.range = range;
+    speech.session = session;
+    (session.notices ||= []).push(range);
+    store.save(session);
+  }
+  function finishNotice(job) {
+    if (!job || job !== speech) return;
+    speech = null;
+    if (job.range) {
+      job.range.endMs = Math.max(job.session.elapsedMs, job.range.startMs + Date.now() - job.started);
+      store.save(job.session);
+    }
+    publish();
+  }
+  function stopNotice() {
+    speech?.controller.abort();
+    finishNotice(speech);
+    return status();
+  }
+  function sayNotice() {
+    if (closing || speech) return status();
+    noticeError = '';
+    const job = speech = { controller: new AbortController(), text: settings.consentText || DEFAULT_CONSENT };
+    if (active()) trackNotice(active());
+    publish();
+    void (async () => {
+      try { await announce(job.text, job.controller.signal); }
+      catch { if (speech === job) noticeError = 'Could not play the notice. Copy it into the call chat instead.'; }
+      finally { finishNotice(job); }
+    })();
+    return status();
+  }
   const recordError = (session, error) => { session.errors ||= []; const message = failureText(error); if (!session.errors.includes(message)) { session.errors.push(message); store.save(session); } };
   const syncNote = async (session, summary = store.readSummary(session.id)) => {
     if (session.deleted) return;
@@ -88,6 +128,8 @@ export async function createMeetingService({ directory, notes, transcription, na
     catch (error) { session.noteError = failureText(error); store.save(session); }
   };
   const recover = session => {
+    // A crashed host cannot still own playback. Bound unfinished intervals before recovery.
+    for (const notice of session.notices || []) notice.endMs ??= Math.max(notice.startMs, session.elapsedMs);
     if (session.id === activeId) {
       // The native recorder survives a host restart. Only finalized journal entries are safe to replay while it owns .part files.
       const journal = join(store.audioDirectory(session.id), 'manifest.jsonl');
@@ -105,6 +147,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       session.state = 'interrupted'; session.interrupted = true; session.endedAt = session.endedAt || Date.now();
       recordError(session, new Error('Recording was interrupted. Saved audio is being recovered; recording has not restarted.'));
     }
+    if (session.speakerState === 'running') session.speakerState = 'pending';
     if (session.summaryState === 'running') session.summaryState = 'pending';
     store.save(session);
   };
@@ -158,7 +201,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (closing || session.deleted || session.summaryState !== 'running') return;
       store.saveSummary(session.id, summary); digests.delete(session.id);
       session.summaryError = null; session.nextSummaryRetryAt = null;
-      await syncNote(session, summary);
+      await syncNote(session);
       if (session.deleted || session.summaryState !== 'running') return;
       if (!settings.retainAudio && !session.noteError) { store.removeAudio(session.id); session.audioRetained = false; }
       // Whoever sees "ready" opens the note, so the note comes first.
@@ -221,10 +264,39 @@ export async function createMeetingService({ directory, notes, transcription, na
     if (whole - chunk.endMs > 500 && !session.chunks.some(item => item.index === chunk.index + 1)) store.addChunk(session, { source: 'remote', index: chunk.index + 1, startMs: chunk.endMs, endMs: whole, path: chunk.path, imported: true });
     store.save(session);
   }
+  async function identify(session) {
+    const files = remoteFiles(session);
+    if (!files.length) { delete session.speakerState; store.save(session); return; }
+    const controller = new AbortController();
+    separating = { id: session.id, controller };
+    session.speakerState = 'running'; store.save(session); publish();
+    try {
+      const turns = await separateSpeakers(files, controller.signal);
+      if (controller.signal.aborted || session.deleted) return;
+      session.speakerTurns = turns;
+      session.speakerState = 'ready';
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        session.speakerState = 'error'; session.speakerError = failureText(error);
+      }
+    } finally {
+      separating = null;
+      if (session.speakerState === 'running') session.speakerState = 'pending';
+      store.save(session); publish();
+    }
+  }
+
   async function summarizePending() {
     for (const session of store.sessions.values()) {
       if (closing) return;
-      if (activeStates.has(session.state) || session.chunks.some(chunk => ['pending', 'processing'].includes(chunk.status)) || ['ready', 'empty', 'running', 'error'].includes(session.summaryState) || session.nextSummaryRetryAt > Date.now()) continue;
+      if (activeStates.has(session.state) || session.chunks.some(chunk => ['pending', 'processing'].includes(chunk.status))) continue;
+      if (session.speakerState === 'pending' && !session.chunks.some(chunk => chunk.status === 'error')) {
+        if (activeId) continue;
+        await identify(session);
+        if (closing || session.deleted || session.speakerState === 'pending') continue;
+        if (session.summaryState === 'ready' || session.nextSummaryRetryAt > Date.now()) await syncNote(session);
+      }
+      if (['ready', 'empty', 'running', 'error'].includes(session.summaryState) || session.nextSummaryRetryAt > Date.now()) continue;
       if (session.chunks.some(chunk => chunk.status === 'error')) { await syncNote(session); session.state = 'error'; session.summaryState = 'error'; finish(session); continue; }
       await syncNote(session); if (!closing) await finishSession(session);
     }
@@ -311,8 +383,9 @@ export async function createMeetingService({ directory, notes, transcription, na
     const id = randomUUID(), now = Date.now();
     const session = { id, title: shortText(value.title) || (shortText(value.application) ? `${shortText(value.application, 100)} call` : 'Meeting'), application: shortText(value.application), callId: shortText(value.callId, 500), conferenceId: shortText(value.conferenceId || value.calendarEvent?.conferenceId, 500), calendarEvent: value.calendarEvent,
       startedAt: now, state: 'starting', elapsedMs: 0, muted: false, processId: value.processId || 0, loopbackMode, microphoneDeviceId: value.microphoneDeviceId,
-      summaryState: 'waiting', errors: [], chunks: [], audioRetained: true, readable: true, ...(value.languages ? { languages: value.languages } : {}) };
+      summaryState: 'waiting', errors: [], chunks: [], audioRetained: true, readable: true, ...(separateSpeakers && settings.separateSpeakers ? { speakerState: 'pending' } : {}), ...(value.languages ? { languages: value.languages } : {}) };
     mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session); activeId = id; offer = null; recordedNow.add(id);
+    separating?.controller.abort();
     watchedCall = [...detected.values()].find(call => call.callId === session.callId || session.processId && call.processId === session.processId)?.callId || null; watchedMissing = 0;
     suppress(session);
     publish();
@@ -320,6 +393,8 @@ export async function createMeetingService({ directory, notes, transcription, na
       // The recorder comes first: the note can be written a moment later, a spoken word cannot be recorded again.
       const capture = await native('meeting-call', { action: 'start', sessionId: id, directory: store.audioDirectory(id), processId: session.processId, microphoneDeviceId: session.microphoneDeviceId, loopbackMode });
       session.state = capture.state || 'recording'; session.sources = capture.sources || []; store.save(session); publish();
+      if (speech) trackNotice(session);
+      else if (session.state === 'recording' && settings.sayNotice === true) sayNotice();
       await syncNote(session);
     } catch (error) {
       await native('meeting-call', { action: 'stop', sessionId: id }).catch(() => {});
@@ -339,6 +414,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   }
   async function stop() {
     const session = active(); if (!session) return status();
+    stopNotice();
     session.state = 'stopping'; store.save(session); publish();
     try {
       const result = await native('meeting-call', { action: 'stop', sessionId: session.id });
@@ -358,6 +434,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   const settled = id => { const session = store.get(id); if (session.id === activeId || activeStates.has(session.state)) throw new Error('Stop this meeting first.'); return session; };
   const interrupt = session => {
     if (currentJob?.startsWith(`meeting:${session.id}:`)) transcription.cancel(currentJob);
+    if (separating?.id === session.id) separating.controller.abort();
     if (working?.id === session.id) working.controller.abort();
   };
   const reopen = session => {
@@ -378,7 +455,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     // The time of the file is the best guess of when the recording ended.
     const startedAt = Math.min(Date.now(), Number.isFinite(file.mtimeMs) && file.mtimeMs > 0 ? file.mtimeMs : Date.now());
     const session = { id, title: shortText(value.title) || shortText(name.slice(0, -extension.length), 160) || 'Recording', application: '', callId: '', conferenceId: '', startedAt, state: 'processing', elapsedMs: 0, muted: false, processId: 0, loopbackMode: 'system',
-      summaryState: 'pending', errors: [], chunks: [], audioRetained: true, readable: true, imported: { name: shortText(name, 200), extension: extension.slice(1) }, ...(value.languages ? { languages: value.languages } : {}) };
+      summaryState: 'pending', errors: [], chunks: [], audioRetained: true, readable: true, ...(separateSpeakers && settings.separateSpeakers ? { speakerState: 'pending' } : {}), imported: { name: shortText(name, 200), extension: extension.slice(1) }, ...(value.languages ? { languages: value.languages } : {}) };
     mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session);
     const copy = join(store.audioDirectory(id), `imported${extension}`);
     copyFileSync(path, copy);
@@ -390,6 +467,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   const running = new Set();
   /** Work that waits for a dialog or the language model; recording controls must not wait behind it. */
   const outside = {
+    'stop-notice': stopNotice,
     import: async value => {
       const path = typeof value.path === 'string' ? value.path : (await native('open-dialog', { title: 'Choose a recording', extensions: AUDIO_EXTENSIONS }))?.[0];
       if (!path) return null;
@@ -430,6 +508,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     },
   };
   const methods = {
+    'say-notice': sayNotice,
     status, list: () => [...store.sessions.values()].sort((a, b) => b.startedAt - a.startedAt).map(publicSession), sources: probe, start,
     offer: async value => {
       if (value.processId || value.callId) return makeOffer(value, value.kind === 'calendar' ? 'calendar' : 'manual');
@@ -440,6 +519,19 @@ export async function createMeetingService({ directory, notes, transcription, na
     },
     read: value => detail(store.get(value.id), value.language),
     'read-note': value => { if (typeof value.noteId !== 'string') throw new Error('Choose a meeting note.'); const session = [...store.sessions.values()].find(session => session.noteId === value.noteId); return session ? detail(session, value.language) : null; },
+    'separate-speakers': value => {
+      const session = settled(value.id);
+      if (!separateSpeakers || session.speakerTurns || ['pending', 'running'].includes(session.speakerState)) throw new Error('Speaker separation is unavailable.');
+      if (session.chunks.some(chunk => chunk.status !== 'done')) throw new Error('Finish transcription first.');
+      if (session.audioRetained === false || !remoteFiles(session).some(file => existsSync(file.path))) throw new Error('No call audio was kept for this meeting.');
+      session.speakerState = 'pending'; delete session.speakerError;
+      store.save(session); publish(); wake(); return status();
+    },
+    'edit-speaker': async value => {
+      const session = settled(value.id);
+      editSpeaker(session, value); digests.delete(session.id);
+      store.save(session); publish(); await syncNote(session); return detail(session);
+    },
     'action-check': async value => {
       const session = store.get(value.id), summary = store.readSummary(session.id);
       if (!Number.isSafeInteger(value.index) || value.index < 0 || typeof value.checked !== 'boolean' || !summary?.actions[value.index] || summary.actions[value.index].text !== value.text) throw new Error('This meeting action changed. Reload its summary before updating the checklist.');
@@ -465,11 +557,25 @@ export async function createMeetingService({ directory, notes, transcription, na
     stop, 'set-source': setSource,
     configure: value => {
       if (Object.hasOwn(value, 'automaticOffers')) { if (typeof value.automaticOffers !== 'boolean') throw new Error('Invalid meeting notification setting.'); settings.automaticOffers = value.automaticOffers; }
+      if (Object.hasOwn(value, 'separateSpeakers')) {
+        if (typeof value.separateSpeakers !== 'boolean') throw new Error('Invalid speaker setting.');
+        settings.separateSpeakers = value.separateSpeakers;
+        if (!value.separateSpeakers) for (const session of store.sessions.values()) {
+          if (session.speakerState === 'pending' || session.speakerState === 'running') {
+            if (separating?.id === session.id) separating.controller.abort();
+            delete session.speakerState; store.save(session);
+          }
+        }
+      }
       if (Object.hasOwn(value, 'retainAudio')) { if (typeof value.retainAudio !== 'boolean') throw new Error('Invalid audio retention setting.'); settings.retainAudio = value.retainAudio; }
       if (Object.hasOwn(value, 'summaryLanguage')) { if (typeof value.summaryLanguage !== 'string' || !/^(auto|[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$/.test(value.summaryLanguage)) throw new Error('Choose a language code.'); settings.summaryLanguage = value.summaryLanguage; }
       if (typeof value.askAgain === 'string') { const { [value.askAgain]: _, ...others } = settings.declined || {}; settings.declined = others; }
       if (Object.hasOwn(value, 'languages')) settings.languages = languageList(value.languages);
       if (Object.hasOwn(value, 'translateTo')) { if (value.translateTo !== null && !isLanguage(value.translateTo)) throw new Error('Choose a language code.'); settings.translateTo = value.translateTo; }
+      if (Object.hasOwn(value, 'sayNotice')) {
+        if (typeof value.sayNotice !== 'boolean') throw new Error('Invalid spoken notice setting.');
+        settings.sayNotice = value.sayNotice;
+      }
       if (!settings.automaticOffers && offer?.kind !== 'manual') offer = null;
       if (Object.hasOwn(value, 'consentText')) { if (typeof value.consentText !== 'string' || value.consentText.length > 2000) throw new Error('The notice can be at most 2000 characters long.'); settings.consentText = value.consentText.trim() === DEFAULT_CONSENT ? '' : value.consentText.trim(); }
       if (Object.hasOwn(value, 'summaryKind')) { if (!summaryKinds.includes(value.summaryKind)) throw new Error('Choose a kind of summary.'); settings.summaryKind = value.summaryKind; }
@@ -507,6 +613,8 @@ export async function createMeetingService({ directory, notes, transcription, na
       const session = settled(value.id);
       if (value.audioOnly) {
         if (session.chunks.some(chunk => chunk.status !== 'done')) throw new Error('This audio is still needed: not all of it is transcribed yet.');
+        if (separating?.id === session.id) separating.controller.abort();
+        if (['pending', 'running'].includes(session.speakerState)) delete session.speakerState;
         store.removeAudio(session.id); session.audioRetained = false; store.save(session);
       } else {
         store.remove(session); digests.delete(session.id); recordedNow.delete(session.id);
@@ -593,6 +701,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (typeof state.muted === 'boolean') session.muted = state.muted;
       if (Array.isArray(state.sources)) session.sources = state.sources;
       if (['stopped', 'error'].includes(state.state) && activeId === session.id && session.state !== 'stopping') {
+        stopNotice();
         if (state.state === 'error') session.captureFailed = true;
         for (const chunk of state.chunks || []) store.addChunk(session, chunk);
         session.endedAt = Date.now(); session.state = 'processing'; session.summaryState = 'pending'; activeId = null; store.save(session); wake();
@@ -628,7 +737,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     nativeEvent,
     async close() {
       if (closing) return;
-      closing = true; clearInterval(timer); clearInterval(pollTimer); working?.controller.abort(); for (const controller of running) controller.abort(); if (currentJob) transcription.cancel(currentJob);
+      closing = true; stopNotice(); separating?.controller.abort(); clearInterval(timer); clearInterval(pollTimer); working?.controller.abort(); for (const controller of running) controller.abort(); if (currentJob) transcription.cancel(currentJob);
       await browser?.close(); await actions; await detecting;
       if (active()) await stop();
       await draining; await summarizing; store.saveSettings(settings);

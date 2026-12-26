@@ -1,7 +1,8 @@
 // A phone restart, a delayed acknowledgement, and edits made on the computer.
 import assert from 'node:assert/strict';
-import { createCellDrafts, matchesCell } from '../src/database/drafts.ts';
-import { createDatabases } from '../src/core/database.ts';
+import './setup.mjs';
+const { createCellDrafts, matchesCell } = await import('../src/database/drafts.ts');
+const { createDatabases } = await import('../src/core/database.ts');
 
 const files = new Map();
 const storage = { setItem: (key, value) => files.set(key, value), getItem: key => files.get(key) };
@@ -17,13 +18,13 @@ assert.ok(matchesCell(restored, 'number', 5));
 assert.ok(!matchesCell(restored, 'number', 6));
 assert.ok(!matchesCell(restored, 'text', 5));
 
-let cost = 6, revision = '1', writes = 0, race = false;
+let type = 'number', cost = 6, revision = '1', writes = 0, race = false;
 const link = {
   state: { get: () => ({ phase: 'online' }) },
   async call(method, input) {
     assert.equal(input.id, 'garden');
     if (method === 'database.row') {
-      const value = { database: { revision, properties: [{ id: 'cost', type: 'number' }] }, rows: [{ id: 'one', values: { cost } }] };
+      const value = { database: { revision, properties: [{ id: 'cost', type }] }, rows: [{ id: 'one', values: { cost } }] };
       if (race) { cost = 8; revision = '2'; }
       return { value };
     }
@@ -33,9 +34,13 @@ const link = {
     cost = input.rows[0].values.cost;
   },
 };
-const db = createDatabases({ link, resolve: key => key });
-const save = () => db.patchRow('garden', 'one', { cost: Number(restored.text) }, restored).then(() => second.drop(restored));
-await assert.rejects(save, /cell changed/);
+const values = { get: (key, fallback) => files.get(key) ?? fallback, set: (key, value) => files.set(key, value) };
+const db = createDatabases({ link, resolve: key => key, values, tree: { get: () => ({ byId: new Map() }) } });
+const save = () => db.patchRow('garden', 'one', { cost: Number(restored.text) }, { cost: restored.before }, restored).then(() => second.drop(restored));
+await assert.rejects(save, /row changed/);
+type = 'text';
+await assert.rejects(save, /property changed/);
+type = 'number';
 assert.equal(writes, 0);
 cost = 5; race = true;
 await assert.rejects(save, /Revision changed/);

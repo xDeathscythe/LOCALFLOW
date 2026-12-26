@@ -174,6 +174,11 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
   const currentChat = snapshot?.projects?.chats.find(chat => chat.id === snapshot.projects?.activeId);
   const openingTask = useRef(false);
   useEffect(() => { if (visible) { setGarden(!openingTask.current); openingTask.current = false; } }, [visible]);
+  useEffect(() => {
+    const open = () => { openingTask.current = !visible; setGarden(false); setOpenTask(''); onOpen(); };
+    window.addEventListener('localflow-open-niwa-chat', open);
+    return () => window.removeEventListener('localflow-open-niwa-chat', open);
+  }, [visible, onOpen]);
   const reviewTask = (id: string) => { openingTask.current = !visible; setGarden(false); showTask(id); if (!visible) onOpen(); };
   return <>{sidebar && visible && snapshot?.projects && <ProjectSidebar target={sidebar} projects={snapshot.projects} disabled={active || busy} run={async work => { setGarden(false); await act(work); }} />}
     <GardenSpace visible={visible && garden} claimMicrophone={() => !microphoneBusy && claimMicrophone()} releaseMicrophone={releaseMicrophone} openNote={openNote} openChat={() => setGarden(false)} />

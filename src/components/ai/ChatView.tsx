@@ -99,6 +99,22 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
   }), []);
   useLayoutEffect(() => { if (follow.current && log.current) log.current.scrollTop = log.current.scrollHeight; }, [messages, approvals]);
   useLayoutEffect(() => { const element = input.current; if (element) { element.style.height = '0px'; element.style.height = `${Math.min(200, Math.max(40, element.scrollHeight))}px`; } }, [text]);
+  const [sendingToNiwa, setSendingToNiwa] = useState(false);
+  const giveToNiwa = async () => {
+    const task = text.trim();
+    if (!task || sendingToNiwa) return;
+    setSendingToNiwa(true); setError('');
+    try {
+      const { projects, settings, busy } = await window.localflow.niwaSnapshot();
+      if (busy) throw new Error('Niwa is working. Wait for it to finish or stop it in Brainstorm space.');
+      const chat = projects?.chats.find(item => item.id === projects.activeId);
+      if (!window.confirm(`Send this draft to Niwa in “${chat?.label || 'current chat'}”?\n\n${task}\n\nOnly this text goes to Niwa. It can use your computer and code tools with its current access (${settings.access}) in ${settings.cwd}.`)) return;
+      await window.localflow.niwaSend(task);
+      setPicker(''); setText(current => current.trim() === task ? '' : current);
+      window.dispatchEvent(new Event('localflow-open-niwa-chat'));
+    } catch (failure) { setPicker(''); setError(errorText(failure)); }
+    finally { setSendingToNiwa(false); }
+  };
   const send = async (value: Partial<AskRequest> & { text: string; mode?: ChatMode }) => {
     if (!value.text.trim() && !value.skillId) return; setError(''); setNotice(''); follow.current = true; const target = value.pageId || (usePage && page ? page.id : undefined);
     try {
@@ -138,7 +154,10 @@ export function ChatView({ chatId, setChatId, chat, ai, tree, pageId, selection,
       {error && <div className="errorBox" role="alert">{error}</div>}{notice && <p className="aiNotice" role="status">{notice}<button type="button" aria-label="Dismiss" onClick={() => setNotice('')}><X size={12} /></button></p>}
       {messages.length > 0 && <NotConnected ai={ai} onSettings={onSettings} />}
       {picker === 'pages' && <ContextPicker entries={tree.entries} pages={pages} togglePage={id => setPages(value => value.includes(id) ? value.filter(item => item !== id) : [...value, id])} people={people} togglePerson={name => setPeople(value => value.includes(name) ? value.filter(item => item !== name) : [...value, name])} days={days} toggleDay={next => setDays(value => value.some(item => dayText(item) === dayText(next)) ? value.filter(item => dayText(item) !== dayText(next)) : [...value, next])} close={() => { setPicker(''); input.current?.focus(); }} />}
-      {picker === 'tools' && <div className="aiPicker aiTools" role="group" aria-label="Tools outside the notes" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setPicker(''); input.current?.focus(); } }}><OutsideTools status={ai.status} connectors={connectors} browser={browser} change={value => { if (value.connectors) setConnectors(value.connectors); if (value.browser !== undefined) setBrowser(value.browser); }} onSettings={() => onSettings('connections')} /></div>}
+      {picker === 'tools' && <div className="aiPicker aiTools" role="group" aria-label="Tools outside the notes" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setPicker(''); input.current?.focus(); } }}><OutsideTools status={ai.status} connectors={connectors} browser={browser} change={value => { if (value.connectors) setConnectors(value.connectors); if (value.browser !== undefined) setBrowser(value.browser); }} onSettings={() => onSettings('connections')} />
+        <p>For tasks on your computer or in code, type a draft and review it before sending.</p>
+        <button type="button" disabled={!text.trim() || sendingToNiwa || running || !ai.status?.enabled} onClick={() => void giveToNiwa()}>Send draft to Niwa…</button>
+      </div>}
       {picker === 'skills' && <div className="aiPicker" role="listbox" aria-label="Skills" onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setPicker(''); input.current?.focus(); } }}>{ai.prompts.map((item, index) => <button type="button" key={item.id} role="option" autoFocus={!index} aria-selected={item.id === skillId} onClick={() => { setSkillId(item.id); setPicker(''); input.current?.focus(); }}><Sparkles size={13} /><span>{item.icon} {item.name}</span></button>)}{!ai.prompts.length && <p>No skills yet.</p>}<button type="button" onClick={() => { setPicker(''); onSkills(); }}>Manage skills…</button></div>}
       <div className="aiContext">
         {page && usePage && <span><PageIcon entry={page} size={11} />{page.title}<button type="button" aria-label="Leave out the open page" onClick={() => setUsePage(false)}><X size={11} /></button></span>}{page && !usePage && <button type="button" className="aiAddPage" onClick={() => setUsePage(true)}>+ {page.title}</button>}

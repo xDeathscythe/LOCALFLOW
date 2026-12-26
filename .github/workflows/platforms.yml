@@ -88,10 +88,12 @@ jobs:
           npm run test:niwa && npm run test:cleanup-auth && npm run test:notes && npm run test:graphical-rule
           npm run test:history
           npm run test:ai
+          npm run test:ai-workers
           npm run test:local-api
-          npm run test:connect   # tests/connect.test.mjs and tests/connect-services.test.mjs, stand-in servers only
+          npm run test:connect   # tests/connect.test.mjs, tests/connect-services.test.mjs and tests/connect-previews.test.mjs (stand-ins)
           npm run test:security
           npm run test:ui-ai
+          npm run test:ui-ai-workers
           npm run test:ui-audit
           npm run test:ui-crawl
       - name: Notes store, editor store, import, export and backup
@@ -111,6 +113,12 @@ jobs:
           npm run test:workspace
           npm run test:garden
           npm run test:link
+      - name: Phone sync, editor and desktop round trips
+        if: contains(matrix.group, 'pages')
+        run: |
+          npm ci --prefix mobile
+          npm run test:mobile
+          npm run test:mobile:desktop
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |
@@ -158,7 +166,12 @@ jobs:
           for test in meetings meeting-host meeting-abilities meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
           node tests/meeting-block-ui.test.mjs
           node tests/meeting-block-ui.test.mjs --windows
+          npm run test:meeting-consent
           python tests/meeting-transcription.test.py
+          npm run test:meeting-speakers
+          npm run test:meeting-speakers:ui
+          python -m pip install --quiet faster-whisper==1.2.1
+          npm run test:meeting-speakers:model
       - name: Install the Claude add-on on Windows
         if: contains(matrix.group, 'input') && runner.os == 'Windows'
         shell: powershell

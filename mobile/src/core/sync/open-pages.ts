@@ -30,7 +30,7 @@ export function createOpenPages({ tree, documents, outbox, resolve }: Context, w
     // An open screen keeps the id it asked for, also after the computer gave the page another one.
     return {
       ...own, id: key, parentId, label: row?.label ?? node.label, content: row?.content ?? '', document: rich(key, row?.document ?? null), html: row?.html ?? undefined,
-      presentation: (row?.presentation ? JSON.parse(row.presentation) as Presentation : node.presentation), revision: saved?.revision ?? '', unsent: Boolean(draft) || Boolean(outbox.open(id, 'create', 'rename')),
+      presentation: node.presentation?.locked ? node.presentation : (row?.presentation ? JSON.parse(row.presentation) as Presentation : node.presentation), revision: saved?.revision ?? '', unsent: Boolean(draft) || Boolean(outbox.open(id, 'create', 'rename')),
       conflict: theirs && { label: theirs.label, content: theirs.content, document: theirs.document ?? undefined, html: theirs.html ?? undefined, revision: theirs.revision, updatedAt: theirs.updatedAt },
     };
   };
