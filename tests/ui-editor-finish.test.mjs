@@ -79,10 +79,9 @@ const parts = {
     assert.match(JSON.stringify(back.document), /Before[\s\S]*syncedBlock[\s\S]*After/);
   },
   async spelling() {
-    // A right click on a word keeps the menu of the system (with spelling suggestions); beside the text the block menu opens.
+    // Corrections of a misspelled word are in ui-blocks-more. A correct word, and the space beside the text, open the block menu.
     await open([p('Somme wrds here')]); const word = await page.locator('.noteProse p').first().boundingBox();
-    const prevented = await page.evaluate(([x, y]) => { const target = document.elementFromPoint(x, y), event = new MouseEvent('contextmenu', { clientX: x, clientY: y, bubbles: true, cancelable: true }); target.dispatchEvent(event); return event.defaultPrevented; }, [word.x + 8, word.y + word.height / 2]);
-    assert.equal(prevented, false, 'The system menu stays on a word.'); assert.equal(await page.locator('[aria-label="Block actions menu"]').count(), 0);
+    app.answers['spell-check'] = [{ misspelled: false, suggestions: [] }]; await page.mouse.click(word.x + 8, word.y + word.height / 2, { button: 'right' }); await page.waitForSelector('[aria-label="Block actions menu"]'); await key('Escape'); await page.waitForSelector('[aria-label="Block actions menu"]', { state: 'detached' });
     await page.mouse.click(word.x + word.width - 20, word.y + word.height / 2, { button: 'right' }); await page.waitForSelector('[aria-label="Block actions menu"]'); await key('Escape');
   },
   async turnInto() {
