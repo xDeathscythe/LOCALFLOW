@@ -141,6 +141,45 @@ fn text(value: &Value) -> Result<&str, String> {
         .filter(|v| v.len() <= 2_000_000)
         .ok_or("Invalid text.".into())
 }
+/** Whether a WebView2 permission request comes from LocalFlow's own page (http://tauri.localhost), not from an embed. */
+#[cfg(windows)]
+unsafe fn own_page(args: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2PermissionRequestedEventArgs) -> windows::core::Result<bool> {
+    let mut raw = windows::core::PWSTR::null();
+    args.Uri(&mut raw)?;
+    let uri = raw.to_string().unwrap_or_default();
+    windows::Win32::System::Com::CoTaskMemFree(Some(raw.0 as _));
+    Ok(tauri::Url::parse(&uri).is_ok_and(|url| url.host_str() == Some("tauri.localhost")))
+}
+/** Windows of single pages: their place editors may ask for the position; everything else keeps WebView2's default. */
+#[cfg_attr(not(windows), allow(unused_variables))]
+pub fn location_permission(window: &WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    window
+        .with_webview(|platform| unsafe {
+            use webview2_com::{Microsoft::Web::WebView2::Win32::*, PermissionRequestedEventHandler};
+            let configure = || -> windows::core::Result<()> {
+                let view = platform.controller().CoreWebView2()?;
+                let handler = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+                    if let Some(args) = args {
+                        let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
+                        args.PermissionKind(&mut kind)?;
+                        if kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION {
+                            args.SetState(if own_page(&args)? { COREWEBVIEW2_PERMISSION_STATE_ALLOW } else { COREWEBVIEW2_PERMISSION_STATE_DENY })?;
+                        }
+                    }
+                    Ok(())
+                }));
+                let mut token = 0;
+                view.add_PermissionRequested(&handler, &mut token)?;
+                Ok(())
+            };
+            if let Err(error) = configure() {
+                eprintln!("Location permission setup: {error}");
+            }
+        })
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
 // macOS: WKWebView grants page microphone requests by default; the system asks once for the app.
 #[cfg_attr(not(windows), allow(unused_variables))]
 pub fn microphone(window: &WebviewWindow) -> Result<(), String> {
@@ -156,7 +195,9 @@ pub fn microphone(window: &WebviewWindow) -> Result<(), String> {
                     if let Some(args) = args {
                         let mut kind = COREWEBVIEW2_PERMISSION_KIND_UNKNOWN_PERMISSION;
                         args.PermissionKind(&mut kind)?;
-                        args.SetState(if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                        // The position for "Current location" of places, asked by LocalFlow's own page, never by a frame.
+                        let own = kind == COREWEBVIEW2_PERMISSION_KIND_GEOLOCATION && own_page(&args)?;
+                        args.SetState(if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE || own {
                             COREWEBVIEW2_PERMISSION_STATE_ALLOW
                         } else {
                             COREWEBVIEW2_PERMISSION_STATE_DENY
@@ -180,6 +221,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
     match method {
         "text-tools-selection" | "text-tools-open" | "text-tools-close" | "text-tools-run" | "text-tools-copy" | "text-tools-recognize" => crate::text_tools::dispatch(app, method, first.clone()).await,
         "spell-check" | "spell-learn" => crate::spelling::dispatch(app, method, first).await,
+        "location-current" => crate::location::current(app).await,
         "get-appearance" => Ok(json!(theme()?)),
         "get-appearance-choice" => Ok(json!(choice()?)),
         "set-appearance" => {

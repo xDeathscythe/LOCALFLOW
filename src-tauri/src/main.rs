@@ -14,6 +14,7 @@ mod paths;
 mod panel;
 mod pdf;
 mod quick_note;
+mod location;
 mod shell;
 mod spelling;
 mod uploads;

@@ -39,6 +39,7 @@ pub fn allowed(url: &tauri::Url) -> bool {
 }
 
 /** Frames of a page: the navigation rule, plus the own files that Windows serves from http://localflow-asset.localhost. */
+#[cfg_attr(not(windows), allow(dead_code))]
 pub fn frame_allowed(url: &tauri::Url) -> bool {
     allowed(url) || (url.scheme() == "http" && url.host_str() == Some("localflow-asset.localhost"))
 }
@@ -49,11 +50,11 @@ pub fn guard_frames(window: &tauri::WebviewWindow) -> Result<(), String> {
     #[cfg(windows)]
     window
         .with_webview(|platform| unsafe {
-            use webview2_com::{FrameNavigationStartingEventHandler, Microsoft::Web::WebView2::Win32::*};
+            use webview2_com::NavigationStartingEventHandler;
             use windows::core::PWSTR;
             let setup = || -> windows::core::Result<()> {
                 let view = platform.controller().CoreWebView2()?;
-                let handler = FrameNavigationStartingEventHandler::create(Box::new(|_, args| {
+                let handler = NavigationStartingEventHandler::create(Box::new(|_, args| {
                     let Some(args) = args else { return Ok(()) };
                     let mut raw = PWSTR::null();
                     args.Uri(&mut raw)?;

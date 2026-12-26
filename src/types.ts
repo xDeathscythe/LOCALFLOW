@@ -145,6 +145,8 @@ declare global {
       /** The system's spell checker (src-tauri/src/spelling.rs); null in a browser without the shell. */
       spellCheck: (value: { word: string; language?: string }) => Promise<{ misspelled: boolean; suggestions: string[] } | null>;
       spellLearn: (value: { word: string; language?: string }) => Promise<null>;
+      /** macOS: the position from CoreLocation (errors 'denied', 'off', 'timeout'); null where the web view's geolocation is used (Windows). */
+      locationCurrent: () => Promise<{ lat: number; lon: number; accuracy?: number } | null>;
       getShortcuts: () => Promise<ShortcutConfig>;
       setShortcutCapture: (active: boolean) => Promise<void>;
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;

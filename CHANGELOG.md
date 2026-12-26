@@ -29,6 +29,10 @@
 - Spelling: a right click on a misspelled word in a page shows the suggestions of the system's spell checker
   (macOS spelling, Windows spell checking) in LocalFlow's own menu, with "Add to dictionary"; a correct word opens
   the block menu as before.
+- Places: "Look up addresses" in Settings → Places and maps (off at first) lets place properties search addresses
+  with OpenStreetMap's Nominatim (only when asked, one request a second, the app named only as LocalFlow).
+  "Current location" fills in the position: on macOS from Location Services (LocalFlow asks once), on Windows from
+  the web view with Windows' location permission; a refusal says where to allow it.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

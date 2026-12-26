@@ -10,6 +10,7 @@ const modules = [
   require('./clipper/clipper-host.cjs').createClipperHost,
   require('./link-preview.cjs').createLinkPreview,
   require('./embed-check.cjs').createEmbedCheck,
+  require('./place-search.cjs').createPlaceSearch,
   require('./file-save.cjs').createFileSave,
   require('./ai-host.cjs').createAiHost,
   require('./local-api-host.cjs').createLocalApiHost,

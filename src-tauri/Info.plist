@@ -8,6 +8,10 @@
   <string>LocalFlow records the other participants of a meeting while you record it.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>LocalFlow connects to your other computers in your home network when you allow it in the sync settings.</string>
+  <key>NSLocationUsageDescription</key>
+  <string>LocalFlow fills in your current location when you choose “Current location” for a place in your notes.</string>
+  <key>NSLocationWhenInUseUsageDescription</key>
+  <string>LocalFlow fills in your current location when you choose “Current location” for a place in your notes.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>LocalFlow uses Apple Events for desktop actions you request.</string>
   <key>NSDesktopFolderUsageDescription</key>

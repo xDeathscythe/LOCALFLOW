@@ -5,16 +5,23 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { openApp } from './ui-harness.mjs';
+import { seed } from './ui-database-fixture.mjs';
 
 const windows = process.argv.includes('--windows'), theme = process.argv.includes('--light') ? 'light' : 'dark', chosen = process.argv.slice(2).filter(value => !value.startsWith('--'));
 // Pages of this computer stand in for web sites: one that allows frames, one that forbids them, GitHub's gist API.
-const site = http.createServer((request, response) => {
+const lookups = [], site = http.createServer((request, response) => {
   if (request.url === '/deny') response.setHeader('X-Frame-Options', 'DENY');
+  // Nominatim stand-in: the app names itself and sends nothing else about the user.
+  if (request.url.startsWith('/nominatim/')) {
+    lookups.push({ at: Date.now(), url: request.url, agent: request.headers['user-agent'], cookie: request.headers.cookie, referer: request.headers.referer });
+    const answer = request.url.startsWith('/nominatim/search') ? [{ name: 'Kalemegdan', display_name: 'Kalemegdan, Belgrade, Serbia', lat: '44.8231', lon: '20.4507' }, { name: 'Kalemegdan Park', display_name: 'Kalemegdan Park, Stari Grad, Belgrade, Serbia', lat: '44.8225', lon: '20.4520' }] : { name: 'Knez Mihailova', display_name: 'Knez Mihailova 1, Belgrade, Serbia', lat: '44.8170', lon: '20.4570' };
+    return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(answer));
+  }
   if (request.url.startsWith('/gists/')) return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ description: 'Shared snippet', html_url: 'https://gist.github.com/ana/0123456789abcdef0123', files: { 'hello.py': { filename: 'hello.py', language: 'Python', content: 'print("hello")\n' } } }));
   response.writeHead(200, { 'Content-Type': 'text/html' }).end('<html><body style="background:#2a6;color:#fff;font:20px sans-serif">Framed page</body></html>');
 });
 await new Promise(resolve => site.listen(0, '127.0.0.1', resolve)); const base = `http://127.0.0.1:${site.address().port}`;
-const app = await openApp({ platform: windows ? 'windows' : 'mac', theme, csp: true, frameHosts: [base], env: { LOCALFLOW_LINK_PREVIEW_TEST: '1', LOCALFLOW_GIST_API: base } }), { page } = app;
+const app = await openApp({ platform: windows ? 'windows' : 'mac', theme, csp: true, frameHosts: [base], env: { LOCALFLOW_LINK_PREVIEW_TEST: '1', LOCALFLOW_GIST_API: base, LOCALFLOW_NOMINATIM: `${base}/nominatim` } }), { page } = app;
 const mod = windows ? 'Control' : 'Meta', wait = ms => page.waitForTimeout(ms);
 const shot = async name => { if (process.env.LOCALFLOW_SHOTS) await page.screenshot({ path: path.join(process.env.LOCALFLOW_SHOTS, `${theme}-${windows ? 'windows' : 'mac'}-${name}.png`) }); };
 let count = 0;
@@ -86,6 +93,38 @@ const parts = {
     assert.equal(app.natives.filter(call => call[0] === 'spell-learn').at(-1)[1].word, 'wrd');
     // Without the shell's spell checker (no answer) the block menu opens.
     app.answers['spell-check'] = [null]; await rightClick('here'); await page.waitForSelector('[aria-label="Block actions menu"]'); await page.keyboard.press('Escape');
+  },
+  async place() {
+    const db = await seed(app, { rows: 2 }); await db.open(); await db.view('All');
+    const cell = page.locator(`.dbGridRow[data-row="${db.ids[0]}"] [data-property="place"]`), read = async () => (await app.call('notes-databaseRow', { id: db.tasks.id, rowId: db.ids[0] })).rows[0].values.place;
+    const editor = page.locator('.dbPlaceEditor');
+    // Off at first: nothing leaves the computer, the editor says where to allow it.
+    await cell.scrollIntoViewIfNeeded(); await cell.click(); await page.getByLabel('Address', { exact: true }).fill('Kalemegdan'); await page.getByLabel('Look up the address').click();
+    await editor.locator('[role=alert]:has-text("Look up addresses")').waitFor(); assert.equal(lookups.length, 0, 'No request while the setting is off.');
+    await editor.getByRole('button', { name: 'Open settings' }).click(); const toggle = page.getByRole('switch', { name: 'Look up addresses' }); await toggle.scrollIntoViewIfNeeded(); await toggle.click();
+    await page.waitForFunction(async () => (await window.localflow.notesCall('workspaceRead')).settings.placeSearch === true); await shot('place-setting');
+    await db.open(); await db.view('All'); await cell.scrollIntoViewIfNeeded(); await cell.click();
+    // A search only when asked: Enter in the address field.
+    await page.getByLabel('Place name').fill(''); await page.getByLabel('Address', { exact: true }).fill('Kalemegdan'); await page.waitForTimeout(400); assert.equal(lookups.length, 0, 'Typing alone sends nothing.');
+    await page.getByLabel('Address', { exact: true }).press('Enter'); await editor.getByRole('option').first().waitFor(); await editor.locator('.dbPlaceCredit:has-text("OpenStreetMap")').waitFor(); await shot('place-results');
+    await editor.getByRole('option', { name: /Kalemegdan Park/ }).click(); assert.equal(await page.getByLabel('Latitude').inputValue(), '44.8225'); assert.equal(await page.getByLabel('Place name').inputValue(), 'Kalemegdan Park');
+    await page.getByLabel('Address', { exact: true }).fill('Knez Mihailova'); await page.getByLabel('Look up the address').click(); await editor.getByRole('option').first().waitFor();
+    assert(lookups.every(entry => entry.agent === 'LocalFlow' && !entry.cookie && !entry.referer), `Only "LocalFlow" names the app: ${JSON.stringify(lookups)}`);
+    assert(lookups.at(-1).at - lookups.at(-2).at >= 1000, 'At most one request a second.');
+    await editor.getByRole('button', { name: 'Done' }).click();
+    // Current location: the shell answers on macOS; the address comes from the same opt-in service.
+    await cell.click(); app.answers['location-current'] = [{ lat: 44.817, lon: 20.457 }]; await editor.getByRole('button', { name: 'Current location' }).click();
+    await page.waitForFunction(() => document.querySelector('[aria-label="Address"]').value === 'Knez Mihailova 1, Belgrade, Serbia'); assert.equal(await page.getByLabel('Longitude').inputValue(), '20.457');
+    await editor.getByRole('button', { name: 'Done' }).click(); await page.waitForFunction(() => !document.querySelector('.dbPlaceEditor'));
+    let saved; for (let i = 0; i < 50 && !(saved = await read())?.lat; i++) await wait(60); assert.deepEqual(saved, { name: 'Kalemegdan Park', address: 'Knez Mihailova 1, Belgrade, Serbia', lat: 44.817, lon: 20.457 });
+    // Without the shell's answer the web view asks: allowed, then refused with a clear message.
+    await page.context().grantPermissions(['geolocation']); await page.context().setGeolocation({ latitude: 45.25, longitude: 19.85 });
+    await cell.click(); await editor.getByRole('button', { name: 'Current location' }).click(); await page.waitForFunction(() => document.querySelector('[aria-label="Latitude"]').value === '45.25');
+    await editor.getByRole('button', { name: 'Done' }).click(); await page.context().clearPermissions();
+    // The answer of a system that refuses (the browser of the tests cannot be made to refuse by itself).
+    await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (_ok, fail) => fail({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'User denied Geolocation' }); });
+    await cell.click(); await editor.getByRole('button', { name: 'Current location' }).click(); await editor.locator('[role=alert]:has-text("may not use your location")').waitFor(); await shot('place-refused');
+    await page.keyboard.press('Escape');
   },
 };
 
