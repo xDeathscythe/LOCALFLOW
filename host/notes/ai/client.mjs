@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { modelSpeeds } from './model-speeds.mjs';
 import codex from '../../codex-client.cjs';
 
-export const NOT_CONNECTED = 'No AI account is connected. Open Settings → Niwa & AI and connect Codex.';
+export const NOT_CONNECTED = 'No AI account is connected. Open Settings → AI and connect Codex.';
 /** Text, data, or the content of an MCP tool with pictures. */
 const contentItems = value => Array.isArray(value?.content) && value.content.every(item => ['text', 'image'].includes(item.type)) ? value.content.map(item => item.type === 'image' ? { type: 'inputImage', imageUrl: `data:${item.mimeType};base64,${item.data}` } : { type: 'inputText', text: item.text || '' }) : [{ type: 'inputText', text: typeof value === 'string' ? value : JSON.stringify(value) ?? 'null' }];
 const offFeatures = Object.fromEntries(['shell_tool', 'unified_exec', 'multi_agent', 'multi_agent_v2', 'apps', 'plugins', 'browser_use', 'computer_use', 'memories', 'code_mode', 'image_generation'].map(name => [`features.${name}`, false]));

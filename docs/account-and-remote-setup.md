@@ -4,7 +4,7 @@ Release 0.3.7 includes a dedicated account page, a profile entry, the Meetings c
 
 ## Desktop setup
 
-Open the profile menu and choose **Account & connections**. The same page opens from **Meetings → Connect Google**. A release can include an `account-service.json` containing only `{"serviceUrl":"https://accounts.example.com"}`; `scripts/package-windows.cjs` creates it from `LOCALFLOW_ACCOUNT_SERVICE_URL` or the repository's public configuration file. This lets installed apps open sign-in without asking each user to configure a server. Existing workspace ownership and operator overrides take precedence. Use **Connection setup → Check connection** to verify the service, and **Continue with Google** to open the system browser. A one-use code returns to a temporary loopback listener; its S256 PKCE verifier stays in the desktop host. An interrupted browser can be reopened from the account page.
+Open the profile menu and choose **Settings → Account**. The same page opens from **Meetings → Connect Google**. A release can include an `account-service.json` containing only `{"serviceUrl":"https://accounts.example.com"}`; `scripts/package-windows.cjs` creates it from `LOCALFLOW_ACCOUNT_SERVICE_URL` or the repository's public configuration file. This lets installed apps open sign-in without asking each user to configure a server. Existing workspace ownership and operator overrides take precedence. Use **Connection setup → Check connection** to verify the service, and **Continue with Google** to open the system browser. A one-use code returns to a temporary loopback listener; its S256 PKCE verifier stays in the desktop host. An interrupted browser can be reopened from the account page.
 
 Google profile and Calendar permissions share one account connection. Enable these scopes in the LocalFlow Clerk Google connection using your own production Google OAuth credentials:
 
@@ -74,7 +74,7 @@ The public listener accepts at most two concurrent requests, 60 requests per ten
 
 ## Sync between computers
 
-**Sync my notes** in Account & connections keeps the notes of the owner's computers the same; [sync.md](sync.md) describes how. It uses the listener and tunnel of this page, whether or not **Remote Notes** is on: with only the sync on, a signed-in device may use the sync operations, not Remote Notes. Signing out turns the sync off and leaves the notes.
+**Sync my notes** in Settings → Account keeps the notes of the owner's computers the same; [sync.md](sync.md) describes how. It uses the listener and tunnel of this page, whether or not **Remote Notes** is on: with only the sync on, a signed-in device may use the sync operations, not Remote Notes. Signing out turns the sync off and leaves the notes.
 
 Requests of the sync are named `replica-*` (spaces, hello, pull, push, docs, push-docs, wait, files, file, file-have, file-put, browse); `space` names the workspace, `ai` the AI entries. They need a session with write permission. Messages above 1 KB are compressed before encryption when both sides can read it (`compression` in the session answer, `typ: localflow+gzip`). `replica-wait` holds a request for up to 25 seconds and does not count against the two parallel requests.
 

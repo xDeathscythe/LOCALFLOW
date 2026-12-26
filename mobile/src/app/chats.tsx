@@ -19,7 +19,7 @@ export default function Chats() {
     setChats(activity.chats());
     if (phase === 'online') activity.loadChats().then(result => {
       if (!current) return;
-      setChats(result.chats); setMessage(result.enabled ? '' : 'AI is off. Turn it on in Notes settings on your computer.');
+      setChats(result.chats); setMessage(result.enabled ? '' : 'AI is off. Turn it on in Settings → AI on your computer.');
     }, error => { if (current) setMessage(sentence(error)); });
     else setMessage('Your computer is unreachable. Open LocalFlow there to ask a question.');
     return () => { current = false; };

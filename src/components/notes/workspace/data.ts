@@ -6,8 +6,8 @@ import type { IconValue } from '../PageIcon';
 import { assetUrl } from '../../../lib/asset-url';
 import { setMoments, showDay } from '../../../lib/dates';
 
-export type ViewId = 'home' | 'inbox' | 'calendar' | 'library' | 'trash' | 'templates' | 'settings';
-export const views: Record<ViewId, string> = { home: 'Home', inbox: 'Inbox', calendar: 'Calendar', library: 'All pages', trash: 'Trash', templates: 'Templates', settings: 'Notes settings' };
+export type ViewId = 'home' | 'inbox' | 'calendar' | 'library' | 'trash' | 'templates';
+export const views: Record<ViewId, string> = { home: 'Home', inbox: 'Inbox', calendar: 'Calendar', library: 'All pages', trash: 'Trash', templates: 'Templates' };
 export const viewRef = (id: ViewId) => `view:${id}`;
 /** A place in Notes: "view:home", or a page with an optional block or database view: "id", "id#block-x", "id?view=y". */
 export function parseRef(ref: string) { if (ref.startsWith('view:')) return { view: ref.slice(5) as ViewId, id: '', anchor: '', viewId: '' }; const [, id = '', viewId = '', anchor = ''] = /^([\w-]+)(?:\?view=([^#]+))?(?:#(.+))?$/.exec(ref) || []; return { view: undefined, id, anchor, viewId }; }

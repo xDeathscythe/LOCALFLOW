@@ -12,7 +12,7 @@ import './tabs.css';
 /** A tab keeps its own way back. `stack` holds references such as "id", "id#block-x" or "view:home". */
 export type Tab = { key: string; stack: string[]; at: number; pinned?: boolean; /** id of its tab group */ group?: string };
 export type TabAction = 'close' | 'others' | 'right' | 'duplicate' | 'pin' | 'window' | 'copy' | 'reopen' | 'split';
-const viewIcons: Record<ViewId, typeof House> = { home: House, inbox: Inbox, calendar: CalendarDays, library: Library, trash: Trash2, templates: LayoutTemplate, settings: Settings };
+const viewIcons: Record<ViewId, typeof House> = { home: House, inbox: Inbox, calendar: CalendarDays, library: Library, trash: Trash2, templates: LayoutTemplate };
 export const refOf = (tab?: Tab) => tab?.stack[tab.at] || '';
 export const tabType = 'application/localflow-tab';
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);

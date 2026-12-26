@@ -30,6 +30,8 @@ export const sectionsOf = (workspace: Workspace, tabId: string) => tabId === 'ma
 export const withSections = (workspace: Workspace, tabId: string, sections: SidebarSection[]): WorkspacePatch => tabId === 'main' ? { sections } : { tabs: workspace.tabs.map(tab => tab.id === tabId ? { ...tab, sections } : tab) };
 /** The same change in every section of every tab, for a page that was added or replaced. */
 export function changeSections(workspace: Workspace, change: (section: SidebarSection) => SidebarSection): WorkspacePatch { return { sections: workspace.sections.map(change), ...(workspace.tabs.length > 1 ? { tabs: workspace.tabs.map(tab => tab.sections ? { ...tab, sections: tab.sections.map(change) } : tab) } : {}) }; }
-export const allNav = ['view:search', 'view:home', 'view:inbox', 'view:calendar', 'view:library', 'view:templates', 'view:import', 'view:trash', 'view:settings'];
-export const navOf = (workspace: Workspace, tabId: string) => workspace.tabs.find(tab => tab.id === tabId)?.nav || (tabId === 'main' ? allNav : ['view:search']);
+export const allNav = ['view:search', 'view:home', 'view:inbox', 'view:calendar', 'view:library', 'view:templates', 'view:import', 'view:trash'];
+/** The sidebar starts with pages alone; these places are in its menu until someone pins one. The list kept by 0.5.2 before that counts as untouched. */
+const untouched = (nav?: string[]) => !nav || nav.length > 7 && [...allNav, 'view:settings'].every((ref, index) => nav[index] === ref);
+export const navOf = (workspace: Workspace, tabId: string) => { const nav = workspace.tabs.find(tab => tab.id === tabId)?.nav; return tabId === 'main' && untouched(nav) ? [] : (nav || ['view:search']).filter(ref => ref !== 'view:settings'); };
 export const withNav = (workspace: Workspace, tabId: string, nav: string[]): WorkspacePatch => ({ tabs: workspace.tabs.map(tab => tab.id === tabId ? { ...tab, nav } : tab) });

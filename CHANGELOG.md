@@ -3,7 +3,13 @@
 ## 0.5.2 (2026-12-26, Windows, macOS, iPhone and Android)
 
 - Meetings on macOS and Windows always show the newest state, such as **Stop notice** while the notice is being said.
-- The settings of Notes stay inside the smallest window, also beside Ask AI.
+- **A clear sidebar.** It holds Brainstorm, Notes, your pages and the profile button. Search and new page are buttons above
+  the pages; Home, Inbox, Calendar, All pages, Templates, Trash and Import are in the **…** menu, where **Customize
+  sidebar** pins any of them. Favorites and unread notices show themselves when there are some. Sidebars you arranged
+  yourself stay as they are. Select Copy and Scrub board are in the profile menu.
+- **One settings page.** Notes, Account, Phone, Shortcuts and About are tabs beside General, Dictation, AI and
+  Connections, and options that existed twice are there once. It fits the smallest window.
+- Notes: dates and times can be set back to the form of the system.
 - Typing right after a click in a page always writes at the new place, on all systems. On a busy computer the text could
   replace what was selected before and join a heading with the paragraph above it.
 - The hidden sidebar that shows at the window's edge closes again after a quick pointer, and stays while the pointer is

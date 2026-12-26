@@ -22,7 +22,7 @@ const skip = /^(say it|delete|remove|clear|empty|reset|sign (in|out)|log ?out|di
 // Drawing the garden for the first time takes a weak computer without a graphics card one and a half seconds.
 const PATIENCE = 5000;
 const sections = ['niwa', 'notes', 'transcribe', 'meetings', 'files', 'history', 'account', 'settings', 'shortcuts', 'about', 'scrub'];
-const settingsTabs = ['General', 'Dictation', 'Niwa & AI', 'Notes', 'Connections'];
+const settingsTabs = ['General', 'Dictation', 'AI', 'Notes', 'Connections'];
 
 const seed = profile => {
   const temporary = join(profile, 'runtime/temp'); mkdirSync(temporary, { recursive: true });
@@ -163,7 +163,7 @@ async function round({ platform, theme, viewport, press }) {
     // A control may have folded the sidebar away or left a menu open.
     if (!await page.locator('.profileTrigger').isVisible()) { const show = page.locator('[aria-label="Show sidebar"]').first(); if (await show.isVisible()) await show.click(); await page.waitForTimeout(250); }
     const current = await page.evaluate(() => document.querySelector('.workspace')?.dataset.page);
-    if (current !== section) { if (section === 'scrub') await page.getByRole('button', { name: 'Scrub board' }).click(); else await app.section(section); }
+    if (current !== section) { await app.section(section); }
     if (tab) await page.getByRole('tab', { name: tab, exact: true }).click();
     await page.waitForTimeout(section === 'notes' ? 700 : 350);
   };

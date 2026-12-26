@@ -13,7 +13,7 @@ import { FILE_TYPES } from './files.mjs';
 import { storeUploads } from '../uploads.mjs';
 
 const DEFAULTS = { enabled: true, name: '', icon: '', model: '', effort: '', pinnedModels: [], approval: 'ask', web: false, memory: true, instructions: '', instructionPages: [], style: '', stylePages: [] };
-const TURNED_OFF = 'AI is turned off. Turn it on in Settings → Notes.';
+const TURNED_OFF = 'AI is turned off. Turn it on in Settings → AI.';
 
 /** Everything behind notesCall('ai…'), autofillRun and the agents. */
 export function createAiService({ directory, binary, getNotes, getAgentSettings = async () => ({}), getMemory = async () => [], claude, external, calendar, inbox, native, notify, Client, workers = createBoardWorkers(), timing = {} }) {

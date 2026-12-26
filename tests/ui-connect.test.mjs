@@ -54,7 +54,7 @@ try {
   await page.locator('.noteLiveState', { hasText: 'Merged' }).waitFor(); assert.match(await page.locator('.noteLiveLink').innerText(), /#2[\s\S]*3 files changed/); await shot('live-bookmark');
   await page.evaluate(detail => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail })), { id: rocket.id }); await page.getByText('Engine stalls').first().waitFor(); await shot('synced-database');
   const pane = page.locator('.notesTreePane'); if (!(await pane.isVisible())) await page.keyboard.press(`${platform === 'mac' ? 'Meta' : 'Control'}+\\`);
-  await pane.getByRole('button', { name: 'Calendar', exact: true }).click(); await page.locator('.wsEvent', { hasText: 'Club practice' }).first().waitFor(); await shot('calendar');
+  await app.place('Calendar'); await page.locator('.wsEvent', { hasText: 'Club practice' }).first().waitFor(); await shot('calendar');
 
   // Jira with an address of its own, a synced database and the two-way form (off at first).
   await app.section('settings'); await page.getByRole('tab', { name: 'Connections' }).click(); await card().waitFor();
@@ -84,7 +84,7 @@ try {
   await page.locator('.dbLiveState', { hasText: 'Merged' }).waitFor(); await page.locator('.dbLiveState', { hasText: 'Meeting' }).waitFor(); assert.equal(await page.locator('.dbLiveState').count(), 2, 'no state for a plain link'); await shot('live-cells');
 
   // Import → From a service: Jira issues into a normal database.
-  await page.getByRole('button', { name: 'Import', exact: true }).first().click(); const dialog = page.getByRole('dialog', { name: 'Import' }); await dialog.waitFor();
+  await app.place('Import'); const dialog = page.getByRole('dialog', { name: 'Import' }); await dialog.waitFor();
   await dialog.getByRole('button', { name: /Granola/ }).click(); await dialog.getByText(/Set up Granola/).waitFor();
   await dialog.getByRole('button', { name: 'Jira' }).click(); await dialog.getByLabel('Project key or JQL query').fill('OPS'); await shot('import-service');
   await dialog.getByRole('button', { name: 'Import from Jira' }).click(); await dialog.getByText('The import is complete.').waitFor();

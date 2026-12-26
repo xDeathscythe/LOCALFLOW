@@ -70,3 +70,15 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 /* A window with a single page: no sidebar; on macOS the traffic lights stand in its header. */
 :root .notesWindow { grid-template-columns: minmax(0, 1fr); }
 .notesWindow[data-mac] .workspaceHeader { padding-left: 88px; }
+
+/* One settings page: its tabs stay in place above the panel of the chosen one. */
+.workspace[data-settings] { grid-template-rows: 44px auto minmax(0,1fr); }
+.settingsFrame { padding: 22px 24px 0; }
+.settingsFrame h2 { margin-bottom: 14px; font-size: 22px; font-weight: 600; letter-spacing: -.4px; }
+.settingsFrame .settingsTabs { margin: 0; gap: 0; }
+.settingsFrame .settingsTabs button { padding-inline: 10px; }
+.workspace[data-settings] .utilityPanel > header { display: none; }
+.workspace[data-settings] .wsSettings { max-width: none; margin: 0; padding: 0; overflow: visible; }
+
+/* The profile menu is the one place for everything that is neither Brainstorm nor Notes. */
+.profilePopover [role="group"] { margin-block: 5px; padding-block: 5px; border-block: 1px solid var(--color-border); }

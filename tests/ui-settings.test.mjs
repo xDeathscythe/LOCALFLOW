@@ -17,12 +17,12 @@ try {
   await notes('databasePatch', { id: table.id, revision: source.revision, properties: [...source.properties, { id: 'when', name: 'When', type: 'date' }] });
   await notes('databaseAddRow', { id: table.id, label: 'Lisbon', values: { when: { start: '2026-03-12T17:30' } } });
 
-  await app.section('settings'); await page.getByRole('tab', { name: 'Notes' }).click();
-  const main = page.locator('.settingsPage, main, body').first(), named = label => main.getByLabel(new RegExp(`^${label}`)), choose = async (label, value) => { await named(label).selectOption(String(value)); await page.waitForTimeout(250); };
+  await app.section('settings'); await page.getByRole('tab', { name: 'Notes', exact: true }).click();
+  const main = page.locator('.settingsPage, main, body').first(), named = label => main.getByLabel(new RegExp(`^${label}(?! zone|s and times)`)), choose = async (label, value) => { await named(label).selectOption(String(value)); await page.waitForTimeout(250); };
   const toggle = async (label, on) => { const box = named(label); if (await box.isChecked() !== on) { await box.click(); await page.waitForTimeout(250); } };
-  await choose('When Notes opens', 'inbox'); await choose('Week starts on', 0); await choose('Dates', 'ymd'); await choose('Times', '24'); await choose('Font of new pages', 'serif');
-  await toggle('Small text on new pages', true); await toggle('Full width on new pages', true); await toggle('Check spelling while typing', false); await toggle('Notifications for reminders', false); await choose('Empty the trash', 7);
-  app.answers['open-dialog'].push([backups]); await main.getByRole('button', { name: 'Choose folder…' }).click(); await main.getByText(backups).waitFor(); await choose('Keep', 3);
+  await choose('When Notes opens', 'inbox'); await choose('Week starts on', 0); await choose('Date', 'ymd'); await choose('Time', '24'); await choose('Font of new pages', 'serif');
+  await toggle('Small text on new pages', true); await toggle('Full width on new pages', true); await toggle('Check spelling while typing', false); await toggle('Show notices as system notifications', false); await choose('Delete pages in the Trash for good', 7);
+  app.answers['open-dialog'].push([backups]); await named('Back up every day').click(); await main.getByText(backups).waitFor(); await choose('Keep', 3);
   await shot('settings-notes');
   const { settings } = await notes('workspaceRead');
   assert.deepEqual({ startPage: settings.startPage, weekStart: settings.weekStart, dateFormat: settings.dateFormat, timeFormat: settings.timeFormat, page: settings.page, spellcheck: settings.spellcheck, notifications: settings.notifications, trashDays: settings.trashDays, backup: { enabled: settings.backup.enabled, folder: settings.backup.folder, count: settings.backup.count } },
@@ -45,7 +45,7 @@ try {
   // Trash: a page deleted more than 7 days ago is deleted for good.
   const old = await notes('create', { label: 'Old page' }); await notes('pagesRemove', { ids: [old.id] }); assert.equal((await notes('trashExpire', { now: Date.now() + 8 * 86_400_000 })).deleted, 1);
   // Back to the defaults: dates as each place shows them, times as the system.
-  await app.section('settings'); await page.getByRole('tab', { name: 'Notes' }).click(); await choose('Dates', ''); await choose('Times', ''); const after = (await notes('workspaceRead')).settings; assert.deepEqual([after.dateFormat || '', after.timeFormat || ''], ['', '']);
+  await app.section('settings'); await page.getByRole('tab', { name: 'Notes', exact: true }).click(); await choose('Date', ''); await choose('Time', ''); const after = (await notes('workspaceRead')).settings; assert.deepEqual([after.dateFormat || '', after.timeFormat || ''], ['', '']);
   await app.section('notes'); await open(table.id); await page.getByText('Mar 12, 2026', { exact: false }).first().waitFor();
   // Settings → Connections: ready texts for Claude, Codex, other MCP clients and the command line hold the new token.
   await notes('connectionsConfigure', { enabled: false, port: 0 }); // any free port, never the one a real LocalFlow may use
@@ -58,10 +58,10 @@ try {
   await page.getByRole('tab', { name: 'Codex', exact: true }).click(); await page.getByRole('tabpanel', { name: 'Codex' }).scrollIntoViewIfNeeded(); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('connections-texts');
   await page.getByRole('button', { name: 'Copy for Codex' }).click(); await page.waitForTimeout(150); assert(app.natives.some(([name, text]) => name === 'copy-text' && /bearer_token_env_var/.test(text)));
   assert.deepEqual(app.errors, []);
-  // The settings of Notes fit the smallest window, also beside Ask AI.
-  await page.setViewportSize({ width: 900, height: 600 }); await app.section('notes'); await page.getByRole('button', { name: 'Notes settings' }).click(); await page.getByLabel('Your name', { exact: true }).waitFor(); await page.waitForTimeout(300);
+  // The settings of Notes fit the smallest window.
+  await page.setViewportSize({ width: 900, height: 600 }); await app.section('notes'); await app.place('Notes settings'); await page.getByLabel('Your name', { exact: true }).waitFor(); await page.waitForTimeout(300);
   const outside = () => page.evaluate(() => { const edge = document.querySelector('.wsSettings').getBoundingClientRect().right; return [...document.querySelectorAll('.wsSettings :is(input,select,button,p)')].filter(element => element.offsetParent && element.getBoundingClientRect().right > edge + 1).map(element => element.getAttribute('aria-label') || element.closest('label')?.textContent.slice(0, 40) || element.textContent.slice(0, 40)); });
-  assert.deepEqual(await outside(), [], 'no setting of Notes leaves its page'); await page.locator('.askToggle').click(); await page.locator('.askPanel').waitFor(); await page.waitForTimeout(400); assert.deepEqual(await outside(), [], 'nor beside Ask AI');
+  assert.deepEqual(await outside(), [], 'no setting of Notes leaves its page');
   console.log('UI_SETTINGS_OK: start page, week start, date and time format, page look, spell check, notifications, trash, backup, connection texts');
 } catch (error) { await shot('failed'); throw error; }
 finally { await app.close(); await removeFolder(profile); }

@@ -51,7 +51,7 @@ try {
 
   await step('import', async () => {
     const zip = join(app.profile, 'Export.zip'); await writeNotionZip(zip, sample.files); app.answers['open-dialog'].push([zip]);
-    await button('Import').click(); await page.getByText('Choose files').click(); await button('Import', dialog()).click();
+    await app.place('Import'); await page.getByText('Choose files').click(); await button('Import', dialog()).click();
     await measure('import of the Notion export', () => page.getByText('The import is complete.').waitFor());
     await button('Open', dialog()).click(); await page.locator('.notesFolderHeading').filter({ hasText: 'Notion import' }).waitFor(); await openPage(id('home'), 'Home base');
   });
@@ -134,7 +134,7 @@ try {
   });
 
   await step('templates', async () => {
-    await button('Templates', page.locator('.notesTreePane')).click(); await button('Use template Project').click(); await titled('Project');
+    await app.place('Templates'); await button('Use template Project').click(); await titled('Project');
     await page.locator('.noteProse').getByText('Open questions').waitFor();
   });
 
@@ -174,10 +174,10 @@ try {
   await step('trash', async () => {
     const doomed = await app.call('notes-create', { label: 'Old shopping list', content: 'Twine, gloves' }); await open(doomed.id); await titled('Old shopping list');
     await button('Page actions').click(); await page.getByRole('menuitem', { name: 'Move to Trash' }).click(); await page.getByRole('status').filter({ hasText: 'moved to Trash' }).waitFor();
-    await button('Trash', page.locator('.notesTreePane')).click(); const item = page.locator('.wsTrash article').filter({ hasText: 'Old shopping list' }); await item.waitFor();
+    await app.place('Trash'); const item = page.locator('.wsTrash article').filter({ hasText: 'Old shopping list' }); await item.waitFor();
     await item.hover(); await item.getByRole('button', { name: /Restore/ }).click(); await row('Old shopping list').waitFor();
   });
-  const settings = async query => { await button('Notes settings', page.locator('.notesTreePane')).click(); await page.getByRole('textbox', { name: 'Search settings' }).fill(query); };
+  const settings = async query => { await app.place('Notes settings'); await page.getByRole('textbox', { name: 'Search settings' }).fill(query); };
   const titlesOf = async () => flatten((await app.call('notes-list')).items).map(item => item.label);
 
   const switchTo = async name => { await page.getByRole('button', { name: /^Workspace / }).click(); await page.getByRole('menuitemradio', { name: new RegExp(name) }).click(); await page.getByRole('button', { name: new RegExp(`^Workspace ${name}`) }).waitFor({ timeout: 20000 }); await page.waitForTimeout(400); };
@@ -190,7 +190,7 @@ try {
     app.answers['save-dialog'].push(target); await button('Export', dialog()).click(); await measure('export of everything', () => dialog().getByText('Finished.').waitFor({ timeout: 30000 })); await button('Done', dialog()).click();
     assert(existsSync(target), 'the export file is written');
     await newWorkspace('Round trip');
-    app.answers['open-dialog'].push([target]); await button('Import').click(); await page.getByText('Choose files').click(); await button('Import', dialog()).click();
+    app.answers['open-dialog'].push([target]); await app.place('Import'); await page.getByText('Choose files').click(); await button('Import', dialog()).click();
     await measure('import of that export', () => page.getByText('The import is complete.').waitFor({ timeout: 30000 })); assert.doesNotMatch(await dialog().textContent(), /was a formula/, 'the dialog reports this import, not the earlier one'); await button('Close dialog', dialog()).click();
     const after = await titlesOf(), missing = before.filter(label => !after.includes(label)), count = label => list => list.filter(other => other === label).length;
     assert.deepEqual(missing, [], 'every page comes back from the export');

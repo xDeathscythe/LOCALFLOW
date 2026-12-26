@@ -136,7 +136,7 @@ const parts = {
     const row = async id => (await app.call('notes-databaseRow', { id: events.id, rowId: id })).rows[0], meta = async () => (await app.call('notes-databasePage', { id: events.id, metadataOnly: true })).database;
     const until = async (check, text) => { for (let i = 0; i < 100; i++) { if (await check().catch(() => false)) return; await wait(60); } assert.fail(text); };
     await app.call('notes-call', 'workspaceSave', { calendar: { sources: [{ id: events.id, property: 'when', color: 'blue' }], reminders: false, google: false, view: 'month' } });
-    await page.locator('.notesTreePane').getByRole('button', { name: 'Calendar', exact: true }).click(); const chip = name => page.locator('.wsEvent').filter({ hasText: name });
+    await app.place('Calendar'); const chip = name => page.locator('.wsEvent').filter({ hasText: name });
     await chip('Team lunch').first().waitFor();
     // The popover of a database entry: details are written into properties with the usual names.
     await chip('Team lunch').first().click(); const popover = page.locator('.wsEventEdit');

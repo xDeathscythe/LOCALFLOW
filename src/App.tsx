@@ -73,7 +73,10 @@ const PhonePage = lazy(() => import('./components/PhonePage').then(module => ({ 
 const ScrubBoard = lazy(() => import('./components/ScrubBoard').then(module => ({default:module.ScrubBoard})));
 const CLEANUP_LEVEL_STORAGE_KEY = "localflow.cleanup-level.v1";
 const HOTKEY_MODE_STORAGE_KEY = "localflow.hotkey-mode.v1";
-const settingsTabs: { id: SettingsTab; label: string }[] = [{ id: "general", label: "General" }, { id: "dictation", label: "Dictation" }, { id: "niwa", label: "Niwa & AI" }, { id: "notes", label: "Notes" }, { id: "connections", label: "Connections" }];
+const settingsTabs: { id: SettingsTab; label: string }[] = [{ id: "general", label: "General" }, { id: "dictation", label: "Dictation" }, { id: "niwa", label: "AI" }, { id: "notes", label: "Notes" }, { id: "connections", label: "Connections" }];
+/** One settings page: what used to be pages of their own are tabs beside the others. */
+const settingsPages = [...settingsTabs, { id: "account", label: "Account" }, { id: "phone", label: "Phone" }, { id: "shortcuts", label: "Shortcuts" }, { id: "about", label: "About" }] as const;
+const ownPages = new Set<string>(["account", "phone", "shortcuts", "about"]);
 const cleanupLevels = new Set<CleanupLevel>(["none", "light", "medium", "high"]);
 
 function polishOptions(level: CleanupLevel): PolishOptions {
@@ -262,7 +265,7 @@ export function App() {
   const inputAccess = useInputAccess();
   const [pasteFailure, setPasteFailure] = useState('');
   const [error, setError] = useState("");
-  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general");
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>("general"), [notesSettings, setNotesSettings] = useState<HTMLDivElement | null>(null);
   const [askOpen, setAskOpen] = useState(false);
   const [agentNotice, setAgentNotice] = useState('');
   const [askLayout, setAskLayout] = useState<"side" | "float" | "full" | "">("");
@@ -313,14 +316,14 @@ export function App() {
   }, []);
   useEffect(() => {
     // Links to notes in chats, answers and other pages. An open NotesPage takes the event itself and marks it.
-    const openNote = (event: Event) => { const detail = (event as CustomEvent<{ id: string; handled?: boolean }>).detail, { id } = detail; setTimeout(() => { if (detail.handled) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
+    const openNote = (event: Event) => { const detail = (event as CustomEvent<{ id: string; handled?: boolean }>).detail, { id } = detail; if (id === 'view:settings') { setSettingsTab('notes'); setActiveSection('settings'); return; } setTimeout(() => { if (detail.handled) { setActiveSection('notes'); return; } setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }); };
     const ask = (event: Event) => { setAskRequest({ id: Date.now(), value: (event as CustomEvent<AskRequest>).detail || {} }); setAskOpen(true); setNotesOpened(true); setActiveSection('notes'); };
     const key = (event: KeyboardEvent) => { if ((isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey) && !event.altKey && event.key.toLowerCase() === 'j') { event.preventDefault(); if (event.shiftKey) window.dispatchEvent(new CustomEvent('localflow-ask', { detail: {} })); else if (document.querySelector('.workspace[data-page="notes"]')) setAskOpen(open => !open); } };
     const section = (event: Event) => setActiveSection((event as CustomEvent<{ section: NavSection }>).detail.section);
     window.addEventListener('localflow-open-section', section); window.addEventListener('localflow-open-page', openNote); window.addEventListener('localflow-ask', ask); window.addEventListener('keydown', key);
     return () => { window.removeEventListener('localflow-open-section', section); window.removeEventListener('localflow-open-page', openNote); window.removeEventListener('localflow-ask', ask); window.removeEventListener('keydown', key); };
   }, []);
-  useEffect(() => { const open = (event: Event) => { const section = (event as CustomEvent<{ section?: NavSection }>).detail?.section; if (section && navItems.some(item => item.id === section)) setActiveSection(section); }; window.addEventListener('localflow-open-section', open); return () => window.removeEventListener('localflow-open-section', open); }, []);
+  useEffect(() => { const open = (event: Event) => { const { section, tab } = (event as CustomEvent<{ section?: NavSection; tab?: SettingsTab }>).detail || {}; if (section === 'settings' && tab) setSettingsTab(tab); if (section && navItems.some(item => item.id === section)) setActiveSection(section); }; window.addEventListener('localflow-open-section', open); return () => window.removeEventListener('localflow-open-section', open); }, []);
   useEffect(() => window.localflow.onNotesAi(event => { if (event.type === 'agent-attention') setAgentNotice(event.name); if (event.type === 'agent-run' && event.run.status !== 'waiting') setAgentNotice(''); }), []);
   useEffect(() => { void (window.localflow.notesCall as unknown as (method: string) => Promise<{ settings?: { spellcheck?: boolean } }>)('workspaceRead').then(value => { document.documentElement.spellcheck = value.settings?.spellcheck !== false; }).catch(() => {}); }, []);
   useEffect(() => window.localflow.onNiwaEvent(event => {
@@ -888,17 +891,6 @@ export function App() {
     if (activeSection === "settings") {
       return (
         <section className="utilityPanel">
-          <header>
-            <Settings size={24} />
-            <div>
-              <h2>Settings</h2>
-            </div>
-          </header>
-          <div className="settingsTabs" role="tablist" aria-label="Settings sections" onKeyDown={event => {
-            const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; if (!step) return;
-            const next = settingsTabs[(settingsTabs.findIndex(tab => tab.id === settingsTab) + step + settingsTabs.length) % settingsTabs.length].id;
-            event.preventDefault(); setSettingsTab(next); event.currentTarget.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
-          }}>{settingsTabs.map(tab => <button key={tab.id} role="tab" data-tab={tab.id} aria-selected={settingsTab === tab.id} tabIndex={settingsTab === tab.id ? 0 : -1} onClick={() => setSettingsTab(tab.id)}>{tab.label}</button>)}</div>
           <div className="settingsList" role="tabpanel" aria-label={settingsTabs.find(tab => tab.id === settingsTab)?.label}>
             {settingsTab === "general" && <>
             <AppearanceSettings />
@@ -1124,7 +1116,8 @@ export function App() {
               {voiceOutputError ? <div className="errorBox">{voiceOutputError}</div> : null}
             </div>
             </>}
-            {settingsTab === "notes" && <Suspense fallback={<p>Loading…</p>}><NotesSettings /></Suspense>}
+            {settingsTab === "niwa" && <Suspense fallback={<p>Loading…</p>}><NotesSettings part="ai" /></Suspense>}
+            {settingsTab === "notes" && <><div ref={setNotesSettings} /><Suspense fallback={null}><NotesSettings part="pages" /></Suspense></>}
             {settingsTab === "connections" && <>
             <BrowserConnection disabled={isBusy || state === 'recording'} />
               <Suspense fallback={<p>Loading…</p>}><LocalAccess /></Suspense>
@@ -1144,9 +1137,19 @@ export function App() {
     return <AboutPage version={APP_VERSION} onOpen={url => void window.localflow.openUrl(url).catch(openError => setError(String(openError)))} />;
   };
 
+  const inSettings = activeSection === 'settings' || ownPages.has(activeSection), settingsPage = activeSection === 'settings' ? settingsTab : activeSection;
+  const openSettings = (id: string) => { if (ownPages.has(id)) setActiveSection(id as NavSection); else { setSettingsTab(id as SettingsTab); setActiveSection('settings'); } };
+  const settingsHeader = () => <header className="settingsFrame"><h2>Settings</h2>
+    <div className="settingsTabs" role="tablist" aria-label="Settings sections" onKeyDown={event => {
+      const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0; if (!step) return;
+      const next = settingsPages[(settingsPages.findIndex(tab => tab.id === settingsPage) + step + settingsPages.length) % settingsPages.length].id, list = event.currentTarget;
+      event.preventDefault(); openSettings(next); requestAnimationFrame(() => list.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus());
+    }}>{settingsPages.map(tab => <button key={tab.id} role="tab" data-tab={tab.id} aria-selected={settingsPage === tab.id} tabIndex={settingsPage === tab.id ? 0 : -1} onClick={() => openSettings(tab.id)}>{tab.label}</button>)}</div>
+  </header>;
+
   const renderNavItem = (item: typeof navItems[number]) => {
     const Icon = item.icon;
-    const active = item.id === activeSection;
+    const active = item.id === activeSection || item.id === 'settings' && inSettings;
     return <button className={`navItem ${active ? "active" : ""}`} key={item.id} data-section={item.id}
       onClick={(event) => { setActiveSection(item.id); event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover(); }} aria-current={active ? "page" : undefined} aria-label={item.label} title={item.label}>
       <Icon size={17} /><span>{item.label}</span>
@@ -1175,12 +1178,13 @@ export function App() {
         <nav className="navList" aria-label="Workspace">{["niwa", "notes"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
         <div className="sidebarNotes" ref={setNotesSidebar} />
         <div className="sidebarBottom">
-          <TextTools shortcut={shortcutConfig?.["select-copy"]?.label} boardOpen={activeSection === "scrub"} onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
-          <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
+          <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => ["transcribe", "meetings", "files", "history"].includes(item.id)).map(renderNavItem)}
+            <TextTools shortcut={shortcutConfig?.["select-copy"]?.label} boardOpen={activeSection === "scrub"} onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
+            {renderNavItem(navItems.find(item => item.id === "settings")!)}</ProfileMenu>
         </div>
       </aside>
-      <section className="workspace" data-page={activeSection} data-ask={askLayout || undefined} ref={workspacePane}>
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
+      <section className="workspace" data-page={activeSection} data-settings={inSettings || undefined} data-ask={askLayout || undefined} ref={workspacePane}>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{inSettings ? 'Settings' : pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
         <NiwaAgent openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
@@ -1195,7 +1199,7 @@ export function App() {
           onListening={setNiwaListening}
           onMode={mode => { niwaModeRef.current = mode; }}
           onLocalRecord={() => state === 'recording' && recordingModeRef.current === 'niwa' ? stopRecording() : void startRecording('niwa')} />
-        {(notesOpened || activeSection === 'notes' || notesCapture) && <Suspense fallback={null}><NotesPage sidebar={notesSidebar} header={notesHeader} visible={activeSection === "notes"} onOpen={() => setActiveSection("notes")}
+        {(notesOpened || activeSection === 'notes' || notesCapture || activeSection === 'settings' && settingsTab === 'notes') && <Suspense fallback={null}><NotesPage sidebar={notesSidebar} header={notesHeader} visible={activeSection === "notes"} settingsPane={notesSettings} onOpen={() => setActiveSection("notes")}
           openRequest={openMeetingNote} onOpenRequestHandled={() => setOpenMeetingNote(null)}
           capture={notesCapture} onCaptureHandled={() => setNotesCapture(null)} onStatus={setStatus}
           recording={state === "recording" && recordingModeRef.current === "notes"}
@@ -1203,6 +1207,7 @@ export function App() {
           onToggleRecording={() => state === "recording" && recordingModeRef.current === "notes" ? stopRecording() : void startRecording("notes")}
         /></Suspense>}
         <AskPanel open={askOpen} visible={activeSection === 'notes'} close={() => setAskOpen(false)} request={askRequest} onLayout={setAskLayout} onSettings={tab => { setSettingsTab(tab); setActiveSection('settings'); }} />
+        {inSettings && settingsHeader()}
         {activeSection === 'phone' ? <Suspense fallback={null}><PhonePage /></Suspense> : activeSection === 'scrub' ? <Suspense fallback={null}><ScrubBoard capture={scrubCapture}/></Suspense> : activeSection === 'meetings' ? <Suspense fallback={<div className="meetingEmpty">Loading meetings…</div>}><MeetingsPage onAccount={() => setActiveSection('account')} /></Suspense> : activeSection === "transcribe" ? <TranscribePage
           result={result} name={audioName} state={state} status={status} error={error}
           audioOnly={audioOnly}

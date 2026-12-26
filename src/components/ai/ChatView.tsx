@@ -18,7 +18,7 @@ const LANGUAGES = ['English', 'German', 'French', 'Spanish', 'Italian', 'Portugu
 
 export function NotConnected({ ai, onSettings }: { ai: Ai; onSettings: (tab: 'niwa' | 'notes' | 'connections') => void }) {
   if (!ai.status || (ai.status.enabled && ai.status.connected)) return null;
-  return <div className="aiNotConnected" role="status">{!ai.status.enabled ? <><strong>AI is turned off</strong><span>Nothing from your notes is sent anywhere.</span><button onClick={() => onSettings('notes')}>Open settings</button></>
+  return <div className="aiNotConnected" role="status">{!ai.status.enabled ? <><strong>AI is turned off</strong><span>Nothing from your notes is sent anywhere.</span><button onClick={() => onSettings('niwa')}>Open settings</button></>
     : <><strong>No AI account is connected</strong><span>{ai.status.error || 'Connect your ChatGPT account or an OpenAI key to use AI in Notes. Everything else works without it.'}</span><div><button onClick={() => onSettings('niwa')}>Connect</button><button onClick={() => void ai.refresh(true)}>Check again</button></div></>}</div>;
 }
 export function ApprovalCard({ approval, answer, chat = false }: { approval: AiApproval; answer: (allow: boolean | 'all') => void; chat?: boolean }) {
