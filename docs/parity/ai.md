@@ -2,6 +2,8 @@
 
 Statuses: done, partial, missing, needs (a server, paid service, foreign sign-in, store or other people), not applicable, other area. Ids from `docs/notion-features-raw.md`. Proof: A = `npm run test:ai` (`tests/ai-notes`, `ai-databases`, `ai-team`), L = `npm run test:local-api`, U = `npm run test:ui-ai` (interface with the real host and a stand-in for Codex). No test used a real account, so the quality of real answers is not judged here. Everything was run on macOS only; on Windows it is **not verified** until the workflow has run (the tests are part of it now).
 
+W and UIW refer to `npm run test:ai-workers` and `npm run test:ui-ai-workers`. They use stand-in CLIs and a stand-in for Niwa’s model. They verify the integration, without using live accounts.
+
 ## AI writing and chat
 
 | id | status | where and proof, or what it would take |
@@ -19,7 +21,7 @@ Statuses: done, partial, missing, needs (a server, paid service, foreign sign-in
 | ai.chat-history | done | search, rename, icon, pin, delete, unread dot, save as a page (A, U) |
 | ai.chat-share | needs | a link for others needs a server; the chat can be saved as a page and exported |
 | ai.citations | done | links in the text and a source list that opens the page; block links when the search gives the block (A, U) |
-| ai.model-picker | partial | model or Auto, effort, pinned models; “Compare models” lists for each model what the account reports: description, effort levels, default effort, pictures (ModelCompare.tsx; ui-ai). Speed, intelligence and cost are marked unknown: the Codex account's model list reports no numbers; a comparison needs the provider to report them |
+| ai.model-picker | done | Model or Auto, effort and pins. Compare models shows account capabilities and local speed for completed Notes chat and writing answers. It shows the sample count, mean seconds to the first words of the final answer and total words per second including waits. Only per-model totals stay on this computer. Speed without a sample, intelligence and cost remain unknown. The account supplies no ratings or prices. (W, UIW) |
 | ai.own-subscription | done | the user's own ChatGPT plan or OpenAI key |
 | ai.voice-input | done | the dictation shortcut types into the chat as into every field; not run here |
 | ai.research | done | mode "Research" with notes and, if on, the web (A for the mode, web not run) |
@@ -35,7 +37,7 @@ Statuses: done, partial, missing, needs (a server, paid service, foreign sign-in
 | ai.personalize | partial | a name; no face |
 | ai.skills | done | "/" in the chat, own page as instruction, download as SKILL file (A, U) |
 | ai.routines | done | agents with a schedule (A) |
-| ai.browser | partial | a separate browser without the user's sign-ins in the notes chat and for agents, asks for every new site and the first action on it (A with a stand-in browser; the interface switch U). Own computer and code: Niwa in Brainstorm → Chat |
+| ai.browser | done | Notes and agents have a separate browser without sign-ins, with approval for sites and actions (A, U). For files, code or computer use, type in Notes chat → Tools outside the notes → Send draft to Niwa. Review the exact text, current Niwa chat, folder and access before confirming. No Notes attachments or history are forwarded. Follow or stop the task in the Niwa chat that opens. (UIW, including decline) |
 | ai.image | done | offered only when the connected account reports that it makes pictures (`modelProvider/capabilities/read`); saved as a file of the notes (A with a stand-in). Not tried with a real account |
 | ai.connectors | needs | each service needs its own sign-in and a registered app; a service with an MCP server works through the connectors |
 | ai.mcp-client | done | connectors from Settings → Connections, switched on per chat or agent, every tool asks first and can be allowed for good (A with a real MCP program over stdio, U) |
@@ -58,7 +60,7 @@ Statuses: done, partial, missing, needs (a server, paid service, foreign sign-in
 | agent.duplicate | done | duplicate (A), ideas to start from (U), fill in from a description (not run) |
 | agent.subagents | done | an agent hands work to chosen agents, the chat to all of them; at most two times on, eight starts, no circle (A) |
 | agent.share | needs | other people |
-| agent.external | partial | tasks from a board: a row whose status, choice or person gets a value starts the agent, its status is set and the result is a comment (A, U). Claude can be the worker when the add-on is set up (A with a stand-in, no real task run). Cursor and others: only through the local MCP server |
+| agent.external | done | Ask AI → Agents → When a row becomes its task → choose a board → Check installed agents. Worker defaults to Off. Choose a signed-in Claude Code, Codex CLI or Cursor Agent, project folder, optional reference pages and status transitions. The trigger or an enabled @mention in a row comment starts the worker. The run log shows progress and Stop. Answers, failures and stops return as comments. (W, UIW) |
 | agent.sdk, agent.credits | not applicable | hosted service; the account's own limits apply |
 
 Agents run while LocalFlow is open. Rows about files out (PPTX), the local API, the command line program and connection texts are finished by another agent; their lines here are from the first round.
@@ -88,3 +90,11 @@ Agents run while LocalFlow is open. Rows about files out (PPTX), the local API, 
 | int.synced-db, int.slack, int.github, int.jira | other area | Settings → Connections with the own key, no registered app: see docs/parity/connect.md (new Jira issues from rows are opt-in, Slack pages from /commands still need a public callback) |
 | int.zapier, int.siri-ifttt | missing | these services cannot reach a computer; needs a public server. Webhooks can call their addresses |
 | int.gallery | not applicable | connections are listed under Settings → Connections |
+
+## Board workers on Windows and macOS
+
+Install and sign in to the desired program on this computer. LocalFlow looks in the usual install directories and PATH, including Homebrew and Node version folders on macOS, and WinGet and npm on Windows. It can also use the bundled Codex CLI with the CLI’s own sign-in. For a custom installation set `LOCALFLOW_CLAUDE_BIN`, `LOCALFLOW_CODEX_BIN` or `LOCALFLOW_CURSOR_BIN` to the executable. The separate Claude background task add-on is unnecessary for board workers.
+
+The iPhone and Android clients can already add a row or change a property on the linked computer. Those edits can trigger a configured worker. The desktop host handles the run and status updates (W covers the phone link). Worker setup, Compare models and the handoff from Notes chat are desktop controls. The phone app has no Notes AI chat or agent editor.
+
+Use a trusted board and project. Anyone who can set the matching value or post a matching mention can start work. LocalFlow checks sign-in again for each task and passes instructions, row title and body, the triggering comment and explicitly selected pages on standard input. Linked pages, other rows and other comments are excluded. The folder choice stays on this computer. Each CLI runs with its own file and tool permissions. Stop ends the process. Undo in Notes affects the board and comments only. Changes to project files remain in the project.

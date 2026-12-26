@@ -13,6 +13,8 @@
   Asana dependencies connect tasks in the same project. Granola personal keys import meeting notes and available transcripts.
 - ClickUp task links show live status with your token. Public bookmarks from OneDrive, SharePoint, Pitch, Amplitude,
   Hex, GRID, Lucid and Whimsical show available metadata and explain when a preview is private.
+- Board tasks and comment mentions can start a signed-in Claude Code, Codex CLI or Cursor Agent in a folder you choose. External workers start off. Follow progress or stop a run in Ask AI → Agents.
+- Compare models now shows local response times, words per second and answer counts. Notes chat can send a reviewed draft to Niwa for computer and code tasks.
 - Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
   Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow

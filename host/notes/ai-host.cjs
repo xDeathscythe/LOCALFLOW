@@ -22,7 +22,7 @@ exports.createAiHost = context => {
   context.onNotesChanged?.(change => service ? service.notesChanged(change) : undefined);
   context.onReady?.(() => { if (existsSync(join(context.directory, 'notes', 'workspace.sqlite'))) setTimeout(() => void load().catch(context.report), 5000).unref?.(); });
   context.onClose?.(() => service?.close());
-  const names = ['aiStatus', 'aiSettings', 'aiSettingsSave', 'aiRun', 'aiCancel', 'aiBuild', 'aiBuildApply', 'aiUndo', 'aiInsert', 'autofillRun', 'aiPrompts', 'aiPromptSave', 'aiPromptRemove', 'aiPromptText', 'aiPickFiles', 'aiExport', 'aiHandOver', 'aiChartSave',
+  const names = ['aiBoardWorkers', 'aiModelSpeeds', 'aiStatus', 'aiSettings', 'aiSettingsSave', 'aiRun', 'aiCancel', 'aiBuild', 'aiBuildApply', 'aiUndo', 'aiInsert', 'autofillRun', 'aiPrompts', 'aiPromptSave', 'aiPromptRemove', 'aiPromptText', 'aiPickFiles', 'aiExport', 'aiHandOver', 'aiChartSave',
     'aiChatList', 'aiChatRead', 'aiChatSend', 'aiChatRetry', 'aiChatStop', 'aiChatApprove', 'aiChatUndo', 'aiChatFeedback', 'aiChatChange', 'aiChatRemove', 'aiChatPage',
     'agentList', 'agentSave', 'agentPause', 'agentDuplicate', 'agentRemove', 'agentRun', 'agentRuns', 'agentStop', 'agentApprove', 'agentUndo'];
   return { ...Object.fromEntries(names.map(name => [name, async value => (await load()).methods[name](value)])),

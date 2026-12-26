@@ -23,6 +23,8 @@
     "test:native:edge": "npm run test:native -- --edge-only",
     "test:native:meetings": "npm run test:native -- --meetings",
     "test:history": "node tests/history-store.test.mjs",
+    "test:ai-workers": "node tests/ai-workers.test.mjs",
+    "test:ui-ai-workers": "node tests/ui-ai-workers.test.mjs && node tests/ui-ai-workers.test.mjs --windows",
     "test:ai": "node tests/ai-agent-autofill.test.mjs && node tests/ai-notes.test.mjs && node tests/ai-databases.test.mjs && node tests/ai-team.test.mjs && node tests/note-skills.test.cjs",
     "test:local-api": "node tests/local-api.test.mjs && node tests/local-api-tools.test.mjs",
     "test:security": "node tests/security-review.test.mjs",
