@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.24 (2026-12-26, Windows and macOS)
+
+- Windows: `install-windows.ps1` downloads, checks and installs a release and adds shortcuts. GitHub now builds the
+  complete Windows package and installs it once before a release (`.github/workflows/windows-release.yml`).
 
 - **More services with your own key** (Settings → Connections, everything off until a key is entered): live links and
   table cells for Asana, Trello, Figma, Zendesk, Salesforce, Dropbox, Box and Confluence, Zoom links without a key or any
