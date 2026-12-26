@@ -20,7 +20,8 @@ const issueColumns = extra => [
 /** The same value written by LocalFlow and read from a service: trimmed, list items sorted, dates as YYYY-MM-DD. */
 const normal = (field, value) => {
   const text = Array.isArray(value) ? value.join(', ') : String(value ?? '');
-  if (field === 'assignees') return text.split(',').map(item => item.trim()).filter(Boolean).sort((a, b) => a.localeCompare(b)).join(', ');
+  if (field === 'description') return text.replace(/\r\n/g, '\n').trim();
+  if (field === 'assignees' || field === 'labels') return text.split(',').map(item => item.trim()).filter(Boolean).sort((a, b) => a.localeCompare(b)).join(', ');
   if (field === 'due') return text.trim().slice(0, 10);
   return text.replace(/\s+/g, ' ').trim();
 };

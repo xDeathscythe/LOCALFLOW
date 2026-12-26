@@ -51,28 +51,45 @@ const github = {
         for (const item of json) {
           const pull = Boolean(item.pull_request); if (source.only === 'issues' && pull) continue; if (source.only === 'pulls' && !pull) continue;
           items.push({ title: clean(item.title), key: `${owner}/${repo}#${item.number}`, state: pull ? (item.pull_request.merged_at ? 'Merged' : item.state === 'closed' ? 'Closed' : item.draft ? 'Draft' : 'Open') : item.state === 'closed' ? 'Closed' : 'Open',
-            type: pull ? 'Pull request' : 'Issue', repository: `${owner}/${repo}`, author: item.user?.login || '', assignees: (item.assignees || []).map(person => person.login).join(', '), labels: (item.labels || []).map(label => clean(label.name, 60).replace(/,/g, ' ')).join(', '),
+            description: item.body || '', type: pull ? 'Pull request' : 'Issue', repository: `${owner}/${repo}`, author: item.user?.login || '', assignees: (item.assignees || []).map(person => person.login).join(', '), labels: (item.labels || []).map(label => clean(label.name, 60).replace(/,/g, ' ')).join(', '),
             created: day(item.created_at), updated: day(item.updated_at), link: item.html_url, pull, owner, repo, number: item.number, updatedAt: item.updated_at });
         }
         if (json.length < 100 || items.length >= MAX_ITEMS) break;
       }
     }
-    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'repository', name: 'Repository', type: 'select' }, { key: 'author', name: 'Author', type: 'text' }]) };
+    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'repository', name: 'Repository', type: 'select' }, { key: 'author', name: 'Author', type: 'text' }, { key: 'description', name: 'Description', type: 'text' }]) };
   },
   // Two-way: the name, Open or Closed and the people of an issue (the token needs write access to Issues).
-  writable: ['state', 'title', 'assignees'],
+  writable: ['state', 'title', 'assignees', 'labels', 'description'],
+  destination(source) {
+    const repos = list(source.repos);
+    const name = repos[0]?.replace(/^https?:\/\/[^/]+\//, '').replace(/\/$/, '');
+    if (source.only === 'pulls' || repos.length !== 1 || !/^[\w.-]+\/[\w.-]+$/.test(name)) throw new ServiceError('Choose one repository that includes issues.');
+    return name;
+  },
+  async create(settings, source, values) {
+    const repo = github.destination(source);
+    const { json } = await github.call(settings, `/repos/${repo}/issues`, { method: 'POST', body: github.payload({ ...values, state: undefined }) });
+    if (!json?.number) throw new ServiceError('GitHub returned no issue number.');
+    return { key: `${repo}#${json.number}`, link: json.html_url };
+  },
   path(key) { const match = /^([^/\s]+)\/([^#\s]+)#(\d+)$/.exec(String(key)); if (!match) throw new ServiceError(`“${key}” is not owner/name#number.`); return `/repos/${encodeURIComponent(match[1])}/${encodeURIComponent(match[2])}/issues/${match[3]}`; },
   async current(settings, key) {
     const { json: item } = await github.call(settings, github.path(key)), pull = item.pull_request;
-    return { title: clean(item.title), state: pull ? (pull.merged_at ? 'Merged' : item.state === 'closed' ? 'Closed' : item.draft ? 'Draft' : 'Open') : item.state === 'closed' ? 'Closed' : 'Open', assignees: normal('assignees', (item.assignees || []).map(person => person.login)) };
+    return { title: clean(item.title), description: item.body || '', labels: (item.labels || []).map(label => clean(label.name, 60).replace(/,/g, ' ')), state: pull ? (pull.merged_at ? 'Merged' : item.state === 'closed' ? 'Closed' : item.draft ? 'Draft' : 'Open') : item.state === 'closed' ? 'Closed' : 'Open', assignees: normal('assignees', (item.assignees || []).map(person => person.login)) };
+  },
+  payload(changes) {
+    const body = {};
+    if ('description' in changes) body.body = changes.description;
+    if ('labels' in changes) body.labels = list(changes.labels);
+    if ('title' in changes) { if (!changes.title) throw new ServiceError('GitHub needs a name.'); body.title = changes.title; }
+    if (changes.state !== undefined) { const state = changes.state.toLowerCase(); if (!['open', 'closed'].includes(state)) throw new ServiceError(`GitHub knows only Open and Closed, not “${changes.state}”.`); body.state = state; }
+    if ('assignees' in changes) body.assignees = changes.assignees ? changes.assignees.split(',').map(name => name.trim()).filter(Boolean) : [];
+    return body;
   },
   async write(settings, key, changes) {
     if (!settings.token) throw new ServiceError('Changes go to GitHub only with a token that may write Issues.');
-    const body = {};
-    if ('title' in changes) { if (!changes.title) throw new ServiceError('GitHub needs a name.'); body.title = changes.title; }
-    if ('state' in changes) { const state = changes.state.toLowerCase(); if (!['open', 'closed'].includes(state)) throw new ServiceError(`GitHub knows only Open and Closed, not “${changes.state}”.`); body.state = state; }
-    if ('assignees' in changes) body.assignees = changes.assignees ? changes.assignees.split(',').map(name => name.trim()).filter(Boolean) : [];
-    await github.call(settings, github.path(key), { method: 'PATCH', body });
+    await github.call(settings, github.path(key), { method: 'PATCH', body: github.payload(changes) });
   },
   /** What happened on a pull request: comments and reviews, oldest first. */
   async activity(settings, { owner, repo, number }) {
@@ -120,6 +137,13 @@ const gitlab = {
 };
 
 // ── Jira ────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Cloud search returns Atlassian Document Format. Preserve paragraph and hard line breaks in the text cell.
+function jiraText(node) {
+  if (typeof node === 'string') return node;
+  if (!node) return '';
+  if (node.type === 'hardBreak') return '\n';
+  return node.text ?? node.attrs?.text ?? (node.content || []).map(jiraText).join(['paragraph', 'heading', 'text'].includes(node.type) ? '' : '\n');
+}
 const jira = {
   name: 'Jira', kind: 'tracker', group: 'work',
   fields: [{ key: 'base', label: 'Jira address', placeholder: 'https://your-team.atlassian.net' }, { key: 'email', label: 'Mail address of the account (Jira Cloud)', optional: true, placeholder: 'name@example.org' }, { key: 'token', label: 'API token', secret: true }],
@@ -134,7 +158,7 @@ const jira = {
     if (!settings.base || url.host.toLowerCase() !== hostOf(settings.base)) return null;
     const key = /\/browse\/([A-Z][A-Z0-9_]+-\d+)/.exec(url.pathname)?.[1] || url.searchParams.get('selectedIssue'); return key && /^[A-Z][A-Z0-9_]+-\d+$/.test(key) ? { key } : null;
   },
-  fields_: 'summary,status,assignee,reporter,issuetype,priority,created,updated,duedate,labels,project',
+  fields_: 'summary,status,assignee,reporter,issuetype,priority,created,updated,duedate,labels,project,description',
   async preview(settings, ref) {
     const { json } = await jira.call(settings, `/rest/api/2/issue/${encodeURIComponent(ref.key)}?fields=${jira.fields_}`), fields = json.fields || {};
     const group = fields.status?.statusCategory?.key;
@@ -149,32 +173,59 @@ const jira = {
     for (let page = 0; page < MAX_PAGES; page++) {
       const path = jira.cloud(settings) ? `/rest/api/3/search/jql?jql=${encodeURIComponent(jql)}&maxResults=100&fields=${jira.fields_}${token ? `&nextPageToken=${encodeURIComponent(token)}` : ''}` : `/rest/api/2/search?jql=${encodeURIComponent(jql)}&maxResults=100&startAt=${start}&fields=${jira.fields_}`;
       const { json } = await jira.call(settings, path);
-      for (const issue of json.issues || []) { const fields = issue.fields || {}; items.push({ title: clean(fields.summary), key: issue.key, state: fields.status?.name || '', type: fields.issuetype?.name || '', priority: fields.priority?.name || '', assignees: fields.assignee?.displayName || '', reporter: fields.reporter?.displayName || '', labels: (fields.labels || []).join(', '), due: day(fields.duedate), created: day(fields.created), updated: day(fields.updated), link: `${jira.base(settings)}/browse/${issue.key}` }); }
+      for (const issue of json.issues || []) { const fields = issue.fields || {}; items.push({ title: clean(fields.summary), key: issue.key, description: jiraText(fields.description), state: fields.status?.name || '', type: fields.issuetype?.name || '', priority: fields.priority?.name || '', assignees: fields.assignee?.displayName || '', reporter: fields.reporter?.displayName || '', labels: (fields.labels || []).join(', '), due: day(fields.duedate), created: day(fields.created), updated: day(fields.updated), link: `${jira.base(settings)}/browse/${issue.key}` }); }
       start += (json.issues || []).length; token = json.nextPageToken;
       if (!(json.issues || []).length || items.length >= MAX_ITEMS || (jira.cloud(settings) ? json.isLast !== false || !token : start >= (json.total ?? 0))) break;
     }
-    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'priority', name: 'Priority', type: 'select' }, { key: 'reporter', name: 'Reporter', type: 'text' }, { key: 'due', name: 'Due', type: 'date' }]) };
+    return { key: 'key', items: items.slice(0, MAX_ITEMS), columns: issueColumns([{ key: 'type', name: 'Type', type: 'select' }, { key: 'priority', name: 'Priority', type: 'select' }, { key: 'reporter', name: 'Reporter', type: 'text' }, { key: 'due', name: 'Due', type: 'date' }, { key: 'description', name: 'Description', type: 'text' }]) };
   },
   // Two-way: the status goes through the transitions of the workflow, the other fields are edited.
-  writable: ['state', 'title', 'assignees', 'due'],
-  async current(settings, key) {
-    const { json } = await jira.call(settings, `/rest/api/2/issue/${encodeURIComponent(key)}?fields=summary,status,assignee,duedate`), fields = json.fields || {};
-    return { title: clean(fields.summary), state: fields.status?.name || '', assignees: normal('assignees', fields.assignee?.displayName || ''), due: day(fields.duedate) };
+  writable: ['state', 'title', 'assignees', 'due', 'priority', 'labels', 'description'],
+  destination(source) {
+    if (!/^[A-Z][A-Z0-9_]+$/.test(source.query)) throw new ServiceError('Use a single Jira project key for creation.');
+    return source.query;
   },
-  async write(settings, key, changes) {
-    const issue = `/rest/api/2/issue/${encodeURIComponent(key)}`, fields = {};
+  issuePath: settings => jira.cloud(settings) ? '/rest/api/3/issue' : '/rest/api/2/issue',
+  async create(settings, source, values) {
+    const project = jira.destination(source);
+    const fields = { ...jira.payload(settings, values), project: { key: project }, issuetype: { name: values.type || 'Task' } };
+    if (values.assignees) fields.assignee = await jira.assignee(settings, values.assignees, project, 'project');
+    const { json } = await jira.call(settings, jira.issuePath(settings), { method: 'POST', body: { fields } });
+    if (!json?.key) throw new ServiceError('Jira returned no issue key.');
+    return { key: json.key, link: `${jira.base(settings)}/browse/${json.key}` };
+  },
+  async current(settings, key) {
+    const { json } = await jira.call(settings, `${jira.issuePath(settings)}/${encodeURIComponent(key)}?fields=summary,status,assignee,duedate,description,priority,labels`), fields = json.fields || {};
+    return { title: clean(fields.summary), description: jiraText(fields.description), priority: fields.priority?.name || '', labels: fields.labels || [], state: fields.status?.name || '', assignees: normal('assignees', fields.assignee?.displayName || ''), due: day(fields.duedate) };
+  },
+  payload(settings, changes) {
+    const fields = {};
+    if ('labels' in changes) fields.labels = list(changes.labels);
+    if ('priority' in changes) fields.priority = changes.priority ? { name: changes.priority } : null;
+    if ('description' in changes) {
+      const text = changes.description;
+      fields.description = !text ? null : jira.cloud(settings) ? { type: 'doc', version: 1, content: text.split('\n').map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] })) } : text;
+    }
     if ('title' in changes) { if (!changes.title) throw new ServiceError('Jira needs a summary.'); fields.summary = changes.title; }
     if ('due' in changes) { if (changes.due && !/^\d{4}-\d{2}-\d{2}$/.test(changes.due)) throw new ServiceError('Jira takes a due date as a day.'); fields.duedate = changes.due || null; }
-    if (Object.keys(fields).length) await jira.call(settings, issue, { method: 'PUT', body: { fields } });
-    if ('assignees' in changes) {
-      const name = changes.assignees.split(',').map(part => part.trim()).filter(Boolean); if (name.length > 1) throw new ServiceError('A Jira issue has one assignee.');
+    return fields;
+  },
+  async assignee(settings, value, key, param = 'issueKey') {
+      const name = value.split(',').map(part => part.trim()).filter(Boolean); if (name.length > 1) throw new ServiceError('A Jira issue has one assignee.');
       let body = jira.cloud(settings) ? { accountId: null } : { name: null };
       if (name.length) {
-        const { json: people } = await jira.call(settings, `/rest/api/2/user/assignable/search?issueKey=${encodeURIComponent(key)}&${jira.cloud(settings) ? 'query' : 'username'}=${encodeURIComponent(name[0])}&maxResults=20`);
+        const { json: people } = await jira.call(settings, `/rest/api/2/user/assignable/search?${param}=${encodeURIComponent(key)}&${jira.cloud(settings) ? 'query' : 'username'}=${encodeURIComponent(name[0])}&maxResults=20`);
         const wanted = name[0].toLowerCase(), person = (people || []).find(entry => [entry.displayName, entry.emailAddress, entry.name].some(value => String(value || '').toLowerCase() === wanted)) || (people?.length === 1 ? people[0] : null);
         if (!person) throw new ServiceError(`Jira has nobody called “${name[0]}” who may work on ${key}.`);
         body = person.accountId ? { accountId: person.accountId } : { name: person.name };
       }
+      return body;
+  },
+  async write(settings, key, changes) {
+    const issue = `${jira.issuePath(settings)}/${encodeURIComponent(key)}`, fields = jira.payload(settings, changes);
+    if (Object.keys(fields).length) await jira.call(settings, issue, { method: 'PUT', body: { fields } });
+    if ('assignees' in changes) {
+      const body = await jira.assignee(settings, changes.assignees, key);
       await jira.call(settings, `${issue}/assignee`, { method: 'PUT', body });
     }
     if ('state' in changes) {
@@ -286,7 +337,7 @@ async function tableFrom(source) {
   return { columns, items, key: `c${keyIndex >= 0 ? keyIndex : titleIndex}` };
 }
 
-const services = { github, gitlab, jira, linear, ...require('./asana.cjs'), ...require('./trello.cjs'), ...require('./zendesk.cjs'), ...require('./salesforce.cjs'), ...require('./figma.cjs'), ...require('./cloud-files.cjs'), ...require('./confluence.cjs'), ...require('./monday.cjs'), slack, mail };
+const services = { github, gitlab, jira, linear, ...require('./asana.cjs'), ...require('./trello.cjs'), ...require('./zendesk.cjs'), ...require('./salesforce.cjs'), ...require('./figma.cjs'), ...require('./cloud-files.cjs'), ...require('./confluence.cjs'), ...require('./monday.cjs'), ...require('./clickup.cjs'), ...require('./granola.cjs'), slack, mail };
 /** Services with synced databases. */
 const trackers = Object.keys(services).filter(id => services[id].issues);
 /** Links LocalFlow recognises without a key and without a request. */

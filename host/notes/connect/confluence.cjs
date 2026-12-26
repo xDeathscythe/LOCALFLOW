@@ -5,7 +5,7 @@
 const { request, ServiceError } = require('./net.cjs');
 const { clean, day, hostOf, trimSlash, basic } = require('./common.cjs');
 
-const MAX_PAGES = 3000, MAX_FILE = 25_000_000;
+const MAX_PAGES = 3000;
 const confluence = {
   name: 'Confluence', kind: 'pages', group: 'work',
   fields: [{ key: 'base', label: 'Confluence address', placeholder: 'https://your-team.atlassian.net/wiki' }, { key: 'email', label: 'Mail address of the account (Cloud)', optional: true, placeholder: 'name@example.org' }, { key: 'token', label: 'API token', secret: true }],
@@ -15,7 +15,7 @@ const confluence = {
   wiki(settings) { const base = trimSlash(settings.base); if (!base) throw new ServiceError('Enter the address of your Confluence.'); return confluence.cloud(settings) ? `${new URL(base).origin}/wiki` : base; },
   async call(settings, path, { raw = false, limit } = {}) {
     const wiki = confluence.wiki(settings), address = /^https?:/.test(path) ? path : path.startsWith('/wiki/') && confluence.cloud(settings) ? `${new URL(wiki).origin}${path}` : `${wiki}${path}`;
-    if (hostOf(address) !== hostOf(wiki)) throw new ServiceError('Confluence pointed to another address.');
+    if (new URL(address).origin !== new URL(wiki).origin) throw new ServiceError('Confluence pointed to another address.');
     const answer = await request(address, { headers: { Authorization: settings.email ? basic(settings.email, settings.token) : `Bearer ${settings.token || ''}`, ...(raw ? { Accept: '*/*' } : {}) }, privateOk: true, json: !raw, ...(limit ? { limit } : {}) });
     return raw ? answer : answer.json;
   },
@@ -40,7 +40,7 @@ const confluence = {
     const page = /\/pages\/(\d+)/.exec(text)?.[1] || (/[?&]pageId=(\d+)/.exec(text)?.[1]), space = /\/spaces\/([^/?#]+)/.exec(text)?.[1] || (/^~?[A-Za-z0-9_-]{1,255}$/.test(text) ? text : '');
     if (!page && !space) throw new ServiceError('Enter a space key such as TEAM or the link of a page.'); return { page, space: space && decodeURIComponent(space) };
   },
-  /** { space: { key, name }, pages: [{ id, parentId, title, storage, createdAt, updatedAt, author, url }], comments(id), download(page, name) } */
+  /** { space: { key, name }, pages: [{ id, parentId, title, storage, createdAt, updatedAt, author, url }], comments(id), attachments(id) } */
   async exportSpace(settings, source, progress = () => {}) {
     const { page: rootPage, space: key } = confluence.parse(source), cloud = confluence.cloud(settings), wiki = confluence.wiki(settings), pages = [];
     let space;
@@ -74,13 +74,19 @@ const confluence = {
         if (cloud) return ((await confluence.call(settings, `/api/v2/pages/${id}/footer-comments?body-format=storage&limit=100`)).results || []).map(entry => ({ storage: entry.body?.storage?.value || '', time: entry.version?.createdAt, authorId: entry.version?.authorId }));
         return ((await confluence.call(settings, `/rest/api/content/${id}/child/comment?expand=body.storage,history&limit=100`)).results || []).map(entry => ({ storage: entry.body?.storage?.value || '', time: entry.history?.createdDate, author: entry.history?.createdBy?.displayName }));
       },
-      /** The bytes of a file attached to a page, or null. */
-      files: new Map(),
-      async download(id, name) {
-        if (!this.files.has(id)) this.files.set(id, cloud ? (await confluence.call(settings, `/api/v2/pages/${id}/attachments?limit=250`)).results || [] : ((await confluence.call(settings, `/rest/api/content/${id}/child/attachment?limit=250`)).results || []).map(entry => ({ title: entry.title, downloadLink: entry._links?.download })));
-        const file = (await this.files.get(id)).find(entry => entry.title === name); if (!file?.downloadLink) return null;
-        const answer = await confluence.call(settings, file.downloadLink.startsWith('http') ? file.downloadLink : `${wiki}${file.downloadLink}`, { raw: true, limit: MAX_FILE }).catch(() => null);
-        return answer?.data || null;
+      async attachments(id) {
+        const files = [];
+        let path = cloud ? `/api/v2/pages/${id}/attachments?limit=250` : `/rest/api/content/${id}/child/attachment?limit=250`;
+        while (path && files.length < 400) {
+          const json = await confluence.call(settings, path);
+          for (const file of json.results || []) {
+            const download = file.downloadLink || file._links?.download;
+            const address = download && (/^https?:/i.test(download) ? download : download.startsWith(new URL(wiki).pathname + '/') ? new URL(wiki).origin + download : wiki + '/' + download.replace(/^\//, ''));
+            files.push({ title: file.title, fileSize: file.fileSize || file.extensions?.fileSize, address });
+          }
+          path = json.results?.length && json._links?.next;
+        }
+        return files;
       },
       people: new Map(),
       async person(accountId) { if (!cloud || !accountId) return ''; if (!this.people.has(accountId)) this.people.set(accountId, await confluence.call(settings, `/rest/api/user?accountId=${encodeURIComponent(accountId)}`).then(user => user.displayName, () => '')); return this.people.get(accountId); },

@@ -52,6 +52,8 @@ function once(url, { method = 'GET', headers = {}, body, privateOk, timeout = WA
 
 const retryOf = headers => {
   const after = Number(headers['retry-after']); if (Number.isFinite(after) && after > 0) return Date.now() + after * 1000;
+  const date = headers['retry-after'] && !Number.isFinite(after) && Date.parse(headers['retry-after']);
+  if (date > Date.now()) return date;
   const reset = Number(headers['x-ratelimit-reset']); if (reset > 1e9 && headers['x-ratelimit-remaining'] === '0') return reset * 1000;
   return undefined;
 };
@@ -59,17 +61,19 @@ const retryOf = headers => {
 /** Sends one request. Returns { status, headers, text, json? }. Throws ServiceError with status for answers outside 2xx. */
 async function request(address, options = {}) {
   let url = checkUrl(address, options), headers = { ...(options.headers || {}) };
+  const origin = url.origin;
   for (let hop = 0; hop < 4; hop++) {
-    const answer = await once(url, { ...options, headers });
+    if (options.allow && !options.allow(url)) throw new ServiceError('The file address is outside the service.');
+    const answer = await once(url, { ...options, headers, privateOk: options.privateOk && url.origin === origin });
     const next = answer.status >= 300 && answer.status < 400 && answer.headers.location;
     if (next && (options.method || 'GET') === 'GET') {
       const target = new URL(next, url);
       // The key belongs to the address it was given for; another host never sees it.
-      if (target.origin !== url.origin) headers = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(authorization|private-token|cookie)$/i.test(name)));
-      url = checkUrl(target.href, { privateOk: options.privateOk && target.hostname === url.hostname }); continue;
+      if (target.origin !== url.origin) headers = Object.fromEntries(Object.entries(headers).filter(([name]) => !/^(authorization|private-token|cookie|x-figma-token|boxapi)$/i.test(name)));
+      url = checkUrl(target.href, { privateOk: options.privateOk && target.origin === origin }); continue;
     }
     const text = answer.data.toString('utf8'); let json;
-    if (/json/i.test(String(answer.headers['content-type'] || '')) || options.json) try { json = JSON.parse(text); } catch { if (options.json) throw new ServiceError('The service answered with something that is not JSON.'); }
+    if (/json/i.test(String(answer.headers['content-type'] || '')) || options.json) try { json = JSON.parse(text); } catch { if (options.json && answer.status >= 200 && answer.status < 300) throw new ServiceError('The service answered with something that is not JSON.'); }
     if (answer.status < 200 || answer.status >= 300) {
       const said = json && (json.message || json.error_description || json.error || json.errorMessages?.[0] || json.errors?.[0]?.message);
       const words = answer.status === 401 ? 'The key was not accepted. Check it or make a new one.' : answer.status === 403 ? (retryOf(answer.headers) ? 'The service asks to wait before the next request.' : 'The key has no access to this. Check its permissions.') : answer.status === 404 ? 'Not found, or the key cannot see it.' : answer.status === 429 ? 'The service asks to wait before the next request.' : `The service answered with status ${answer.status}.`;

@@ -47,12 +47,12 @@ exports.createImportHost = context => {
     /** Asana, Trello, Jira, monday.com or Confluence with the key of Settings → Connections (connect-host.cjs).
      *  The key goes only to the import thread, never back to the interface. */
     async importService({ service, source = {}, parentId, label }) {
-      const names = { asana: 'Asana', trello: 'Trello', jira: 'Jira', monday: 'monday.com', confluence: 'Confluence' };
+      const names = { asana: 'Asana', trello: 'Trello', jira: 'Jira', monday: 'monday.com', confluence: 'Confluence', granola: 'Granola' };
       if (!Object.hasOwn(names, service)) throw new Error('This service cannot be imported.');
       if (job && !['done', 'failed', 'cancelled'].includes(job.status)) throw new Error('Another import is still running.');
       const settings = await context.connectSettings?.(service); if (!settings) throw new Error(`Set up ${names[service]} in Settings → Connections first.`);
       const clean = Object.fromEntries(Object.entries(source).filter(([key, value]) => ['query', 'project', 'board', 'space'].includes(key) && typeof value === 'string' && value.trim()).map(([key, value]) => [key, value.trim().slice(0, 2000)]));
-      if (!Object.keys(clean).length) throw new Error('Enter what to import.');
+      if (service !== 'granola' && !Object.keys(clean).length) throw new Error('Enter what to import.');
       await getNotes(); const root = path.join(directory, 'notes'), value = { id: randomUUID(), status: 'running', parentId, label: label || names[service], progress: { phase: `Reading from ${names[service]}`, done: 0, total: 1 } };
       job = value; return begin(value, { service: { id: service, settings, source: clean, endpoints: context.connectEndpoints || {} }, notesRoot: root, storageRoot: root, label: label || undefined });
     },

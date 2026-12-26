@@ -29,7 +29,7 @@ const shot = async name => { if (shots) await page.screenshot({ path: join(shots
 const card = () => page.locator('.connectServices');
 try {
   await app.section('settings'); await page.getByRole('tab', { name: 'Connections' }).click(); await card().waitFor();
-  for (const name of ['GitHub', 'GitLab', 'Jira', 'Linear', 'Slack', 'Mail']) assert.equal(await card().locator('article', { hasText: name }).first().locator('small').innerText(), name === 'GitHub' ? 'Off' : 'Off');
+  for (const name of ['GitHub', 'GitLab', 'Jira', 'Linear', 'ClickUp', 'Granola', 'Slack', 'Mail']) assert.equal(await card().locator('article', { hasText: name }).first().locator('small').innerText(), name === 'GitHub' ? 'Off' : 'Off');
   await card().locator('h5', { hasText: 'Work and tickets' }).scrollIntoViewIfNeeded(); await shot('off');
   // GitHub with a key and the address of a (stand-in) GitHub Enterprise.
   await card().locator('article[data-service="github"]').getByRole('button', { name: 'Set up' }).click();
@@ -63,7 +63,8 @@ try {
   await fromJira.getByLabel('Source').selectOption('jira'); await fromJira.getByRole('textbox').first().fill('OPS'); await fromJira.getByLabel('Name in Notes (optional)').fill('Operations'); await fromJira.getByRole('button', { name: 'Create and sync' }).click();
   await card().getByText('Synced 1 rows into Notes.').waitFor(); const synced = card().locator('article[data-sync="jira"]'); assert.doesNotMatch(await synced.innerText(), /two-way/);
   await synced.getByRole('button', { name: 'Two-way…' }).click(); const twoWay = page.getByRole('form', { name: 'Two-way Jira' }); await twoWay.waitFor();
-  for (const name of ['Status', 'Name', 'Assignees', 'Due date']) assert.equal(await twoWay.getByLabel(name).isChecked(), true, name);
+  for (const name of ['Status', 'Name', 'Assignees', 'Due date', 'Priority', 'Labels', 'Description']) assert.equal(await twoWay.getByLabel(name).isChecked(), true, name);
+  const create = twoWay.getByLabel('Create issues from new rows'); assert.equal(await create.isChecked(), false); await create.check();
   await twoWay.getByLabel('Due date').uncheck(); await twoWay.scrollIntoViewIfNeeded(); await shot('two-way');
   await twoWay.getByRole('button', { name: 'Send changes back' }).click(); await synced.getByText(/two-way: Status, Name, Assignees/).waitFor();
 
@@ -76,6 +77,7 @@ try {
 
   // Import → From a service: Jira issues into a normal database.
   await page.getByRole('button', { name: 'Import', exact: true }).first().click(); const dialog = page.getByRole('dialog', { name: 'Import' }); await dialog.waitFor();
+  await dialog.getByRole('button', { name: /Granola/ }).click(); await dialog.getByText(/Set up Granola/).waitFor();
   await dialog.getByRole('button', { name: 'Jira' }).click(); await dialog.getByLabel('Project key or JQL query').fill('OPS'); await shot('import-service');
   await dialog.getByRole('button', { name: 'Import from Jira' }).click(); await dialog.getByText('The import is complete.').waitFor();
   assert.ok((await app.call('notes-list')).items.some(item => item.label === 'OPS issues'), 'the issues are a database in Notes'); await shot('import-done');
