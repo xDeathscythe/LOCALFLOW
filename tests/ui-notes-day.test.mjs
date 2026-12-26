@@ -19,6 +19,8 @@ const open = (id, detail = {}) => page.evaluate(detail => window.dispatchEvent(n
 const title = page.getByRole('textbox', { name: 'Note title' }), dialog = () => page.getByRole('dialog').last(), button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
 const row = name => page.locator('.notesPageTreeRow').filter({ has: page.getByText(name, { exact: true }) }).first();
 const titled = text => page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text);
+// Opens a page and waits for it; once more if a reload that was still running (after an import or a restore) took the window back.
+const openPage = async (id, text) => { for (let turn = 0; ; turn++) { await open(id); try { await page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text, { timeout: 5000 }); return; } catch (error) { if (turn === 2) throw error; } } };
 const times = {}, measure = async (name, work) => { const start = performance.now(); const value = await work(); times[name] = Math.round(performance.now() - start); return value; };
 const done = [], step = async (name, work) => {
   if (only.length && !only.includes(name)) return;
@@ -44,7 +46,7 @@ try {
     const zip = join(app.profile, 'Export.zip'); await writeNotionZip(zip, sample.files); app.answers['open-dialog'].push([zip]);
     await button('Import').click(); await page.getByText('Choose files').click(); await button('Import', dialog()).click();
     await measure('import of the Notion export', () => page.getByText('The import is complete.').waitFor());
-    await button('Open', dialog()).click(); await open(id('home')); await titled('Home base');
+    await button('Open', dialog()).click(); await page.locator('.notesFolderHeading').filter({ hasText: 'Notion import' }).waitFor(); await openPage(id('home'), 'Home base');
   });
 
   await step('long-page', async () => {
@@ -104,6 +106,10 @@ try {
     await button('Page actions').click(); await page.getByRole('menuitem', { name: 'Open in new window' }).click(); await page.waitForTimeout(200);
     assert.equal(app.natives.filter(([method]) => method === 'notes-window').at(-1)?.[1]?.title, 'Home base', 'a page window asks the shell for its own window');
     const close = page.locator('.noteSplitPane').getByRole('button', { name: /Close/ }).first(); if (await close.count()) await close.click();
+    // The same page open twice (here at the side) still presents once, and Escape ends it.
+    await open(id('home'), { peek: 'side' }); await page.locator('.wsPeek').waitFor(); await button('Page actions').click(); await page.getByRole('menuitem', { name: 'Present' }).click();
+    await page.locator('.notePresentation').first().waitFor(); await page.waitForTimeout(300); assert.equal(await page.locator('.notePresentation').count(), 1, 'one presentation');
+    await page.keyboard.press('Escape'); await page.locator('.notePresentation').waitFor({ state: 'detached' }); await button('Close', page.locator('.wsPeek')).click();
   });
 
   await step('search', async () => {
@@ -194,7 +200,7 @@ try {
   });
 
   await step('reminder', async () => {
-    await open((await journal()).id); await titled('Field journal');
+    await openPage((await journal()).id, 'Field journal');
     await button('Page actions').click(); await page.getByRole('menuitem', { name: 'Remind me…' }).click(); const remind = page.getByRole('dialog', { name: 'Remind me' });
     await remind.getByLabel('Note').fill('Turn the compost'); await button('Set reminder', remind).click(); await page.getByRole('status').filter({ hasText: 'Reminder set for' }).waitFor();
     const list = await notes('reminderList', { pageId: (await journal()).id, from: Date.now() }); assert.equal(list[0]?.text, 'Turn the compost');
@@ -228,10 +234,13 @@ try {
   await step('thousands', async () => {
     // 2,000 pages: 20 parents with 100 pages each. Opening, search and moving are measured.
     const parents = await Promise.all(Array.from({ length: 20 }, (_, index) => app.call('notes-create', { label: `Archive ${String(index + 1).padStart(2, '0')}` })));
+    const eventsBefore = app.events.length;
     await measure('writing 2,000 pages through the host', async () => { for (const parent of parents) await Promise.all(Array.from({ length: 99 }, (_, index) => app.call('notes-create', { label: `Note ${parent.label.slice(-2)}-${index + 1}`, content: `Entry ${index + 1} of ${parent.label} about seeds number ${parent.label.slice(-2)}${index + 1}.`, parentId: parent.id }))); });
     assert(flatten((await app.call('notes-list')).items).length >= 2000);
-    // While Notes is open every change used to reload the whole tree: 107 s for these pages before the changes were gathered.
-    assert(times['writing 2,000 pages through the host'] < 45000, `2,000 pages took ${times['writing 2,000 pages through the host']} ms with Notes open`);
+    // While Notes is open every change used to reach the window and reload the whole tree (107 s for these pages); now
+    // the changes are gathered. Counted rather than timed, so that a busy computer does not decide.
+    const changes = app.events.slice(eventsBefore).filter(event => event.value?.type === 'notes-changed').length; times['change events for 2,000 pages'] = changes;
+    assert(changes < 400, `${changes} change events reached the window for 2,000 new pages`);
     await page.reload(); const start = performance.now(); await page.locator('[data-section="notes"]').first().waitFor({ timeout: 60000 }); times['window ready with 2,000 pages'] = Math.round(performance.now() - start); await page.waitForTimeout(300); await app.section('notes'); await row('Archive 20').waitFor({ timeout: 30000 }); times['opening Notes with 2,000 pages'] = Math.round(performance.now() - start);
     await measure('expanding a parent of 99 pages', async () => { await row('Archive 07').getByRole('button', { name: 'Expand Archive 07' }).click(); await row('Note 07-99').waitFor(); });
     await page.keyboard.press(`${mod}+k`); const input = page.getByRole('combobox', { name: 'Search pages and commands' });
@@ -243,7 +252,7 @@ try {
     await measure('opening a page among 2,000', async () => { await open(flatten(tree).find(item => item.label === 'Note 02-2').id); await titled('Note 02-2'); });
   });
 
-  const report = Object.entries(times).map(([name, value]) => `${name}: ${value} ms`).join('\n  ');
+  const report = Object.entries(times).map(([name, value]) => `${name}: ${value}${name.startsWith('change events') ? '' : ' ms'}`).join('\n  ');
   console.log(`  ${report}`);
   const errors = app.errors.filter(text => !/meeting recorder state|Failed to load resource|ERR_/.test(text)); assert.deepEqual(errors, []);
   console.log(`UI_NOTES_DAY_OK (${platform}): ${done.join(', ')}`);

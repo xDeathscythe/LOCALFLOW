@@ -132,7 +132,7 @@ record, start a meeting, send, stop, import, restore and publish (`test:ui-audit
 | 40 | Scrub board | Block menu → Ask AI | Did nothing (same editor) | fixed, same change |
 | 41 | Notes, page menu (⋯) | Suggest edits | Opened an AI dialog, while the block menu's "Suggest edits" (and Notion's) is suggestion mode: one name for two functions | fixed: "Suggest edits" turns suggestion mode on and off for the page; the AI dialog is "Suggest edits with AI…"; on a locked page it says why it cannot start; notes-day `suggestions` |
 | 42 | Notes, Import | Import after an earlier import | The dialog showed the earlier import's report as "complete" while the new one still ran; a test or a person then saw the wrong numbers and an empty workspace | fixed: the dialog follows the job it started; notes-day `export-import` |
-| 43 | Notes, whole window | Pages written from outside (local API, sync, AI) while Notes is open | Every change made every window reload the whole page tree: 2,000 pages took 107 s instead of 7 s and the window froze for more than 15 s afterwards | fixed: changes of the tree reach the windows at most every 80 ms (the first at once); now 5.7–7.2 s, Notes opens in 1.2 s; notes-day `thousands` asserts it |
+| 43 | Notes, whole window | Pages written from outside (local API, sync, AI) while Notes is open | Every change made every window reload the whole page tree: 2,000 pages took 107 s instead of 7 s and the window froze for more than 15 s afterwards | fixed: changes of the tree reach the windows at most every 80 ms (the first at once); now 5.7–7.2 s, Notes opens in 1.2 s; notes-day `thousands` counts the events that reach the window (86 instead of about 2,000) |
 | 44 | Version history | Escape | Did not close it after a click on the page preview, and no panel holding a list or menu closed with Escape once the focus had left it (`useOutsideEscape` took the panel's own list for a panel on top) | fixed in `escape.ts`; version history, picture viewer, AI build dialog and remote notes use it; notes-day `versions` |
 | 45 | Notes, page | Title of a right-to-left page | Arabic and Hebrew titles stood on the left while their text stood on the right | fixed: titles follow their text (`dir=auto`) in pages, peeks and the Scrub board; notes-day `titles` |
 | 46 | Notes, header path | Long title | Cut off hard under "Ask AI" without an ellipsis or a way to read it | fixed: each crumb ends with an ellipsis, the open page keeps the most room, the full title is its tooltip; notes-day `titles` |
@@ -145,8 +145,14 @@ record, start a meeting, send, stop, import, restore and publish (`test:ui-audit
 | 53 | Notes, Restore a backup… | A file that is no backup | "This is not a ZIP file." | fixed: "This is not a LocalFlow backup."; `test:export` |
 | 54 | Brainstorm, chat | Codex stopped | "Codex service stopped. Reconnect Niwa." named no existing button | fixed: "The Codex service stopped. Connect Codex again in Settings → Niwa & AI." beside the "Connect Codex" button |
 | 55 | Meetings | Transcribe | Greyed out without a reason when the computer cannot record meeting audio | fixed: a sentence says why (the native recorder's own warning when it gives one) |
+| 58 | Notes, page menu | Present, with the page also open at the side or in split view | Two presentations started on top of each other; Escape ended only one | fixed: one editor presents (and one toggles suggestion mode); notes-day `tabs`; found by crawl `--deep` |
 | 56 | Brainstorm | Page title | "Brainstorm space" stands twice above each other (#25) | left: Brainstorm is audited, not redesigned |
 | 57 | Notes, page | Version history | Opens after about 0.8 s the first time, because its code is loaded then | left: later openings are immediate; noted for a later preload |
+
+The last run of `--deep` (542 controls with their menus) left two kinds of notes besides #58: search results for
+pages that the crawl itself had just made and renamed could not always be clicked within 1.5 s while the list
+refreshed (they open normally by keyboard and mouse in `test:ui:workspace` and the Notes day), and “Turn into wiki”
+is greyed out for a page that is not a database parent, as intended.
 
 ### Screens and controls of this audit
 
@@ -197,7 +203,7 @@ Measured on the Mac (16 GB, other work beside it), Mac form / Windows form:
 | Search window, typed word to first result | 38 ms / 139 ms |
 | Export of everything / import of that export | 77 ms / 183–282 ms |
 | Backup / restore | 80 ms / 83 ms |
-| Writing 2,000 pages through the host with Notes open | 5.7–7.2 s (107 s before #43) |
+| Writing 2,000 pages through the host with Notes open | 5.7–7.2 s (107 s before #43); one run while other work kept the computer at a load of 34 took 83 s |
 | Opening Notes with 2,000 pages | 1.2 s / 1.3 s (5.5 s before #43) |
 | Search among 2,000 pages | 91–96 ms |
 | Moving a page among 2,000 | 0.2 s |
