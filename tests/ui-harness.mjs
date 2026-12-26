@@ -32,7 +32,7 @@ export async function openApp({ profile, platform = process.argv.includes('--win
   let due = 0;
   const natives = [], calls = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
   const child = spawn(process.execPath, [path.join(root, 'desktop/service.cjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: '1', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
+    env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: 'all', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
   let sequence = 0, logs = '', page; const pending = new Map();
   child.stderr.on('data', data => { logs += data; });
   child.on('exit', () => { for (const request of pending.values()) request.reject(new Error(`Host stopped. ${logs.slice(-2000)}`)); pending.clear(); });

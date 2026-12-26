@@ -5,6 +5,7 @@ const { spawnSync } = require('node:child_process');
 const { readShortcuts } = require('../host/shortcuts.cjs');
 if (process.platform !== 'darwin') { console.log('MACOS_INPUT_SKIPPED'); process.exit(0); }
 const helper = path.resolve('runtime/tools/localflow-input');
+require('node:fs').mkdirSync(path.dirname(helper), { recursive: true });
 const build = spawnSync('swiftc', ['-O', path.resolve('scripts/macos-input.swift'), '-o', helper], { encoding: 'utf8' });
 assert.equal(build.status, 0, build.stderr);
 const shortcuts = readShortcuts('/nonexistent');
@@ -30,3 +31,16 @@ const CMD = 0x08, cmd = flags => `flags 55 ${flags}`;
 assert.deepEqual(replay([cmd(CMD), `flags 56 ${CMD | SHIFT}`, 'down 40', 'up 40', `flags 56 ${CMD}`, cmd(0)]), { events: ['pressed command-search', 'released command-search'], passed: [false, false] });
 assert.deepEqual(replay([cmd(CMD), `flags 56 ${CMD | SHIFT}`, 'down 40', 'up 40', `flags 56 ${CMD}`, cmd(0)], { ...shortcuts, 'command-search': false }), { events: [], passed: [true, true] });
 console.log('MACOS_INPUT_OK quick note and command search chords, Niwa prefix, tap, letter swallowing, dictation, shortcut off');
+// A stale grant may pass preflight while the actual tap fails. Never post to the screen.
+const access = spawnSync(helper, ['--replay'], {
+  input: 'access 1 1 0 1\npaste first\naccess 1 0 1 1\npaste second\naccess 0 1 0 1\npaste third\n', encoding: 'utf8',
+});
+assert.equal(access.status, 0, access.stderr);
+const replies = access.stdout.trim().split('\n').map(line => JSON.parse(line));
+assert.deepEqual(replies.filter(row => row.access).map(row => row.access), [
+  { listen: 'refused', post: 'ready' }, { listen: 'ready', post: 'refused' }, { listen: 'blocked', post: 'ready' },
+]);
+assert.deepEqual(replies.filter(row => row.type === 'paste-result').map(row => [row.id, row.ok]), [
+  ['first', true], ['second', false], ['third', true],
+]);
+console.log('MACOS_PASTE_OK independent tap and paste permissions');

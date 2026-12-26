@@ -47,4 +47,17 @@ assert.equal(result.title, 'Meeting result');
 assert(sequence > 1, 'A long meeting is summarized in bounded batches.');
 assert.equal(rejected.length, sequence, 'Tool requests are rejected in every isolated summary turn.');
 assert.equal(calls.filter(call => call.method === 'thread/start').length, sequence);
+let incomplete=true;
+class InterruptedClient extends Client {
+  async request(method, params) {
+    if (incomplete && method==='turn/start' && JSON.parse(params.input[0].text).verifiedSummaries) throw new Error('Interrupted before merge');
+    return super.request(method,params);
+  }
+}
+const saved={directory,binary:'fixture',settings:{},Client:InterruptedClient,session:{id:'00000000-aaaa-aaaa-aaaa-000000000003',startedAt:1234},segments};
+await assert.rejects(summarizeMeeting(saved),/Interrupted before merge/);
+const resumeAt=calls.length;
+incomplete=false;
+await summarizeMeeting(saved);
+assert(calls.slice(resumeAt).filter(c=>c.method==='turn/start').every(c=>JSON.parse(c.params.input[0].text).verifiedSummaries));
 console.log(`MEETING_SUMMARY_OK: ${sequence} bounded schema turns, no tools/environments, shared login without shared conversation`);

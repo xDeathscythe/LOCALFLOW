@@ -19,6 +19,11 @@ fs.writeFileSync(path.join(directory, 'shortcuts.json'), JSON.stringify({ dictat
 const migrated = ensureShortcuts(directory);
 assert.equal(migrated['hermes:old'], undefined);
 assert.equal(migrated.dictation.label, 'Mouse Back');
+assert.deepEqual(migrated['voice-prompt'], { keys: [17, 119], label: 'Ctrl + F8' });
+assert.deepEqual(migrated['paste-audio'], { keys: [17, 120], label: 'Ctrl + F9' });
+assert.throws(() => saveShortcut(directory, 'paste-audio', migrated['voice-prompt']), /already assigned/);
+saveShortcut(directory, 'paste-audio', { keys: [6], label: 'Mouse Forward' });
+assert.deepEqual(readShortcuts(directory)['paste-audio'].keys, [6]);
 assert.equal(migrated['niwa-agent'].label, mac ? 'Ctrl + Option' : 'Ctrl + Caps Lock');
 // A saved shortcut keeps its keys when a later version adds an action with the same default.
 fs.writeFileSync(path.join(directory, 'shortcuts.json'), JSON.stringify({ dictation: { keys: [0x4e, 0x11, 0x12], label: 'Mine' } }));
@@ -39,4 +44,8 @@ saveShortcut(fresh, 'dictation', { keys: [0x71], label: 'F2' });
 assert.equal(readShortcuts(fresh)['command-search'], undefined, 'Saving another shortcut keeps it off.');
 saveShortcut(fresh, 'command-search', { keys: [0x11, 0x20], label: 'Ctrl + Space' });
 assert.equal(readShortcuts(fresh)['command-search'].label, 'Ctrl + Space'); assert.equal(watcherShortcuts(fresh)['command-search'].label, 'Ctrl + Space');
+fs.writeFileSync(path.join(directory, 'shortcuts.json'), JSON.stringify({ dictation: { keys: [120, 17], label: 'F9 + Ctrl' } }));
+assert.equal(ensureShortcuts(directory)['paste-audio'], undefined);
+assert.equal(readShortcuts(directory).dictation.label, 'F9 + Ctrl');
+assert.equal(saveShortcut(directory, 'paste-audio', { keys: [6], label: 'Mouse Forward' })['paste-audio'].label, 'Mouse Forward');
 console.log('SHORTCUT_CONFIG_OK');

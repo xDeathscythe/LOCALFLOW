@@ -11,7 +11,7 @@ export type MeetingSession = {
   summaryState: 'waiting' | 'pending' | 'running' | 'ready' | 'error' | 'empty';
   summaryError?: string; noteError?: string; errors: string[]; preservedEdits?: boolean;
   callEnded?: boolean; captureFailed?: boolean; audioRetained?: boolean;
-  sources?: { source: 'microphone' | 'remote'; available: boolean; error?: string; echoCancellation?: string }[];
+  sources?: { source: 'microphone' | 'remote'; available: boolean; quiet?: boolean; error?: string; echoCancellation?: string }[];
   languages?: string[]; spoken?: { language: string; share: number }[];
   translations?: Record<string, TranslationState | { state: TranslationState; done?: number; total?: number }>;
   excerpt?: string; actionCount?: number; openActionCount?: number;
