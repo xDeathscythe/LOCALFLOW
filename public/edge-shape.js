@@ -108,9 +108,14 @@
     finally { sending = false; }
   }
   // Windows also cuts the picture to the region and applies it a little later, so a growing shape gets its region early.
-  function region() {
-    const course = [0, 25, 50].map(ahead => motion.values(ahead));
-    const next = { polygon: polygon(outline(Math.max(...course.map(value => value.depth)), Math.max(...course.map(value => value.height)))) };
+  function region(depth, height) {
+    // Keep the painted frame covered even if the spring has advanced during layout.
+    const now = motion.now();
+    for (const ahead of [25, 50]) {
+      depth = Math.max(depth, motion.channel('depth', now + ahead).value);
+      height = Math.max(height, motion.channel('height', now + ahead).value);
+    }
+    const next = { polygon: polygon(outline(depth, height)) };
     const encoded = JSON.stringify(next);
     if (encoded !== lastRegion) { lastRegion = encoded; void sendRegion(next); }
   }
@@ -139,7 +144,7 @@
     mic.style.opacity = value.mic;
     levels.style.opacity = value.levels;
     handle.style.opacity = .55 * Math.max(0, 1 - (depth - size.rest) / 7);
-    region();
+    region(depth, value.height);
   }
   const start = { depth: size.rest, height: size.restHeight, live: 1, mic: 1, levels: 0, clockScale: 1 };
   layouts.rest().accent.concat(0).forEach((value, index) => { start[`accent.${'xywho'[index]}`] = value; });
