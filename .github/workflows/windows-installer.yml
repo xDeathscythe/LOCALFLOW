@@ -3,8 +3,6 @@ name: Windows installer
 on:
   release:
     types: [published]
-  push:
-    branches: ['try-windows-installer']
   workflow_dispatch:
 permissions:
   contents: read
