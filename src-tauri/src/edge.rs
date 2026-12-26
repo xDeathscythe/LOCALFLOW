@@ -2,13 +2,13 @@ use serde_json::{json, Value};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::paths::ProfileWebview;
 
-// The sizes of public/edge-shape.js: the body with a flare at the screen edge above and below it, plus room for the
+// The sizes of public/edge-shape.js: the body with the curves to the screen edge above and below it, plus room for the
 // overshoot of the springs.
 type Size = (f64, f64);
-const CARD: Size = (244., 212.);
-const RAIL: Size = (40., 142.);
-const PILL: Size = (33., 114.);
-const HANDLE: Size = (5., 78.);
+const CARD: Size = (244., 235.);
+const RAIL: Size = (40., 166.);
+const PILL: Size = (33., 139.);
+const HANDLE: Size = (5., 92.);
 // On Windows only the painted region receives input, so the window stays anchored under the pointer during hover.
 // Elsewhere the whole window does, so a resting notch covers no more than its handle.
 const RESTING: Size = if cfg!(windows) { (RAIL.0, CARD.1) } else { HANDLE };
