@@ -1,6 +1,6 @@
 // Loads the rows of the active view and writes changes. Edits show at once, are written in order, and can be undone.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import type { Condition, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
+import type { Condition, DatabaseChange, DatabasePageRequest, DatabasePageResult, DatabasePatch, DatabaseRow, DatabaseView, GroupSummary, NotesDatabase, Property, PropertyOption, Sort } from '../../../lib/database';
 import { call, conflict, openPage, errorText, runEffects, store, toast, type OpenMode } from './api';
 import { onFlush } from '../../../lib/pending-edits';
 import { completeFilter, filterValues, groupingOf, nextColor, orderedProperties, rowTitle, same, titleOf, visibleProperties, type Person } from './model';
@@ -117,21 +117,30 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const undo = useCallback(() => step(past.current, future.current, 'undo'), [step]), redo = useCallback(() => step(future.current, past.current, 'redo'), [step]);
 
   const showRows = (change: (row: DatabaseRow) => DatabaseRow) => setData(current => current && { ...current, rows: current.rows.map(change), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.map(change)])), database: { ...current.database, rows: current.database.rows.map(change) } });
-  const patchRows = useCallback((databaseId: string, rows: CellChange[]) => {
+  /** again: undo or redo, which starts no automation; journal hears what the change and its automations did. */
+  const patchRows = useCallback((databaseId: string, rows: CellChange[], { again = false, journal }: { again?: boolean; journal?: (change: DatabaseChange) => void } = {}) => {
     const byId = new Map(rows.map(row => [row.rowId, row.values])); showRows(row => byId.has(row.id) ? { ...row, values: { ...row.values, ...byId.get(row.id) } } : row);
-    return write(databaseId, revision => window.localflow.notesDatabasePatch({ id: databaseId, revision, rows: rows.map(row => ({ id: row.rowId, values: row.values })) }));
+    return write(databaseId, async revision => { const result = await window.localflow.notesDatabasePatch({ id: databaseId, revision, rows: rows.map(row => ({ id: row.rowId, values: row.values })), ...(again ? { automations: false as const } : {}), ...(journal ? { journal: true } : {}) }); if (result.undo) journal?.(result.undo); return result; });
   }, [write]);
+  /** Takes a step back or does it again, with what automations did after it, without starting them anew. */
+  const replay = useCallback(async (change: DatabaseChange, side: 'before' | 'after') => {
+    const remove = (list: DatabaseChange['added']) => Promise.all(list.map(({ id, rowIds }) => write(id, revision => store('databaseRowsRemove', { id, revision, rowIds })))), restore = (list: DatabaseChange['added']) => Promise.all(list.map(({ id, rowIds }) => write(id, () => store('databaseRowsRestore', { id, rowIds }))));
+    if (side === 'before') { await remove(change.added); await restore(change.removed); } else { await restore(change.added); await remove(change.removed); }
+    await Promise.all([...new Set(change.edits.map(edit => edit.id))].map(id => patchRows(id, change.edits.filter(edit => edit.id === id).map(edit => ({ rowId: edit.rowId, values: edit[side] })), { again: true })));
+  }, [write, patchRows]);
   /** Cell values of one or many rows as one step. */
   const edit = useCallback((changes: CellChange[], label = 'Edit') => {
     const current = live.current.data; if (!current || !changes.length) return Promise.resolve();
     const source = current.database.id, before = changes.map(change => { const row = current.database.rows.find(row => row.id === change.rowId) || current.rows.find(row => row.id === change.rowId); return { rowId: change.rowId, values: Object.fromEntries(Object.keys(change.values).map(key => [key, row?.values[key] ?? null])) }; });
-    record({ label, undo: () => patchRows(source, before), redo: () => patchRows(source, changes) });
+    // With what automations did after the change, undo takes that back too, and neither undo nor redo starts them again.
+    const held: { change?: DatabaseChange } = {}, grew = (change: DatabaseChange) => change.added.length || change.removed.length || change.edits.some(edit => !changes.some(item => item.rowId === edit.rowId && Object.keys(edit.before).every(key => key in item.values)));
+    record({ label, undo: () => held.change ? replay(held.change, 'before') : patchRows(source, before, { again: true }), redo: () => held.change ? replay(held.change, 'after') : patchRows(source, changes, { again: true }) });
     const refresh = async () => {
       if (current.rows.length < 300 || changes.length > 20) return; const fresh = await Promise.all(changes.map(change => window.localflow.notesDatabaseRow({ id: source, rowId: change.rowId }))), byId = new Map(fresh.flatMap(result => result.rows).map(row => [row.id, row]));
       if (mounted.current && !writing.current) setData(now => now && now.database.id === source ? { ...now, rows: now.rows.map(row => byId.has(row.id) ? { ...row, ...byId.get(row.id) } : row) } : now);
     };
-    return patchRows(source, changes).then(refresh).catch(() => {});
-  }, [patchRows, record]);
+    return patchRows(source, changes, { journal: change => { if (grew(change)) held.change = change; } }).then(refresh).catch(() => {});
+  }, [patchRows, record, replay]);
 
   const showStructure = (databaseId: string, patch: Patch) => setData(current => {
     if (!current) return current; const next = { ...current }, fields = { ...(patch.properties ? { properties: patch.properties } : {}), ...(patch.views ? { views: patch.views } : {}), ...patch.metadata };
@@ -220,9 +229,14 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     else setWanted(now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)));
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
+  /** What a button changed is one step to undo: its new rows go, rows it removed come back, values return; redo does it again. */
+  const recordButton = useCallback((label: string, change: DatabaseChange) => {
+    if (!change.edits.length && !change.added.length && !change.removed.length) return;
+    record({ label, undo: () => replay(change, 'before'), redo: () => replay(change, 'after') });
+  }, [replay, record]);
   const run = useCallback(async (row: DatabaseRow, property: Property, confirmed = false): Promise<{ message: string; confirmLabel?: string; cancelLabel?: string } | undefined> => {
     const source = live.current.data?.database.id; if (!source) return;
-    try { const result = await write(source, revision => window.localflow.notesDatabasePageAction({ id: source, revision, action: 'run', rowId: row.id, propertyId: property.id, ...(confirmed ? { confirmed } : {}) })); if (result.confirm) return result.confirm; revisions.current.clear(); runEffects(result.effects, open); if (property.actions?.some(action => action.type === 'slack' || (action.type === 'mail' && action.send))) void window.localflow.notesCall('databaseTickNow').catch(() => {}); } catch (failure) { toast(errorText(failure), true); }
+    try { const result = await write(source, revision => window.localflow.notesDatabasePageAction({ id: source, revision, action: 'run', rowId: row.id, propertyId: property.id, ...(confirmed ? { confirmed } : {}) })); if (result.confirm) return result.confirm; revisions.current.clear(); runEffects(result.effects, open); if (result.undo) recordButton(property.buttonLabel || property.name, result.undo); if (property.actions?.some(action => action.type === 'slack' || (action.type === 'mail' && action.send))) void window.localflow.notesCall('databaseTickNow').catch(() => {}); } catch (failure) { toast(errorText(failure), true); }
   }, [write, open]);
   const runButton = useCallback((row: DatabaseRow, property: Property) => { void run(row, property).then(question => { if (question) setAsking({ ...question, run: () => void run(row, property, true) }); }); }, [run]);
   /** Options of one property: order, colours, new and removed ones, or one new name for all rows. */

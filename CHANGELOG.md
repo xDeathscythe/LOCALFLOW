@@ -27,6 +27,9 @@
   text typed right after inserting a linked view or a new database goes below it; no empty band under a table in a
   page; timeline bars too short for their name show it beside them, month names stay in sight, rows without
   sub-items show no open arrow; calendar day numbers stand under their weekday; a view loads once when it opens.
+- Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back
+  what automations did after it and no longer starts them again (which made duplicate pages). Renaming a template
+  renames its page; pages made by a repeating template are named like it; template actions open with the right arrow.
 - Pages: Enter in a page picker before its list is there chooses once it is; a key typed right after a panel closes
   goes into the text.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).

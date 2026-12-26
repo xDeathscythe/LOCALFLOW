@@ -106,6 +106,31 @@ try {
   await db.view('Calendar'); const today = page.locator(`[data-day="${day(0)}"]`); await today.waitFor(); const [dayBox, numberBox] = [await today.boundingBox(), await today.locator('span').boundingBox()];
   assert(dayBox.x + dayBox.width - (numberBox.x + numberBox.width) < 12, 'the day number is on the right of its day');
 
+  // Templates: renaming one renames the page it shows; the default of a view is used there only; its actions open with the arrow key.
+  await db.view('All'); await page.getByLabel('Templates', { exact: true }).click(); await page.getByRole('menuitem', { name: 'New template' }).click();
+  const dialog = page.getByRole('dialog', { name: /^Template / }); await dialog.getByLabel('Template name').fill('Weekly review'); await dialog.getByLabel('Template name').press('Enter');
+  const flat = items => items.flatMap(item => [item, ...flat(item.children || [])]); let template;
+  await until(async () => { template = (await meta(id)).templates?.find(item => item.name === 'Weekly review'); return template && flat(await tree()).find(item => item.id === template.pageId)?.label === 'Weekly review'; }, 'the template page takes the new name');
+  await dialog.getByText('Empty').first().click(); await page.keyboard.type('In progress'); await page.keyboard.press('Enter'); await until(async () => (await meta(id)).templates.find(item => item.id === template.id).values.status === 'In progress', 'the template has a status');
+  await page.getByRole('button', { name: 'Close template' }).click(); await page.getByLabel('Templates', { exact: true }).click(); await page.getByRole('menuitem', { name: 'Weekly review' }).focus(); await page.keyboard.press('ArrowRight');
+  await page.getByRole('menuitemcheckbox', { name: 'Default for this view' }).click(); await until(async () => (await meta(id)).views.find(view => view.id === 'table').defaultTemplate === template.id, 'the template is the default of this view');
+  await page.keyboard.press('Escape'); const count = (await rows(id)).length; await page.locator('.dbNewRow').getByRole('button', { name: 'New row' }).click(); await page.keyboard.type('From the default'); await page.keyboard.press('Escape');
+  await until(async () => (await rows(id)).find(row => row.values.title === 'From the default')?.values.status === 'In progress', 'a new row in this view uses its default template');
+  await db.view('By priority'); await page.getByRole('button', { name: 'New row' }).first().click(); await page.keyboard.type('Plain row'); await page.keyboard.press('Escape');
+  await until(async () => (await rows(id)).find(row => row.values.title === 'Plain row')?.values.status === 'Not started', 'another view does not use it'); assert.equal((await rows(id)).length, count + 2);
+
+  // What a button did and what an automation did after an edit are undone with the edit, and undo starts no automation again.
+  await db.view('All'); await page.locator('.databaseContent').evaluate(element => { element.scrollLeft = element.scrollWidth; }); await cell(0, 'finish').locator('button').click(); await page.getByRole('button', { name: 'Finish it' }).click();
+  await until(async () => (await read(0)).status === 'Done', 'the button finished the task'); await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur());
+  await page.keyboard.press(`${mod}+z`); await until(async () => (await read(0)).status === 'Not started', 'undo takes back what the button did'); await page.keyboard.press(`${mod}+Shift+z`); await until(async () => (await read(0)).status === 'Done', 'redo does it again');
+  await db.patch(id, { metadata: { automations: [{ id: 'follow', name: 'Follow up', enabled: true, match: 'any', triggers: [{ type: 'property_edited', property: 'priority' }], actions: [{ type: 'edit_row', values: { ready: { kind: 'value', value: true } } }, { type: 'add_row', databaseId: db.projects.id, values: { title: { kind: 'value', value: 'Review' } } }] }] } });
+  const projects = async () => (await rows(db.projects.id)).length, before = await projects(); await page.locator('.databaseContent').evaluate(element => { element.scrollLeft = 0; });
+  await cell(1, 'priority').click(); await page.keyboard.type('Low'); await page.keyboard.press('Enter'); await until(async () => (await read(1)).ready === true && await projects() === before + 1, 'the automation ran after the edit');
+  await page.keyboard.press('Escape'); await page.evaluate(() => document.activeElement?.blur()); await page.keyboard.press(`${mod}+z`);
+  await until(async () => (await read(1)).priority === 'Medium' && (await read(1)).ready !== true && await projects() === before, 'undo takes back the edit and what the automation did');
+  await page.keyboard.press(`${mod}+Shift+z`); await until(async () => (await read(1)).priority === 'Low' && (await read(1)).ready === true && await projects() === before + 1, 'redo brings both, without a second run');
+  await db.patch(id, { metadata: { automations: [] } });
+
   // Opening a view loads its rows once.
   await db.view('All'); await page.evaluate(() => { const invoke = window.__harnessInvoke; window.__pages = 0; window.__harnessInvoke = (command, value) => { if (command === 'host_call' && value.method === 'notes-databasePage' && !value.args?.[0]?.metadataOnly) window.__pages++; return invoke(command, value); }; });
   await db.view('By priority'); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => window.__pages), 1, 'a view is loaded once when it opens');
