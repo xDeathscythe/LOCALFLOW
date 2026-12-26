@@ -5,6 +5,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { displayValue } from '../notes/database-values.mjs';
 import { remember } from '../notes/database-patch.mjs';
+import { seededId } from '../notes/database-rows.mjs';
 import { build, covers, difference, dropOld, isGone, joinSeen, later, pack, pathOf, relation, same, seenBy, splitPath, stable, stampOf, treeOf, unpack } from './fields.mjs';
 import { applyDelta, mergeDocuments, textDelta } from './merge.mjs';
 import { assignOrder, between } from './order.mjs';
@@ -113,7 +114,8 @@ export function createReplica(context) {
     const key = `doc:${id}`, view = viewPage(id), row = view?.item.kind === 'note' ? document.get(id) : null; if (!row) { drop(key); return; } const entity = load(key, true), hash = digest(row.content, row.rich), before = value(entity, 'doc'); if (before?.h === hash) return;
     // Until somebody else has the page, the list of its earlier versions tells two copies of one profile apart from two different edits.
     const earlier = (entity.fresh && op.seeding ? past(id) : before?.past && !db.prepare('SELECT 1 FROM remote_sync_shared WHERE id=?').get(id) ? [before.h.slice(0, 16), ...before.past].slice(0, 40) : []).filter(item => item !== hash.slice(0, 16));
-    write(entity, 'doc', { h: hash, ...(earlier.length ? { past: earlier } : {}) }, own(entity, view.item.updatedAt)); entity.fresh = false; noteAssets(row.rich || row.content, false);
+    // So does it for the page of a repeating template, which two computers may both make while they are apart.
+    const made = entity.fresh && !op.seeding && seededId.test(id); write(entity, 'doc', { h: hash, ...(earlier.length || made ? { past: earlier } : {}) }, own(entity, view.item.updatedAt)); entity.fresh = false; noteAssets(row.rich || row.content, false);
   };
   const databaseRecord = id => { const { id: ignored, revision, rows, deletedProperties, ...rest } = storage.database.metadata(id); return rest; };
   const captureDatabase = id => { const view = viewPage(id); if (view?.item.kind !== 'database' || !storage.database.exists(id)) return removed(`db:${id}`); const entity = load(`db:${id}`, true), before = new Set(properties(id)); sync(entity, databaseRecord(id), own(entity, view.item.updatedAt)); entity.place = LIVE; const fresh = entity.fresh; entity.fresh = false; if (!fresh && [...properties(id)].some(property => !before.has(property))) returnValues(id, [...properties(id)].filter(property => !before.has(property))); return undefined; };

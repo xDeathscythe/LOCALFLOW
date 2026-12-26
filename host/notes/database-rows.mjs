@@ -1,5 +1,5 @@
 // Rows and their pages: adding from templates, duplicating, moving, removing and restoring, one or many at a time.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { activeView } from './stored-page.mjs';
 import { groupValue, valuesFromFilter, viewGrouping } from './database-engine.mjs';
 import { coerceValue, computedTypes, dateText, dayText, displayValue, formatDate } from './database-values.mjs';
@@ -8,6 +8,9 @@ const listOf = value => value == null || value === '' ? [] : Array.isArray(value
 /** Relations of a copied database: a mirror in a database that was not copied still belongs to the original. */
 export const detachCopy = (database, ids) => ({ ...database, properties: database.properties.map(property => { if (property.type !== 'relation' || !property.inverse || [...ids.values()].includes(property.target)) return property; const { inverse, ...rest } = property; return rest; }) });
 
+/** The same id on every computer for the same words, so that a page two of them made while apart is one page after the sync. */
+export const seeded = text => createHash('sha256').update(text).digest('hex').slice(0, 32).replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12})$/, '$1-$2-5$3-a$4-$5');
+export const seededId = /^[\da-f]{8}-[\da-f]{4}-5[\da-f]{3}-a[\da-f]{3}-[\da-f]{12}$/;
 export function createDatabaseRows(context, writer) {
   const { storage, find, commit, databases } = context;
   const now = () => new Date();
@@ -21,8 +24,8 @@ export function createDatabaseRows(context, writer) {
     return { text, document: visit, value };
   };
   /** Copies a page with everything below it. fill replaces the dynamic parts of a template. */
-  function copyPage(source, { label, fill, ids = new Map(), id: newId } = {}) {
-    const allocate = item => { if (!ids.has(item.id)) ids.set(item.id, item === source && newId ? newId : randomUUID()); (item.children || []).forEach(allocate); }; allocate(source);
+  function copyPage(source, { label, fill, ids = new Map(), id: newId, seed } = {}) {
+    const allocate = item => { if (!ids.has(item.id)) ids.set(item.id, item === source && newId ? newId : seed ? seeded(`${seed}/${item.id}`) : randomUUID()); (item.children || []).forEach(allocate); }; allocate(source);
     const remap = remapper(ids), stamp = now().toISOString();
     const copy = item => {
       const presentation = item.presentation ? { ...item.presentation } : undefined; if (item === source) delete presentation?.template; else if (presentation?.template) presentation.template = ids.get(presentation.template) || presentation.template;
@@ -47,17 +50,17 @@ export function createDatabaseRows(context, writer) {
     const near = storage.db.prepare(`SELECT position FROM database_rows WHERE database_id=? AND position${beforeId ? '<' : '>'}? ORDER BY position ${beforeId ? 'DESC' : ''} LIMIT 1`).get(id, anchor.position)?.position ?? anchor.position + (beforeId ? -1 : 1);
     const low = beforeId ? near : anchor.position, step = Math.abs(anchor.position - near) / (count + 1); return Array.from({ length: count }, (_, i) => low + step * (i + 1));
   }
-  /** entries: [{label?, values?, templateId?, content?, document?, html?, presentation?, row?}]. One write for all of them. */
+  /** entries: [{label?, values?, templateId?, content?, document?, html?, presentation?, row?, seed?}]. One write for all of them. */
   function addRows(id, entries, { view, options = {}, place } = {}) {
     const database = writer.metadata(id), parent = find(id), title = titleOf(database), rows = [], positions = places(id, entries.length, place); let fill;
     if (database.linked) throw new Error('This page only shows other databases. Add the row in its source.');
     entries.forEach((entry, index) => {
-      const template = resolveTemplate(database, view, entry.templateId), pageId = randomUUID(); let item; const isTemplate = Boolean(template?.id); if (isTemplate) fill ||= dynamic();
+      const template = resolveTemplate(database, view, entry.templateId), pageId = entry.seed ? seeded(entry.seed) : randomUUID(); let item; const isTemplate = Boolean(template?.id); if (isTemplate) fill ||= dynamic();
       const resolve = values => { fill ||= dynamic(); return Object.fromEntries(Object.entries(values).map(([key, value]) => [key, fill.value(value)])); };
       const values = { ...resolve(defaults(database)), ...(isTemplate ? resolve(template.values) : {}), ...entry.values };
       const name = clip(displayValue(entry.label ?? entry.values?.[title]) || (isTemplate && template.title ? fill.text(template.title) : '') || displayValue(values[title])); values[title] = name;
       const source = template && find(template.pageId);
-      if (source?.kind === 'note' && entry.content === undefined && !entry.document) item = copyPage(source, { label: name, fill: isTemplate ? fill : undefined, id: pageId });
+      if (source?.kind === 'note' && entry.content === undefined && !entry.document) item = copyPage(source, { label: name, fill: isTemplate ? fill : undefined, id: pageId, seed: entry.seed });
       else { item = { id: pageId, kind: 'note', label: name, children: [], updatedAt: now().toISOString(), ...(entry.presentation ? { presentation: entry.presentation } : {}) }; storage.write(pageId, entry.content || ''); storage.writeRich(pageId, { document: entry.document || null, html: entry.html || null }); }
       (parent.children ||= []).push(item); rows.push({ id: pageId, pageId, values, ...(positions.length ? { position: positions[index] } : {}) });
     });

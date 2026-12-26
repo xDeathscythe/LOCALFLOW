@@ -1,6 +1,7 @@
 // Runs automations after a change was written, inside the same transaction. An automation that fails is undone, paused and keeps its error.
 import { compileFilter, filterFields } from './database-engine.mjs';
-import { computedTypes } from './database-values.mjs';
+import { seeded } from './database-rows.mjs';
+import { computedTypes, dateText, dayKey } from './database-values.mjs';
 import { storedResolver } from './stored-page.mjs';
 import { dueOccurrence, nextOccurrence } from './database-schedule.mjs';
 const together = 3000, depthLimit = 5, runLimit = 2000;
@@ -54,7 +55,7 @@ export function createDatabaseAutomations(context, writer, rows, actions) {
       for (const template of storage.database.metadata(id).templates || []) {
         if (!template.repeat || template.repeat.paused) continue; const due = dueOccurrence(template.repeat, now); later(nextOccurrence(template.repeat, now)); if (due === null) continue;
         const mark = change => { const current = storage.database.metadata(id); writer.write({ id, revision: current.revision, metadata: { templates: current.templates.map(item => item.id === template.id ? { ...item, repeat: { ...item.repeat, last: new Date(now).toISOString(), ...change } } : item) } }, { internal: true, history: false, automations: false, plain: true }); }; mark({});
-        db.exec('SAVEPOINT repeating'); try { rows.addRows(id, [{ templateId: template.id }]); db.exec('RELEASE repeating'); } catch (error) { db.exec('ROLLBACK TO repeating'); db.exec('RELEASE repeating'); context.reload(); mark({ paused: true }); actions.queue({ type: 'interface', databaseId: id, automation: template.name, effects: [{ type: 'notify', message: `The repeating template “${template.name}” was paused: ${error.message}` }] }); }
+        db.exec('SAVEPOINT repeating'); try { const seed = `${id}/${template.id}/${dayKey({ start: dateText(due) })}`; if (!storage.database.row(id, seeded(seed))) rows.addRows(id, [{ templateId: template.id, seed }]); db.exec('RELEASE repeating'); } catch (error) { db.exec('ROLLBACK TO repeating'); db.exec('RELEASE repeating'); context.reload(); mark({ paused: true }); actions.queue({ type: 'interface', databaseId: id, automation: template.name, effects: [{ type: 'notify', message: `The repeating template “${template.name}” was paused: ${error.message}` }] }); }
       }
       for (const automation of storage.database.metadata(id).automations || []) {
         if (!automation.enabled) continue; const scheduled = automation.triggers.filter(trigger => trigger.type === 'schedule'); if (!scheduled.length) continue; for (const trigger of scheduled) later(nextOccurrence(trigger.repeat, now)); if (!scheduled.some(trigger => dueOccurrence(trigger.repeat, now) !== null)) continue;
