@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.2 (2026-12-26, Windows, macOS, iPhone and Android)
 
 - The hidden sidebar that shows at the window's edge closes again after a quick pointer, and stays while the pointer is
   over the pages of Notes (macOS and Windows).
