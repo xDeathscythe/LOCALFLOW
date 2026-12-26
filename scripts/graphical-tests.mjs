@@ -12,9 +12,9 @@ const graphical = [
   /^src\/lib\/(desktop|asset-url|quick-note|lazy-math|audio-recording)\.ts$/, // parts that talk to the window
   /^(index|note|notes|command)\.html$/, /^public\//, /^assets\/(?!tts\/)/, /^vite\.config\.ts$/, /^components\.json$/,
   /^src-tauri\/(icons|capabilities)\//, /^src-tauri\/(tauri[^/]*\.conf\.json|build\.rs|Info\.plist|Cargo\.(toml|lock))$/,
-  /^src-tauri\/src\/(main|native|meeting\w*|location|spelling|edge|edge_region|panel|quick_note|command_search|shell|notes_shell|text_tools|capture|assets|uploads|embeds|test_driver)\.rs$/,
+  /^src-tauri\/src\/(main|native|paste|meeting\w*|location|spelling|edge|edge_region|panel|quick_note|command_search|shell|notes_shell|text_tools|capture|assets|uploads|embeds|test_driver)\.rs$/,
   /^scripts\/macos-input\.swift$/,
-  /^tests\/(native-|tree-motion|macos-(target|windows)|brainstorm-fixture|meeting-note-fixture|text-selection-fixture)/,
+  /^tests\/(native-|tree-motion|macos-(target|windows)|meeting-note-fixture|text-selection-fixture)/,
 ];
 // A release raises the version in these files; that alone changes nothing on screen.
 const versioned = /^src-tauri\/(tauri[^/]*\.conf\.json|Cargo\.(toml|lock))$/;

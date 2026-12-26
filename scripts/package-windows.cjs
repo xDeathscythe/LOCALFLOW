@@ -28,7 +28,7 @@ execFileSync(process.execPath,[path.join(root,'scripts/stage-speakers.mjs')],{st
 copy('runtime/speakers/wespeaker.onnx','assets/wespeaker.onnx');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
-for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1'])copy(file);
+for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1','src/garden/geometry.mjs'])copy(file);
 copy('docs');
 // Not a shared component: an update from a version without it has to bring it along.
 if(!fs.existsSync(path.join(root,'runtime/tools/cloudflared/cloudflared.exe')))throw Error('Stage cloudflared first: node scripts/stage-cloudflared.cjs');

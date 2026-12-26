@@ -1,5 +1,5 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {Node,mergeAttributes} from '@tiptap/core';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {NodeViewWrapper,ReactNodeViewRenderer,type NodeViewProps} from '@tiptap/react';
 import {registerBox,writeBox} from './blocks/markdown';
 import {bridgeOf} from './blocks/bridge';

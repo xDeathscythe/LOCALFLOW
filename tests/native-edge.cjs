@@ -32,7 +32,7 @@ module.exports = async function checkEdge(page, browser, pid) {
   }
   const restingWidth = await edge.evaluate(() => innerWidth);
   for (const expanded of [true, false, true]) {
-    await call('edge-hover', expanded ? 1 : null);
+    await edge.mouse.move(expanded ? restingWidth - 5 : -5, 73);
     await edge.waitForFunction(expanded => document.body.classList.contains('collapsed') !== expanded, expanded);
     check('edge');
     assert.equal(await edge.evaluate(() => innerWidth), restingWidth, 'Hover must not move the native hit region away from the pointer');

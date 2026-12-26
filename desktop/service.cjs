@@ -21,7 +21,8 @@ process.env.LOCALFLOW_VOICE_OUTPUT_DIR = path.join(directory, 'voice-output');
 ensureShortcuts(directory);
 
 const send = packet => process.stdout.write(JSON.stringify(packet) + '\n');
-const notify = (event, value) => send({ event, value });
+let link, linkReady, aiConnected;
+const notify = (event, value) => { if (event === 'cleanup-auth-event') aiConnected = value.connected; link?.notice(event, value); send({ event, value }); };
 let sequence = 0, closing = false;
 const nativePending = new Map();
 const native = (method, ...args) => new Promise((resolve, reject) => {
@@ -70,16 +71,15 @@ async function getAgent() {
   return agentReady;
 }
 function report(error) { notify('host-error', error.message); }
-let brainstormReady, brainstormScheduled = false;
-async function getBrainstorm() {
-  if (!brainstormReady) brainstormReady = (async () => {
-    const { createBrainstorm } = await import('../host/brainstorm.mjs');
-    return createBrainstorm({ directory, notes: await getNotes(), notify: value => notify('brainstorm-state', value),
-      context: async () => (await getAgent()).brainstormContext(),
+let gardensReady;
+async function getGardens() {
+  if (!gardensReady) gardensReady = (async () => {
+    const { createGardens } = await import('../host/garden/index.mjs');
+    return createGardens({ directory, notes: await getNotes(), notify: value => notify('garden-state', value),
       generate: async value => require('../host/notes/skills.cjs').runNoteSkill({ directory, binary: runtime.resolveNiwaCodexBinary, settings: (await getAgent()).snapshot().settings }, value),
     });
-  })().catch(error => { brainstormReady = null; throw error; });
-  return brainstormReady;
+  })().catch(error => { gardensReady = null; throw error; });
+  return gardensReady;
 }
 let history;
 async function getHistory() { return history ||= (await import('../host/history-store.mjs')).createHistoryStore(directory, { temporary: path.join(directory, 'runtime/temp') }); }
@@ -107,6 +107,7 @@ async function getAccount() {
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
     account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, workspaces:(await getNotes()).workspaces, openStore:(folder, changed) => createNotesService(directory, changed, folder), notifyAi:value => notify('notes-ai', value), openBrowser:url => native('open-url', url),
+      link:(request, response) => Boolean(link?.handleRemote(request, response)),
       notify:value => {
         notify('account-state', value);
         void updateMeetingCalendar(value.upcoming).catch(report);
@@ -116,6 +117,17 @@ async function getAccount() {
     return account;
   })().catch(error => { accountReady = null; throw error; });
   return accountReady;
+}
+async function getLink() {
+  if (!linkReady) linkReady = (async () => {
+    const { createLinkService } = await import('../host/link/index.mjs');
+    link = createLinkService({ directory, notes: (await getNotes()).main, transcription, notify: value => notify('link-state', value), account: () => account?.state(),
+      name: () => account?.state().name || require('node:os').hostname(), version: require('../package.json').version,
+      garden: (action, value) => { if (!handlers['garden-call']) throw new Error('Gardens are not available on this computer.'); return handlers['garden-call'](action, value); },
+      status: async () => ({ speech: { model: transcriptionConfig?.whisperModel || process.env.LOCALFLOW_WHISPER_MODEL || '', language: transcriptionConfig?.language || process.env.LOCALFLOW_WHISPER_LANGUAGE || '', ready: Boolean(transcriptionConfig) }, ai: aiConnected ?? await Promise.race([auth.inspect().then(state => state.connected, () => false), new Promise(done => setTimeout(done, 2000, false))]) }) });
+    return link;
+  })().catch(error => { linkReady = null; throw error; });
+  return linkReady;
 }
 // The account state also changes with every sync of the notes; the meetings only want to know about other events.
 let calendarShown = '';
@@ -155,30 +167,27 @@ const inputHelper = () => {
   if (!fs.existsSync(helper)) throw new Error('The macOS keyboard helper is missing. Build it with: swiftc -O scripts/macos-input.swift -o runtime/tools/localflow-input');
   return [helper, []];
 };
-// macOS: the helper exits with 2 until LocalFlow has Accessibility and Input Monitoring access.
-// The error is shown once and the helper is retried, so shortcuts start as soon as access is granted.
-const inputAccess = { prompted: false, reported: false, retry: null };
-function inputAccessMissing() {
-  if (!inputAccess.reported) {
-    inputAccess.reported = true;
-    report(new Error('Global shortcuts and paste need macOS access. Allow LocalFlow in System Settings → Privacy & Security → Accessibility and Input Monitoring.'));
-  }
-  inputAccess.retry ||= setTimeout(() => { inputAccess.retry = null; try { startHotkey(); } catch (error) { report(error); } }, 4000);
-  inputAccess.retry.unref?.();
+// The main window may subscribe after the helper is ready.
+let inputAccess = {};
+function updateAccess(changes) {
+  inputAccess = { ...inputAccess, ...changes };
+  notify('input-access', inputAccess);
 }
 function startHotkey() {
   if (hotkey) return hotkey;
   const [command, args] = inputHelper();
-  const prompt = process.platform === 'darwin' ? { LOCALFLOW_INPUT_PROMPT: inputAccess.prompted ? '0' : '1' } : {};
-  inputAccess.prompted = true;
   const child = hotkey = spawn(command, args, {
-    cwd: runtime.resourcesRoot(), env: { ...process.env, ...prompt, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(watcherShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
+    cwd: runtime.resourcesRoot(), env: { ...process.env, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(watcherShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
     windowsHide: true, stdio: ['pipe','pipe','pipe'],
   });
   createInterface({ input: child.stdout }).on('line', line => {
     let value; try { value = JSON.parse(line); } catch { return; }
-    if (value.type === 'ready') inputAccess.reported = false;
-    if (value.type === 'paste-result') child.emit('paste-result', value);
+    if (child !== hotkey) return;
+    if (value.access) updateAccess(value.access);
+    if (value.type === 'paste-result') {
+      if (process.platform === 'win32' && (value.ok || value.blocked)) updateAccess({ post: value.ok ? 'ready' : 'blocked' });
+      child.emit('paste-result', value);
+    }
     else if (value.type === 'text-selection' && !capture) void native('text-tools-selection', value).catch(report);
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
     else if (value.type === 'hotkey' && value.action === 'quick-note' && !capture) { if (value.event === 'pressed') void native('quick-note-toggle').catch(report); }
@@ -189,13 +198,17 @@ function startHotkey() {
   });
   child.stderr.on('data', chunk => notify('worker-progress', { type: 'stderr', message: `[keyboard] ${chunk.toString().trim()}` }));
   child.on('error', report); child.stdin.on('error', report);
-  child.on('exit', code => {
-    if (hotkey === child) hotkey = null;
-    if (process.platform === 'darwin' && code === 2) inputAccessMissing();
+  child.on('close', () => {
+    if (hotkey !== child) return;
+    hotkey = null;
+    if (!closing) updateAccess({ listen: 'offline', post: 'offline' });
   });
   return child;
 }
-const paste = createPasteHandler({ clipboard: { writeText: text => native('copy-text', text) }, getWorker: startHotkey });
+const paste = createPasteHandler({
+  clipboard: { writeAudio: path => native('copy-audio', path), writeText: text => native('prepare-paste', text), finish: (change, restore) => native('finish-paste', change, restore) },
+  getWorker: () => process.env.LOCALFLOW_TEST_NO_INPUT === 'all' ? null : startHotkey(),
+});
 const configure = async (key, value, params) => { await transcription.send('configure', params); process.env[key] = value; runtime.persistDotEnvValue(key, value); };
 const textRequests = new Map();
 // Node reports the kernel version on macOS; sw_vers has the one the user knows.
@@ -211,16 +224,12 @@ const handlers = {
   'text-tools-cancel': owner => { textRequests.get(owner)?.abort(); },
   'desktop-ready': () => {
     notesListeners.ready.splice(0).forEach(run => run());
-    if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey();
+    if (!process.env.LOCALFLOW_TEST_NO_INPUT) {
+      try { startHotkey(); } catch { updateAccess({ listen: 'offline', post: 'offline' }); }
+    }
     if (!process.env.LOCALFLOW_TEST_NO_WARMUP) void transcription.send('warmup').catch(report);
     void getMeetings().catch(report);
-    void getAccount().catch(report);
-    if (!process.env.LOCALFLOW_TEST_NO_WARMUP && !brainstormScheduled) {
-      brainstormScheduled = true;
-      // Brainstorm modules are prepared after startup settles, then kept fresh in the background.
-      const prepare = () => void getBrainstorm().then(brainstorm => brainstorm.prepareAll()).catch(report);
-      setTimeout(prepare, 20_000).unref?.(); setInterval(prepare, 30 * 60_000).unref?.();
-    }
+    void getAccount().catch(report).then(getLink).then(link => link.resume()).catch(report);
     return true;
   },
   'meeting-call': async (method, value) => method === 'browser-folder'
@@ -228,10 +237,14 @@ const handlers = {
     : (await getMeetings()).call(method, value ?? {}),
   'meeting-native-event': async value => (await getMeetings()).nativeEvent(value),
   'account-call': async (method, value) => (await getAccount()).call(method, value),
-  'brainstorm-call': async (method, value) => (await getBrainstorm()).call(method, value),
+  'link-call': async (action, value) => (await getLink()).call(action, value),
+  'garden-call': async (action, value) => (await getGardens()).call(action, value),
   'transcribe-file': async value => {
     if (!value || typeof value.path !== 'string' || !path.isAbsolute(value.path) || !fs.statSync(value.path).isFile()) throw new Error('Choose an existing audio file.');
-    const result = await transcription.send('transcribe', value, value.requestId);
+    const { discard, ...job } = value;
+    // Only the app's own temporary recordings may be thrown away, never a file someone chose.
+    const temporary = discard === true && path.dirname(path.resolve(job.path)) === path.join(directory, 'runtime', 'temp');
+    let result; try { result = await transcription.send('transcribe', job, job.requestId); } catch (error) { if (temporary) await fs.promises.rm(job.path, { force: true }).catch(report); throw error; }
     try {
       const entry = (await getHistory()).add({ id: value.requestId, name: value.name || path.basename(value.path), kind: value.kind, path: value.path, result, model: transcriptionConfig?.whisperModel });
       if (entry.id) notify('history-changed', { id: entry.id });
@@ -258,9 +271,9 @@ const handlers = {
     return rememberConfig({ whisperModel: model, whisperDownloadRoot: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT });
   },
   'set-whisper-language': async language => {
-    if (typeof language !== 'string' || !/^(auto|[a-z]{2,3})$/.test(language)) throw new Error('Unsupported language code.');
+    if (typeof language !== 'string' || !/^(auto|sr-en|[a-z]{2,3})$/.test(language)) throw new Error('Unsupported language code.');
     await configure('LOCALFLOW_WHISPER_LANGUAGE', language, { language });
-    return rememberConfig({ language, outputLanguage: language === 'auto' ? 'Original language' : language });
+    return rememberConfig({ language, outputLanguage: ['auto','sr-en'].includes(language) ? 'Original language' : language });
   },
   'get-transcription-config': () => transcriptionConfig,
   'cleanup-auth-status': () => auth.inspect(),
@@ -284,11 +297,21 @@ const handlers = {
     if (!option?.available) throw new Error(option?.detail || 'Voice is unavailable.');
     manager.stop(); process.env.LOCALFLOW_VOICE_OUTPUT_MODEL = model; runtime.persistDotEnvValue('LOCALFLOW_VOICE_OUTPUT_MODEL', model); return voiceConfig();
   },
+  'input-access': () => {
+    if (process.platform === 'darwin' && hotkey?.stdin.writable) hotkey.stdin.write('{"type":"refresh"}\n');
+    return inputAccess;
+  },
   'get-shortcuts': () => readShortcuts(directory),
   'set-shortcut-capture': active => { if (typeof active !== 'boolean') throw new Error('Invalid shortcut capture.'); capture = active; if(!process.env.LOCALFLOW_TEST_NO_INPUT)startHotkey().stdin.write(JSON.stringify({ capture:active }) + '\n'); },
-  'set-shortcut': value => { const config = saveShortcut(directory, value?.action, value?.binding); terminateProcess(hotkey); hotkey = null; startHotkey(); return config; },
-  'paste-text': paste,
-  'recording-start': () => { voice?.cancel(); void transcription.send('warmup').catch(report); },
+  'set-shortcut': value => {
+    const config = saveShortcut(directory, value?.action, value?.binding);
+    if (process.platform === 'darwin') { terminateProcess(hotkey); hotkey = null; }
+    if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey().stdin.write(JSON.stringify({ shortcuts: watcherShortcuts(directory) }) + '\n');
+    return config;
+  },
+  'paste-text': text => paste(text),
+  'paste-audio': path => paste(path, 'audio'),
+  'recording-start': audioOnly => { voice?.cancel(); if (!audioOnly && !process.env.LOCALFLOW_TEST_NO_WARMUP) void transcription.send('warmup').catch(report); },
   'export-text': async value => { const target = await native('save-dialog', { title:'Export text', defaultName:value.defaultName || 'localflow-transcript.txt', extensions:['txt','md'] }); if (!target) return null; await fs.promises.writeFile(target, String(value.text || ''), 'utf8'); return target; },
   'notes-pick-assets': async () => { const files = await native('open-dialog', { title:'Add images or files', multiple:true }); return (await import('../host/notes/uploads.mjs')).importUploadPaths(path.join(directory,'notes'), files); },
   'notes-open-asset': url => native('reveal-path', require('../host/notes/asset-path.cjs').resolveAsset(path.join(directory,'notes'), url)),
@@ -297,7 +320,7 @@ const handlers = {
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
-  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,...notesListeners.close.map(async run => run())]); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
+  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,linkReady,...notesListeners.close.map(async run => run())]); await link?.close(); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
 // Notes features: a method of host/notes/features.mjs, or a host-side one that needs files, dialogs or the network.
 const { createNotesHost } = require('../host/notes/host-features.cjs');

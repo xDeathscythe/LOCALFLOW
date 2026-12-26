@@ -55,7 +55,8 @@
       write(text.eyebrow, failure || eyebrow); write(text.title, title || 'Meeting');
       const available = source => focus.sources?.find(value => value.source === source)?.available !== false;
       write(text.micLabel, focus.muted ? 'Muted' : available('microphone') ? 'You' : 'No microphone');
-      write(text.callLabel, available('remote') ? focus.application || 'Computer audio' : 'No call audio');
+      const quiet = focus.sources?.some(value => value.source === 'remote' && value.quiet);
+      write(text.callLabel, !available('remote') ? 'No call audio' : quiet ? 'Silent for 15 s' : focus.application || 'Computer audio');
       const label = focus.muted ? 'Unmute your microphone' : 'Mute your microphone';
       mute.title = label; mute.setAttribute('aria-label', label); mute.setAttribute('aria-pressed', String(Boolean(focus.muted)));
       section.dataset.kind = document.body.dataset.meeting = focus.kind;
