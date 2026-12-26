@@ -37,3 +37,9 @@ adb shell am start -W -a android.intent.action.VIEW -d "$(cat "$LOCALFLOW_USER_D
 screen 'Talk in every app\|Field notes' connected
 if grep -q 'Talk in every app' "$LOCALFLOW_USER_DATA/ui"; then adb shell input keyevent BACK; fi
 screen 'Field notes' notes
+# What the user would see as a technical error is one, even if the page behind it is there.
+sleep 5
+if adb logcat -d | grep -A25 'LocalFlowSystem: \|Phone search was not updated' | grep -v 'localflow://'; then
+  echo 'The phone search was not updated.' >&2
+  exit 1
+fi
