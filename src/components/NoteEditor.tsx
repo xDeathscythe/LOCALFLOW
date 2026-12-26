@@ -12,6 +12,7 @@ import { IconPicker } from './notes/IconPicker';
 import { NoteHistory } from './notes/NoteHistory';
 import { TablePicker } from './notes/TablePicker';
 import { noteExtensions } from './notes/extensions';
+import { FreshCaret } from './notes/blocks/fresh-caret';
 import { blockAt, BlockSelection, insertBlocks, insertBlocksLater, insertLine, selectBlocks, targetBlocks } from './notes/blocks/block-ops';
 import { moveToPage, pagesFromBlocks, syncBlocks } from './notes/blocks/block-pages';
 import { AgentChooser, AgentWork, type AgentInfo } from './notes/blocks/agents';
@@ -62,7 +63,7 @@ export function NoteEditor({ onReady, presentPage, content, document: noteDocume
   const editorRef = useRef<Editor | null>(null), pressed = useRef({ x: 0, y: 0 });
   const editor = useEditor({
     immediatelyRender: false, editable,
-    extensions: [...noteExtensions(id => bridge.current.openNote!(id), bridge.current), BlockKeys, Triggers, Find, Suggest],
+    extensions: [...noteExtensions(id => bridge.current.openNote!(id), bridge.current), FreshCaret, BlockKeys, Triggers, Find, Suggest],
     content: noteDocument || html || content, contentType: noteDocument ? 'json' : html ? 'html' : 'markdown',
     editorProps: {
       attributes: { class: 'noteProse markdownBody', 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true' },

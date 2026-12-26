@@ -92,7 +92,7 @@
     "test:export": "node tests/notes-export.test.mjs",
     "test:data-safety": "node tests/notes-service.test.mjs && node tests/notes-data-safety.test.mjs && node tests/notes-crash.test.mjs && node tests/notes-versions-back.test.mjs",
     "test:calendar-site": "node --experimental-strip-types --no-warnings tests/notes-calendar-site.test.mjs && node tests/calendar-events.test.mjs",
-    "test:ui:quality": "node tests/ui-late-answers.test.mjs && node tests/ui-late-answers.test.mjs --windows && node tests/ui-quality.test.mjs && node tests/ui-quality.test.mjs --windows",
+    "test:ui:quality": "node tests/ui-fresh-caret.test.mjs && node tests/ui-fresh-caret.test.mjs --windows && node tests/ui-late-answers.test.mjs && node tests/ui-late-answers.test.mjs --windows && node tests/ui-quality.test.mjs && node tests/ui-quality.test.mjs --windows",
     "test:ui:clipper": "node tests/ui-clipper.test.mjs && node tests/ui-small-rows.test.mjs",
     "test:ui:workspace": "node tests/ui-workspace.test.mjs && node tests/ui-workspace.test.mjs --windows",
     "test:tabs": "node --experimental-strip-types --no-warnings tests/tabs-previews.test.mjs",

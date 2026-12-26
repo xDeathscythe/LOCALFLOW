@@ -79,6 +79,10 @@ jobs:
         with: { persist-credentials: false }
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
+      # The Python of the app. Newer ones have no speech packages for Intel Macs.
+      - uses: actions/setup-python@v5
+        if: contains(matrix.group, 'input')
+        with: { python-version: '3.11' }
       - name: Keep the test browsers
         uses: actions/cache@v4
         with:
@@ -350,7 +354,9 @@ jobs:
 
   iphone:
     needs: changes
-    if: needs.changes.outputs.phones == 'true'
+    # GitHub often has no free Mac for this one within its 15 minutes, which would keep a pull request from ever being green.
+    # It runs on main and by hand; the simulator build of a pull request is made on a Mac before the merge (mobile/README.md).
+    if: needs.changes.outputs.phones == 'true' && github.event_name != 'pull_request'
     name: iPhone simulator
     runs-on: macos-latest
     timeout-minutes: 45

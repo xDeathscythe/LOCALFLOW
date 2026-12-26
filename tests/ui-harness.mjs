@@ -112,6 +112,11 @@ export async function openApp({ meetingService, profile, platform = process.argv
   // LOCALFLOW_TEST_SLOW=6 makes the interface six times slower, as on a small or busy computer: it brings out what only works when everything is quick.
   if (Number(process.env.LOCALFLOW_TEST_SLOW) > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LOCALFLOW_TEST_SLOW) });
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
+  // A busy computer may take a while to draw the first screen. If none comes, this says what stood there instead.
+  await page.waitForFunction(() => document.getElementById('root')?.childElementCount !== 0, null, { timeout: 30_000 }).catch(async error => {
+    const seen = await page.evaluate(() => ({ state: document.readyState, text: document.body.innerText.slice(0, 400), loaded: performance.getEntriesByType('resource').slice(-12).map(item => `${item.name.split('/').pop()} ${Math.round(item.duration)} ms`) })).catch(problem => problem.message);
+    throw new Error(`The interface did not start. ${error.message}\n${JSON.stringify(seen)}\nerrors: ${errors.join('\n')}\nlast calls: ${calls.slice(-8).map(item => JSON.stringify(item).slice(0, 120)).join('\n')}\nhost: ${logs.slice(-1500)}`);
+  });
   /** A second window of the same app on the same host, as when a page is opened in a new window. */
   const openWindow = async (target = file) => { const other = await context.newPage(); await prepare(other, `window-${windows.length}`); await other.goto(`http://127.0.0.1:${server.address().port}/${target}`); return other; };
   /** What the shell does before a window closes or the app quits: the window saves what it holds and answers. */

@@ -5,6 +5,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Markdown } from '@tiptap/markdown';
 import { Plugin, Selection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { FreshCaret } from './fresh-caret';
 import { NoteLink } from './marks';
 
 // Captions with styled text: bold, italic, underline, strike, code and links, stored as one line of Markdown.
@@ -20,7 +21,7 @@ export function CaptionField({ value, editable, autoFocus, label, change, leave,
   const editor: Editor | null = useEditor({
     // Made at once and focused in the same click, so the first letters typed land in the caption.
     immediatelyRender: true, editable, content: value, contentType: 'markdown',
-    extensions: [StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, blockquote: false, codeBlock: false, horizontalRule: false, hardBreak: false, link: false, trailingNode: false, dropcursor: false }), NoteLink.configure({ openOnClick: !editable, protocols: ['localflow-note'] }), Markdown, Line.configure({ placeholder: 'Write a caption', done: () => latest.current.leave() })],
+    extensions: [FreshCaret, StarterKit.configure({ heading: false, bulletList: false, orderedList: false, listItem: false, listKeymap: false, blockquote: false, codeBlock: false, horizontalRule: false, hardBreak: false, link: false, trailingNode: false, dropcursor: false }), NoteLink.configure({ openOnClick: !editable, protocols: ['localflow-note'] }), Markdown, Line.configure({ placeholder: 'Write a caption', done: () => latest.current.leave() })],
     editorProps: { attributes: { class: 'noteCaptionText', role: 'textbox', 'aria-label': label, 'aria-multiline': 'false' } },
     onUpdate: ({ editor }) => { const text = editor.getMarkdown().replace(/\n+/g, ' ').trim(); sent.current = text; latest.current.change(text || null); },
     onBlur: () => latest.current.blur(),
