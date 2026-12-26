@@ -11,7 +11,7 @@ import './surface.css';
 type Props = {
   page?: EditorPage; theme: 'night' | 'day'; editable: boolean; topInset: number; bottomInset: number; fontScale: number; ref?: Ref<SurfaceRef>; dom?: DOMProps;
   onChange(value: PageChange): Promise<void>; onState(state: EditorState): Promise<void>; onCopy(html: string): Promise<void>; onFlushed(ticket: number): Promise<void>; onReady(): Promise<void>;
-  onOpenPage(id: string): Promise<void>; onOpenLink(url: string): Promise<void>; loadAsset(url: string, inline: boolean): Promise<string>; onScroll?(y: number): Promise<void>;
+  onReadPicture?(url: string): Promise<void>; onOpenPage(id: string): Promise<void>; onOpenLink(url: string): Promise<void>; loadAsset(url: string, inline: boolean): Promise<string>; onScroll?(y: number): Promise<void>;
 };
 loadFonts();
 stay();
@@ -30,6 +30,7 @@ function Sheet(props: Props & { page: EditorPage }) {
     const mounted = surface.current = mountSurface(page, writable, {
       elements: { page: host, title: title.current!, body: body.current!, tail: tail.current!, scroller }, topInset, ask: setAsk, unsupported: () => setBroken(true),
       onChange: value => now.current.onChange(value), onState: state => void now.current.onState(state), onCopy: html => void now.current.onCopy(html),
+      readPicture: now.current.onReadPicture ? url => void now.current.onReadPicture?.(url) : undefined,
       openPage: id => void now.current.onOpenPage(id), openLink: url => void now.current.onOpenLink(url), loadAsset: (url, inline) => now.current.loadAsset(url, inline),
     });
     setBroken(mounted.broken());

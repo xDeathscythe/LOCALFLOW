@@ -23,7 +23,7 @@ function open(page, writable = true) {
   Object.defineProperty(title, 'value', { value: '', writable: true });
   const surface = mountSurface({ id: 'p', label: 'Page', content: '', revision: 'r1', ...page }, writable, {
     elements: { page: root, title, body, tail, scroller: () => root }, topInset: 0, onChange: value => log.push(['change', value]), onState: next => Object.assign(state, next), onCopy: html => log.push(['copy', html]),
-    openPage: id => log.push(['page', id]), openLink: url => log.push(['link', url]), loadAsset: async url => { log.push(['asset', url]); return 'https://example.com/x.png'; }, ask: question => log.push(['ask', question]),
+    readPicture: url => log.push(['read', url]), openPage: id => log.push(['page', id]), openLink: url => log.push(['link', url]), loadAsset: async url => { log.push(['asset', url]); return 'https://example.com/x.png'; }, ask: question => log.push(['ask', question]),
   });
   const click = target => target.dispatchEvent(new window.Event('click', { bubbles: true, cancelable: true })), prose = body.querySelector('.prose'), { editor } = prose;
   const changes = () => log.filter(([name]) => name === 'change').map(([, value]) => value), said = name => log.filter(([kind]) => kind === name).map(([, value]) => value);
@@ -36,6 +36,7 @@ const copy = value => JSON.parse(JSON.stringify(value));
   const { surface, prose, changes, title, said, click, body } = open({ document: everything });
   assert.equal(prose.getAttribute('contenteditable'), 'false', 'a page opens for reading'); await wait(500);
   assert.equal(changes().length, 0); assert.equal(title.value, 'Page'); assert(said('asset').includes('localflow-asset://photos/%D0%B2%D1%80%D1%82.png'));
+  click(body.querySelector('.readPicture')); assert.deepEqual(said('read'), ['localflow-asset://a/b.png']);
   click(body.querySelector('[data-page="tasks-0001"]')); click(body.querySelector('[data-page="home-0002"]')); assert.deepEqual(said('page'), ['tasks-0001', 'home-0002']);
   click(body.querySelector('a[href^="localflow-note:"]')); assert.equal(said('page').at(-1), 'trip-0001');
   click(body.querySelector('a[href^="https:"]')); click(body.querySelector('[data-link="localflow-asset://files/offer.pdf"]'));

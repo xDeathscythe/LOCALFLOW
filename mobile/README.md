@@ -24,6 +24,16 @@ settings. Tap to open the page, choose Done to dismiss this alert or Later
 to repeat it on this phone in an hour. Reopen the app to refresh the schedule.
 Other people's updates arrive on sync. There is no remote push service.
 
+## Home screen, search and sharing
+
+Install the native app, open it and pair your computer. Add **Page**, **Favorites**, **Recent pages** or **Quick actions** in the widget gallery. In **Settings → Home screen and search**, pick a page or leave the widget on the most recently changed page. Quick actions opens a new note, dictation or a question for Niwa in a new chat (a new garden in builds without chat). Niwa uses your computer and its model connection. Android also has a compact **Quick note** widget with **Add text**.
+
+Hold the app icon to start a note, dictate, record a meeting or search. Recording still needs confirmation. On iPhone, find LocalFlow in Shortcuts to create a page, search, append or open by name. Run a shortcut with Siri or assign it to the Action button. The app opens for these actions. If names repeat, choose the intended page.
+
+Widgets follow the system appearance. iOS marks titles private for system redaction. Android requests the home screen and hides titles on other hosts by default. **Show titles when locked** opts into displaying them where the system allows. Spotlight and Android AppSearch (Android 12 and up, on supporting launchers) receive page titles and identifiers only. Turn off **Pages in system search** to clear the index. Trash and unpairing clear corresponding entries. Going offline keeps them available.
+
+Choose LocalFlow in another app’s share sheet to save plain text, a web address, pictures or files to a new page, an existing page or a new database row. Files up to 25 MB each stay in the phone’s outbox until sync. Web pages are saved as links. Audio can also be transcribed. In a downloaded page picture tap **Read text**. Supported iPhones and iPads use VisionKit. Android uses bundled Latin-script recognition and QR scanning. Both process pictures on device.
+
 ## Room meetings
 
 Pair once, then choose **Record a meeting** in a page’s **More actions** or in **Recordings**. You can also hold the Recordings icon in the open side notch. Tell everyone what you plan to record and wait for their agreement. The phone uses its microphone for people in the room. It cannot capture the other side of a phone call or a call in another app.
@@ -58,7 +68,7 @@ npm start          # then scan the code with Expo Go or a development build
 
 `EXPO_PUBLIC_FAKE=1 npm start` opens the sample pages on a phone too.
 
-Expo Go runs everything except what needs its own native code: receiving things shared from other apps, recording in the background, and the Android side notch and voice keyboard. Those need a build of the app:
+Expo Go runs everything except what needs its own native code: widgets, shortcuts, system search, text recognition, receiving things shared from other apps, recording in the background, and the Android side notch and voice keyboard. Those need a build of the app:
 
 ```sh
 npx expo prebuild
@@ -100,6 +110,12 @@ The iPhone job checks for the welcome button on a new simulator using on-device 
 `LocalFlow-<version>-Android-development.apk` in the same draft and checksum list as Windows.
 
 On the computer turn on **Profile > Phone** and scan the code it shows.
+
+### Native integration builds
+
+The config plugin generates the WidgetKit target and registers icon shortcuts. The SDK 58 share extension and the widgets use `group.app.localflow.mobile`. Only the displayed widget rows, privacy preference and incoming share payloads belong there. Pairing secrets stay in the main app. A simulator build needs no account. Distribution to devices with App Groups requires a paid Apple Developer membership, the registered group and provisioning for the app, `app.localflow.mobile.FlowWidgets` and `app.localflow.mobile.expo-sharing-extension`.
+
+After Android prebuild, `npm run check:system:android` assembles the local integration library using the Android SDK. The regular APK build includes it too. Test a cold launch and a second shortcut with the app running, switch system appearance, then trash a displayed page and unpair. Verify stale titles disappear. Try sharing a photo and PDF in airplane mode and reconnect to check the desktop copy.
 
 ## Check it
 

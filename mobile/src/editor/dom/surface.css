@@ -186,3 +186,6 @@ html, body { margin: 0; background: transparent; -webkit-text-size-adjust: 100%;
 .prose [data-text-tone=purple] { color: #ad89d3; }
 .prose [data-text-tone=pink] { color: #d988b1; }
 .prose [data-text-tone=red] { color: #dd7878; }
+
+.prose .picture .readPicture { display: none; position: absolute; right: 8px; bottom: 8px; min-height: 40px; padding: 0 14px; border-radius: 20px; background: var(--stone); color: var(--ink); font: inherit; font-size: .85em; }
+.prose .picture[data-state=shown] .readPicture { display: block; }

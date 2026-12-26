@@ -1,4 +1,5 @@
 // The owner's side of the pages: every edit is saved here first and waits in the outbox for the computer.
+import { appendedBlock } from '../shared';
 import { cell, type Cell, type Readable } from '../cell';
 import type { PageState, TrashItem } from '../state';
 import { sameRow, sameText, rowOf, type DocumentRow, type Draft, type Note, type Row } from '../store/documents';
@@ -125,7 +126,7 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
       if (node.presentation?.locked) throw new Error(LOCKED);
       if (!row) return commit(() => outbox.add('append', id, { markdown: text }), id);
       const old = parse<{ content?: unknown[] }>(row.document);
-      const added = text.split(/\n{2,}/).map(part => ({ type: 'paragraph', content: [{ type: 'text', text: part }] }));
+      const added = text.split(/\n{2,}/).map(appendedBlock);
       await save({ id: key, label: row.label, content: [row.content, text].filter(Boolean).join('\n\n'), document: old && { ...old, content: [...old.content ?? [], ...added] } });
     },
     async renameNode(key, label) {

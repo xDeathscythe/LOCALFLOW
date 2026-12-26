@@ -7,6 +7,8 @@
 - iPhone and Android now show the paired Mac or Windows computer’s inbox and Notes AI chats.
   Swipe to read or archive, hold to remind later, or use the page toolbar for mentions, shared
   comments and block actions. Synced page and row reminders can alert you with the app closed.
+- On iPhone and Android, open a page, favorites, recents or a quick action from a home screen widget. Hold the app icon for a new note, dictation, a meeting or search. Use Shortcuts on iPhone to open, create, search or add to pages.
+- Share text, web links, pictures and files to a page or database while offline. Read text and QR codes in downloaded page pictures on the phone. Settings can turn off page titles in system search.
 
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.

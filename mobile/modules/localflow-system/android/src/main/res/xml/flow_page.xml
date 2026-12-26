@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:initialLayout="@layout/flow_widget" android:widgetCategory="home_screen"
+  android:minWidth="110dp" android:minHeight="64dp"
+  android:targetCellWidth="2" android:targetCellHeight="2"
+  android:resizeMode="horizontal" android:updatePeriodMillis="0" />

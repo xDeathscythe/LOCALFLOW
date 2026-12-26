@@ -1,4 +1,5 @@
 // Sends the outbox in order. Every request can be repeated: the computer remembers operation ids.
+import { sendAttachments } from '../assets';
 import { isOffline, LinkError } from '../link/errors';
 import type { TrashItem } from '../state';
 import { rowOf, type Note } from '../store/documents';
@@ -101,6 +102,9 @@ export function createPush(ctx: Context, workspace: Workspace, { snapshot, known
       if (!sent) {
         const made = request(entry);
         if (!made) { outbox.remove(entry.seq); workspace.refresh(entry.page); continue; }
+        // Resolve the captured draft, not a later edit made during upload.
+        // Preserve the exact request for idempotent retries after a lost reply.
+        if (entry.op === 'create' || entry.op === 'save') made.value = await sendAttachments(ctx, made.value);
         sent = { ...made, operationId: ctx.newId('op') }; outbox.send(entry.seq, sent);
       }
       let result: Applied;

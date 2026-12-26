@@ -5,7 +5,7 @@ import { mentionText, type MentionAttrs } from '~/src/components/notes/blocks/me
 import type { Ask } from './mount';
 import type { Views } from './schema';
 
-type Host = { ask(value: Ask): void; breadcrumb(): string; assets: Assets; /** False on locked pages, true while reading a page that can be written. */ canEdit(): boolean };
+type Host = { readPicture?(url: string): void; ask(value: Ask): void; breadcrumb(): string; assets: Assets; /** False on locked pages, true while reading a page that can be written. */ canEdit(): boolean };
 const make = (tag: string, attributes: Record<string, unknown> = {}, ...children: (globalThis.Node | string)[]) => {
   const element = document.createElement(tag);
   for (const [name, value] of Object.entries(attributes)) if (value != null && value !== false) element.setAttribute(name, String(value));
@@ -113,6 +113,11 @@ export const phoneViews = (host: Host): Views => ({
   image: ({ node, HTMLAttributes }) => {
     const { src, alt, title, width, height } = node.attrs, image = make('img', { alt: alt ?? '', title }) as HTMLImageElement, { src: _src, ...attributes } = HTMLAttributes;
     const dom = make('div', { ...attributes, width: null, height: null, class: 'picture', contenteditable: 'false' }, image);
+    if (host.readPicture && typeof src === 'string' && src.startsWith('localflow-asset:')) {
+      const button = make('button', { type: 'button', class: 'readPicture', 'aria-label': 'Select text, links or QR codes in picture' }, 'Read text');
+      button.addEventListener('click', event => { event.stopPropagation(); host.readPicture?.(src); });
+      dom.append(button);
+    }
     if (node.attrs.caption) dom.append(make('small', {}, node.attrs.caption));
     if (width) dom.style.width = `${width}px`;
     if (width && height) dom.style.aspectRatio = `${width} / ${height}`;

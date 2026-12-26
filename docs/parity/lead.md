@@ -47,19 +47,19 @@
 | mail.offline | needs | Needs mailbox access: a Google project with the restricted Gmail permission, which requires a yearly paid security assessment before other people may use it. Notion itself closed this app on 22 September 2026. |
 | mail.auto-label | needs | Needs mailbox access: a Google project with the restricted Gmail permission, which requires a yearly paid security assessment before other people may use it. Notion itself closed this app on 22 September 2026. |
 | mail.schedule | needs | Needs mailbox access: a Google project with the restricted Gmail permission, which requires a yearly paid security assessment before other people may use it. Notion itself closed this app on 22 September 2026. |
-| mob.apps | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.apps | needs | The apps are in this repository and run on iPhone and iPad simulators and an Android emulator, paired with a computer. Releases carry an Android APK for testing. Giving out the iPhone app and store listings need the owner's Apple Developer and Google Play accounts. |
 | mob.home | done | The phone bar opens Home, Notes AI chats, Meetings, Inbox, search and new page. Questions go to the paired computer. Opened conversations and the inbox are cached offline. |
 | mob.toolbar | done | The keyboard toolbar adds page mentions, shared comments and images. Its block menu handles colour, move, duplicate and delete alongside formatting, list indentation and undo/redo. |
-| mob.widgets | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.quick-note | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.share-sheet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.shortcuts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.spotlight | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.live-text | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.widgets | done | WidgetKit and Android home widgets show a chosen page, favourites, recent pages and quick actions. App Group and privacy tests cover title-only snapshots and clearing on unpair. Device gallery placement still needs a manual check. |
+| mob.quick-note | done | Android Quick note widget and four app icon actions on both phones. The meeting and dictation routes wait for confirmation before recording. |
+| mob.share-sheet | done | Save links, text, pictures and files to a page, new page or database row. phone-system.test covers offline copies, restart and sync for all three destinations. Web pages are saved as links, files up to 25 MB each. |
+| mob.shortcuts | done | Four foreground App Intents and Siri phrases for create, search, append and open. Xcode extracted the shortcuts and the simulator ran the handlers. Siri and Action button assignment need device testing. Android uses launcher shortcuts and widgets. |
+| mob.spotlight | done | Core Spotlight and Android 12+ AppSearch index visible page titles. Phone tests cover removal, unpairing and opt-out. Android result visibility depends on the launcher. |
+| mob.live-text | done | Read text uses VisionKit on supported Apple devices and bundled Latin text recognition and QR scanning on Android. The editor action and Android recognition of text, a link and a QR code were tested. Requires a downloaded picture. VisionKit needs compatible hardware for a recognition check. |
 | mob.swipe | done | Swipe right to read or unread, left to archive or restore. Hold or use the menu to open, change status or snooze for an hour. Edits queue offline. |
 | mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.agents-app | not applicable | A second phone app only for agents; the phone app itself is still missing. |
+| mob.agents-app | not applicable | A second phone app only for agents; agents are used in the phone app itself through AI chats. |
 
 ## Decided over several areas
 

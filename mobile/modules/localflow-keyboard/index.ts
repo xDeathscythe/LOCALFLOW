@@ -52,4 +52,4 @@ export const turnNotchOff = (): void => native?.turnNotchOff();
 export const openNotchSettings = (): void => native?.openNotchSettings();
 export async function setNotchSide(side: NotchSide): Promise<void> { await native?.setNotchSide(side); }
 /** The colours of the app's own notch, as #RRGGBB, and how far its middle is below the top of the screen. */
-export const setNotchLook = (surface: string, ink: string, y: number): void => native?.setNotchLook(surface, ink, y);
+export const setNotchLook = (surface: string, ink: string, y: number): void => { native?.setNotchLook(surface, ink, y); };
