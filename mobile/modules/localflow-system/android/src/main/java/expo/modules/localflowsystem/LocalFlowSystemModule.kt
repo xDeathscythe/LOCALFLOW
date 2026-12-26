@@ -3,6 +3,7 @@ package expo.modules.localflowsystem
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.util.Log
 import androidx.appsearch.app.PutDocumentsRequest
 import androidx.appsearch.app.SearchSpec
 import androidx.appsearch.app.SetSchemaRequest
@@ -25,7 +26,13 @@ class LocalFlowSystemModule : Module() {
       FlowWidget.publish(requireNotNull(appContext.reactContext), snapshot)
     }
     AsyncFunction("publishSearch") { pages: List<Map<String, String>> ->
-      if (Build.VERSION.SDK_INT >= 31) publishSearch(requireNotNull(appContext.reactContext), pages)
+      if (Build.VERSION.SDK_INT >= 31) try {
+        publishSearch(requireNotNull(appContext.reactContext), pages)
+      } catch (error: Exception) {
+        // Page names stay out of the log; the reason of the system does not contain them.
+        Log.w("LocalFlowSystem", "Phone search was not updated", error)
+        throw error
+      }
     }
 
     AsyncFunction("readImage") { uri: String ->

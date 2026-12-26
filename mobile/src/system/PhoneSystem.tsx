@@ -71,7 +71,11 @@ export function PhoneSystem() {
         if (indexed === next) return;
         await native.publishSearch(state.pages);
         indexed = next;
-      }).catch(showError);
+      }).catch(error => {
+        // The pages themselves are safe, and the next change tries again. Only names that could not be taken back matter to the user.
+        console.warn('Phone search was not updated.', error);
+        if (!state.pages.length && indexed) showError(new Error('Page names could not be removed from the search of this phone. Restart the phone, or delete the app to remove them.'));
+      });
     };
     if (!paired || !state.pages.length) return send();
     const timer = setTimeout(send, 250);

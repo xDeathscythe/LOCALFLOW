@@ -5,7 +5,10 @@ plugins {
 
 group = 'app.localflow.system'
 version = '1.0.0'
-android { namespace "expo.modules.localflowsystem" }
+android {
+  namespace "expo.modules.localflowsystem"
+  defaultConfig { consumerProguardFiles 'consumer-rules.pro' }
+}
 
 dependencies {
   // Bundled models, usable on the first launch without Play Services downloads.
