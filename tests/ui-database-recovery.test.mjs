@@ -1,9 +1,9 @@
 // A real host restart with no window flush, including edits to the same cell from elsewhere.
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 import { seed } from './ui-database-fixture.mjs';
 
 process.env.LOCALFLOW_TEST_LATE ||= '400';
@@ -60,5 +60,5 @@ try {
   console.log(`UI_DATABASE_RECOVERY_OK (${platform})`);
 } finally {
   await app?.close();
-  rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
+  await removeFolder(profile);
 }

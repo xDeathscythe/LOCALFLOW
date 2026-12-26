@@ -55,5 +55,5 @@ try {
   assert.equal((await meetings.call('status')).sessions.length, 1);
   console.log('Meeting upload: interrupted, repeated, isolated, restarted and saved once.');
 } finally {
-  await meetings?.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
+  await meetings?.close(); await notes.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 30, retryDelay: 200 });
 }

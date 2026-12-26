@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createHistoryStore } from '../host/history-store.mjs';
-import { openApp } from './ui-harness.mjs';
+import { openApp, removeFolder } from './ui-harness.mjs';
 
 const argument = name => { const index = process.argv.indexOf(name); return index > 0 ? process.argv[index + 1] : ''; };
 const only = process.argv.includes('--windows') ? ['win'] : process.argv.includes('--mac') ? ['mac'] : ['mac', 'win'];
@@ -247,7 +247,7 @@ async function round({ platform, theme, viewport, press }) {
     if (await page.locator('#profile-menu').evaluate(element => element.matches(':popover-open'))) add('escape', 'profile menu stays open');
     for (const error of app.errors) add('errors', `end: ${error.split('\n')[0].slice(0, 200)}`);
   } catch (error) { if (shots) await page.screenshot({ path: join(shots, `failed-${tag}.png`) }).catch(() => {}); error.message = `${tag}: ${error.message}`; throw error; }
-  finally { await app.close(); rmSync(profile, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); }
+  finally { await app.close(); await removeFolder(profile); }
   return found;
 }
 
