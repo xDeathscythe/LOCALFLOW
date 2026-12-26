@@ -20,7 +20,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {} } = {}) {
   const temporary = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
-  const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
+  const natives = [], calls = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
   const child = spawn(process.execPath, [path.join(root, 'desktop/service.cjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: '1', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
   let sequence = 0, logs = '', page; const pending = new Map();
@@ -61,7 +61,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   });
   await page.exposeFunction('__harnessInvoke', async (command, value) => {
     try {
-      if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
+      if (command === 'host_call') { calls.push([value.method, value.args?.[0]]); return { value: await call(value.method, ...(value.args || [])) }; }
       if (command === 'native_call') return { value: native(value.method, value.args || []) };
       if (command === 'upload_note_assets') {
         const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
@@ -91,7 +91,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     };
   }, { theme, platform });
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
-  return { page, profile, call, emit, natives, events, errors, answers, logs: () => logs,
+  return { page, profile, call, emit, natives, calls, events, errors, answers, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
     async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {

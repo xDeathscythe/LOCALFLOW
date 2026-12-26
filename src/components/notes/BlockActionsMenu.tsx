@@ -13,7 +13,8 @@ import { ColumnLayout } from './ColumnLayout';
 import './block-menu.css';
 
 type Action = { id: string; label: string; icon?: LucideIcon; run?: () => unknown; children?: Action[]; checked?: boolean; disabled?: boolean; tone?: { text?: string; background?: string }; keys?: string };
-export type BlockMenuActions = { copyLink: () => void; present: () => void; source: () => void; suggest: () => void; ai: () => void; comment: () => void; toDatabase: () => void };
+// ai and comment open their own panel in place of the menu, so they answer 'stay' and the menu does not close it again.
+export type BlockMenuActions = { copyLink: () => void; present: () => void; source: () => void; suggest: () => void; ai: () => unknown; comment: () => unknown; toDatabase: () => void };
 const fold = (text: string) => text.normalize('NFKC').toLocaleLowerCase();
 
 /** Everything one can do with the selected blocks, from the handle, a right click or the keyboard. */
