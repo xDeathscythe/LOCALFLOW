@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ChevronLeft, ChevronRight, Copy, Download, Search } from 'lucide-react';
-import { errorText, languageName, meetingClock, meetingTimestamp, type MeetingDetail, type MeetingSegment } from '../../lib/meetings';
+import { errorText, languageName, meetingClock, meetingTimestamp, speakerOf, type MeetingDetail, type MeetingSegment } from '../../lib/meetings';
 
 const PAGE = 100;
 function mark(text: string, query: string): ReactNode {
@@ -10,7 +10,7 @@ function mark(text: string, query: string): ReactNode {
 export function MeetingTranscript({ detail, target }: { detail: MeetingDetail; target: string }) {
   const [query, setQuery] = useState(''), [page, setPage] = useState(0), [notice, setNotice] = useState('');
   const { transcript: segments, session, translation } = detail;
-  const speaker = (segment: MeetingSegment) => segment.source === 'microphone' ? 'You' : 'Others';
+  const speaker = (segment: MeetingSegment) => speakerOf(session, segment.source);
   const translated = (segment: MeetingSegment) => translation?.segments[segment.id];
   const filtered = useMemo(() => { const words = query.trim().toLocaleLowerCase(); return words ? segments.filter(segment => segment.text.toLocaleLowerCase().includes(words) || translation?.segments[segment.id]?.toLocaleLowerCase().includes(words)) : segments; }, [segments, query, translation]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE)), current = Math.min(page, pages - 1);

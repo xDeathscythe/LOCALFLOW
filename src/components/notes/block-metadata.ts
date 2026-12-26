@@ -1,6 +1,6 @@
 import { Extension } from '@tiptap/core';
 
-export const blockNodeTypes = ['paragraph', 'heading', 'blockquote', 'callout', 'details', 'codeBlock', 'listItem', 'taskItem', 'bulletList', 'orderedList', 'taskList', 'columns', 'image', 'blockMath', 'table', 'syncedBlock', 'horizontalRule', 'attachment', 'bookmark', 'embed', 'htmlBlock', 'tableOfContents', 'breadcrumb', 'pageLink', 'buttonBlock', 'tabs', 'aiBlock', 'databaseEmbed'];
+export const blockNodeTypes = ['paragraph', 'heading', 'blockquote', 'callout', 'details', 'codeBlock', 'listItem', 'taskItem', 'bulletList', 'orderedList', 'taskList', 'columns', 'image', 'blockMath', 'table', 'syncedBlock', 'horizontalRule', 'attachment', 'bookmark', 'embed', 'htmlBlock', 'tableOfContents', 'breadcrumb', 'pageLink', 'buttonBlock', 'tabs', 'aiBlock', 'meetingBlock', 'databaseEmbed'];
 export const BlockMetadata = Extension.create({
   name: 'blockMetadata',
   addGlobalAttributes: () => [

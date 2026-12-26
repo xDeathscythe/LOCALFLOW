@@ -9,7 +9,7 @@ import { closeHistory } from '@tiptap/pm/history';
 // toggle, a picture. Lists themselves, columns and the parts of toggles are structure around blocks.
 export const isList = (name: string) => name === 'bulletList' || name === 'orderedList' || name === 'taskList';
 export const isItem = (name: string) => name === 'listItem' || name === 'taskItem';
-const parents = new Set(['doc', 'column', 'detailsContent', 'callout', 'tab', 'aiBlock', 'bulletList', 'orderedList', 'taskList']);
+const parents = new Set(['doc', 'column', 'detailsContent', 'callout', 'tab', 'aiBlock', 'meetingBlock', 'bulletList', 'orderedList', 'taskList']);
 
 /** Start of the innermost block around a position, or null. */
 export function blockAt(doc: ProseNode, position: number): number | null {
@@ -129,7 +129,7 @@ export function insideOf(doc: ProseNode, pos: number): number | null {
   const node = doc.nodeAt(pos); if (!node) return null; const name = node.type.name, end = pos + node.nodeSize;
   if (isItem(name)) return end - 1;
   if (name === 'details') return end - 2;
-  return ['callout', 'column', 'tab', 'aiBlock'].includes(name) ? end - 1 : null;
+  return ['callout', 'column', 'tab', 'aiBlock', 'meetingBlock'].includes(name) ? end - 1 : null;
 }
 function place(tr: Transaction, target: Target, entries: Entry[]): number[] | null {
   const doc = tr.doc, { schema } = doc.type; let { pos } = target; let node = doc.nodeAt(pos); if (!node) return null;
@@ -192,7 +192,7 @@ export function shiftBlocks(editor: Editor, direction: -1 | 1) {
   else for (let depth = $edge.depth; depth > 0; depth--) {
     const around = $edge.node(depth).type.name; if (around === 'column' || around === 'tab') return false;
     if (isList(around) && depth === 1 || isList(around) && !isItem($edge.node(depth - 1).type.name)) { const at = $edge.before(depth), $list = state.doc.resolve(at), next = direction < 0 ? $list.nodeBefore : state.doc.resolve($edge.after(depth)).nodeAfter; if (next) target = { pos: direction < 0 ? at - next.nodeSize : $edge.after(depth), side: direction < 0 ? 'before' : 'after' }; break; }
-    if (isItem(around) || around === 'details' || around === 'callout' || around === 'aiBlock') { target = { pos: $edge.before(depth), side: direction < 0 ? 'before' : 'after' }; break; }
+    if (isItem(around) || around === 'details' || around === 'callout' || around === 'aiBlock' || around === 'meetingBlock') { target = { pos: $edge.before(depth), side: direction < 0 ? 'before' : 'after' }; break; }
   }
   if (target && isList(state.doc.nodeAt(target.pos)!.type.name) && isItem(node.type.name)) { const list = state.doc.nodeAt(target.pos)!; target = direction < 0 ? { pos: target.pos + list.nodeSize - 1 - list.lastChild!.nodeSize, side: 'after' } : { pos: target.pos + 1, side: 'before' }; }
   const tr = target && moveBlocks(state, positions, target); if (!tr) return false;
@@ -285,7 +285,7 @@ export function nestBlocks(editor: Editor) {
 /** Shift+Tab: out of the list row, toggle or callout around it. */
 export function unnestBlocks(editor: Editor) {
   const { state } = editor, positions = targetBlocks(state); if (!positions.length) return false; const $first = state.doc.resolve(positions[0]);
-  for (let depth = $first.depth; depth > 0; depth--) { const name = $first.node(depth).type.name; if (['column', 'tab'].includes(name)) return false; if (isItem(name) || ['details', 'callout', 'aiBlock'].includes(name)) return keepCaret(editor, positions, moveBlocks(state, positions, { pos: $first.before(depth), side: 'after' })); }
+  for (let depth = $first.depth; depth > 0; depth--) { const name = $first.node(depth).type.name; if (['column', 'tab'].includes(name)) return false; if (isItem(name) || ['details', 'callout', 'aiBlock', 'meetingBlock'].includes(name)) return keepCaret(editor, positions, moveBlocks(state, positions, { pos: $first.before(depth), side: 'after' })); }
   // A row of an outer list becomes text.
   return isItem($first.nodeAfter!.type.name) ? turnBlocks(editor, 'paragraph') : false;
 }

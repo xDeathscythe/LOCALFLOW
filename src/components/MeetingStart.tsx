@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AudioLines, ChevronDown, Languages, Mic, ShieldAlert } from 'lucide-react';
+import { AudioLines, ChevronDown, Languages, Mic, ShieldAlert, Upload } from 'lucide-react';
 import { errorText, type MeetingRun, type MeetingSources, type MeetingState } from '../lib/meetings';
+import { MeetingConsent } from './MeetingConsent';
 import { MeetingIcon } from './MeetingIcon';
 import { MeetingLanguages } from './MeetingLanguages';
 
 // macOS asks once for each kind of audio; without the answer a recording would be silent.
-function Permissions({ sources, refresh }: { sources: MeetingSources; refresh: () => Promise<void> }) {
+export function MeetingPermissions({ sources, refresh }: { sources: MeetingSources; refresh: () => Promise<void> }) {
   const [error, setError] = useState('');
   const missing = ([['microphone', 'microphone', 'Your microphone', 'So your side of the call is in the note.'], ['systemAudio', 'system-audio', 'Call audio', 'So the note has what the others say. LocalFlow never records the screen.']] as const)
     .filter(([key]) => ['denied', 'undetermined'].includes(sources.permissions?.[key] || 'unknown'));
@@ -44,7 +45,7 @@ export function MeetingStart({ state, busy, run }: { state: MeetingState | null;
   const application = applications.find(([id]) => String(id) === processId)?.[1];
   const start = () => run(offer ? 'accept' : 'start', { processId: processId === 'system' ? 0 : Number(processId), loopbackMode: processId === 'system' ? 'system' : 'process', microphoneDeviceId: microphone || undefined, application, ...(title.trim() ? { title: title.trim() } : {}) });
   return <section className="meetingStart" data-offer={Boolean(offer)} aria-label="New meeting">
-    {sources && <Permissions sources={sources} refresh={refresh} />}
+    {sources && <MeetingPermissions sources={sources} refresh={refresh} />}
     <form onSubmit={event => { event.preventDefault(); void start(); }}>
       {offer && <p className="meetingStartOffer">{offer.kind === 'calendar' ? 'Scheduled now' : offer.application ? `${offer.application} is in a call` : 'Ready to record'}<button type="button" disabled={busy} onClick={() => void run('decline')}>Not now</button></p>}
       <input className="meetingStartTitle" value={title} onChange={event => setTitle(event.target.value)} placeholder={offer?.title || 'What is this meeting about?'} aria-label="Meeting title" maxLength={160} />
@@ -56,7 +57,9 @@ export function MeetingStart({ state, busy, run }: { state: MeetingState | null;
         <button className="meetingPrimary" disabled={busy || sources?.supported === false}><MeetingIcon size={16} />Transcribe</button>
       </div>
     </form>
-    <div className="meetingStartLanguages"><Languages size={15} /><span>Spoken</span><MeetingLanguages value={state?.settings.languages || []} disabled={busy || !state} onChange={languages => void run('configure', { languages })} /></div>
+    <div className="meetingStartLanguages"><Languages size={15} /><span>Spoken</span><MeetingLanguages value={state?.settings.languages || []} disabled={busy || !state} onChange={languages => void run('configure', { languages })} />
+      <span className="meetingStartMore"><MeetingConsent text={state?.consent} />
+        <button type="button" className="meetingButton" title="Make a meeting with transcript and summary from a recording: WAV, MP3, M4A, AAC, OGG, WebM or FLAC" disabled={busy || !state} onClick={() => void run('import', title.trim() ? { title: title.trim() } : {}).then(made => { if (made) setTitle(''); })}><Upload size={15} />Upload a recording</button></span></div>
     {[...(sources?.warnings || []), ...(error ? [error] : [])].map((message, index) => <p className="meetingProblem" key={index}>{message}</p>)}
   </section>;
 }

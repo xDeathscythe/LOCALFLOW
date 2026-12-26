@@ -20,8 +20,8 @@ export function MeetingsPage({ onAccount }: { onAccount: () => void }) {
     </header>
     {[...(error ? [error] : []), ...(state?.errors.map(item => item.message) || [])].map((message, index) => <p className="meetingProblem" role="alert" key={index}>{message}</p>)}
     {settings && state ? <MeetingSettings state={state} busy={busy} run={run} /> : <>
-      {active ? <MeetingLive session={active} busy={busy} run={run} /> : <MeetingStart state={state} busy={busy} run={run} />}
-      <MeetingCalendar onAccount={onAccount} />
+      {active ? <MeetingLive session={active} busy={busy} run={run} consent={state?.consent} /> : <MeetingStart state={state} busy={busy} run={run} />}
+      <MeetingCalendar onAccount={onAccount} run={run} busy={busy} />
       {state && <MeetingHistory sessions={state.sessions.filter(session => session.id !== active?.id)} busy={busy} run={run} />}
     </>}
   </div></section>;
