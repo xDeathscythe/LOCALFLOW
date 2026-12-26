@@ -75,7 +75,23 @@ jobs:
         run: node tests/claude-installed.mjs
       - name: Compile the desktop shell
         if: ${{ !cancelled() }}
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+      - name: Package the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/browsers" npx playwright install chromium-headless-shell ffmpeg
+          npm run runtime:native
+          node scripts/stage-dependency-notices.cjs
+          node scripts/package-macos.cjs
+          for app in release/LocalFlow-*-macOS-*/LocalFlow.app; do
+            ditto -c -k --keepParent "$app" "$(dirname "$app").zip"
+          done
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: LocalFlow-macOS
+          path: release/LocalFlow-*-macOS-*.zip
+          if-no-files-found: error
       - name: Recorder and call detection
         if: ${{ !cancelled() }}
         run: cargo test --release --manifest-path src-tauri/Cargo.toml meeting
