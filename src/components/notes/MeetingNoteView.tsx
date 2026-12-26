@@ -53,7 +53,7 @@ export function MeetingNoteView({ noteId, revision, visible, editable, blockTarg
     const off = window.localflow.onMeetingEvent(event => {
       if (event.type !== 'meeting-state') return;
       const session = event.sessions.find(session => session.noteId === noteId);
-      const next = session ? JSON.stringify([session.processedChunks, session.chunkCount, session.summaryState, session.state, session.translations, session.spoken, session.noteError, session.summaryKind]) : '';
+      const next = session ? JSON.stringify([session.processedChunks, session.chunkCount, session.summaryState, session.state, session.translations, session.spoken, session.noteError, session.summaryKind, session.speakerState, session.speakerNames, session.speakerMerges]) : '';
       if (next !== previous) { previous = next; clearTimeout(timer); timer = setTimeout(refresh, 150); }
     });
     return () => { live = false; clearTimeout(timer); off(); };
@@ -98,7 +98,7 @@ export function MeetingNoteView({ noteId, revision, visible, editable, blockTarg
         <MeetingSummary detail={detail} busy={busy} editable={editable} jump={jump} onCheck={(index, checked) => void work(async () => setDetail(await window.localflow.meetingCall<MeetingDetail>('action-check', { id: session.id, index, text: summary!.actions[index].text, checked })))} />
         {session.preservedEdits && <p className="meetingNothing">Your own changes are kept under Note.</p>}
       </div>}
-      {view === 'transcript' && <MeetingTranscript detail={detail} target={target} />}
+      {view === 'transcript' && <MeetingTranscript key={session.id} detail={detail} target={target} editable={editable} beforeChange={beforeChange} />}
     </div>
     {view === 'notes' && children}
   </div>;

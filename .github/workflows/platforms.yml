@@ -158,6 +158,10 @@ jobs:
           node tests/meeting-block-ui.test.mjs --windows
           npm run test:meeting-consent
           python tests/meeting-transcription.test.py
+          npm run test:meeting-speakers
+          npm run test:meeting-speakers:ui
+          python -m pip install --quiet faster-whisper==1.2.1
+          npm run test:meeting-speakers:model
       - name: Install the Claude add-on on Windows
         if: contains(matrix.group, 'input') && runner.os == 'Windows'
         shell: powershell

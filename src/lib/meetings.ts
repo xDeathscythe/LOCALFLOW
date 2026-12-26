@@ -11,6 +11,8 @@ export type MeetingSession = {
   summaryState: 'waiting' | 'pending' | 'running' | 'ready' | 'error' | 'empty';
   summaryError?: string; noteError?: string; errors: string[]; preservedEdits?: boolean;
   callEnded?: boolean; captureFailed?: boolean; audioRetained?: boolean;
+  speakerState?: 'pending' | 'running' | 'ready' | 'error'; speakerError?: string;
+  speakerNames?: Record<number, string>; speakerMerges?: Record<number, number>;
   sources?: { source: 'microphone' | 'remote'; available: boolean; quiet?: boolean; error?: string; echoCancellation?: string }[];
   languages?: string[]; spoken?: { language: string; share: number }[];
   translations?: Record<string, TranslationState | { state: TranslationState; done?: number; total?: number }>;
@@ -41,7 +43,7 @@ export type MeetingSources = {
   sessions: { processId: number; application: string; source: string; active?: boolean; [key: string]: unknown }[];
   candidates: { processId: number; application: string; [key: string]: unknown }[];
 };
-export type MeetingSettings = { automaticOffers: boolean; retainAudio: boolean; summaryLanguage: string; languages?: string[]; translateTo?: string | null; declined?: Record<string, number>; folderId?: string;
+export type MeetingSettings = { separateSpeakers?: boolean; automaticOffers: boolean; retainAudio: boolean; summaryLanguage: string; languages?: string[]; translateTo?: string | null; declined?: Record<string, number>; folderId?: string;
   /** empty: the default notice in MeetingState.consent */ consentText?: string; sayNotice?: boolean; summaryKind?: SummaryKind; summaryInstructions?: string; /** a Notes agent started after each meeting; null is off */ afterAgent?: string | null;
   fileIn?: 'folder' | 'database'; databaseId?: string | null };
 export type MeetingState = {
@@ -57,7 +59,7 @@ export type MeetingSummary = {
   overview: MeetingPoint[]; keyPoints: MeetingPoint[]; decisions: MeetingPoint[]; openQuestions: MeetingPoint[]; nextSteps: MeetingPoint[];
   actions: MeetingAction[]; topics?: { title: string; points: MeetingPoint[] }[];
 };
-export type MeetingSegment = { id: string; source: 'microphone' | 'remote'; text: string; startMs: number; endMs: number; language?: string };
+export type MeetingSegment = { speakerId?: number; speaker?: string; speakerUncertain?: boolean; id: string; source: 'microphone' | 'remote'; text: string; startMs: number; endMs: number; language?: string };
 export type MeetingTranslation = { language: string; state: TranslationState; segments: Record<string, string> };
 export type MeetingDetail = { session: MeetingSession; summary: MeetingSummary | null; transcript: MeetingSegment[]; actionStatus: boolean[]; translation?: MeetingTranslation | null; typedNotes?: string };
 
@@ -96,6 +98,7 @@ export function meetingWork(session: MeetingSession): { label: string; progress:
   // An uploaded file is read in parts whose number is known only at the end; its length is known after the first.
   if (session.pendingChunks && session.imported) return { label: 'Transcribing the recording', progress: session.imported.durationMs ? Math.min(.99, session.elapsedMs / session.imported.durationMs) : 0 };
   if (session.pendingChunks) return { label: 'Transcribing', progress: session.processedChunks / Math.max(1, session.chunkCount) };
+  if (!session.failedChunks && ['pending', 'running'].includes(session.speakerState || '')) return { label: 'Separating speakers', progress: 1 };
   if (session.summaryState === 'running' || session.state === 'processing') return { label: 'Writing the summary', progress: 1 };
   return null;
 }

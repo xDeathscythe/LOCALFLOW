@@ -56,7 +56,7 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
   const session = id ? state?.sessions.find(item => item.id === id) || (state?.active?.id === id ? state.active : undefined) : undefined;
   const [detail, setDetail] = useState<MeetingDetail | null>(null), [chosen, setTab] = useState<Tab | null>(null), [target, setTarget] = useState(''), [menu, setMenu] = useState(false), [error, setError] = useState('');
   const pushed = useRef<string | null>(null), root = useRef<HTMLDivElement>(null);
-  const key = session ? JSON.stringify([session.processedChunks, session.chunkCount, session.summaryState, session.state, session.summaryKind]) : '';
+  const key = session ? JSON.stringify([session.processedChunks, session.chunkCount, session.summaryState, session.state, session.summaryKind, session.speakerState, session.speakerNames, session.speakerMerges]) : '';
   useEffect(() => {
     if (!id || !session) { setDetail(null); return; }
     let live = true; const timer = setTimeout(() => void window.localflow.meetingCall<MeetingDetail>('read', { id }).then(value => { if (live) { setDetail(value); pushed.current ??= value.typedNotes || ''; } }).catch(failure => { if (live) setError(errorText(failure)); }), 120);
@@ -117,7 +117,7 @@ export function MeetingBlockView({ editor, node, getPos, updateAttributes }: Nod
       {[error, session.summaryError && !summary && !working ? session.summaryError : '', session.failedChunks > 0 && 'Some audio could not be transcribed.'].filter(Boolean).map((message, index) => <p className="meetingProblem" role="alert" key={index}>{message}{!recording && <button disabled={busy} onClick={() => retry()}>Try again</button>}</p>)}
       {editable && <MeetingSkills detail={detail} jump={jump} onAdd={add} />}
       {tab === 'summary' && <div className="meetingSummary"><MeetingSummary detail={detail} busy={busy} editable={editable} jump={jump} onCheck={(index, checked) => void window.localflow.meetingCall<MeetingDetail>('action-check', { id, index, text: summary!.actions[index].text, checked }).then(setDetail).catch(failure => setError(errorText(failure)))} /></div>}
-      {tab === 'transcript' && <MeetingTranscript detail={detail} target={target} />}
+      {tab === 'transcript' && <MeetingTranscript key={session.id} detail={detail} target={target} editable={editable} />}
     </div>}
     <NodeViewContent className="meetingBlockNotes" hidden={Boolean(session) && tab !== 'notes'} />
   </NodeViewWrapper>;

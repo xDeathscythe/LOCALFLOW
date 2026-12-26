@@ -56,9 +56,14 @@ export function withoutEcho(segments) {
 /** Recognition splits speech at every breath. A paragraph keeps the ID of its first part, which evidence points to. */
 export function mergeNeighbours(segments) {
   const result = [];
+  // Splitting a paragraph at a new speaker must not swallow the next old citation
+  // when its 40-second limit moves. Keep the original paragraph clock as well.
+  let paragraphStart = 0;
   for (const segment of [...segments].sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id))) {
     const last = result.at(-1);
-    if (last && last.source === segment.source && last.language === segment.language && segment.startMs - last.endMs < 1500 && segment.endMs - last.startMs < 40_000) {
+    const sameParagraph = last && last.source === segment.source && last.language === segment.language && segment.startMs - last.endMs < 1500 && segment.endMs - paragraphStart < 40_000;
+    if (!sameParagraph) paragraphStart = segment.startMs;
+    if (sameParagraph && last.originalSpeaker === segment.originalSpeaker) {
       last.text += ` ${segment.text}`; last.endMs = Math.max(last.endMs, segment.endMs);
     } else result.push({ ...segment });
   }

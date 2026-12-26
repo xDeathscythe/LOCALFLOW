@@ -24,6 +24,8 @@ copy('src-tauri/target/release/localflow-desktop.exe','LocalFlow.exe');
 for(const directory of ['desktop','host','bin','backend','tts','licenses','extensions'])copy(directory);
 for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statSync(path.join(root,'assets',file)).isFile()))copy('assets/'+file);
 copy('assets/tts/README.md');
+execFileSync(process.execPath,[path.join(root,'scripts/stage-speakers.mjs')],{stdio:'inherit',windowsHide:true});
+copy('runtime/speakers/wespeaker.onnx','assets/wespeaker.onnx');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
 for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1','src/garden/geometry.mjs'])copy(file);

@@ -86,7 +86,8 @@ async function getHistory() { return history ||= (await import('../host/history-
 async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
-    meetings = await createMeetingService({ directory, notes:(await getNotes()).meetings, transcription, native,
+    const { separateSpeakers } = await import('../host/meetings/speakers.mjs');
+    meetings = await createMeetingService({ separateSpeakers, directory, notes:(await getNotes()).meetings, transcription, native,
       announce: async (text, signal) => {
         const { speakNotice } = await import('../host/meetings/notice.mjs');
         return speakNotice(text, signal, voiceModel(), language => {
