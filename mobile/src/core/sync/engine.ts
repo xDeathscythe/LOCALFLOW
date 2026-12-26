@@ -38,13 +38,14 @@ export function createEngine(ctx: Context, neighbours: Neighbours): Engine {
       wanted = true; sync.patch({ phase: rest(), done: 0, total: 0 });
       if (!isOffline(error)) link.state.patch({ error: sentence(error) });
       // When the link is down its return starts the next run.
-      if (isOnline()) retry = setTimeout(kick, isOffline(error) ? 1500 : 10_000);
+      if (isOnline() && !stopped) retry = setTimeout(kick, isOffline(error) ? 1500 : 10_000);
       return false;
     }
   }
   function kick(): void {
+    if (stopped) return;
     wanted = true; workspace.count();
-    if (stopped || running) return;
+    if (running) return;
     if (!isOnline()) return sync.patch({ phase: rest(), done: 0, total: 0 });
     running = run().then(complete => { running = undefined; if (complete && wanted) kick(); });
   }
