@@ -1,6 +1,6 @@
 // Database methods behind window.localflow.notesCall(name, value). Store side: host/notes/database-features.mjs.
 // Every write takes the revision the caller has seen and returns the new one.
-import type { ActionEffect, Condition, DatabaseAction, DatabaseRow, DatabaseTemplate, NotesDatabase, Property, PropertyType, Repeat } from './database';
+import type { ActionEffect, Condition, DatabaseAction, DatabaseRow, DatabaseTemplate, NotesDatabase, PlaceValue, Property, PropertyType, Repeat } from './database';
 
 type Written = { revision: string };
 export type FormulaCheck = { type: 'text' | 'number' | 'date' | 'checkbox' | 'person' | 'page' | 'list' | 'any'; value?: unknown; display: string; error?: string; /** character of the expression, from 0 */ position?: number; end?: number };
@@ -29,6 +29,9 @@ export interface DatabaseFeatures {
   /** Rows of this database in the trash. */
   databaseArchived(value: { id: string }): ArchivedRow[];
   databaseRowsRestore(value: { id: string; rowIds: string[] }): Written;
+  /** OpenStreetMap Nominatim, only with settings.placeSearch (host/notes/place-search.cjs). */
+  placeSearch(value: { query: string }): { places: PlaceValue[]; attribution: string };
+  placeReverse(value: { lat: number; lon: number }): { place: PlaceValue | null; attribution: string };
 
   databaseCopyRows(value: { id: string; rowIds: string[]; properties?: string[] }): RowClipboard;
   /** Paste cells or tab separated text. rowIds and properties are the target cells in view order, from the first one on: a single value fills all of them,

@@ -4,6 +4,8 @@ export type NoteAsset = { name: string; url: string; mime: string; size: number 
 export type PageComment = { id: string; /** Markdown */ text: string; document?: JSONContent; by: string; createdAt: string; editedAt?: string; /** emoji -> names */ reactions?: Record<string, string[]>; files?: NoteAsset[] };
 export type CommentThread = { id: string; pageId: string; kind: 'page' | 'block' | 'text' | 'property'; blockId?: string; property?: string; /** the commented text */ quote?: string; /** talk about a suggested edit */ suggestion?: string; resolved: boolean; createdAt: string; updatedAt: string; comments: PageComment[]; page?: string };
 export type PageVersion = { revision: string; label: string; updatedAt?: string; name?: string; characters: number; preview: string };
+/** Whether a web page may be shown in a frame (host/notes/embed-check.cjs). `code`: files of a GitHub gist. */
+export type EmbedCheck = { frame: boolean; src?: string; provider?: string; title?: string; ratio?: number; height?: number; reason?: string; retry?: boolean; forced?: boolean; link?: string; code?: { name: string; language: string; content: string; truncated: boolean }[] };
 export type LinkPreview = { url: string; title: string; description?: string; site?: string; image?: string; icon?: string };
 
 export interface EditorFeatures {
@@ -21,6 +23,8 @@ export interface EditorFeatures {
   tableToDatabase(value: { parentId?: string; label?: string; header?: boolean; rows: string[][] }): { id: string; label: string };
   syncedPlaces(value: { sourceId: string }): { id: string; label: string }[];
   linkPreview(value: { url: string }): LinkPreview;
+  /** parent: location.origin of the window; force: try a page the check could not read */
+  embedCheck(value: { url: string; src?: string; parent?: string; force?: boolean }): EmbedCheck;
   assetSaveAs(value: { url: string; name?: string }): string | null;
   assetInfo(value: { url: string }): { size: number };
 }

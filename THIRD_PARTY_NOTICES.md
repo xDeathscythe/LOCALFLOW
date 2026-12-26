@@ -37,6 +37,18 @@ computers, and runs only while one of them is on. Version and SHA-256 are pinned
 The outline of the notch and its springs follow the island of [Veylit](https://veylit.app), under the
 [MIT license](licenses/veylit.txt).
 
+## Code formatters
+
+"Tidy code" in code blocks uses, only when a language is tidied for the first time and only on this computer:
+[prettier](https://prettier.io) with [@prettier/plugin-php](https://github.com/prettier/plugin-php) and
+[prettier-plugin-rust](https://github.com/jinxdash/prettier-plugin-rust) (with prettier 2.8.8 under the name
+`prettier2`), [sql-formatter](https://github.com/sql-formatter-org/sql-formatter),
+[xml-formatter](https://github.com/chrisbottin/xml-formatter) and the WebAssembly builds of clang-format, Ruff,
+gofmt, shfmt and zig fmt by [wasm-fmt](https://github.com/wasm-fmt). Their npm notices travel with the packages
+(`scripts/stage-dependency-notices.cjs`); the notices of the upstream projects inside the WebAssembly files are in
+[licenses/code-formatters.txt](licenses/code-formatters.txt). clang-format is part of LLVM (Apache License 2.0 with
+LLVM Exceptions). The grammars in `src/components/notes/blocks/code-grammars.ts` and the TOML formatter are LocalFlow's own.
+
 ## Manrope
 
 The Manrope fonts in `src/assets/fonts` and the design prototype retain the

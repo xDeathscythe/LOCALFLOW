@@ -94,7 +94,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.edited-by | done | values.tsx, editors.tsx: shown, not editable; `tests/ui-database-parity.test.mjs` |
 | prop.unique-id | done | values.tsx, editors.tsx: prefix and number; `tests/ui-database-parity.test.mjs` |
 | prop.button | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
-| prop.place | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` |
+| prop.place | done | editors.tsx PlaceEditor: name, address, coordinates, open in maps; address search through OpenStreetMap Nominatim after “Look up addresses” is switched on in Settings → Places and maps (off at first; only on Enter or the button, one request a second, cached, the app named only as LocalFlow; host/notes/place-search.cjs); “Current location” from Location Services on macOS (CoreLocation, Info.plist text; src-tauri/src/location.rs) and from WebView2's geolocation on Windows (allowed for the own page only), with a message where to allow it when refused. The map view stays without tiles. `tests/ui-database-details.test.mjs`, `ui-blocks-more place` (stand-in for Nominatim and the position); the system location of both systems was compiled, not run |
 | prop.verification | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` |
 | prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A web address in a database cell shows the live state of what it names: pull request, Figma file, Zendesk ticket, and every other link of block.link-preview, one answer per address shared for three minutes, at most three asked at a time; a switch on the URL property turns it off (`LiveState`, `liveState: false`; ui-connect "live-cells", connect-services). A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`). Google Drive files are not built: LocalFlow reads Drive only through a Google sign-in it does not have for files. |
 | prop.ai-autofill | partial | PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here |
@@ -363,6 +363,5 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 ## What is still needed for the partial ones
 
 
-- `prop.place`: looking up an address and the current location need a geocoding service and a location permission; coordinates are typed or pasted, and the map view shows them without a server.
 - `prop.ai-autofill`, `formula.ai`: the filling and writing are done by the AI area (`autofillRun`, `aiBuild`).
 - `auto.action.notify`, `btn.action.notify`: notices to other people need their accounts. `auto.action.mail`, `btn.action.mail` send by themselves through the own mail server (docs/parity/connect.md).

@@ -14,7 +14,9 @@ export type PageValue = { page: string; name: string };
 /** `id` is 'me' for the person using this computer. */
 export type PersonValue = { id?: string; name: string; email?: string };
 /** Local date "2026-12-25" or local date and time "2026-12-25T10:30"; an ISO value with Z or an offset is an instant. */
-export type DateValue = { start?: string | null; end?: string | null; timeZone?: string; reminder?: Reminder | null };
+/** repeat: the date comes back every `every` units until `until` (a day), without the days in `skip`; shown by the Notes calendar. */
+export type DateRepeat = { every: number; unit: 'day' | 'week' | 'month' | 'year'; until?: string; skip?: string[] };
+export type DateValue = { start?: string | null; end?: string | null; timeZone?: string; reminder?: Reminder | null; repeat?: DateRepeat | null };
 /** minutesBefore the start; a date without a time counts from `at` (default 09:00) of that day. */
 export type Reminder = { minutesBefore: number; at?: string };
 export type PlaceValue = { name?: string; address?: string; lat?: number; lon?: number };

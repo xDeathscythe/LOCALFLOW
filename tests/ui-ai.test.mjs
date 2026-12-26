@@ -17,6 +17,9 @@ try {
   const plan = await app.call('notes-create', { label: 'Launch plan', content: 'The launch is on 12 March.' }), folder = await app.call('notes-create', { kind: 'folder', label: 'Archive' });
   await app.section('notes'); await page.getByRole('treeitem', { name: /Launch plan/ }).first().click(); await page.locator('.noteProse').waitFor();
   await page.getByRole('button', { name: 'Ask AI', exact: true }).click(); await panel.getByRole('button', { name: 'Summarise this page' }).waitFor(); await page.waitForFunction(() => !document.querySelector('.aiSuggestions button').disabled); await shot('ask');
+  // Compare models: what the account says, and Unknown for speed, intelligence and cost.
+  await panel.getByRole('button', { name: 'Compare models' }).click(); const compare = page.getByRole('dialog', { name: 'Compare models' }).or(page.locator('.aiModelCompare'));
+  await compare.getByText('Fixture 1').waitFor(); assert.match(await compare.innerText(), /Low, Medium, High[\s\S]*Default: Medium/); assert.equal(await compare.locator('.aiUnknown').count(), 4, 'Description, speed, intelligence and cost are unknown.'); await shot('models'); await page.keyboard.press('Escape');
   // A question with sources; the source opens the page.
   await panel.getByRole('textbox', { name: 'Ask AI' }).fill('When is the launch?'); await page.keyboard.press('Enter');
   await panel.getByLabel('Sources').getByRole('button', { name: 'Launch plan' }).waitFor(); assert.match(await panel.getByLabel('Answer', { exact: true }).innerText(), /12 March/); await shot('answer');

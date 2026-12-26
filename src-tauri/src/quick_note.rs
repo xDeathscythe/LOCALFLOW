@@ -25,7 +25,7 @@ pub fn allows_host(method: &str) -> bool {
         || method.starts_with("notes-database")
 }
 pub fn allows_native(method: &str) -> bool {
-    matches!(method, "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" | "copy-text" | "open-url")
+    matches!(method, "quick-note-ready" | "quick-note-release" | "quick-note-hide" | "quick-note-reveal" | "quick-note-shape" | "copy-text" | "open-url" | "spell-check" | "spell-learn")
 }
 
 fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
@@ -44,6 +44,7 @@ fn window(app: &tauri::AppHandle) -> Result<WebviewWindow, String> {
         .on_navigation(|url| url.host_str() == Some("tauri.localhost") || url.scheme() == "tauri" || crate::embeds::allowed(url) || (cfg!(debug_assertions) && matches!(url.host_str(), Some("localhost") | Some("127.0.0.1"))))
         .background_color(tauri::window::Color(0, 0, 0, 0))
         .build().map_err(|e| e.to_string())?;
+    crate::embeds::guard_frames(&window)?;
     #[cfg(target_os = "macos")]
     panel::on_main(&window, |window| panel::convert(window, true))?;
     set_glass(&window, &theme)?;

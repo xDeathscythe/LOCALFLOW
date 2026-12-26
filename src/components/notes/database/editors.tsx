@@ -1,6 +1,6 @@
 // Editors for one value. Cells, cards, the row page, forms and actions use the same ones.
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUpRight, Check, Download, ExternalLink, File as FileIcon, FolderOpen, Link, MapPin, MoreHorizontal, Pencil, Plus, Trash2, Upload, X } from 'lucide-react';
+import { ArrowUpRight, Check, Download, ExternalLink, File as FileIcon, FolderOpen, Link, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, Search, Trash2, Upload, X } from 'lucide-react';
 import type { DateValue, NotesDatabase, PlaceValue, Property, PropertyOption, StatusGroup, VerificationValue } from '../../../lib/database';
 import { assetUrl } from '../../../lib/asset-url';
 import { DatePicker } from '../DatePicker';
@@ -118,12 +118,38 @@ function FilesEditor({ property, value, anchor, save, close }: EditorProps) {
 }
 export const openFile = (file: FileValue) => { if (file.url?.startsWith('localflow-asset:')) void window.localflow.notesOpenAsset(file.url).catch(error => toast(errorText(error), true)); else if (file.url) openLink(file.url); };
 
+/** Why the web view gave no position, in the words of each system. */
+const locationError = (error: GeolocationPositionError) => error.code === error.PERMISSION_DENIED ? `LocalFlow may not use your location. Allow it in ${/Mac/i.test(navigator.platform) ? 'System Settings → Privacy & Security → Location Services' : 'Settings → Privacy & security → Location'} and try again.` : error.code === error.TIMEOUT ? 'Finding your location took too long. Try again.' : 'Your location is not available right now. Location services may be off.';
 function PlaceEditor({ property, value, anchor, save, close }: EditorProps) {
   const [draft, setDraft] = useState<PlaceValue>(() => placeOf(value)), number = (text: string) => text.trim() === '' ? undefined : Number(text.replace(',', '.')), done = () => { const next = { ...draft }; if (!(Math.abs(next.lat ?? 0) <= 90 && Math.abs(next.lon ?? 0) <= 180)) { toast('Latitude is between -90 and 90, longitude between -180 and 180.', true); return; } const filled = next.name || next.address || next.lat !== undefined; if (JSON.stringify(filled ? next : null) !== JSON.stringify(value ?? null)) save(filled ? next : null); close('none'); };
+  const [found, setFound] = useState<{ places: PlaceValue[]; attribution: string } | null>(null), [status, setStatus] = useState<{ text: string; off?: boolean; error?: boolean } | null>(null), [busy, setBusy] = useState(false);
   // "44.8178, 20.4569" pasted into the address becomes a position.
   const address = (text: string) => { const position = /^\s*(-?\d{1,2}[.,]\d+)\s*[,;\s]\s*(-?\d{1,3}[.,]\d+)\s*$/.exec(text); setDraft(position ? { ...draft, lat: number(position[1]), lon: number(position[2]) } : { ...draft, address: text }); };
-  return <Popover label={property.name} anchor={anchor} close={done} width={290} className="dbPlaceEditor"><label>Name<input data-autofocus aria-label="Place name" value={draft.name || ''} onChange={event => setDraft({ ...draft, name: event.target.value })}/></label><label>Address<input aria-label="Address" placeholder="Street, city, or coordinates" value={draft.address || ''} onChange={event => address(event.target.value)}/></label><div><label>Latitude<input aria-label="Latitude" inputMode="decimal" value={draft.lat ?? ''} onChange={event => setDraft({ ...draft, lat: number(event.target.value) })}/></label><label>Longitude<input aria-label="Longitude" inputMode="decimal" value={draft.lon ?? ''} onChange={event => setDraft({ ...draft, lon: number(event.target.value) })}/></label></div>
-    <footer><button type="button" disabled={!draft.name && !draft.address && draft.lat === undefined} onClick={() => openMaps(draft)}><MapPin size={14}/>Open in maps</button><button type="button" onClick={() => { setDraft({}); save(null); close('none'); }}>Clear</button><button type="button" className="dbPrimary" onClick={done}>Done</button></footer></Popover>;
+  const failed = (failure: unknown) => { const text = errorText(failure); setStatus({ text, off: /Look up addresses/.test(text), error: true }); };
+  // Only when asked (Enter or the button): Nominatim's rules forbid searching while typing.
+  const search = async () => { const query = (draft.address || draft.name || '').trim(); if (query.length < 3) { setStatus({ text: 'Type at least three letters of the address.', error: true }); return; } setBusy(true); setStatus(null); setFound(null); try { const result = await call<{ places: PlaceValue[]; attribution: string }>('placeSearch', { query }); setFound(result); if (!result.places.length) setStatus({ text: 'No place found for this address.' }); } catch (failure) { failed(failure); } finally { setBusy(false); } };
+  const choose = (place: PlaceValue) => { setDraft(current => ({ name: current.name || place.name, address: place.address, lat: place.lat, lon: place.lon })); setFound(null); setStatus(null); };
+  const located = async (latitude: number, longitude: number) => {
+      const lat = Number(latitude.toFixed(6)), lon = Number(longitude.toFixed(6)); setDraft(current => ({ ...current, lat, lon }));
+      // The address of the position comes only from the same opt-in service; without it the coordinates are kept.
+      try { const { place } = await call<{ place: PlaceValue | null }>('placeReverse', { lat, lon }); if (place) setDraft(current => ({ ...current, name: current.name || place.name, address: place.address, lat, lon })); setStatus(null); }
+      catch (failure) { const text = errorText(failure); setStatus(/Look up addresses/.test(text) ? { text: 'Your position is filled in. Its address needs “Look up addresses” in Settings → Places and maps.', off: true } : { text, error: true }); }
+      finally { setBusy(false); }
+  };
+  // macOS answers through the shell (CoreLocation); elsewhere the web view asks the system.
+  const locate = async () => {
+    setBusy(true); setStatus({ text: 'Finding your location…' }); setFound(null);
+    try { const position = await window.localflow.locationCurrent(); if (position) return void located(position.lat, position.lon); }
+    catch (failure) { const code = errorText(failure); setBusy(false); setStatus({ text: code === 'denied' ? locationError({ code: 1, PERMISSION_DENIED: 1 } as GeolocationPositionError) : code === 'off' ? 'Location Services are off. Turn them on in System Settings → Privacy & Security → Location Services.' : code === 'timeout' ? 'Finding your location took too long. Try again.' : code, error: true }); return; }
+    if (!navigator.geolocation) { setBusy(false); setStatus({ text: 'This window cannot find your location.', error: true }); return; }
+    navigator.geolocation.getCurrentPosition(position => void located(position.coords.latitude, position.coords.longitude), error => { setBusy(false); setStatus({ text: locationError(error), error: true }); }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+  };
+  return <Popover label={property.name} anchor={anchor} close={done} width={310} className="dbPlaceEditor"><label>Name<input data-autofocus aria-label="Place name" value={draft.name || ''} onChange={event => setDraft({ ...draft, name: event.target.value })}/></label>
+    <div className="dbPlaceSearch"><label>Address<input aria-label="Address" placeholder="Street, city, or coordinates" value={draft.address || ''} onChange={event => address(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); event.stopPropagation(); void search(); } }}/></label><button type="button" aria-label="Look up the address" title="Look up the address (OpenStreetMap)" disabled={busy} onClick={() => void search()}><Search size={14}/></button></div>
+    {found && found.places.length > 0 && <div className="dbPlaceResults" role="listbox" aria-label="Places found">{found.places.map((place, index) => <button key={index} type="button" role="option" aria-selected={false} onClick={() => choose(place)}><MapPin size={13}/><span><strong>{place.name}</strong><small>{place.address}</small></span></button>)}<small className="dbPlaceCredit">{found.attribution}</small></div>}
+    {status && <p className="dbPlaceStatus" role={status.error ? 'alert' : 'status'}>{status.text}{status.off && <button type="button" onClick={() => { done(); window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id: 'view:settings' } })); }}>Open settings</button>}</p>}
+    <div><label>Latitude<input aria-label="Latitude" inputMode="decimal" value={draft.lat ?? ''} onChange={event => setDraft({ ...draft, lat: number(event.target.value) })}/></label><label>Longitude<input aria-label="Longitude" inputMode="decimal" value={draft.lon ?? ''} onChange={event => setDraft({ ...draft, lon: number(event.target.value) })}/></label></div>
+    <footer><button type="button" disabled={busy} onClick={() => void locate()}><LocateFixed size={14}/>Current location</button><button type="button" disabled={!draft.name && !draft.address && draft.lat === undefined} onClick={() => openMaps(draft)}><MapPin size={14}/>Open in maps</button><button type="button" onClick={() => { setDraft({}); save(null); close('none'); }}>Clear</button><button type="button" className="dbPrimary" onClick={done}>Done</button></footer></Popover>;
 }
 export const openMaps = (place: PlaceValue) => openLink(place.lat !== undefined && place.lon !== undefined ? `https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lon}#map=16/${place.lat}/${place.lon}` : `https://www.openstreetmap.org/search?query=${encodeURIComponent([place.name, place.address].filter(Boolean).join(', '))}`);
 

@@ -125,7 +125,7 @@ async function run() {
     { type: 'codeBlock', attrs: { language: 'js' }, content: [{ type: 'text', text: 'const answer = 42;' }] },
     { type: 'htmlBlock', attrs: { src: html.url, height: 120 } },
     { type: 'embed', attrs: { url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ' } },
-    { type: 'embed', attrs: { url: 'https://example.com/page' } },
+    { type: 'embed', attrs: { url: 'https://example.invalid/page' } },
     { type: 'image', attrs: { src: picture.url, alt: 'Logo' } },
     { type: 'attachment', attrs: { href: video.url, title: video.name || 'clip', kind: 'video' } },
     { type: 'attachment', attrs: { href: otherVideo.url, title: otherVideo.name || 'clip 2', kind: 'video' } },
@@ -152,11 +152,14 @@ async function run() {
   await until('main', () => { document.querySelector('.noteHtml')?.scrollIntoView(); return window.__test.messages.some(message => message?.localflowHtmlBlock === 42); }, null, 'The HTML block runs');
   passed('HTML block');
 
-  // Allowed sites load in a frame; others show a card, and the content security policy refuses a frame made by hand.
+  // Allowed sites load in a frame; others show a card, and the shell refuses a frame made by hand.
   await until('main', () => { const frame = document.querySelector('.noteProse iframe[title="YouTube embed"]'); frame?.scrollIntoView(); return frame?.dataset.testLoaded === '1'; }, null, 'The allowed embed loads', 45_000);
   assert(await evaluate('main', () => [...document.querySelectorAll('.noteProse .noteFileCard')].some(card => /cannot be shown inside a page/.test(card.textContent))), 'An unknown site gets a card instead of a frame');
   await evaluate('main', () => { const frame = document.createElement('iframe'); frame.id = 'test-blocked'; frame.src = 'https://example.com/'; document.body.append(frame); return true; });
-  await until('main', () => window.__test.violations.some(entry => /frame-src|child-src/.test(entry.directive) && entry.uri.includes('example.com')), null, 'The content security policy blocks a frame of another site');
+  // Pages that the host did not check may not load in a frame: WKWebView asks the navigation rule for every frame,
+  // WebView2 through FrameNavigationStarting (src-tauri/src/embeds.rs). The frame stays empty and readable.
+  await new Promise(resolve => setTimeout(resolve, 4000));
+  assert.equal(await evaluate('main', () => { try { return document.getElementById('test-blocked').contentWindow.location.href; } catch { return 'loaded'; } }), 'about:blank', 'The shell refuses a frame of an unchecked site');
   assert(!(await evaluate('main', () => window.__test.violations)).some(entry => /youtube/.test(entry.uri)), 'The allowed site is not refused');
   await evaluate('main', () => { document.getElementById('test-blocked').remove(); return true; });
   passed('embed allowed and blocked');

@@ -27,6 +27,32 @@
   - AI with the connected Codex account: Ask with sources and approval, skills, own agents, autofill, building of
     databases and forms. A local API, an MCP server and webhooks, all off until switched on.
   - Sync between the owner's computers, end-to-end encrypted, both versions kept when the same text was changed twice.
+- Code blocks: "Tidy code" also for SQL, XML, PHP, Python, Rust, Go, TOML, shell, Zig, C, C++, C#, Java,
+  Objective-C, Protobuf, Arduino and Verilog, all on this computer and loaded only when first used. ABAP, Agda,
+  Dhall, Idris, PureScript, Racket, HCL, Solidity and Zig are coloured by grammars of their own.
+- Embeds: any web page can be embedded. LocalFlow first reads whether the site allows frames (its answer headers)
+  and uses the site's oEmbed frame when it offers one; otherwise the block says why and offers a bookmark. GitHub
+  gists show their files as code; Framer, Abstract, Sketch, Hex and Slideshare are in the embed menu. Bookmarks take
+  title, author, provider and picture from oEmbed (Figma, Slideshare and every site that names an oEmbed address),
+  and a private Google file says that it is private instead of showing the sign-in page.
+- Spelling: a right click on a misspelled word in a page shows the suggestions of the system's spell checker
+  (macOS spelling, Windows spell checking) in LocalFlow's own menu, with "Add to dictionary"; a correct word opens
+  the block menu as before.
+- Places: "Look up addresses" in Settings → Places and maps (off at first) lets place properties search addresses
+  with OpenStreetMap's Nominatim (only when asked, one request a second, the app named only as LocalFlow).
+  "Current location" fills in the position: on macOS from Location Services (LocalFlow asks once), on Windows from
+  the web view with Windows' location permission; a refusal says where to allow it.
+- Calendar: a click on an entry of a database opens its details: location, guests, description, colour, reminder
+  and repeat (every day, week, two weeks, month or year, until a day), stored in the row (Location, Guests,
+  Description and Color properties, added when first used; reminder and repeat in the date). Shift-click chooses
+  several entries; drag one or use the bar to move them together, Delete removes them, each with undo. One day of a
+  repeating entry can be deleted alone. Google events stay read only.
+- AI: "Compare models" beside the model menu lists what the connected account says about each model (description,
+  effort levels, default effort, pictures) and marks speed, intelligence and cost as unknown.
+- Import: Confluence spaces keep their page tree also from the breadcrumbs, and their info, warning, tip and note
+  panels, code with its language, tasks, expand sections, status labels, mentions, emoticons and listed attachments.
+  WorkFlowy's completed items stay crossed out, an outline saved as text becomes a nested list, checklists of HTML
+  exports (Quip, Confluence) become task lists, and Dropbox Paper's .paper files are named with how to export them.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

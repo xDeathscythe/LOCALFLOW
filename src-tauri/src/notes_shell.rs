@@ -11,7 +11,7 @@ static READY: Mutex<(bool, Vec<String>)> = Mutex::new((false, Vec::new()));
 
 pub fn is_window(label: &str) -> bool { label.strip_prefix(PREFIX).is_some_and(|rest| rest.bytes().all(|byte| byte.is_ascii_digit())) }
 pub fn allows_host(method: &str) -> bool { method.starts_with("notes-") || method == "meeting-call" }
-pub fn allows_native(method: &str) -> bool { matches!(method, "copy-text" | "open-url" | "open-path" | "get-appearance" | "set-appearance") }
+pub fn allows_native(method: &str) -> bool { matches!(method, "copy-text" | "open-url" | "open-path" | "get-appearance" | "set-appearance" | "spell-check" | "spell-learn" | "location-current") }
 /// "page", "page?view=x", "page#block-x" or one of the places of Notes. Everything else is refused: a link may come from any program.
 fn reference(value: &str) -> Option<String> {
     let word = |text: &str| !text.is_empty() && text.len() <= 100 && text.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
@@ -79,6 +79,8 @@ fn window(app: &tauri::AppHandle, value: &Value) -> Result<(), String> {
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true).traffic_light_position(tauri::LogicalPosition::new(15., 18.));
     let window = builder.build().map_err(|e| e.to_string())?;
     crate::native::appearance(&window, &theme)?;
+    crate::embeds::guard_frames(&window)?;
+    crate::native::location_permission(&window)?;
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())
 }

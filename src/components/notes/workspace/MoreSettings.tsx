@@ -47,5 +47,7 @@ export function moreSettings(settings: WorkspaceSettings, set: (patch: Patch) =>
       <div className="wsForm"><label>Default skin tone<span className="wsToneChoice" role="radiogroup" aria-label="Default skin tone">{tones.map((hand, at) => <button key={hand} type="button" role="radio" aria-checked={tone === at} aria-label={toneNames[at]} title={toneNames[at]} onClick={() => { setSkinTone(at); set({ skinTone: at }); }}>{hand}</button>)}</span></label>
         <label>Default icon colour<span className="wsColorChoice" role="radiogroup" aria-label="Default icon colour">{iconColors.map(name => <button key={name} type="button" role="radio" aria-checked={color === name} aria-label={name} data-icon-color={name} onClick={() => { store('localflow.notes.icon-color', name); set({ iconColor: name }); }}/>)}</span></label></div>
       <h4>Emoji library</h4><EmojiLibrary/></>],
+    ['Places and maps', 'place address location map openstreetmap nominatim geocoding', <><Switch label="Look up addresses" note="Place properties find addresses, and the address of your current location, through OpenStreetMap's Nominatim service. Only the text you search for and the chosen position are sent, at most once a second. Maps stay on this computer." checked={settings.placeSearch === true} change={placeSearch => set({ placeSearch })}/>
+      <p>“Current location” asks the system for your position; macOS and Windows ask you once whether LocalFlow may use it.</p></>],
   ];
 }
