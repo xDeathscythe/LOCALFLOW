@@ -1,10 +1,11 @@
 # Changelog
 
-## 0.3.24 (2026-12-26, Windows and macOS)
+## Unreleased
 
-- Windows: `install-windows.ps1` downloads, checks and installs a release and adds shortcuts. GitHub now builds the
-  complete Windows package and installs it once before a release (`.github/workflows/windows-release.yml`).
-
+- Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
+  a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
+  on two computers at once keep the messages of both; two computers that were apart make one page of a repeating
+  template; the notes store waits for a file that is read at the moment and starts again by itself after a failure.
 - **More services with your own key** (Settings → Connections, everything off until a key is entered): live links and
   table cells for Asana, Trello, Figma, Zendesk, Salesforce, Dropbox, Box and Confluence, Zoom links without a key or any
   request; synced databases of Asana projects, Trello boards, Zendesk tickets, Salesforce objects or queries and Figma
@@ -106,6 +107,12 @@
   Questions to ask, More detail and Make tasks over a meeting; meetings from uploaded recordings; the audio of a meeting
   as one file; a meetings database with date, attendees and series, and Filed in; Join for calendar events; a notice to
   copy into the call; one of your agents after a meeting (off at first); filters and groups on the Meetings page.
+
+## 0.3.24 (2026-12-26, Windows and macOS)
+
+- Windows: `install-windows.ps1` downloads, checks and installs a release and adds shortcuts. GitHub now builds the
+  complete Windows package and installs it once before a release (`.github/workflows/windows-release.yml`).
+
 - Meetings, redone on Windows and macOS (`docs/meetings.md`). The notch itself changes shape through
   the offer, recording, paused, working and finished states: its green part is always the same
   element, the clock and both level meters travel with it. One click starts, without opening the app.
