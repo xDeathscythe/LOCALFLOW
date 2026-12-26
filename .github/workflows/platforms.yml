@@ -93,6 +93,7 @@ jobs:
           npm run test:security
           npm run test:ui-ai
           npm run test:ui-audit
+          npm run test:ui-crawl
       - name: Notes store, editor store, import, export and backup
         if: contains(matrix.group, 'store')
         run: |
@@ -126,6 +127,7 @@ jobs:
           npm run test:ui-connect
           npm run test:ui:clipper
           npm run test:ui:quality
+          npm run test:ui:notes-day
           npm run test:shell
       - name: Databases in the store and in the interface
         if: contains(matrix.group, 'databases')

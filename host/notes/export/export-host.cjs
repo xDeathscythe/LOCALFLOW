@@ -6,6 +6,16 @@ const { Worker } = require('node:worker_threads');
 
 const safeName = value => String(value || 'Notes').replace(/[<>:"/\\|?*\x00-\x1f]/g, '-').replace(/[. ]+$/, '').slice(0, 100) || 'Notes';
 const stamp = (date = new Date()) => { const pad = value => String(value).padStart(2, '0'); return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}${pad(date.getMinutes())}`; };
+// A failed write said as a sentence: where, and what the person can do.
+function fileError(error) {
+  const where = error.path ? ` “${error.path}”` : '';
+  if (error.code === 'ENOENT') return `The folder${where} does not exist any more. Choose another place.`;
+  if (error.code === 'ENOTDIR' || error.code === 'EEXIST') return `${where.trim() || 'This place'} is not a folder. Choose another place.`;
+  if (['EACCES', 'EPERM', 'EROFS'].includes(error.code)) return `LocalFlow may not write to${where || ' this place'}. Choose another folder.`;
+  if (error.code === 'ENOSPC') return 'The disk is full. Free some space or choose another disk.';
+  return error.message;
+}
+
 exports.createExportHost = context => {
   const { directory, native, notify, getNotes, runtime } = context, root = path.join(directory, 'notes'), picked = new Set(); let job = null;
   (context.busy ||= []).push(() => job?.status === 'running' ? { backup: 'a backup is running', restore: 'a backup is being restored' }[job.kind] || 'an export is running' : '');
@@ -18,9 +28,9 @@ exports.createExportHost = context => {
   const start = (kind, work) => {
     if (job?.status === 'running') throw new Error('Another export is still running.'); const value = { id: randomUUID(), kind, status: 'running', progress: { phase: 'Starting', done: 0, total: 1 } }; job = value; let last = 0;
     const progress = state => { const now = Date.now(); if (now - last > 120 || state.done === state.total) { last = now; update(value, { progress: state }); } };
-    value.promise = Promise.resolve().then(() => work({ progress, cancelled: () => value.cancelled })).then(result => { update(value, { status: 'done', result, progress: undefined }); return result; }, error => { update(value, { status: error.cancelled ? 'cancelled' : 'failed', error: error.cancelled ? undefined : error.message, progress: undefined }); if (!error.cancelled) throw error; }); value.promise.catch(() => {}); return value;
+    value.promise = Promise.resolve().then(() => work({ progress, cancelled: () => value.cancelled })).then(result => { update(value, { status: 'done', result, progress: undefined }); return result; }, error => { update(value, { status: error.cancelled ? 'cancelled' : 'failed', error: error.cancelled ? undefined : fileError(error), progress: undefined }); if (!error.cancelled) throw error; }); value.promise.catch(() => {}); return value;
   };
-  const worker = (data, progress = () => {}) => new Promise((resolve, reject) => { const thread = new Worker(path.join(__dirname, 'backup-worker.mjs'), { workerData: { notesRoot: root, ...data } }); thread.on('message', packet => { if (packet.progress) progress(packet.progress); else if (packet.error) reject(new Error(packet.error)); else resolve(packet.value); }); thread.on('error', reject); thread.on('exit', code => { if (code) reject(new Error('The backup stopped unexpectedly.')); }); });
+  const worker = (data, progress = () => {}) => new Promise((resolve, reject) => { const thread = new Worker(path.join(__dirname, 'backup-worker.mjs'), { workerData: { notesRoot: root, ...data } }); thread.on('message', packet => { if (packet.progress) progress(packet.progress); else if (packet.error) reject(Object.assign(new Error(packet.error), { code: packet.code, path: packet.path })); else resolve(packet.value); }); thread.on('error', reject); thread.on('exit', code => { if (code) reject(new Error('The backup stopped unexpectedly.')); }); });
   const version = () => { try { return JSON.parse(fs.readFileSync(path.join(runtime.resourcesRoot(), 'package.json'), 'utf8')).version; } catch { return ''; } };
   const backup = async (target, progress, id) => worker({ task: 'write', path: target, version: version(), ...await place(id) }, progress);
   async function print(options) {

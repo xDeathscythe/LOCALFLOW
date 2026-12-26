@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, RotateCcw, Star, X } from 'lucide-react';
 import type { JSONContent } from '@tiptap/core';
@@ -7,6 +7,7 @@ import type { PageVersion } from '../../../lib/features-editor';
 import { compareContent, countChanges } from './compare';
 import { PagePreview } from './PagePreview';
 import { message } from './platform';
+import { useOutsideEscape } from './escape';
 import { showTime } from '../../../lib/dates';
 
 type Body = { label: string; content: string; document?: JSONContent; html?: string };
@@ -15,6 +16,8 @@ const groups: Record<string, number> = { every: 0, 'ten minutes': 600_000, hour:
 /** All kept states of a page: read them, see what changed, give one a name, take one back. */
 export function VersionHistory({ note, close, restored }: { note: MarkdownNote; close: () => void; restored: () => Promise<void> | void }) {
   const [versions, setVersions] = useState<PageVersion[]>([]), [selected, setSelected] = useState(note.revision), [bodies, setBodies] = useState<Record<string, Body>>({ [note.revision]: note }), [changes, setChanges] = useState(true), [against, setAgainst] = useState<'before' | 'now'>('before'), [group, setGroup] = useState('ten minutes'), [naming, setNaming] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [databases, setDatabases] = useState<{ id: string; label: string; changed: boolean }[]>([]), [withDatabases, setWithDatabases] = useState(true);
+  // Escape closes it also after a click on the page preview took the focus out of the dialog.
+  const panel = useRef<HTMLDivElement>(null); useOutsideEscape(panel, close, !naming);
   const run = async (work: () => Promise<unknown>) => { setBusy(true); setError(''); try { await work(); } catch (failure) { setError(message(failure)); } finally { setBusy(false); } };
   useEffect(() => { void run(async () => setVersions(await window.localflow.notesCall('versionList', { id: note.id }))); }, []);
   const list = useMemo(() => {
@@ -26,7 +29,7 @@ export function VersionHistory({ note, close, restored }: { note: MarkdownNote; 
   useEffect(() => { setDatabases([]); if (selected === note.revision) return; let live = true; void window.localflow.notesCall('versionDatabases', { id: note.id, revision: selected }).then(list => { if (live) setDatabases(list.filter(entry => entry.changed)); }).catch(() => {}); return () => { live = false; }; }, [selected]);
   const body = bodies[selected], base = other && bodies[other.revision];
   const compared = useMemo(() => { if (!changes || !body?.document || !base?.document) return null; const [older, newer] = against === 'now' ? [body, base] : [base, body]; return compareContent(older.document!.content, newer.document!.content); }, [changes, body, base, against]), count = compared && countChanges(compared), current = selected === note.revision; let heading = '';
-  return createPortal(<div className="notesDialogBackdrop noteVersionsBackdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div role="dialog" aria-modal="true" aria-label="Version history" className="noteVersions" onKeyDown={event => { if (event.key === 'Escape' && !naming) { event.stopPropagation(); close(); } }}>
+  return createPortal(<div className="notesDialogBackdrop noteVersionsBackdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div ref={panel} role="dialog" aria-modal="true" aria-label="Version history" className="noteVersions" onKeyDown={event => { if (event.key === 'Escape' && !naming) { event.stopPropagation(); close(); } }}>
     <section><header><h2>{body?.label || note.label}</h2><span>{current ? 'Current version' : `${day(list[at]?.updatedAt)}, ${time(list[at]?.updatedAt)}`}{count && (count.added || count.removed ? <> · <ins>+{count.added}</ins> <del>−{count.removed}</del> words</> : ' · no change in the text')}</span></header>
       <div className="noteVersionPage">{body ? <PagePreview key={`${selected}-${Boolean(compared)}-${other?.revision}-${against}`} document={compared ? { type: 'doc', content: compared } : body.document || undefined} content={body.content} html={body.html || undefined}/> : <p>Loading…</p>}{changes && body && base && !compared && <p>One of these versions has no block structure, so changes cannot be marked.</p>}</div></section>
     <aside><header><strong>Versions</strong><button type="button" autoFocus aria-label="Close version history" onClick={close}><X size={16}/></button></header>

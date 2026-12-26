@@ -12,8 +12,8 @@ export function useOutsideEscape(panel: RefObject<HTMLElement | null>, close: ()
     const key = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.isComposing || event.defaultPrevented || !panel.current) return;
       if ((event.target as HTMLElement | null)?.closest?.(layers)) return;
-      // Something opened after this panel stands on top of it and goes first.
-      if ([...document.querySelectorAll<HTMLElement>(layers)].some(other => other.offsetParent !== null && !other.contains(panel.current) && panel.current!.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+      // Something opened after this panel stands on top of it and goes first; a list or menu inside the panel is part of it.
+      if ([...document.querySelectorAll<HTMLElement>(layers)].some(other => other.offsetParent !== null && !other.contains(panel.current) && !panel.current!.contains(other) && panel.current!.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
       event.preventDefault(); event.stopPropagation(); closing.current();
     };
     document.addEventListener('keydown', key, true); return () => document.removeEventListener('keydown', key, true);

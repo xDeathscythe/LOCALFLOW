@@ -3,11 +3,12 @@ import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Download, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { assetUrl } from '../../../lib/asset-url';
 import { plainCaption } from './caption';
+import { useOutsideEscape } from './escape';
 
 export type Picture = { src: string; alt?: string; caption?: string };
 export const saveAsset = (url: string, name?: string) => url.startsWith('localflow-asset:') ? window.localflow.notesCall('assetSaveAs', { url, name }) : Promise.resolve(null);
 export function Lightbox({ pictures, start, close }: { pictures: Picture[]; start: number; close: () => void }) {
-  const [index, setIndex] = useState(start), [zoom, setZoom] = useState(1), panel = useRef<HTMLDivElement>(null), picture = pictures[index];
+  const [index, setIndex] = useState(start), [zoom, setZoom] = useState(1), panel = useRef<HTMLDivElement>(null), picture = pictures[index]; useOutsideEscape(panel, close);
   const step = (by: number) => { setIndex(value => (value + by + pictures.length) % pictures.length); setZoom(1); };
   useEffect(() => { const before = document.activeElement as HTMLElement | null; panel.current?.focus(); return () => before?.focus?.({ preventScroll: true }); }, []);
   return createPortal(<div ref={panel} className="noteLightbox" role="dialog" aria-modal="true" aria-label="Picture viewer" tabIndex={-1} onKeyDown={event => {

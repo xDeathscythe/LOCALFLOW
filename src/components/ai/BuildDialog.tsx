@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { AiBuild, BuiltDatabase, BuiltForm, BuiltFormula } from '../../lib/features-ai';
 import { errorText } from './ai';
+import { useOutsideEscape } from '../notes/blocks/escape';
 
 const texts = { database: { title: 'Build a database', hint: 'Describe what you want to keep track of, for example: job applications with company, status, date and notes.', apply: 'Create database' }, formula: { title: 'Write a formula', hint: 'Describe the result, for example: days until Due, or “late” when it has passed.', apply: 'Add as a property' }, form: { title: 'Build a form', hint: 'Describe who fills it in and what you need to know.', apply: 'Add form view' } };
 /** Describe, look at the proposal, change it in words, then apply. Nothing is made before that. */
@@ -14,6 +15,7 @@ export function BuildDialog({ kind, databaseId, parentId, parentTitle, propertyI
   useEffect(() => { if (!busy && dialog.current && !dialog.current.contains(document.activeElement)) (dialog.current.querySelector<HTMLElement>('button.primary:not(:disabled)') || dialog.current.querySelector<HTMLElement>('textarea'))?.focus(); }, [busy]);
   const apply = async () => { setBusy('apply'); setError(''); try { const result = await window.localflow.notesCall('aiBuildApply', { kind, value, databaseId, parentId, propertyId } as AiBuild & { databaseId?: string }); done(result.id, result.undoId); } catch (failure) { setError(errorText(failure)); setBusy(''); } };
   const database = kind === 'database' ? value as BuiltDatabase | null : null, formula = kind === 'formula' ? value as BuiltFormula | null : null, form = kind === 'form' ? value as BuiltForm | null : null;
+  useOutsideEscape(dialog, close, !busy);
   return createPortal(<div className="aiShade" onMouseDown={event => { if (event.target === event.currentTarget && !busy) close(); }}><div ref={dialog} tabIndex={-1} className="aiDialog" role="dialog" aria-modal="true" aria-label={text.title} onKeyDown={event => {
     if (event.key === 'Escape') { event.stopPropagation(); close(); }
     if (event.key === 'Tab') { const controls = [...dialog.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input,textarea,select')], edge = event.shiftKey ? controls[0] : controls.at(-1); if (document.activeElement === edge) { event.preventDefault(); (event.shiftKey ? controls.at(-1) : controls[0])?.focus(); } }

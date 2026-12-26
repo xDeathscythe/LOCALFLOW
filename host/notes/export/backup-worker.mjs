@@ -43,13 +43,14 @@ async function write() {
   } catch (error) { zip.abort(); throw error; }
 }
 function manifest(zip) { const entry = zip.entries.find(entry => entry.name === 'manifest.json'), value = entry && JSON.parse(zip.read(entry).toString('utf8')); if (value?.format !== 'localflow-backup' || !zip.entries.some(entry => entry.name === 'workspace.sqlite')) throw new Error('This is not a LocalFlow backup.'); if (value.version > 1) throw new Error('This backup was made by a newer LocalFlow. Update LocalFlow first.'); return value; }
-function inspect() { const zip = openZip(path); try { return { path, bytes: statSync(path).size, ...manifest(zip) }; } finally { zip.close(); } }
+const openBackup = () => { try { return openZip(path); } catch (error) { if (error.code) throw error; throw new Error('This is not a LocalFlow backup.'); } };
+function inspect() { const zip = openBackup(); try { return { path, bytes: statSync(path).size, ...manifest(zip) }; } finally { zip.close(); } }
 async function unpack() {
-  const zip = openZip(path); try {
+  const zip = openBackup(); try {
     manifest(zip); const target = join(notesRoot, `restore-${process.pid}-${Date.now()}.sqlite`); await zip.save(zip.entries.find(entry => entry.name === 'workspace.sqlite'), target);
     const list = zip.entries.filter(entry => /^files\/[a-f0-9]{32}\/./.test(entry.name)), locationsFile = join(notesRoot, 'imports', 'locations.json'), locations = readMap(locationsFile); let done = 0, changed = false;
     for (const entry of list) { const [, id, ...rest] = entry.name.split('/'); if (locations[id] && !existsSync(locations[id])) { delete locations[id]; changed = true; } const file = join(locations[id] || join(notesRoot, 'imports', id), ...rest); if (!existsSync(file) || statSync(file).size !== entry.size) await zip.save(entry, file); if (++done % 20 === 0 || done === list.length) progress('Restoring files', done, list.length); }
     if (changed) { mkdirSync(join(notesRoot, 'imports'), { recursive: true }); writeFileSync(`${locationsFile}.tmp`, JSON.stringify(locations)); renameSync(`${locationsFile}.tmp`, locationsFile); } return { database: target };
   } finally { zip.close(); }
 }
-Promise.resolve().then(() => ({ write, inspect, unpack, sizes, mine, forget })[task]()).then(value => parentPort.postMessage({ value }), error => parentPort.postMessage({ error: error.message })).finally(() => rmSync(temporary, { recursive: true, force: true }));
+Promise.resolve().then(() => ({ write, inspect, unpack, sizes, mine, forget })[task]()).then(value => parentPort.postMessage({ value }), error => parentPort.postMessage({ error: error.message, code: error.code, path: error.path })).finally(() => rmSync(temporary, { recursive: true, force: true }));

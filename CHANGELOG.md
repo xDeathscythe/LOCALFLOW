@@ -11,6 +11,19 @@
   reviews become comments on the task they name. A web address in a table shows the live state of the pull request, file
   or ticket it names (a switch on the URL property turns it off). Import → From a service brings an Asana project, a
   Trello or monday.com board, Jira issues or a Confluence space straight into a database or page tree.
+- Third audit of every screen, menu and setting (`docs/audit.md`, findings 38–57), with two lasting tests:
+  `npm run test:ui-crawl` presses every safe control in the Mac and Windows form and checks errors, dead controls,
+  covered or cut-off text, names, Escape, keyboard and contrast in all four themes; `npm run test:ui:notes-day` uses
+  Notes for a long day as someone who left Notion, up to 2,000 pages.
+- Notes: Ask AI and Comment in the block menu work again; "Suggest edits" in the page menu is suggestion mode (the AI
+  version is "Suggest edits with AI…"); the import dialog reports its own import; right-to-left titles stand right;
+  long titles end with an ellipsis in the path; comments push the page aside instead of hiding it; Escape closes
+  version history and other panels also after a click outside their buttons.
+- Notes stays quick when many pages change at once (local API, sync, AI): 2,000 new pages with Notes open took 107 s,
+  now about 7 s.
+- Errors are sentences: a broken speech engine, a folder that cannot be written, a file that is no backup, a stopped
+  Codex service; Meetings says why Transcribe is off when the computer cannot record meeting audio.
+- Faint text and "Move to Trash" reach 4.5:1 contrast in all four themes.
 - **Notes can replace Notion for one person.** `docs/notion-features.md` compares 976 abilities one by one and says
   where each is, or what it would take. In short:
   - Import: Notion exports (HTML and Markdown & CSV, zips in zips, a newer export updates the first), Word, Evernote,

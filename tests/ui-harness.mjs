@@ -28,7 +28,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const temporary = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
   let due = 0;
-  const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
+  const natives = [], calls = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
   const child = spawn(process.execPath, [path.join(root, 'desktop/service.cjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: '1', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
   let sequence = 0, logs = '', page; const pending = new Map();
@@ -72,8 +72,9 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     await page.exposeFunction('__harnessInvoke', async (command, value) => {
       try {
         // LOCALFLOW_TEST_LATE=300 lets the answers of the host come up to that many milliseconds late, in their order as in the app.
-      if (command === 'host_call' && Number(process.env.LOCALFLOW_TEST_LATE) > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * Number(process.env.LOCALFLOW_TEST_LATE)); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
-      if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
+        if (command === 'host_call') calls.push([value.method, value.args?.[0]]);
+        if (command === 'host_call' && Number(process.env.LOCALFLOW_TEST_LATE) > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * Number(process.env.LOCALFLOW_TEST_LATE)); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
+        if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
         if (command === 'native_call') return { value: native(value.method, value.args || []) };
         if (command === 'upload_note_assets') {
           const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
@@ -112,7 +113,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const openWindow = async (target = file) => { const other = await context.newPage(); await prepare(other, `window-${windows.length}`); await other.goto(`http://127.0.0.1:${server.address().port}/${target}`); return other; };
   /** What the shell does before a window closes or the app quits: the window saves what it holds and answers. */
   let flushes = 0; const flush = (target = page) => new Promise((resolve, reject) => { const id = 1e6 + ++flushes; replies.set(id, reply => { replies.delete(id); if (reply.error) reject(new Error(reply.error)); else resolve(reply.value); }); void target.evaluate(packet => window.__harnessSend?.('desktop-request', packet), { id, method: 'flush', args: [] }); });
-  return { page, profile, call, emit, natives, events, errors, answers, openWindow, flush, logs: () => logs,
+  return { page, profile, call, emit, natives, calls, events, errors, answers, openWindow, flush, logs: () => logs,
     // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
     async section(name) { const target = page.locator(`[data-section="${name}"]`).first(); if (!await target.isVisible()) await page.locator('.profileTrigger').click(); await target.click(); await page.locator('#profile-menu').waitFor({ state: 'hidden' }); }, // its closing takes a moment
     async close() {

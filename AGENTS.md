@@ -25,6 +25,9 @@ file changed**; do not run them by hand after every change.
   browser. New interface tests belong there, not in the window tests.
   `LOCALFLOW_TEST_LATE=300` lets the answers of the store come late and `LOCALFLOW_TEST_SLOW=6` slows the interface
   down: try a change that way, it shows what is lost on a busy computer.
+- `npm run test:ui-crawl` presses every control of every screen in the Mac and Windows form and checks errors, dead
+  controls, covered or cut-off text, names, Escape, keyboard and contrast in all four themes (`--deep` also every menu
+  item). `npm run test:ui:notes-day` uses Notes for a long day, up to 2,000 pages. Both are in the workflow.
 
 ## Notes
 

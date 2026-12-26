@@ -7,6 +7,7 @@ import type { DatabasePageResult } from '../lib/database';
 import type { SyncDevice } from '../lib/features-sync';
 import { formatValue } from '../../host/notes/database-values.mjs';
 import { MarkdownContent } from './MarkdownContent';
+import { useOutsideEscape } from './notes/blocks/escape';
 
 type Shown = { id: string; label: string; content?: string; database?: DatabasePageResult };
 const flat = (items: NoteNode[], depth = 0): { item: NoteNode; depth: number }[] => items.flatMap(item => item.presentation?.template ? [] : [{ item, depth }, ...flat(item.children || [], depth + 1)]);
@@ -21,6 +22,7 @@ export function RemoteNotes({ device, call, close }: { device: SyncDevice; call:
     catch (failure) { if (wanted.current === item.id) setError(failure instanceof Error ? failure.message : String(failure)); } finally { if (wanted.current === item.id) setLoading(''); }
   };
   const database = page?.database, columns = database?.database.properties.filter(property => property.type !== 'button').slice(0, 12) || [];
+  useOutsideEscape(dialog, close);
   return createPortal(<div className="remoteNotesBackdrop" onMouseDown={event => { if (event.target === event.currentTarget) close(); }}><div ref={dialog} className="remoteNotes" role="dialog" aria-modal="true" aria-label={`Notes on ${device.name}`} onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); close(); } }}>
     <header><strong>Notes on {device.name}</strong><small>Read only, nothing is stored here</small><button type="button" aria-label="Close" onClick={close}><X size={16} aria-hidden="true" /></button></header>
     <div className="remoteNotesBody"><nav aria-label="Pages">{workspaces.length > 1 && <select aria-label="Workspace" value={workspace} onChange={event => setWorkspace(event.target.value)}>{workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>}<input type="search" value={query} placeholder="Find a page" aria-label="Find a page" onChange={event => setQuery(event.target.value)} />

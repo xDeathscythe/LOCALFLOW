@@ -60,6 +60,6 @@ export function MeetingStart({ state, busy, run }: { state: MeetingState | null;
     <div className="meetingStartLanguages"><Languages size={15} /><span>Spoken</span><MeetingLanguages value={state?.settings.languages || []} disabled={busy || !state} onChange={languages => void run('configure', { languages })} />
       <span className="meetingStartMore"><MeetingConsent text={state?.consent} />
         <button type="button" className="meetingButton" title="Make a meeting with transcript and summary from a recording: WAV, MP3, M4A, AAC, OGG, WebM or FLAC" disabled={busy || !state} onClick={() => void run('import', title.trim() ? { title: title.trim() } : {}).then(made => { if (made) setTitle(''); })}><Upload size={15} />Upload a recording</button></span></div>
-    {[...(sources?.warnings || []), ...(error ? [error] : [])].map((message, index) => <p className="meetingProblem" key={index}>{message}</p>)}
+    {[...(sources?.supported === false && !sources.warnings?.length ? ['Meeting audio cannot be recorded on this computer, so Transcribe is off.'] : []), ...(sources?.warnings || []), ...(error ? [error] : [])].map((message, index) => <p className="meetingProblem" key={index}>{message}</p>)}
   </section>;
 }
