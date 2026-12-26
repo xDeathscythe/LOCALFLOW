@@ -15,7 +15,7 @@ export function writeRecord(path, value) {
 const read = (path, fallback) => existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : fallback;
 const sessionId = value => typeof value === 'string' && /^[a-f0-9-]{36}$/.test(value);
 /** Formats an uploaded recording may have; the speech worker reads them all. */
-export const importedAudio = /\.(wav|mp3|m4a|mp4|aac|ogg|oga|opus|webm|flac)$/i;
+export const importedAudio = /\.(wav|mp3|m4a|mp4|caf|3gp|aac|ogg|oga|opus|webm|flac)$/i;
 
 export function createMeetingStore(directory) {
   const root = resolve(directory, 'meetings');

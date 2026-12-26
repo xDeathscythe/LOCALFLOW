@@ -7,7 +7,7 @@ import { editGarden, newGarden, summarize } from '../garden-ops';
 import { defaultSettings, idleVoice, type DatabaseState, type PageState, type Store, type TrashItem } from '../state';
 import { fold, quote } from '../text';
 import { buildTree, emptyTree, pathOf, type Tree, type TreeEdit } from '../tree';
-import type { CoreActions, DatabaseRow, NoteNode, Page, Recording, SearchHit, Settings, VoiceState } from '../types';
+import type { CoreActions, DatabaseRow, NoteNode, Page, Meeting, Recording, SearchHit, Settings, VoiceState } from '../types';
 import { sampleDatabases, type SampleDatabase } from './databases';
 import { sampleGarden } from './garden';
 import { samples, type Sample } from './pages';
@@ -39,7 +39,7 @@ export function createFake(): { store: Store; actions: CoreActions } {
   const store: Store = {
     link: cell({ phase: 'connecting' }), sync: cell({ phase: 'idle', done: 0, total: 0, unsent: 0, conflicts: 1, lastSync: Date.now() - 40_000 }),
     settings: cell<Settings>({ ...defaultSettings, favorites: ['trip-0001', 'ideas-0003', 'tasks-0001'] }), tree: cell<Tree>(emptyTree),
-    voice: cell<VoiceState>(idleVoice), recordings: cell<Recording[]>(sampleRecordings()),
+    voice: cell<VoiceState>(idleVoice), meetings: cell<Meeting[]>([]), recordings: cell<Recording[]>(sampleRecordings()),
     trash: cell<TrashItem[]>([{ id: 'gone-0001', label: 'Old shopping list', kind: 'note', deletedAt: new Date(Date.now() - 86_400_000).toISOString() }]),
     resolve: id => id,
     page: keyed(id => cell<PageState>(read(id))),
@@ -125,6 +125,15 @@ export function createFake(): { store: Store; actions: CoreActions } {
     async write({ id }) { await wait(1800); const garden = openGarden(id), noteId = await actions.createPage({ label: garden.title || 'From the garden', content: garden.thoughts.map(thought => `- ${thought.text}`).join('\n') }); return { noteId, label: garden.title }; },
   };
 
+  let timer: ReturnType<typeof setInterval> | undefined;
+  const patchMeeting = (id: string, patch: Partial<Meeting>) => store.meetings.set(store.meetings.get().map(m => m.id === id ? { ...m, ...patch } : m));
+  async function finishMeeting(id: string) {
+    patchMeeting(id, { state: 'sending' }); await wait(750);
+    patchMeeting(id, { state: 'transcribing' }); await wait(1200);
+    const title = 'Garden planning', noteId = await actions.createPage({ label: title,
+      content: '## Summary\n\nThe group will plant basil on Saturday.\n\n## Transcript\n\n### 00:00 · Speaker 1\n\nShall we plant basil on Saturday?\n\n### 00:04 · Speaker 2\n\nYes, I’ll bring the seeds.' });
+    patchMeeting(id, { state: 'ready', title, noteId });
+  }
   const actions: CoreActions = {
     async start() {
       await wait(250); store.tree.set(buildTree(items, [], emptyTree)); pageCell.each((value, id) => value.set(read(id)));
@@ -171,6 +180,19 @@ export function createFake(): { store: Store; actions: CoreActions } {
     async assetFile(_id, url) { return url.startsWith('localflow-asset:') ? 'https://picsum.photos/seed/localflow/900/600' : url; },
     async uploadAsset({ uri, name, mime }) { await wait(500); return { name, mime, url: uri, size: 120_000 }; },
     ...fakeVoice(store.voice, store.recordings),
+    async startMeeting(pageId) {
+      if (timer) return;
+      const id = newId('meeting');
+      store.meetings.set([{ id, startedAt: Date.now(), seconds: 0, state: 'recording', title: 'Room meeting', pageId }, ...store.meetings.get()]);
+      timer = setInterval(() => {
+        const m = store.meetings.get()[0];
+        if (m.state === 'recording') patchMeeting(id, { seconds: m.seconds + 1 });
+      }, 1000);
+    },
+    pauseMeeting() { patchMeeting(store.meetings.get()[0].id, { state: 'paused' }); },
+    resumeMeeting() { patchMeeting(store.meetings.get()[0].id, { state: 'recording' }); },
+    async stopMeeting() { clearInterval(timer); timer = undefined; void finishMeeting(store.meetings.get()[0].id); },
+    retryMeeting(id) { void finishMeeting(id); },
     async patchRow(id, rowId, values, before, field) {
       const value = databases.get(id); if (!value) return;
       if (field) {

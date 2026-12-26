@@ -15,6 +15,7 @@ import { createEngine, type Engine } from './sync/engine';
 import { createServerTree } from './sync/server-tree';
 import { emptyTree, type Tree } from './tree';
 import type { CoreActions, Settings, SyncState } from './types';
+import { createMeetings } from './voice/meetings';
 import { createListening } from './voice/listen';
 import { createRecordings } from './voice/recordings';
 import { createTranscribe } from './voice/transcribe';
@@ -33,6 +34,7 @@ export function createCore(platform: Platform): Core {
   const databases = createDatabases(ctx), gardens = createGardens(ctx, () => engine.sendGardens());
   const engine = createEngine(ctx, { databases: databases.changed, gardens });
   const transcribe = createTranscribe(ctx), recordings = createRecordings(ctx, transcribe), listening = createListening(ctx, recordings, transcribe);
+  const meetings = createMeetings(ctx, listening.voice, engine.kick);
   const { workspace } = engine;
   let keyboard = '';
   // The Android voice keyboard is a program of its own and keeps a copy of what it needs.
@@ -55,19 +57,24 @@ export function createCore(platform: Platform): Core {
 
   let started: Promise<void> | undefined;
   const store: Store = {
-    link: link.state, sync: ctx.sync, settings, tree: ctx.tree, voice: listening.voice, recordings: recordings.list, trash: workspace.trash,
+    link: link.state, sync: ctx.sync, settings, tree: ctx.tree, voice: listening.voice, meetings: meetings.list, recordings: recordings.list, trash: workspace.trash,
     page: workspace.page, search: createSearch(ctx, ctx.tree), database: databases.open, resolve: ctx.resolve,
   };
   const actions: CoreActions = {
-    start: () => started ??= (async () => { recordings.start(); engine.start(); await link.restore(); shareWithKeyboard(); workspace.refresh(); })(),
+    start: () => started ??= (async () => { meetings.start(); recordings.start(); engine.start(); await link.restore(); shareWithKeyboard(); workspace.refresh(); })(),
     pair: link.pair, unpair: link.unpair, reconnect: link.reconnect,
     setSettings: patch => settings.patch(patch),
     createPage: workspace.createPage, savePage: workspace.savePage, appendToPage: workspace.appendToPage, renameNode: workspace.renameNode, moveNode: workspace.moveNode,
     removeNode: workspace.removeNode, restoreNode: workspace.restoreNode, resolveConflict: workspace.resolveConflict,
     ...createAssets(ctx),
-    startVoice: listening.startVoice, stopVoice: listening.stopVoice, cancelVoice: listening.cancelVoice, onLevel: listening.onLevel,
+    ...meetings.actions,
+    async startVoice(options) {
+      if (meetings.active()) throw new Error('Finish the room meeting before dictating.');
+      await listening.startVoice(options);
+    },
+    stopVoice: listening.stopVoice, cancelVoice: listening.cancelVoice, onLevel: listening.onLevel,
     importAudio: recordings.importAudio, retryRecording: recordings.retryRecording, removeRecording: recordings.removeRecording,
     patchRow: databases.patchRow, addRow: databases.addRow, garden: gardens.garden, onGarden: gardens.onGarden,
   };
-  return { store, actions, engine, close() { engine.stop(); link.close(); } };
+  return { store, actions, engine, close() { meetings.close(); engine.stop(); link.close(); } };
 }

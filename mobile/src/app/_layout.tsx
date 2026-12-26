@@ -16,6 +16,7 @@ import { ThemeProvider, useTheme } from '@/ui/theme';
 import { showError, ToastHost } from '@/ui/toast';
 import { useSheets } from '@/ui/sheets';
 import { useStoneVoice } from '@/voice/session';
+import { MeetingPill } from '@/voice/RoomMeetings';
 import { VoiceOverlay } from '@/voice/VoiceOverlay';
 
 void SplashScreen.preventAutoHideAsync();
@@ -57,6 +58,7 @@ function Screens() {
           <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack>
         <SideNotch />
+        <MeetingPill />
       </View>
       <VoiceOverlay />
       <SheetHost />

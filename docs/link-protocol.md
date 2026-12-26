@@ -81,6 +81,7 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | --- | --- | --- |
 | `status` | | `{ computer, version, platform, speech: { model, language, ready }, ai, endpoints }` |
 | `transcribe` | `{ requestId, mime, language?, cleanup? }` + audio, or the same with `uploadId` and no audio | `{ done: true, result: { text, rawText, language, duration, segments } }` or `{ done: false }` |
+| `meeting.upload` | `{ requestId, startedAt, format, total, offset, pageId?, title?, retry? }` + up to 4 MB | `{ state: "sending", received }` or `{ state: "transcribing" / "ready" / "failed", noteId?, title?, error? }` |
 | `transcribe.wait` | `{ requestId }` | the same; answers when finished or after 20 s |
 | `transcribe.cancel` | `{ requestId }` | `{ cancelled }` |
 | `upload` | `{ uploadId, offset }` + at most 4 MB | `{ received }` (next offset; send again from there) |
@@ -93,6 +94,13 @@ A client nonce is accepted once. Sessions last 30 minutes. A phone keeps the ret
 | `notes.upload` | `{ name, mime }` + bytes | `{ name, url, mime, size }` |
 | `database.page` / `database.row` / `database.patch` / `database.addRow` / `database.options` | as `notesDatabase*` in `src/types.ts`; `database.options` takes `{ id }` | the same results |
 | `garden` | `{ action, value }` as in `docs/garden.md` | the same results |
+
+`meeting.upload` uses a stable `meeting-` identifier scoped to the paired device. Send
+`startedAt` in Unix milliseconds, `format` as aac, caf, m4a, mp4, 3gp or wav, and
+`total` in bytes (up to 1 GB). Ask with offset zero and no payload to resume or poll.
+Only the requested next offset appends. Increment `retry` once per manual retry of a failed
+meeting. Completed uploads enter the regular Meetings store once, even after a restart.
+Older computers answer `unknown` and the phone keeps the recording.
 
 `transcribe` answers within 20 s even when the model is still working; the client continues
 with `transcribe.wait`. Sending the same `requestId` again joins the running job and never
@@ -154,6 +162,7 @@ the user.
   sessions at once.
 - Only the operations above exist. There is no file path, shell or settings access.
 - Per device: 8 sessions (the oldest is dropped), 6 calls at a time. Per address: 30 pairing
-  or session requests a minute. Audio uploads are kept in the profile's temporary folder and
-  deleted after transcription.
+  or session requests a minute. Dictation uploads are kept in the profile's temporary folder and
+  deleted after transcription. Unfinished room uploads survive restarts in `link/meetings`.
+  Removing a phone clears its unfinished uploads. A new upload clears parts older than a week.
 - Requests with an `Origin` header are refused.

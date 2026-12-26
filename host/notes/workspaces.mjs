@@ -44,8 +44,8 @@ export function createNotesWorkspaces(directory, changed = () => {}, { idle = 20
   const facade = target => new Proxy({}, { get: (_, method) => typeof method !== 'string' || method === 'then' ? undefined : method === 'call' ? (name, value) => within(target(), notes => notes.call(name, value)) : (...args) => within(target(), notes => notes[method](...args)) });
   const current = facade(() => active);
   /** Meetings write to the workspace that was open when they began. Their folder is one per workspace. */
-  async function meetingApply(value) {
-    const { operation, value: made } = value; if (operation !== 'create') return current.syncApply(value); const id = made?.parentId && elsewhere(made.parentId) || active, own = entry(id);
+  async function meetingApply(value, target) {
+    const { operation, value: made } = value; if (operation !== 'create') return current.syncApply(value); const id = target || (made?.parentId && elsewhere(made.parentId)) || active, own = entry(id);
     return within(id, async notes => {
       if (made?.kind === 'folder') { const { items: tree } = await notes.list(), folder = tree.find(item => item.kind === 'folder' && item.id === own.meetings) || (own.meetings ? null : tree.find(item => item.kind === 'folder' && item.label === made.label)); if (folder) return { value: { id: folder.id } }; }
       const { treeRevision } = await notes.syncSnapshot(), result = await notes.syncApply({ ...value, treeRevision }), folder = made?.kind === 'folder' ? result.value?.id : made?.parentId; if (!result.conflict && folder && own.meetings !== folder) { own.meetings = folder; save(); } return result;
@@ -92,6 +92,8 @@ export function createNotesWorkspaces(directory, changed = () => {}, { idle = 20
   };
   const special = {
     workspaces, read: byPage('read'), save: byPage('save'), call: current.call, main: facade(() => FIRST),
+    // The phone always syncs the first workspace, even while another is open on the computer.
+    get phoneMeetings() { return new Proxy(special.main, { get: (main, method) => method === 'syncApply' ? value => meetingApply(value, FIRST) : main[method] }); },
     // Meetings keep their page; everything they create goes to the workspace that is open.
     get meetings() { return new Proxy({}, { get: (_, method) => typeof method !== 'string' || method === 'then' ? undefined : method === 'syncApply' ? meetingApply : special[method] || current[method] }); },
     close() { return closing ||= Promise.all([...services.values()].map(held => { clearTimeout(held.timer); return held.notes.close(); })); },

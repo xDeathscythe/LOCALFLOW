@@ -6,6 +6,7 @@ import Animated, { type SharedValue, useAnimatedProps, useAnimatedStyle } from '
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { beginVoice, finishVoice, holdVoice } from '@/voice/session';
+import { offerMeeting } from '@/voice/RoomMeetings';
 import { StoneButton } from '@/voice/StoneButton';
 import { notch, setNotchLook } from '../../modules/localflow-keyboard';
 import { ON_ACTIVE, signs, useNotchLook } from './notch-look';
@@ -68,7 +69,7 @@ function Notch({ left, look, at }: { left: boolean; look: ReturnType<typeof useN
       {open ? <View style={[styles.reach, edge]}>
         <Press to={1} style={styles.touch} accessibilityLabel="Niwa's garden" accessibilityState={{ selected: at === 0 }} onPress={() => go(0, '/garden')} />
         <StoneButton style={styles.touch} onTouch={() => wake(1)}>{null}</StoneButton>
-        <Press to={1} style={styles.touch} accessibilityLabel="Recordings" accessibilityState={{ selected: at === 2 }} onPress={() => go(2, '/recordings')} />
+        <Press to={1} style={styles.touch} accessibilityLabel="Recordings" accessibilityHint="Hold to record a meeting" onLongPress={() => offerMeeting()} accessibilityState={{ selected: at === 2 }} onPress={() => go(2, '/recordings')} />
       </View> : <Press to={1} style={[styles.cover, edge]} accessibilityLabel="Open the notch" accessibilityHint="Hold to talk" onPress={() => wake()} delayLongPress={320}
         onLongPress={() => { wake(1); holding.current = beginVoice(); holdVoice(); }} onPressOut={() => { const started = holding.current; holding.current = undefined; void started?.then(ok => { if (ok) void finishVoice(); }); }} />}
     </View>

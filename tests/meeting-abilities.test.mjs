@@ -186,7 +186,7 @@ try {
   // An uploaded recording: copied into the meeting, read in parts that end at pauses, summarized, saved again as it was.
   const upload = join(directory, 'Interview with Ana.m4a'); writeFileSync(upload, Buffer.alloc(4096, 7));
   assert.equal(await call('import', {}), null, 'Cancelled dialog.');
-  assert.deepEqual(calls.find(value => value[0] === 'open-dialog')[1].extensions, ['wav', 'mp3', 'm4a', 'mp4', 'aac', 'ogg', 'opus', 'webm', 'flac']);
+  assert.deepEqual(calls.find(value => value[0] === 'open-dialog')[1].extensions, ['wav', 'mp3', 'm4a', 'mp4', 'caf', '3gp', 'aac', 'ogg', 'opus', 'webm', 'flac']);
   await assert.rejects(call('import', { path: join(directory, 'notes.txt') }), /audio file/);
   dialogs.open.push([upload]); const { id: imported } = await call('import', { languages: ['en'] });
   done = await until(() => sessionOf(imported), value => value.summaryState === 'ready', 'uploaded recording');

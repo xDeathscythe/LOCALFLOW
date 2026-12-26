@@ -4,9 +4,10 @@ import { readNoteAsset } from '../remote/assets.mjs';
 import { linkError } from './errors.mjs';
 
 // Everything a phone can do. There is no way from here to settings, a shell or a path.
-export function createOperations({ directory, notes, garden, status, transcriber, events }) {
+export function createOperations({ directory, notes, garden, status, transcriber, meetings, events }) {
   const operations = {
     status,
+    'meeting.upload': (args, call) => meetings.upload(args, call),
     transcribe: transcriber.start, 'transcribe.wait': transcriber.wait, 'transcribe.cancel': transcriber.cancel, upload: transcriber.upload,
     events: ({ after }, { signal }) => events.wait(after, signal),
     'notes.snapshot': () => notes.syncSnapshot(),
