@@ -8,6 +8,7 @@ mod edge;
 mod edge_region;
 mod meeting;
 mod native;
+mod paste;
 mod notes_shell;
 mod paths;
 #[cfg(target_os = "macos")]
@@ -57,10 +58,22 @@ async fn host_call(
     }
     // A page that the host found frameable (host/notes/embed-check.cjs) may load in a frame from now on.
     let embed_check = method == "notes-call" && args.get(0).and_then(Value::as_str) == Some("embedCheck");
+    // History may move a microphone recording after transcription. Keep audio paste
+    // restricted to the same recording, even when a newer request finishes first.
+    let source = if method == "transcribe-file" { args[0]["path"].as_str().map(str::to_owned) } else { None };
     let result = app.state::<Desktop>()
         .bridge
         .call(&app, &method, args)
         .await;
+    if let (Some(source), Ok(value)) = (source, &result) {
+        if let Some(path) = value["path"].as_str() {
+            let desktop = app.state::<Desktop>();
+            let mut recording = desktop.last_recording.lock().unwrap();
+            if recording.as_ref() == Some(&source) {
+                *recording = Some(path.to_owned());
+            }
+        }
+    }
     if embed_check {
         if let Ok(value) = &result {
             if value["frame"] == Value::Bool(true) {

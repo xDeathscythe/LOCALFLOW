@@ -81,6 +81,11 @@ The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
 `runtime/prerequisites`. No local Python or Node installation is needed.
 
+On both Windows and macOS, dictation restores the previous clipboard after sending
+paste unless you copied something else. If input is blocked, paste the transcript
+manually with Ctrl+V or ⌘V. On Windows, an elevated application may block automatic
+paste. Check the keyboard, mouse and last paste result in **Settings → Dictation**.
+
 ## macOS
 
 From this checkout on a Mac with Node.js 24, npm, uv, Rust (rustup) and the Xcode
@@ -99,15 +104,23 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
-macOS ties privacy permissions to the app's signature. Set
-`LOCALFLOW_CODESIGN_IDENTITY` to a signing identity from `security find-identity -p
-codesigning` to keep them across updates; ad-hoc signed builds (the default) must be
-allowed again after each install. In **System Settings → Privacy & Security**, allow:
+macOS ties privacy permissions to the app's signature. The installer uses your
+Apple Development identity when there is one name to choose from. To select one
+explicitly, set `LOCALFLOW_CODESIGN_IDENTITY` to a fingerprint from
+`security find-identity -v -p codesigning`. Keep the same identity for updates.
+The app and every bundled native program are signed together. For disposable builds
+without a certificate, set the variable to `-` and expect to renew permissions.
 
-- **Microphone** for dictation and Niwa;
-- **Accessibility** and **Input Monitoring** for global shortcuts and pasting
-  (LocalFlow keeps retrying until they are granted);
-- **Screen & System Audio Recording** for Niwa's screen context and Select Copy.
+In **System Settings → Privacy & Security**, allow the features you use.
+
+- **Microphone** enables dictation and Niwa.
+- **Input Monitoring** lets LocalFlow hear global shortcuts.
+- **Accessibility** enables automatic paste and lets LocalFlow suppress shortcut keys.
+- **Screen & System Audio Recording** enables Niwa's screen context and Select Copy.
+
+**Settings → Dictation** shows each permission as LocalFlow experiences it.
+If a switch is already on after an update, turn LocalFlow off and back on in
+that pane, or remove and add it again. Return to LocalFlow to recheck access.
 
 **Ctrl + Option + N** (Windows: **Ctrl + Alt + N**) opens a [note above any app](docs/note-anywhere.md).
 The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. On Apple silicon,

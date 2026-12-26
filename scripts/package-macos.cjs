@@ -93,10 +93,7 @@ run('plutil',['-lint',path.join(contents,'Info.plist')]);
 fs.writeFileSync(path.join(resources,'release-manifest.json'),JSON.stringify({version,platform:`macOS ${process.arch}`,shell:'Tauri 2 / system WKWebView',node:process.version,
   executableSha256:require('node:crypto').createHash('sha256').update(fs.readFileSync(path.join(contents,'MacOS/LocalFlow'))).digest('hex')},null,2));
 
-// A stable signing identity keeps macOS privacy permissions across updates; ad-hoc signing is the fallback.
-const identity=process.env.LOCALFLOW_CODESIGN_IDENTITY||'-';
-run('codesign',['--force','--deep','--sign',identity,app]);
-run('codesign',['--verify','--deep','--strict',app]);
+require('./sign-macos.cjs').signPackage(app, info.CFBundleIdentifier);
 
 // Replace the previous build of this version only after the new one is complete.
 const previous=path.join(releaseDir,`.${name}-previous-${process.pid}`);

@@ -145,6 +145,8 @@ jobs:
           node tests/shortcut-config.test.cjs
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
+          python tests/hotkey-watcher.test.py --no-hooks
+          npm run test:paste
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
       - name: Meetings
         if: contains(matrix.group, 'input')
@@ -233,7 +235,7 @@ jobs:
       - name: Build the package
         run: |
           npm run runtime:native
-          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; node scripts/package-macos.cjs; fi
+          if [ "$RUNNER_OS" = Windows ]; then npx playwright install chromium-headless-shell ffmpeg winldd; node scripts/package-windows.cjs --core; else npx playwright install chromium-headless-shell ffmpeg; node scripts/stage-dependency-notices.cjs; LOCALFLOW_CODESIGN_IDENTITY=- node scripts/package-macos.cjs; fi
       - name: Check that nothing is missing in the package
         run: |
           if [ "$RUNNER_OS" = Windows ]; then package=$(ls -d release/LocalFlow-*-Windows-x64 | grep -v -- '-update$' | head -n1); root="$package"; else package=$(ls -d release/LocalFlow-*-macOS-*/LocalFlow.app | head -n1); root="$package/Contents/Resources"; fi

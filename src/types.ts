@@ -1,6 +1,7 @@
 import type { NotesIndex, NoteNode, MarkdownNote, Projects, ProjectFolder } from './lib/workspace';
 import type { NiwaSettings, NiwaSnapshot, NiwaEvent, NiwaMemory, NiwaModel } from './lib/niwa';
 import type { ClaudeEntry, ClaudeStatus, ClaudeTask } from './lib/claude';
+export type InputAccess = Partial<Record<'post' | 'listen' | 'mouse', 'ready' | 'refused' | 'blocked' | 'unknown' | 'offline'>>;
 export type CleanupLevel = "none" | "light" | "medium" | "high";
 export type TranscriptionLanguage = "sr" | "en" | "sr-en" | "auto";
 
@@ -151,6 +152,9 @@ declare global {
       spellLearn: (value: { word: string; language?: string }) => Promise<null>;
       /** macOS: the position from CoreLocation (errors 'denied', 'off', 'timeout'); null where the web view's geolocation is used (Windows). */
       locationCurrent: () => Promise<{ lat: number; lon: number; accuracy?: number } | null>;
+      getInputAccess: () => Promise<InputAccess>;
+      onInputAccess: (callback: (access: InputAccess) => void) => () => void;
+      openInputSettings: (name: 'listen' | 'post') => Promise<void>;
       getShortcuts: () => Promise<ShortcutConfig>;
       setShortcutCapture: (active: boolean) => Promise<void>;
       onShortcutCaptured: (callback: (binding: ShortcutBinding) => void) => () => void;

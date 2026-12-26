@@ -166,30 +166,27 @@ const inputHelper = () => {
   if (!fs.existsSync(helper)) throw new Error('The macOS keyboard helper is missing. Build it with: swiftc -O scripts/macos-input.swift -o runtime/tools/localflow-input');
   return [helper, []];
 };
-// macOS: the helper exits with 2 until LocalFlow has Accessibility and Input Monitoring access.
-// The error is shown once and the helper is retried, so shortcuts start as soon as access is granted.
-const inputAccess = { prompted: false, reported: false, retry: null };
-function inputAccessMissing() {
-  if (!inputAccess.reported) {
-    inputAccess.reported = true;
-    report(new Error('Global shortcuts and paste need macOS access. Allow LocalFlow in System Settings → Privacy & Security → Accessibility and Input Monitoring.'));
-  }
-  inputAccess.retry ||= setTimeout(() => { inputAccess.retry = null; try { startHotkey(); } catch (error) { report(error); } }, 4000);
-  inputAccess.retry.unref?.();
+// The main window may subscribe after the helper is ready.
+let inputAccess = {};
+function updateAccess(changes) {
+  inputAccess = { ...inputAccess, ...changes };
+  notify('input-access', inputAccess);
 }
 function startHotkey() {
   if (hotkey) return hotkey;
   const [command, args] = inputHelper();
-  const prompt = process.platform === 'darwin' ? { LOCALFLOW_INPUT_PROMPT: inputAccess.prompted ? '0' : '1' } : {};
-  inputAccess.prompted = true;
   const child = hotkey = spawn(command, args, {
-    cwd: runtime.resourcesRoot(), env: { ...process.env, ...prompt, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(watcherShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
+    cwd: runtime.resourcesRoot(), env: { ...process.env, LOCALFLOW_SHORTCUTS_JSON: JSON.stringify(watcherShortcuts(directory)), LOCALFLOW_SHORTCUT_CAPTURE: capture ? '1' : '0' },
     windowsHide: true, stdio: ['pipe','pipe','pipe'],
   });
   createInterface({ input: child.stdout }).on('line', line => {
     let value; try { value = JSON.parse(line); } catch { return; }
-    if (value.type === 'ready') inputAccess.reported = false;
-    if (value.type === 'paste-result') child.emit('paste-result', value);
+    if (child !== hotkey) return;
+    if (value.access) updateAccess(value.access);
+    if (value.type === 'paste-result') {
+      if (process.platform === 'win32' && (value.ok || value.blocked)) updateAccess({ post: value.ok ? 'ready' : 'blocked' });
+      child.emit('paste-result', value);
+    }
     else if (value.type === 'text-selection' && !capture) void native('text-tools-selection', value).catch(report);
     else if (value.type === 'hotkey' && value.action === 'select-copy' && !capture) { if (value.event === 'pressed') void native('text-tools-open', { mode:'capture' }).catch(report); }
     else if (value.type === 'hotkey' && value.action === 'quick-note' && !capture) { if (value.event === 'pressed') void native('quick-note-toggle').catch(report); }
@@ -200,15 +197,16 @@ function startHotkey() {
   });
   child.stderr.on('data', chunk => notify('worker-progress', { type: 'stderr', message: `[keyboard] ${chunk.toString().trim()}` }));
   child.on('error', report); child.stdin.on('error', report);
-  child.on('exit', code => {
-    if (hotkey === child) hotkey = null;
-    if (process.platform === 'darwin' && code === 2) inputAccessMissing();
+  child.on('close', () => {
+    if (hotkey !== child) return;
+    hotkey = null;
+    if (!closing) updateAccess({ listen: 'offline', post: 'offline' });
   });
   return child;
 }
 const paste = createPasteHandler({
-  clipboard: { writeText: text => native('copy-text', text), writeAudio: path => native('copy-audio', path) },
-  getWorker: startHotkey,
+  clipboard: { writeAudio: path => native('copy-audio', path), writeText: text => native('prepare-paste', text), finish: (change, restore) => native('finish-paste', change, restore) },
+  getWorker: () => process.env.LOCALFLOW_TEST_NO_INPUT === 'all' ? null : startHotkey(),
 });
 const configure = async (key, value, params) => { await transcription.send('configure', params); process.env[key] = value; runtime.persistDotEnvValue(key, value); };
 const textRequests = new Map();
@@ -225,7 +223,9 @@ const handlers = {
   'text-tools-cancel': owner => { textRequests.get(owner)?.abort(); },
   'desktop-ready': () => {
     notesListeners.ready.splice(0).forEach(run => run());
-    if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey();
+    if (!process.env.LOCALFLOW_TEST_NO_INPUT) {
+      try { startHotkey(); } catch { updateAccess({ listen: 'offline', post: 'offline' }); }
+    }
     if (!process.env.LOCALFLOW_TEST_NO_WARMUP) void transcription.send('warmup').catch(report);
     void getMeetings().catch(report);
     void getAccount().catch(report).then(getLink).then(link => link.resume()).catch(report);
@@ -296,11 +296,16 @@ const handlers = {
     if (!option?.available) throw new Error(option?.detail || 'Voice is unavailable.');
     manager.stop(); process.env.LOCALFLOW_VOICE_OUTPUT_MODEL = model; runtime.persistDotEnvValue('LOCALFLOW_VOICE_OUTPUT_MODEL', model); return voiceConfig();
   },
+  'input-access': () => {
+    if (process.platform === 'darwin' && hotkey?.stdin.writable) hotkey.stdin.write('{"type":"refresh"}\n');
+    return inputAccess;
+  },
   'get-shortcuts': () => readShortcuts(directory),
   'set-shortcut-capture': active => { if (typeof active !== 'boolean') throw new Error('Invalid shortcut capture.'); capture = active; if(!process.env.LOCALFLOW_TEST_NO_INPUT)startHotkey().stdin.write(JSON.stringify({ capture:active }) + '\n'); },
   'set-shortcut': value => {
     const config = saveShortcut(directory, value?.action, value?.binding);
-    if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey().stdin.write(JSON.stringify({ shortcuts: config }) + '\n');
+    if (process.platform === 'darwin') { terminateProcess(hotkey); hotkey = null; }
+    if (!process.env.LOCALFLOW_TEST_NO_INPUT) startHotkey().stdin.write(JSON.stringify({ shortcuts: watcherShortcuts(directory) }) + '\n');
     return config;
   },
   'paste-text': text => paste(text),

@@ -1,5 +1,6 @@
 """Drives the Windows keyboard hook on any system, with stand-ins for the Windows libraries."""
 import ctypes
+import io
 import json
 import os
 from pathlib import Path
@@ -29,7 +30,7 @@ def set_hook(kind, callback, _module, _thread):
     hooks.append(callback)
     if len(hooks) == 2:
         installed.set()
-    return kind
+    return 0 if "--no-hooks" in arguments else kind
 
 
 user32.SetWindowsHookExW = set_hook
@@ -44,7 +45,20 @@ CTRL, SHIFT, ALT, ALTGR, CAPS, N, K, F2, F3 = 0xA2, 0xA0, 0xA4, 0xA5, 0x14, 0x4E
 config = {"niwa-agent": {"keys": [0x11, 0x12], "label": "Ctrl + Alt"}} if "--overlap" in sys.argv else {}
 os.environ["LOCALFLOW_SHORTCUTS_JSON"] = json.dumps(config)
 os.environ["LOCALFLOW_SHORTCUT_CAPTURE"] = "0"
-sys.stdin = open(os.devnull)
+if "--no-hooks" in sys.argv:
+    user32.GetClipboardSequenceNumber = lambda: 42
+    sys.stdin = io.StringIO(
+        '{"type":"paste","id":"a","change":42}\n'
+        '{"type":"paste","id":"stale","change":41}\n'
+        '{"type":"paste","id":"b","change":42}\n'
+    )
+    def send_input(count, events, size):
+        assert [event.data.keyboard.key for event in events] == [17, 86, 86, 17]
+        return next(results)
+    results = iter([4, 0])
+    user32.SendInput = send_input
+else:
+    sys.stdin = open(os.devnull)
 arguments, sys.argv = sys.argv, ["hotkey_watcher.py"]
 script = Path(__file__).resolve().parents[1] / "backend" / "hotkey_watcher.py"
 module = {}
@@ -80,7 +94,16 @@ def events(count=0):
     return result
 
 
-if "--overlap" in arguments:
+if "--no-hooks" in arguments:
+    deadline = time.monotonic() + 3
+    while len(printed) < 4 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert printed[0]["access"] == {"listen": "blocked", "mouse": "blocked", "post": "unknown"}, printed
+    assert printed[1] == {"type": "paste-result", "id": "a", "ok": True}
+    assert printed[2]["id"] == "stale" and printed[2]["clipboardChanged"] and not printed[2]["ok"]
+    assert printed[3]["blocked"] and not printed[3]["ok"] and "Windows blocked" in printed[3]["error"]
+    print("Windows paste works independently of hook installation and reports blocked input")
+elif "--overlap" in arguments:
     # Ctrl + Alt is the start of Ctrl + Alt + N: the longer one wins, and the shorter one still works.
     key(CTRL, True); key(ALT, True)
     assert events() == []
