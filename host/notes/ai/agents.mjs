@@ -243,10 +243,18 @@ export function createAgents({ directory, workers, client, notes: getNotes, emit
       await rebase(agent);
       if (agent.worker && value.folder) bindings.put({ id: agent.id, key: keyOf(agent), folder: workingFolder(value.folder) });
       else if (bindings.get(agent.id)) bindings.drop(agent.id);
-      if (previous?.worker || agent.worker) methods.stop({ id: agent.id });
+      if (previous && (previous.worker || agent.worker)) methods.stop({ id: agent.id });
       store.save(agent); await readMentions(); publish(agent); return summary(agent);
     },
-    async pause({ id, paused }) { const agent = store.find(id, 'Agent'); return methods.save({ ...summary(agent), paused: Boolean(paused) }); },
+    async pause({ id, paused }) {
+      const agent = store.find(id, 'Agent');
+      // Pausing must still work when the working drive is disconnected.
+      if (agent.worker && paused) {
+        methods.stop({ id }); baselines.delete(id); pause(agent, undefined);
+        return summary(agent);
+      }
+      return methods.save({ ...summary(agent), paused: Boolean(paused) });
+    },
     async duplicate({ id }) { const { id: old, createdAt, lastRunAt, nextAt, ...agent } = store.find(id, 'Agent'); return methods.save({ ...agent, name: copyName(agent.name), paused: true }); },
     remove({ id }) { store.find(id, 'Agent'); for (const run of live.values()) if (run.agentId === id) run.controller.abort(); for (let index = queue.length; index--;) if (queue[index].agent.id === id) queue.splice(index, 1); runsOf(id).forEach(run => runs.remove(run.id)); store.remove(id); bindings.drop(id); baselines.delete(id); emit({ type: 'agent-removed', id }); return true; },
     run({ id, text, pageIds }) { settings().assertEnabled(); const agent = store.find(id, 'Agent'); if (agent.worker) throw new Error('Start this worker on its chosen board.'); if (elsewhere(agent)) throw new Error(`This agent runs on “${agent.computer.name || 'another computer'}”. Move it here in Account & connections first.`); if (summary(agent).running) throw new Error('This agent is already running.'); enqueue(agent, 'Started by you', { text, pageIds }); return true; },
@@ -263,10 +271,17 @@ export function createAgents({ directory, workers, client, notes: getNotes, emit
     people: () => store.all().filter(agent => !agent.paused && (agent.mention || agent.trigger.type === 'task')).map(({ id, name }) => ({ id: `agent:${id}`, name, agent: true })),
     /** For the chat, which may hand work to agents too. */
     handOver: root => { const agents = store.all().filter(agent => !agent.worker && !agent.paused && !elsewhere(agent)); return agents.length ? handOverTool({ agents, chain: [], root, start: hand('the chat') }) : null; },
-    notesChanged({ ids = [], tree, workspace }) { if (workspace) { place = workspace;
+    notesChanged({ ids = [], tree, workspace }) {
+      if (workspace) {
+        place = workspace;
         for (const run of live.values()) if (store.get(run.agentId)?.worker) run.controller.abort();
         for (let index = queue.length; index--;) if (queue[index].agent.worker) queue.splice(index, 1);
-        mentions.pages.clear(); mentions.comments.clear(); void readMentions().catch(() => {}); } if (closed || !store.all().some(agent => watches(agent) || agent.mention && !agent.paused)) return; ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree); clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.(); },
+        mentions.pages.clear(); mentions.comments.clear(); void readMentions().catch(() => {});
+      }
+      if (closed || !store.all().some(agent => watches(agent) || agent.mention && !agent.paused)) return;
+      ids.forEach(id => pendingIds.add(id)); treeChanged ||= Boolean(tree);
+      clearTimeout(changed); changed = setTimeout(() => void detect(), settle); changed.unref?.();
+    },
     close() { closed = true; clearInterval(timer); clearTimeout(changed); for (const run of live.values()) run.controller.abort(); },
   };
 }

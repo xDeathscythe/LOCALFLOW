@@ -38,15 +38,15 @@ function loadDotEnv() {
   }
 }
 
-function resolveCodexBinary() {
-  const configured = process.env.LOCALFLOW_CODEX_BIN;
+function bundledCodexBinary() {
   const mac = process.platform === "darwin";
   const platform = mac ? `darwin-${process.arch}` : "win32-x64";
   const target = mac ? `${process.arch === "arm64" ? "aarch64" : "x86_64"}-apple-darwin` : "x86_64-pc-windows-msvc";
-  const candidates = [
-    configured,
-    path.join(appRoot(), "node_modules", "@openai", `codex-${platform}`, "vendor", target, "bin", mac ? "codex" : "codex.exe"),
-  ].filter(Boolean);
+  return path.join(appRoot(), "node_modules", "@openai", `codex-${platform}`, "vendor", target, "bin", mac ? "codex" : "codex.exe");
+}
+
+function resolveCodexBinary() {
+  const candidates = [process.env.LOCALFLOW_CODEX_BIN, bundledCodexBinary()].filter(Boolean);
   const binary = candidates.find((candidate) => fs.existsSync(candidate));
   if (!binary) throw new Error('LocalFlow Codex runtime is missing. Repair the installation or run npm ci in the source checkout.');
   return binary;
@@ -75,7 +75,9 @@ function resolveClaudeBinary() { return resolveBoardBinary("claude"); }
 function resolveBoardBinary(worker) {
   const name = { claude: "claude", codex: "codex", cursor: "cursor-agent" }[worker];
   const configured = process.env[`LOCALFLOW_${worker.toUpperCase()}_BIN`];
-  if (configured) return fs.existsSync(configured) ? configured : null;
+  // ensureRuntimeEnv sets the bundled default for internal requests. Board tasks
+  // prefer a separately installed CLI unless the user explicitly selected one.
+  if (configured && (worker !== "codex" || configured !== bundledCodexBinary())) return fs.existsSync(configured) ? configured : null;
   const home = require("os").homedir();
   const candidates = process.platform === "win32"
     ? [

@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as pause } from 'node:timers/promises';
+import { createOperations } from '../host/link/operations.mjs';
 import { createNotesService } from '../host/notes-service.mjs';
 import { createAiService } from '../host/notes/ai/service.mjs';
 import { createNotesAccess } from '../host/notes/ai/access.mjs';
@@ -23,6 +25,22 @@ async function until(fn) {
   throw new Error('Timed out waiting for ' + fn);
 }
 try {
+  // A Finder / Windows launch with no login PATH still finds local installations.
+  // Resolve only. The files in this fake home must never need to be executable.
+  const bin = join(directory, '.local', 'bin'), suffix = process.platform === 'win32' ? '.exe' : '';
+  mkdirSync(bin, { recursive: true });
+  const paths = ['claude', 'codex', 'cursor-agent'].map(name => join(bin, name + suffix));
+  for (const file of paths) copyFileSync(fixture, file);
+  const runtime = fileURLToPath(new URL('../host/runtime-config.cjs', import.meta.url));
+  const found = execFileSync(process.execPath, ['-e', `
+    const runtime = require(process.argv[1]);
+    runtime.ensureRuntimeEnv();
+    console.log(JSON.stringify(['claude', 'codex', 'cursor'].map(runtime.resolveBoardBinary)));
+  `, runtime], { encoding: 'utf8', windowsHide: true, env: {
+    HOME: directory, USERPROFILE: directory, SystemRoot: process.env.SystemRoot, PATH: '',
+    LOCALFLOW_USER_DATA: directory, LOCALFLOW_DATA_DIR: join(directory, 'runtime'),
+  } });
+  assert.deepEqual(JSON.parse(found), paths);
   assert.deepEqual(await ai.aiModelSpeeds(), []);
   FakeClient.play = async ({ say }) => { say('  '); await pause(25); say('First'); await pause(25); return 'First two words'; };
   await ai.aiRun({ task: 'draft', prompt: 'One', model: 'unavailable' });
@@ -84,9 +102,21 @@ try {
   const owner = (await notes.databasePage({ id: board.id, metadataOnly: true })).database.properties.find(p => p.name === 'Owner').id;
   const assigned = await ai.agentSave({ name: 'Artist', worker: 'codex', instructions: 'Draw', folder: directory, pages: [],
     trigger: { ...trigger, property: owner, value: 'Artist', statusProperty: property } });
-  const sketch = await access.addRow({ id: board.id, title: 'Sketch', properties: { Owner: ['Artist'], State: 'Open' } });
+  // Phones edit the same board. The desktop keeps all worker settings and runs the CLI.
+  const phone = createOperations({ directory, notes, transcriber: {} });
+  const { answer } = await phone('database.addRow', { id: board.id, label: 'Sketch', values: { [owner]: [{ name: 'Artist' }], [property]: 'Open' } }, {});
+  assert(answer.ok, answer.error);
+  const sketch = answer.value.rows[0];
+  assert.equal((await phone('agentSave', assigned, {})).answer.code, 'unknown');
   assert.equal((await runs(assigned, 1)).status, 'done');
   assert.equal(await state(sketch), 'Done');
+  const updated = await phone('database.row', { id: board.id, rowId: sketch.id }, {});
+  assert.equal(updated.answer.value.database.rows[0].values[property], 'Done');
+  signedOut = true;
+  assert((await ai.agentPause({ id: assigned.id, paused: true })).paused);
+  await assert.rejects(ai.agentPause({ id: assigned.id, paused: false }), /Sign in/);
+  signedOut = false;
+  assert.equal((await ai.agentPause({ id: assigned.id, paused: false })).paused, false);
   assert.doesNotMatch(received().input, /Shared text/);
   const agents = folderStore(join(directory, 'notes', 'ai', 'agents'));
   const saved = agents.get(assigned.id);
@@ -97,5 +127,5 @@ try {
   await pause(200);
   assert.equal((await ai.agentRuns(assigned)).length, 1);
   assert.doesNotMatch(received().input, /SECRET|No consent/);
-  console.log('AI_WORKERS_OK: local model speeds, three CLIs, status, scope, mentions, failure and cancellation');
+  console.log('AI_WORKERS_OK: local model speeds, three CLIs, status, scope, mentions, failure, cancellation and phone board edits');
 } finally { service.close(); await notes.close(); await pause(100); rmSync(directory, { recursive: true, force: true, maxRetries: 20 }); }
