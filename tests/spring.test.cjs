@@ -66,7 +66,7 @@ for (let at = 10; at < 400; at += 10) for (const [first, second] of [['grow', 's
 
 // The native window leaves room for the largest overshoot, also after repeated reversals at the worst moment.
 const rust = fs.readFileSync(path.resolve('src-tauri/src/edge.rs'), 'utf8');
-const constant = name => Number(rust.match(new RegExp(`const ${name}: f64 = ([\\d.]+)`))[1]);
+const window = name => rust.match(new RegExp(`const ${name}: Size = \\(([\\d.]+), ([\\d.]+)\\)`)).slice(1).map(Number);
 let beyond = 0, below = 0;
 for (let first = 20; first <= 400; first += 20) for (let second = 20; second <= 400; second += 20) for (let third = 20; third <= 400; third += 20) {
   const clock = create({ x: 0 });
@@ -76,10 +76,14 @@ for (let first = 20; first <= 400; first += 20) for (let second = 20; second <= 
     clock.time += wait;
   }
 }
-assert(31 + (31 - 3.35) * beyond <= constant('CONTROLS_WIDTH'), 'controls');
-assert(320 + (320 - 31) * beyond <= constant('MEETING_WIDTH'), 'meeting panel');
-assert(73 * (1 - .58) * beyond <= constant('MARGIN'), 'height');
-assert(3.35 + 320 * below > 0, 'The surface never folds past the edge of the screen.');
+const shape = fs.readFileSync(path.resolve('public/edge-shape.js'), 'utf8'), size = Object.fromEntries([...shape.match(/const size = \{(.*?)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)].map(([, name, value]) => [name, Number(value)]));
+for (const [name, width, height] of [['CARD', size.card, size.cardHeight], ['RAIL', size.rail, size.railHeight], ['PILL', size.pill, 97]]) {
+  const [windowWidth, windowHeight] = window(name);
+  assert(width + width * beyond <= windowWidth, `${name} width`);
+  assert(height + height * beyond + 2 * size.flare <= windowHeight, `${name} height`);
+}
+assert.equal(window('CARD')[1], size.cardHeight + 2 * size.flare + 2 * size.margin, 'The page and its window have the same middle.');
+assert(size.rest + size.card * below > 0, 'The surface never folds past the edge of the screen.');
 const fold = Number(rust.match(/FOLD.*from_millis\((\d+)\)/)[1]) / 1000;
-assert(settle(springs.shrink, 320, 320 * 9, .5) < fold, 'The window keeps its size until the surface has folded.');
+assert(settle(springs.shrink, size.card, size.card * 9, .5) < fold, 'The window keeps its size until the surface has folded.');
 console.log(`SPRING_OK closed form, velocity across reversals, idle, reduced motion; overshoot up to ${(beyond * 100).toFixed(1)}%`);

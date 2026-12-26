@@ -385,7 +385,7 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
         "meeting-call" => crate::meeting::dispatch(app, first.clone()).await,
         "edge-meeting-action" => {
             let action = first["action"].as_str().ok_or("Choose a meeting action.")?;
-            if !["accept", "decline", "pause", "resume", "stop", "open-note", "mute"].contains(&action) {
+            if !["accept", "decline", "pause", "resume", "stop", "open-note", "mute", "offer", "dismiss"].contains(&action) {
                 return Err("Unknown meeting action.".into());
             }
             if action == "open-note" { crate::show(app); }

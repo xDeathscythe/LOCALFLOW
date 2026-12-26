@@ -3,7 +3,9 @@
 <plist version="1.0">
 <dict>
   <key>NSMicrophoneUsageDescription</key>
-  <string>LocalFlow uses the microphone for dictation and voice conversations.</string>
+  <string>LocalFlow uses the microphone for dictation, voice conversations and meetings you record.</string>
+  <key>NSAudioCaptureUsageDescription</key>
+  <string>LocalFlow records the other participants of a meeting while you record it.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>LocalFlow connects to your other computers in your home network when you allow it in the sync settings.</string>
   <key>NSAppleEventsUsageDescription</key>

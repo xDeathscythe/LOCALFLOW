@@ -1,75 +1,79 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { AudioLines, CalendarDays, FileText, ListChecks, Pencil } from 'lucide-react';
-import { meetingDuration, type MeetingDetail, type MeetingPoint } from '../../lib/meetings';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Check } from 'lucide-react';
+import { errorText, isRecording, languageName, meetingClock, meetingLength, meetingWork, type MeetingDetail, type MeetingPoint } from '../../lib/meetings';
+import { MeetingNoteLanguage } from './MeetingNoteLanguage';
 import { MeetingTranscript } from './MeetingTranscript';
 import '../../styles/meeting-note.css';
 
-type Props = { noteId:string; revision:unknown; visible:boolean; editable:boolean; blockTarget:string; editorRequest:{id:string;sequence:number}|null; beforeChange:() => Promise<void>; children:ReactNode };
-export function MeetingNoteView({ noteId,revision,visible,editable,blockTarget,editorRequest,beforeChange,children }:Props) {
-  const [detail,setDetail] = useState<MeetingDetail|null|undefined>(), [view,setView] = useState<'summary'|'transcript'|'notes'>('summary');
-  const [target,setTarget] = useState(''), [error,setError] = useState(''), [busy,setBusy] = useState(false);
+type View = 'summary' | 'transcript' | 'notes';
+type Props = { noteId: string; revision: unknown; visible: boolean; editable: boolean; blockTarget: string; editorRequest: { id: string; sequence: number } | null; beforeChange: () => Promise<void>; children: ReactNode };
+export function MeetingNoteView({ noteId, revision, visible, editable, blockTarget, editorRequest, beforeChange, children }: Props) {
+  const [detail, setDetail] = useState<MeetingDetail | null | undefined>(), [chosen, setView] = useState<View | null>(null);
+  const [target, setTarget] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [language, setLanguage] = useState('');
+  const shown = useRef('');
+  shown.current = language;
   useEffect(() => {
     if (!visible) return;
-    let live=true, timer:ReturnType<typeof setTimeout>;
-    const refresh = () => { void window.localflow.meetingCall<MeetingDetail|null>('read-note',{noteId}).then(value => { if(live)setDetail(value); }).catch(failure => { if(live){setError(String(failure));setDetail(null);} }); };
+    let live = true, timer: ReturnType<typeof setTimeout>, previous = '';
+    const refresh = () => { const wanted = shown.current; void window.localflow.meetingCall<MeetingDetail | null>('read-note', { noteId, language: wanted || undefined }).then(value => { if (live && wanted === shown.current) setDetail(value); }).catch(failure => { if (live) { setError(errorText(failure)); setDetail(current => current || null); } }); };
     refresh();
-    let previous='';
-    const off=window.localflow.onMeetingEvent(event => {
-      if(event.type!=='meeting-state')return;
-      const session=event.sessions.find(session => session.noteId===noteId);
-      const next=session ? `${session.processedChunks}:${session.summaryState}:${session.state}` : '';
-      if(next!==previous){previous=next;clearTimeout(timer);timer=setTimeout(refresh,150);}
+    const off = window.localflow.onMeetingEvent(event => {
+      if (event.type !== 'meeting-state') return;
+      const session = event.sessions.find(session => session.noteId === noteId);
+      const next = session ? JSON.stringify([session.processedChunks, session.summaryState, session.state, session.translations, session.spoken, session.noteError]) : '';
+      if (next !== previous) { previous = next; clearTimeout(timer); timer = setTimeout(refresh, 150); }
     });
-    return () => {live=false;clearTimeout(timer);off();};
-  },[noteId,revision,visible]);
-  useEffect(() => {if(editorRequest?.id===noteId)setView('notes');},[editorRequest]);
-  useEffect(() => {
-    if(blockTarget.startsWith('block-meeting-segment-')){setTarget(blockTarget.slice('block-meeting-segment-'.length));setView('transcript');}
-  },[blockTarget]);
-  const numbers = useMemo(() => new Map(detail?.transcript.map((segment,index) => [segment.id,index+1]) || []),[detail?.transcript]);
-  const select = async (next:typeof view) => {
-    setBusy(true);setError('');
-    try {await beforeChange();setView(next);}catch(error){setError(String(error));}finally{setBusy(false);}
+    return () => { live = false; clearTimeout(timer); off(); };
+  }, [noteId, revision, visible, language]);
+  // A translation that every meeting gets is shown at once.
+  const translated = detail?.session.translations;
+  useEffect(() => { if (!language && translated) { const ready = Object.keys(translated); if (ready.length === 1) setLanguage(ready[0]); } }, [Boolean(translated)]);
+  useEffect(() => { if (editorRequest?.id === noteId) setView('notes'); }, [editorRequest]);
+  useEffect(() => { if (blockTarget.startsWith('block-meeting-segment-')) { setTarget(blockTarget.slice('block-meeting-segment-'.length)); setView('transcript'); } }, [blockTarget]);
+  const starts = useMemo(() => new Map(detail?.transcript.map(segment => [segment.id, segment.startMs]) || []), [detail?.transcript]);
+  if (detail === null) return <>{error && <p className="meetingNoteNotice" role="status">The meeting could not be loaded. Its saved note is below.</p>}{children}</>;
+  const work = async (action: () => Promise<unknown>) => {
+    setBusy(true); setError('');
+    try { await beforeChange(); await action(); } catch (failure) { setError(errorText(failure)); } finally { setBusy(false); }
   };
-  const evidence = (ids:string[]) => <span className="meetingEvidence">{ids.map(id => <button key={id} aria-label={`Read transcript source ${numbers.get(id) || ''}`} title="Read this part of the conversation" onClick={() => {setTarget(id);void select('transcript');}}>{numbers.get(id) || '↗'}</button>)}</span>;
-  const points = (items:MeetingPoint[]) => <ul>{items.map((point,index) => <li key={index}><span dir="auto">{point.text}</span> {evidence(point.evidence)}</li>)}</ul>;
-  if(detail===null)return <>{error && <p className="meetingNoteNotice" role="status">Meeting view could not load. The saved note is available below.</p>}{children}</>;
-  if(!detail)return view==='notes' ? children : <p className="meetingNoteNotice">Loading meeting…</p>;
-  const summary=detail.summary, labels=summary?.labels || {};
+  if (!detail) return chosen === 'notes' ? children : <div className="meetingNote" aria-busy="true" />;
+  const { session, summary } = detail, labels = summary?.labels || {}, recording = isRecording(session), working = meetingWork(session);
+  // Until there is a summary the conversation itself is the page.
+  const view = chosen || (summary ? 'summary' : 'transcript');
+  const select = (next: View) => void work(async () => setView(next));
+  const evidence = (ids: string[]) => ids.length > 0 && <button className="meetingSource" title="Go to this part of the conversation" aria-label={`Go to ${meetingClock(starts.get(ids[0]) || 0)} in the transcript`} disabled={busy} onClick={() => { setTarget(''); select('transcript'); setTimeout(() => setTarget(ids[0])); }}>{meetingClock(starts.get(ids[0]) || 0)}</button>;
+  const points = (items: MeetingPoint[]) => <ul>{items.map((point, index) => <li key={index}><span dir="auto">{point.text}</span>{evidence(point.evidence)}</li>)}</ul>;
   const sections = [
-    {title:labels.overview || 'Meeting overview',items:summary?.overview || []},
-    ...(summary?.topics?.map(topic => ({title:topic.title,items:topic.points})) || []),
-    ...(!summary?.topics?.length ? [{title:labels.keyPoints || 'Key points',items:summary?.keyPoints || []}] : []),
-    {title:labels.decisions || 'Decisions',items:summary?.decisions || []},
-    {title:labels.openQuestions || 'Open questions',items:summary?.openQuestions || []},
-    {title:labels.nextSteps || 'Next steps',items:summary?.nextSteps || []},
+    ...(summary?.topics?.map(topic => ({ title: topic.title, items: topic.points })) || []),
+    ...(!summary?.topics?.length ? [{ title: labels.keyPoints || 'Key points', items: summary?.keyPoints || [] }] : []),
+    { title: labels.decisions || 'Decisions', items: summary?.decisions || [] },
+    { title: labels.openQuestions || 'Open questions', items: summary?.openQuestions || [] },
+    { title: labels.nextSteps || 'Next steps', items: summary?.nextSteps || [] },
   ].filter(section => section.items.length);
-  const checkAction = async (index:number,checked:boolean) => {
-    setBusy(true);setError('');
-    try {
-      await beforeChange();
-      setDetail(await window.localflow.meetingCall<MeetingDetail>('action-check',{id:detail.session.id,index,text:summary!.actions[index].text,checked}));
-    }catch(error){setError(String(error));}finally{setBusy(false);}
-  };
+  const spoken = session.spoken?.filter(item => item.share >= .02) || [];
+  const done = detail.actionStatus.filter(Boolean).length;
   return <div className="meetingNoteView">
-    <div className="meetingNoteCard">
-      <header className="meetingNoteMeta"><CalendarDays size={17}/><time>{new Date(detail.session.startedAt).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})}</time><span>{meetingDuration(detail.session.elapsedMs)}</span>{detail.session.application && <span>{detail.session.application}</span>}</header>
-      <nav className="meetingNoteTabs" aria-label="Meeting views">
-        <button aria-pressed={view==='summary'} disabled={busy} onClick={() => void select('summary')}><ListChecks size={15}/>Summary</button>
-        <button aria-pressed={view==='transcript'} disabled={busy} onClick={() => void select('transcript')}><AudioLines size={15}/>Full transcript <small>{detail.transcript.length}</small></button>
-        <button aria-pressed={view==='notes'} disabled={busy} onClick={() => void select('notes')}><Pencil size={14}/>{editable ? 'Edit note' : 'Saved note'}</button>
-      </nav>
-      {error && <p className="errorBox" role="alert">{error}</p>}
-      {detail.session.noteError && <p className="errorBox" role="alert">{detail.session.noteError}</p>}
-      {view==='summary' && <div className="meetingSummaryContent">
+    <div className="meetingNote">
+      <p className="meetingFacts"><time dateTime={new Date(session.startedAt).toISOString()}>{new Date(session.startedAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time><span>{meetingLength(session.elapsedMs)}</span>{session.application && <span>{session.application}</span>}
+        {!!spoken.length && <span>{spoken.map(item => spoken.length > 1 ? `${languageName(item.language)} ${Math.round(item.share * 100)}%` : languageName(item.language)).join(', ')}</span>}</p>
+      <div className="meetingBar">
+        <nav className="meetingViews" aria-label="Meeting views">
+          {(['summary', 'transcript', 'notes'] as const).map(name => <button key={name} aria-pressed={view === name} disabled={busy} onClick={() => select(name)}>{name === 'summary' ? 'Summary' : name === 'transcript' ? 'Transcript' : 'Note'}</button>)}
+        </nav>
+        {view !== 'notes' && !recording && !!detail.transcript.length && <MeetingNoteLanguage session={session} language={language} busy={busy} work={work} onLanguage={next => { setLanguage(next); if (next) setView('transcript'); }} />}
+      </div>
+      {(recording || working) && <p className="meetingWork" role="status">{recording ? <><i />Recording now. Text appears here at every pause in the conversation.</> : <><progress max={1} value={working!.progress} />{working!.label}</>}</p>}
+      {[error, session.noteError, !working && !summary && session.summaryError, session.failedChunks > 0 && 'Some audio could not be transcribed.'].filter(Boolean).map((message, index) => <p className="meetingProblem" role="alert" key={index}>{message}{!recording && <button disabled={busy} onClick={() => void work(() => window.localflow.meetingCall('retry', { id: session.id }))}>Try again</button>}</p>)}
+      {view === 'summary' && <div className="meetingSummary">
         {summary ? <>
-          {!!summary.actions.length && <section><h2 dir="auto">{labels.actions || 'Action items'}</h2><ul className="meetingActionItems">{summary.actions.map((action,index) => <li key={index}><label><input type="checkbox" aria-label={action.text} checked={detail.actionStatus?.[index] || false} disabled={busy || !editable} onChange={event => void checkAction(index,event.target.checked)}/><span dir="auto">{action.text}{(action.owner || action.dueDate) && <small>{[action.owner,action.dueDate].filter(Boolean).join(' · ')}</small>}</span></label>{evidence(action.evidence)}</li>)}</ul></section>}
-          {sections.map((section,index) => <section key={index}><h2 dir="auto">{section.title}</h2>{points(section.items)}</section>)}
-        </> : <div className="meetingSummaryWaiting"><FileText size={26}/><h2>{['recording','paused'].includes(detail.session.state) ? 'Meeting in progress' : detail.session.summaryState==='empty' ? 'No speech was captured' : 'Preparing the meeting summary'}</h2><p>{detail.transcript.length ? 'Your full transcript is saved. The summary will appear here after processing.' : 'The transcript will appear as audio is processed.'}</p>{detail.session.summaryError && <p>{detail.session.summaryError}</p>}{detail.session.errors.map((message,index) => <p key={index}>{message}</p>)}</div>}
-        {detail.session.preservedEdits && <p className="meetingNoteNotice">Your manual changes are preserved in Edit note.</p>}
+          {!!summary.overview.length && <div className="meetingLead">{summary.overview.map((point, index) => <p key={index} dir="auto">{point.text}</p>)}</div>}
+          {!!summary.actions.length && <section className="meetingTasks"><h2 dir="auto">{labels.actions || 'Action items'}<small>{done} / {summary.actions.length}</small></h2><ul>{summary.actions.map((action, index) => <li key={index}><label><input type="checkbox" checked={detail.actionStatus[index] || false} disabled={busy || !editable} onChange={event => { const { checked } = event.target; void work(async () => setDetail(await window.localflow.meetingCall<MeetingDetail>('action-check', { id: session.id, index, text: action.text, checked }))); }} /><i><Check size={12} strokeWidth={3} /></i><span dir="auto">{action.text}</span></label>{(action.owner || action.dueDate) && <span className="meetingOwner" dir="auto">{[action.owner, action.dueDate].filter(Boolean).join(', ')}</span>}{evidence(action.evidence)}</li>)}</ul></section>}
+          {sections.map((section, index) => <section key={index}><h2 dir="auto">{section.title}</h2>{points(section.items)}</section>)}
+        </> : <p className="meetingNothing">{session.summaryState === 'empty' ? 'Nobody spoke in this recording, so there is nothing to summarize.' : 'The summary is written after the meeting. The transcript is already saved.'}</p>}
+        {session.preservedEdits && <p className="meetingNothing">Your own changes are kept under Note.</p>}
       </div>}
-      {view==='transcript' && <MeetingTranscript detail={detail} target={target}/>}
+      {view === 'transcript' && <MeetingTranscript detail={detail} target={target} />}
     </div>
-    {view==='notes' && children}
+    {view === 'notes' && children}
   </div>;
 }

@@ -19,8 +19,8 @@ function summary(segments) {
   return { title: 'Dogovor o projektu', language: 'sr', labels: Object.fromEntries(['overview', 'keyPoints', 'topics', 'decisions', 'actions', 'openQuestions', 'nextSteps', 'transcript', 'microphone', 'remote', 'owner', 'dueDate'].map(key => [key, key])), overview: [point], topics: [{ title: 'Projektni dogovor', points: [point] }], keyPoints: [], decisions: [], actions: [{ text: actionText, evidence: point.evidence, owner: null, dueDate: null, ownerQuote: null, dueQuote: null }], openQuestions: [], nextSteps: [] };
 }
 const directory = mkdtempSync(join(tmpdir(), 'localflow-meetings-'));
-const notes = createNotesService(directory, () => {}), nativeCalls = [], jobs = [], notifications = [];
-let captured = null, failSummary = false, saveRace = false, summaryRuns = 0;
+const notes = createNotesService(directory, () => {}), nativeCalls = [], jobs = [], requests = [], notifications = [];
+let detected = [], captured = null, failSummary = false, saveRace = false, summaryRuns = 0;
 const canonicalSave = notes.save;
 notes.save = async value => {
   if (saveRace) { saveRace = false; const previous = await notes.read(value.id); await canonicalSave({ ...previous, content: `${previous.content}\n\nRACE PRESERVED`, revision: previous.revision }); }
@@ -29,6 +29,8 @@ notes.save = async value => {
 const native = async (method, params) => {
   assert.equal(method, 'meeting-call'); nativeCalls.push(params);
   if (params.action === 'probe') return { supported: true, devices: [], candidates: [], sessions: [] };
+  if (params.action === 'detect') return { candidates: detected };
+  if (params.action === 'request-permission') return { microphone: 'granted', systemAudio: params.kind };
   if (params.action === 'start') { captured = { ...params, state: 'recording', chunks: [] }; return captured; }
   if (params.action === 'stop') { captured = { ...captured, state: 'stopped' }; return captured; }
   if (params.action === 'status') return captured || { state: 'idle' };
@@ -38,10 +40,10 @@ const native = async (method, params) => {
   throw new Error(`Unknown native fixture action ${params.action}`);
 };
 const transcription = { isBusy: () => false, cancel() {}, async send(action, params, id, options) {
-  assert.equal(action, 'transcribe'); assert.equal(options.owner, 'meeting'); assert.equal(params.options.transcriptOnly, true); assert.equal(params.options.language, 'auto'); jobs.push(id);
-  return { rawText: '日本語 العربية dogovor', language: 'sr', segments: [{ start: 0, end: 1, text: '日本語 العربية dogovor' }] };
+  assert.equal(action, 'transcribe'); assert.equal(options.owner, 'meeting'); assert.equal(params.options.transcriptOnly, true); assert.deepEqual(params.options.familiar, ['sr', 'en']); requests.push(params.options); jobs.push(id);
+  return { rawText: '日本語 العربية dogovor', language: 'sr', heard: { sr: 0.4, hr: 0.6 }, segments: [{ start: 0, end: 1, text: '日本語 العربية dogovor', language: 'sr' }] };
 } };
-const options = { directory, notes, native, transcription, notify: value => notifications.push(value), summarize: async ({ segments }) => { summaryRuns++; if (failSummary) throw new Error('Offline fixture'); return validateMeetingSummary(summary(segments), segments); } };
+const options = { directory, notes, native, transcription, familiar: ['sr', 'en'], pollMs: 1e6, notify: value => notifications.push(value), summarize: async ({ segments }) => { summaryRuns++; if (failSummary) throw new Error('Offline fixture'); return validateMeetingSummary(summary(segments), segments); } };
 let service;
 try {
   service = await createMeetingService(options);
@@ -67,6 +69,8 @@ try {
   captured.chunks.push(chunk); service.nativeEvent(chunk); service.nativeEvent(chunk);
   await until(() => service.call('status'), value => value.active.processedChunks === 1 && value.active.lastNoteAt);
   assert.equal(jobs.length, 1);
+  assert.deepEqual(requests[0].languages, []); assert.deepEqual(requests[0].heard, {}, 'Nothing is known before the first speech.');
+  assert.deepEqual((await service.call('status')).active.spoken, [{ language: 'sr', share: 1 }]);
   const note = await notes.read(noteId);
   await canonicalSave({ ...note, label: 'My handwritten title', content: `${note.content}\n\nUSER PRESERVED`, document: { ...note.document, content: [...note.document.content, { type: 'paragraph', content: [{ type: 'text', text: 'USER PRESERVED', marks: [{ type: 'bold' }] }] }] }, revision: note.revision });
   saveRace = true;

@@ -1,43 +1,69 @@
-.meetingNoteView { max-width:850px; margin:8px auto 36px; }
-.meetingNoteCard { margin:0 48px; padding:20px 22px 26px; border:1px solid var(--color-border); border-radius:14px; background:var(--niwa-color-surface-base); }
-.meetingNoteMeta { display:flex; flex-wrap:wrap; align-items:center; gap:9px; color:var(--color-text-soft); font-size:12px; line-height:1.6; }
-.meetingNoteMeta>svg { color:var(--color-text-soft); }
-.meetingNoteMeta>span+span::before { content:'·'; margin-right:9px; }
-.meetingNoteTabs { display:flex; flex-wrap:wrap; gap:5px; margin:18px -4px 8px; padding-bottom:16px; border-bottom:1px solid var(--color-border); }
-.meetingNoteTabs button,.meetingTranscriptTools button,.meetingTranscriptPages button { display:inline-flex; gap:6px; align-items:center; color:var(--color-text-soft); background:transparent; border-radius:7px; padding:7px 10px; font-size:12px; }
-.meetingNoteTabs button[aria-pressed=true] { background:var(--niwa-control-hover); color:var(--color-text); }
-.meetingNoteTabs button:hover,.meetingTranscriptTools button:hover,.meetingTranscriptPages button:hover { background:var(--niwa-control-hover); }
-.meetingNoteTabs small { opacity:.6; font-variant-numeric:tabular-nums; }
-.meetingSummaryContent { font-size:14px; line-height:1.85; }
-.meetingSummaryContent section { margin-top:28px; }
-.meetingSummaryContent h2 { font-size:17px; line-height:1.5; font-weight:600; margin-bottom:11px; }
-.meetingSummaryContent ul { padding-left:22px; }
-.meetingSummaryContent li { margin:7px 0; padding-left:2px; overflow-wrap:anywhere; }
-.meetingSummaryContent .meetingActionItems { list-style:none; padding:0; }
-.meetingActionItems li { display:flex; align-items:baseline; gap:6px; }
-.meetingActionItems label { display:flex; gap:10px; align-items:baseline; flex:1; cursor:pointer; }
-.meetingActionItems input { accent-color:#8bc8ad; flex-shrink:0; }
-.meetingActionItems input:checked+span { color:var(--color-text-soft); text-decoration:line-through; }
-.meetingActionItems small { display:block; font-size:11px; color:var(--color-text-soft); text-decoration:none; }
-.meetingEvidence { display:inline; white-space:normal; }
-.meetingEvidence button { vertical-align:middle; margin:0 1px; padding:0 5px; min-width:19px; height:19px; border:1px solid var(--color-border); border-radius:10px; color:var(--color-text-soft); background:transparent; font-size:10px; line-height:17px; font-variant-numeric:tabular-nums; }
-.meetingEvidence button:hover { background:var(--niwa-control-hover); color:var(--color-text); border-color:var(--color-border-strong); }
-.meetingNoteNotice { margin:18px 48px; color:var(--color-text-soft); font-size:12px; line-height:1.7; }
-.meetingSummaryWaiting { padding:22px 0; color:var(--color-text-soft); }
-.meetingSummaryWaiting h2 { margin:10px 0; color:var(--color-text); }
-.meetingSummaryWaiting p { margin-top:8px; }
-.meetingTranscript { padding-top:16px; }
-.meetingTranscriptTools { display:flex; align-items:center; gap:5px; }
-.meetingTranscriptTools label { display:flex; align-items:center; gap:8px; flex:1; min-width:0; border:1px solid var(--color-border); border-radius:7px; padding:8px 10px; color:var(--color-text-soft); }
-.meetingTranscriptTools input { border:0; background:transparent; outline:none; width:100%; color:var(--color-text); font-size:12px; }
-.meetingTranscriptHint { margin:12px 0; color:var(--color-text-soft); font-size:11px; line-height:1.7; }
-.meetingTranscript article { padding:16px 10px; margin:0 -10px; border-bottom:1px solid var(--color-border); scroll-margin-block:40px; }
-.meetingTranscript article[data-highlighted=true] { background:var(--niwa-control-hover); border-radius:8px; outline:1px solid var(--color-border-strong); }
-.meetingTranscript article header { display:flex; gap:14px; align-items:center; color:var(--color-text-soft); font-size:11px; }
-.meetingTranscript article header span { display:flex; gap:5px; align-items:center; }
-.meetingTranscript time { font-variant-numeric:tabular-nums; }
-.meetingTranscript article p { font-size:14px; line-height:1.9; margin-top:7px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.meetingTranscriptPages { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:20px; font-size:12px; }
-.meetingNoteView button:disabled { opacity:.4; cursor:default; }
-.noteWorkspace[data-page-wide=true] .meetingNoteView { max-width:none; }
-@container (max-width:680px) { .meetingNoteCard { margin-inline:24px; padding:16px; } .meetingNoteTabs button { font-size:11px; padding:7px; } }
+@import './meetings.css';
+.meetingNoteView { max-width: 850px; margin: 0 auto 36px; }
+.noteWorkspace[data-page-wide=true] .meetingNoteView { max-width: none; }
+.meetingNote { padding: 0 48px; }
+.meetingFacts { display: flex; flex-wrap: wrap; color: var(--color-text-soft); font-size: 13px; line-height: 1.6; }
+.meetingFacts > span::before { content: '·'; margin: 0 8px; }
+.meetingBar { position: relative; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 18px 0 26px; }
+.meetingViews { display: inline-flex; padding: 3px; border-radius: 18px; background: var(--meeting-ghost); }
+.meetingViews button { height: 28px; padding: 0 15px; border-radius: 14px; background: transparent; color: var(--color-text-soft); font-size: 13px; }
+.meetingViews button:hover { color: var(--color-text); }
+.meetingViews button[aria-pressed=true] { background: var(--meeting-accent); color: var(--meeting-on-accent); font-weight: 600; opacity: 1; }
+.meetingLanguageMenu { position: relative; }
+.meetingLanguageMenu > div { position: absolute; right: 0; top: 40px; display: grid; gap: 10px; width: 310px; padding: 16px; border: 1px solid var(--color-border); border-radius: 18px; background: var(--niwa-color-surface-base); box-shadow: 0 14px 40px rgba(0,0,0,.28); font-size: 13px; }
+.meetingLanguageMenu label:not(.meetingChip) { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.meetingLanguageMenu strong { font-weight: 500; }
+.meetingLanguageMenu p { color: var(--color-text-soft); font-size: 12.5px; line-height: 1.5; }
+.meetingLanguageMenu hr { width: 100%; height: 1px; margin: 4px 0; border: 0; background: var(--color-border); }
+.meetingNote > .meetingWork, .meetingNote > .meetingProblem { margin-bottom: 18px; }
+.meetingNoteNotice { margin: 18px 48px; color: var(--color-text-soft); font-size: 13px; }
+.meetingNothing { color: var(--color-text-soft); font-size: 14px; line-height: 1.65; }
+
+.meetingSummary { font-size: 15px; line-height: 1.7; overflow-wrap: anywhere; }
+.meetingLead { display: grid; gap: 10px; font-size: 17px; line-height: 1.65; letter-spacing: -.1px; text-wrap: pretty; }
+.meetingSummary > section { margin-top: 34px; }
+.meetingSummary h2 { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; font-size: 17px; line-height: 1.4; font-weight: 600; letter-spacing: -.2px; }
+.meetingSummary h2 small { color: var(--color-text-soft); font-size: 12.5px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.meetingSummary ul { margin: 0; padding: 0; list-style: none; }
+.meetingSummary > section:not(.meetingTasks) li { position: relative; padding: 4px 0 4px 18px; }
+.meetingSummary > section:not(.meetingTasks) li::before { content: ''; position: absolute; left: 2px; top: 15px; width: 5px; height: 5px; border-radius: 50%; background: var(--color-text-faint); }
+.meetingSource { margin-left: 8px; padding: 0 6px; border-radius: 9px; background: transparent; color: var(--color-text-faint); font-size: 12px; line-height: 18px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.meetingSource:not(:disabled):hover { background: var(--meeting-ghost-hover); color: var(--color-text); }
+.meetingTasks { padding: 16px 20px 12px; border-radius: 20px; background: var(--color-surface); }
+.meetingTasks li { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; }
+.meetingTasks li + li { border-top: 1px solid var(--color-border); }
+.meetingTasks label { position: relative; display: flex; align-items: baseline; gap: 12px; flex: 1; min-width: 0; cursor: pointer; }
+.meetingTasks input { position: absolute; width: 20px; height: 20px; margin: 0; opacity: 0; }
+.meetingTasks label > i { display: grid; place-items: center; flex-shrink: 0; align-self: flex-start; width: 20px; height: 20px; margin-top: 3px; border-radius: 10px; box-shadow: inset 0 0 0 1.5px var(--color-text-faint); color: transparent; transition: background .16s, box-shadow .16s; }
+.meetingTasks label:hover > i { box-shadow: inset 0 0 0 1.5px var(--meeting-ink); }
+.meetingTasks input:focus-visible + i { outline: 2px solid var(--niwa-color-border-focus); outline-offset: 2px; }
+.meetingTasks input:checked + i { background: var(--meeting-accent); box-shadow: none; color: var(--meeting-on-accent); }
+.meetingTasks input:checked ~ span { color: var(--color-text-soft); text-decoration: line-through; text-decoration-color: var(--color-text-faint); }
+.meetingOwner { flex-shrink: 0; max-width: 40%; padding: 0 10px; border-radius: 12px; background: var(--meeting-ghost); color: var(--color-text-soft); font-size: 12.5px; line-height: 24px; }
+
+.meetingTranscriptTools { display: flex; align-items: center; gap: 4px; margin-bottom: 20px; }
+.meetingTranscriptTools label { flex: 1; min-width: 0; }
+.meetingTranscriptTools span { padding: 0 8px; color: var(--color-text-soft); font-size: 12.5px; }
+.meetingTranscript > .meetingWork { margin-bottom: 18px; }
+.meetingTranscript article { display: grid; grid-template-columns: 58px minmax(0,1fr); margin: 0 -14px; padding: 3px 14px; border-radius: 12px; scroll-margin-block: 80px; }
+.meetingTranscript article[data-turn=true]:not(:first-of-type) { margin-top: 18px; }
+.meetingTranscript article > time { padding-top: 1px; color: var(--color-text-faint); font-size: 12px; line-height: 24px; font-variant-numeric: tabular-nums; }
+.meetingTranscript article[data-turn=false] > time { opacity: 0; }
+.meetingTranscript article:hover > time { opacity: 1; }
+.meetingTranscript header { font-size: 13px; line-height: 24px; font-weight: 600; }
+.meetingTranscript [data-source=microphone] header { color: var(--meeting-ink); }
+.meetingTranscript article p { font-size: 15px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.meetingTranscript article p small { margin-left: 8px; padding: 1px 6px; border-radius: 7px; background: var(--meeting-ghost); color: var(--color-text-soft); font-size: 10.5px; vertical-align: 1px; }
+.meetingTranscript article .meetingOriginal { margin: 1px 0 5px; color: var(--color-text-soft); font-size: 13px; }
+.meetingTranscript article[data-highlighted=true] { background: color-mix(in srgb, var(--meeting-accent) 18%, transparent); }
+.meetingTranscript mark { border-radius: 3px; background: color-mix(in srgb, var(--meeting-accent) 45%, transparent); color: inherit; }
+.meetingPages { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 28px; color: var(--color-text-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
+@container (max-width: 680px) {
+  .meetingNote { padding: 0 24px; }
+  .meetingTasks li { flex-wrap: wrap; }
+  .meetingTasks label { flex-basis: 100%; }
+  .meetingOwner { margin-left: 32px; max-width: 100%; }
+  .meetingTranscript article { grid-template-columns: 1fr; }
+  .meetingTranscript article > time { font-size: 11px; line-height: 16px; }
+  .meetingTranscript article[data-turn=false] > time { display: none; }
+}

@@ -2,16 +2,22 @@ use serde_json::{json, Value};
 use tauri::{Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use crate::paths::ProfileWebview;
 
-// The sizes of public/edge-shape.js plus room for the overshoot of its springs.
-const CONTROLS_WIDTH: f64 = 33.;
+// The sizes of public/edge-shape.js: the body with a flare at the screen edge above and below it, plus room for the
+// overshoot of the springs.
+type Size = (f64, f64);
+const CARD: Size = (244., 212.);
+const RAIL: Size = (40., 142.);
+const PILL: Size = (33., 114.);
+const HANDLE: Size = (5., 78.);
 // On Windows only the painted region receives input, so the window stays anchored under the pointer during hover.
 // Elsewhere the whole window does, so a resting notch covers no more than its handle.
-const REST_WIDTH: f64 = if cfg!(windows) { CONTROLS_WIDTH } else { 5. };
-const MEETING_WIDTH: f64 = 332.;
-const MARGIN: f64 = 3.;
-const HEIGHT: f64 = 146. + 2. * MARGIN;
+const RESTING: Size = if cfg!(windows) { (RAIL.0, CARD.1) } else { HANDLE };
+// The middle of the notch below the top of the work area.
+const MIDDLE: f64 = 152.;
 // The surface folds back within this time; the window keeps its size until then.
 const FOLD: std::time::Duration = std::time::Duration::from_millis(520);
+// An offer or a finished note opens by itself, and folds after this time unless the pointer is on it.
+const PEEK: std::time::Duration = std::time::Duration::from_secs(20);
 
 // Both changes happen in one turn of the event loop, so no frame shows only one of them.
 fn place(window: &tauri::WebviewWindow, position: tauri::PhysicalPosition<i32>, size: tauri::PhysicalSize<u32>) -> Result<(), String> {
@@ -69,9 +75,9 @@ fn set_overlay_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(
 // WebKit follows the pointer only in the key window, which the notch never is, so its page gets the position from here.
 #[cfg(target_os = "macos")]
 mod pointer {
-    use objc2::{define_class, msg_send, rc::Retained, AllocAnyThread, DefinedClass, Message};
-    use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSView};
-    use objc2_foundation::{NSObject, NSPoint, NSRect, NSSize};
+    use objc2::{define_class, msg_send, rc::Retained, sel, AllocAnyThread, DefinedClass, Message};
+    use objc2_app_kit::{NSEvent, NSTrackingArea, NSTrackingAreaOptions, NSView};
+    use objc2_foundation::{NSObject, NSObjectProtocol};
     use tauri::Emitter;
     define_class!(
         #[unsafe(super(NSObject))]
@@ -107,12 +113,19 @@ mod pointer {
     pub fn follow(app: tauri::AppHandle, webview: *mut std::ffi::c_void) {
         // Tauri passes its live web view and runs this on the main thread.
         let view = unsafe { &*(webview as *const NSView) };
-        // The page keeps its full width at the right edge and the window only uncovers it. A page that is resized with
+        // The page keeps its full size at the middle of the right edge and the window only uncovers it. A page that is resized with
         // its window shows one frame at the old place.
         if let Some(parent) = unsafe { view.superview() } {
-            let area = parent.bounds().size;
-            view.setAutoresizingMask(NSAutoresizingMaskOptions::ViewMinXMargin | NSAutoresizingMaskOptions::ViewHeightSizable);
-            view.setFrame(NSRect::new(NSPoint::new(area.width - super::MEETING_WIDTH, 0.), NSSize::new(super::MEETING_WIDTH, area.height)));
+            view.setTranslatesAutoresizingMaskIntoConstraints(false);
+            for constraint in [
+                view.widthAnchor().constraintEqualToConstant(super::CARD.0),
+                view.heightAnchor().constraintEqualToConstant(super::CARD.1),
+                view.trailingAnchor().constraintEqualToAnchor(&parent.trailingAnchor()),
+                view.centerYAnchor().constraintEqualToAnchor(&parent.centerYAnchor()),
+            ] { constraint.setActive(true); }
+            // WebKit takes the part above the window for a title bar and would push the page below it.
+            let adjusts = sel!(_setAutomaticallyAdjustsContentInsets:);
+            if view.respondsToSelector(adjusts) { let _: () = unsafe { msg_send![view, _setAutomaticallyAdjustsContentInsets: false] }; }
         }
         let owner = Pointer::alloc().set_ivars((app, view.retain()));
         let owner: Retained<Pointer> = unsafe { msg_send![super(owner), init] };
@@ -140,7 +153,7 @@ pub fn create(app: &tauri::AppHandle) -> Result<(), String> {
         .profile_webview()?
         .initialization_script(OVERLAY_INPUT)
         .title("LocalFlow Edge")
-        .inner_size(REST_WIDTH, HEIGHT)
+        .inner_size(RESTING.0, RESTING.1)
         .visible(false)
         .transparent(true)
         .decorations(false)
@@ -182,8 +195,24 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
         state[key] = value.clone();
     }
     let meeting_active = state["meeting"]["active"].is_object();
-    let meeting_offer = state["meeting"]["offer"].is_object();
-    let meeting_expanded = meeting_offer || (meeting_active && state["hover"] == true);
+    let focus = state["meeting"]["focus"]["kind"].as_str().unwrap_or("").to_owned();
+    let subject = json!([state["meeting"]["focus"]["id"], focus, state["meeting"]["focus"]["callEnded"]]);
+    if state["subject"] != subject {
+        state["subject"] = subject.clone();
+        let peek = matches!(focus.as_str(), "offer" | "ready" | "error") || state["meeting"]["focus"]["callEnded"] == true;
+        state["peek"] = json!(peek);
+        if peek {
+            let handle = app.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(PEEK).await;
+                let current = handle.state::<crate::Desktop>().edge.lock().unwrap()["subject"] == subject;
+                if current { let _ = update(&handle, json!({"peek":false})); }
+            });
+        }
+    }
+    let meeting_expanded = !focus.is_empty() && (state["peek"] == true || state["hover"] == true);
+    // While it is folded, the meeting keeps the width of the pill, except for the progress on the resting handle.
+    let meeting_pill = matches!(focus.as_str(), "recording" | "paused" | "saving");
     changed |= state["meetingExpanded"] != json!(meeting_expanded);
     state["meetingExpanded"] = json!(meeting_expanded);
     let expanded = json!(
@@ -193,20 +222,19 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
             || state["starting"] == true
             || state["agentListening"] == true
             || state["busy"] == true
-            || meeting_active
-            || meeting_offer
     );
     changed |= state["expanded"] != expanded;
     state["expanded"] = expanded;
     if let Some(window) = app.get_webview_window("edge") {
-        let target = if meeting_expanded || (cfg!(windows) && (meeting_active || meeting_offer)) { MEETING_WIDTH }
-            else if state["expanded"] == true { CONTROLS_WIDTH } else { REST_WIDTH };
-        let current = state["width"].as_f64().unwrap_or(target);
-        if state["targetWidth"] != json!(target) {
-            state["targetWidth"] = json!(target);
+        let mut target = if meeting_expanded || (cfg!(windows) && !focus.is_empty()) { CARD }
+            else if meeting_pill { PILL } else if focus == "offer" || state["expanded"] == true { RAIL } else { RESTING };
+        if cfg!(windows) { target = (target.0.max(RESTING.0), CARD.1); }
+        let current = match (state["width"].as_f64(), state["height"].as_f64()) { (Some(width), Some(height)) => (width, height), _ => target };
+        if state["target"] != json!(target) {
+            state["target"] = json!(target);
             let movement = state["movement"].as_u64().unwrap_or(0) + 1;
             state["movement"] = json!(movement);
-            if target < current {
+            if target.0 < current.0 || target.1 < current.1 {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
                     tokio::time::sleep(FOLD).await;
@@ -214,8 +242,9 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
                 });
             }
         }
-        let width = if folded.is_some() { target } else { target.max(current) };
+        let (width, height) = if folded.is_some() { target } else { (target.0.max(current.0), target.1.max(current.1)) };
         state["width"] = json!(width);
+        state["height"] = json!(height);
         if let Some(monitor) = app
             .get_webview_window("main")
             .and_then(|main| main.current_monitor().ok().flatten())
@@ -224,11 +253,11 @@ fn update_window(app: &tauri::AppHandle, value: Value, folded: Option<u64>) -> R
             let scale = monitor.scale_factor();
             let size = tauri::PhysicalSize::new(
                 (width * scale).round() as u32,
-                (HEIGHT * scale).round() as u32,
+                (height * scale).round() as u32,
             );
             let position = tauri::PhysicalPosition::new(
                 area.position.x + area.size.width as i32 - size.width as i32,
-                area.position.y + ((79. - MARGIN) * scale) as i32,
+                area.position.y + (MIDDLE * scale).round() as i32 - size.height as i32 / 2,
             );
             if window.inner_size().map_err(|e| e.to_string())? != size
                 || window.outer_position().map_err(|e| e.to_string())? != position {

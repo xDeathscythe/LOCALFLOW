@@ -100,6 +100,15 @@ CYRILLIC_TO_SERBIAN_LATIN = str.maketrans(
         "ч": "č",
         "џ": "dž",
         "ш": "š",
+        # Whisper now and then slips a Russian letter into a Serbian word.
+        "й": "j",
+        "Й": "J",
+        "я": "ja",
+        "ю": "ju",
+        "ы": "i",
+        "э": "e",
+        "ь": "",
+        "ъ": "",
     }
 )
 
@@ -277,19 +286,21 @@ def transcribe_audio(request_id: str, audio_path: str, language: str | None = No
         return result
 
     model = load_whisper_model(request_id)
-    segments, info, started = run_whisper_transcription(request_id, model, path, language)
-
-    detected_language = getattr(info, "language", language)
-    raw_segments = []
-    for segment in segments:
-        check_cancelled(request_id)
-        raw_segments.append(
-            {
-                "start": segment.start,
-                "end": segment.end,
-                "text": normalize_transcript_text(segment.text.strip(), language, detected_language),
-            }
-        )
+    for prompted in (True, False):
+        segments, info, started = run_whisper_transcription(request_id, model, path, language, prompted)
+        detected_language = getattr(info, "language", language)
+        raw_segments = []
+        for segment in segments:
+            check_cancelled(request_id)
+            raw_segments.append(
+                {
+                    "start": segment.start,
+                    "end": segment.end,
+                    "text": normalize_transcript_text(segment.text.strip(), language, detected_language),
+                }
+            )
+        if not any(repeats_prompt(item["text"], detected_language) for item in raw_segments):
+            break
 
     transcript = " ".join(item["text"] for item in raw_segments).strip()
     transcript = normalize_transcript_text(transcript, language, detected_language)
@@ -309,7 +320,43 @@ def transcribe_audio(request_id: str, audio_path: str, language: str | None = No
     }
 
 
-def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, language: str):
+def language_codes(value: Any) -> list[str]:
+    return [code for code in value if code in ALLOWED_LANGUAGES and code != "auto"] if isinstance(value, list) else []
+
+
+def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]) -> dict[str, Any]:
+    """A meeting knows its languages from the host: chosen ones, the user's usual ones and what was heard so far."""
+    path = Path(audio_path)
+    if not path.is_file():
+        raise FileNotFoundError(f"Audio file does not exist: {audio_path}")
+    from meeting_speech import transcribe
+    languages, familiar = language_codes(options.get("languages")), language_codes(options.get("familiar"))
+    heard = {code: float(amount) for code, amount in (options.get("heard") or {}).items() if code in ALLOWED_LANGUAGES}
+    model_name = env("LOCALFLOW_WHISPER_MODEL", DEFAULT_WHISPER_MODEL)
+    if is_onnx_stt_model(model_name):
+        from onnx_stt import transcribe_meeting as transcribe_meeting_onnx
+        result = transcribe_meeting_onnx(load_onnx_model(request_id, model_name), model_name, path, languages, familiar, heard, lambda: check_cancelled(request_id))
+    else:
+        from faster_whisper import decode_audio
+        model = load_whisper_model(request_id)
+        emit({"id": request_id, "type": "progress", "stage": "transcribing", "message": "Transcribing meeting"})
+        result = transcribe(model, decode_audio(str(path), sampling_rate=16_000), languages, familiar, heard,
+                            env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
+    for segment in result["segments"]:
+        # Parakeet names no language and writes some Serbian in Cyrillic; the other Cyrillic languages use letters Serbian lacks.
+        serbian = segment["language"] == "auto" and "sr" in (languages or familiar) and not set(segment["text"].lower()) & set("йщъыьэюяіїєґёѓќѕ")
+        segment["text"] = normalize_transcript_text(segment["text"], "sr" if serbian else segment["language"])
+    result["text"] = " ".join(segment["text"] for segment in result["segments"])
+    return result
+
+
+def repeats_prompt(text: str, language: str) -> bool:
+    """Unsure of the audio, Whisper writes down its own prompt instead of what was said."""
+    said = " ".join(re.findall(r"\w+", text.lower()))
+    return said.count(" ") >= 2 and said in " ".join(re.findall(r"\w+", WHISPER_INITIAL_PROMPTS.get(language, "").lower()))
+
+
+def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, language: str, prompted: bool = True):
     beam_size = env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1)
     vad_filter = env_bool("LOCALFLOW_WHISPER_VAD_FILTER", True)
     vad_speech_pad_ms = env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", 400)
@@ -327,7 +374,7 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
         str(path),
         language=None if language == "auto" else language,
         task="transcribe",
-        initial_prompt=WHISPER_INITIAL_PROMPTS.get(language),
+        initial_prompt=WHISPER_INITIAL_PROMPTS.get(language) if prompted else None,
         vad_filter=vad_filter,
         vad_parameters=vad_parameters,
         beam_size=beam_size,
@@ -336,7 +383,7 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
         condition_on_previous_text=False,
     )
     # faster-whisper resolves the language before its lazy decoder reads these options.
-    if language == "auto":
+    if language == "auto" and prompted:
         info.transcription_options.initial_prompt = WHISPER_INITIAL_PROMPTS.get(info.language)
     return segments, info, started
 
@@ -449,7 +496,7 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
     options = params.get("options") if isinstance(params.get("options"), dict) else {}
 
     transcript_only = options.get("transcriptOnly") is True
-    result = transcribe_audio(request_id, audio_path, str(options.get("language") or "auto")) if transcript_only else transcribe_audio(request_id, audio_path)
+    result = transcribe_meeting(request_id, audio_path, options) if transcript_only else transcribe_audio(request_id, audio_path)
     check_cancelled(request_id)
     emit(
         {
@@ -478,6 +525,7 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
                 "language": result["language"],
                 "duration": result["duration"],
                 "segments": result["segments"],
+                **({"heard": result["heard"]} if transcript_only else {}),
             },
         }
     )

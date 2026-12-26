@@ -142,7 +142,8 @@ async fn desktop_ready(app: tauri::AppHandle, window: tauri::WebviewWindow) -> R
         return Err("Invalid startup window.".into());
     }
     // Opened at login: the window waits for the Dock or the tray icon.
-    if !shell::starts_hidden() {
+    // Tests that need only the notch and the recorder leave the screen and the keyboard to the user.
+    if !shell::starts_hidden() && std::env::var_os("LOCALFLOW_TEST_BACKGROUND").is_none() {
         window.show().map_err(|e| e.to_string())?;
         window.set_focus().map_err(|e| e.to_string())?;
         window.as_ref().set_focus().map_err(|e| e.to_string())?;

@@ -57,6 +57,8 @@
       Object.assign(channel, { from, target, velocity, start, duration, spring });
       this.wake();
     }
+    // Moves something that is not visible without an animation.
+    set(name, value) { Object.assign(this.channels.get(name), { from: value, target: value, velocity: 0, duration: 0 }); this.wake(); }
     // Content appears with a spring and leaves quickly.
     show(name, visible) { this.to(name, visible ? 1 : 0, visible ? springs.reveal : null); }
     wake() {

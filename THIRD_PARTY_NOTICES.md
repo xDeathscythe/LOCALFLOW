@@ -34,6 +34,9 @@ It is used unmodified for the tunnel of Remote Notes and the sync between your o
 computers, and runs only while one of them is on. Version and SHA-256 are pinned in
 `scripts/stage-cloudflared.cjs`; the program itself is not part of this repository.
 
+The outline of the notch and its springs follow the island of [Veylit](https://veylit.app), under the
+[MIT license](licenses/veylit.txt).
+
 ## Manrope
 
 The Manrope fonts in `src/assets/fonts` and the design prototype retain the

@@ -5,7 +5,13 @@ import path from 'node:path';
 
 const extensionOrigin = /^chrome-extension:\/\/[a-p]{32}$/;
 const identifier = /^[a-zA-Z0-9_-]{1,100}$/;
-const browsers = { chrome: ['chrome.exe'], edge: ['msedge.exe'], chromium: ['chrome.exe', 'msedge.exe'] };
+// The executable on Windows and the bundle on macOS; the readable application name depends on the system's language.
+const browsers = {
+  chrome: ['chrome.exe', 'com.google.chrome'],
+  edge: ['msedge.exe', 'com.microsoft.edgemac'],
+  chromium: ['chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'opera.exe', 'com.google.chrome', 'com.microsoft.edgemac', 'org.chromium.chromium', 'com.brave.browser', 'com.vivaldi.vivaldi', 'com.operasoftware.opera'],
+};
+const program = session => String(session.bundleId || path.win32.basename(String(session.executable || ''))).toLowerCase();
 const sites = new Map([
   ['https://meet.google.com', 'Google Meet'], ['https://web.whatsapp.com', 'WhatsApp'],
   ['https://teams.microsoft.com', 'Microsoft Teams'], ['https://teams.live.com', 'Microsoft Teams'],
@@ -73,7 +79,7 @@ export async function createBrowserBridge({ directory, onEvent, getSources = asy
     try {
       const sources = await getSources();
       const matches = (sources.sessions || []).filter(session => session.active === true
-        && browsers[body.browser].includes(String(session.application || '').toLowerCase()));
+        && browsers[body.browser].includes(program(session)));
       const processIds = [...new Set(matches.map(session => session.processId).filter(id => Number.isSafeInteger(id) && id > 0))];
       if (processIds.length === 1) {
         processId = processIds[0];

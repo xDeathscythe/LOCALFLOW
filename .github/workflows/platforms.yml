@@ -140,6 +140,12 @@ jobs:
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
           if [ "$RUNNER_OS" = Windows ]; then python backend/hotkey_watcher.py --self-check; else mkdir -p runtime/tools && node tests/macos-input.test.cjs; fi
+      - name: Meetings
+        if: matrix.group == 'input'
+        run: |
+          python -m pip install --quiet numpy
+          for test in meetings meeting-host meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
+          python tests/meeting-transcription.test.py
       - name: Install the Claude add-on on Windows
         if: matrix.group == 'input' && runner.os == 'Windows'
         shell: powershell
@@ -227,6 +233,10 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
         env: { LOCALFLOW_GRAPHICAL: '1' }
         run: npm run test:native:quick-note
+      - name: Native meetings on Windows
+        if: ${{ !cancelled() && runner.os == 'Windows' && needs.changes.outputs.graphical == 'true' }}
+        env: { LOCALFLOW_GRAPHICAL: '1' }
+        run: npm run test:native:meetings
       - name: Keep the pictures and logs of the window tests
         if: ${{ !cancelled() && needs.changes.outputs.graphical == 'true' }}
         uses: actions/upload-artifact@v4

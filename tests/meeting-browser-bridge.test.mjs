@@ -15,8 +15,8 @@ test('loopback detector pairs one extension, validates credentials and offers on
   let bridge;
   try {
     bridge = await createBrowserBridge({ directory, port: 0, onEvent: event => received.push(event), getSources: async () => ({ sessions: [
-      { application: 'chrome.exe', processId: 42, source: 'microphone', active: true, deviceId: 'mic-1' },
-      { application: 'chrome.exe', processId: 42, source: 'remote', active: true },
+      { application: 'Google Chrome', executable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', processId: 42, source: 'microphone', active: true, deviceId: 'mic-1' },
+      { application: 'Google Chrome', executable: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe', processId: 42, source: 'remote', active: true },
     ] }) });
     const post = async (route, body, token, from = origin, extra = {}) => {
       if (extra.Host) return new Promise((resolve, reject) => {
@@ -57,18 +57,23 @@ test('loopback detector pairs one extension, validates credentials and offers on
   } finally { await bridge?.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
-test('browser process mapping remains unresolved when multiple applications match', async () => {
+const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+for (const [name, browser, sessions, processId] of [
+  ['one browser on Windows', 'chrome', [{ application: 'Google Chrome', executable: chrome, processId: 1 }, { application: 'Microsoft Edge', executable: 'C:\\Edge\\msedge.exe', processId: 2 }], 1],
+  ['one browser on macOS', 'edge', [{ application: 'Google Chrome', bundleId: 'com.google.Chrome', processId: 1 }, { application: 'Microsoft Edge', bundleId: 'com.microsoft.edgemac', processId: 2 }], 2],
+  ['another Chromium browser on macOS', 'chromium', [{ application: 'Brave Browser', bundleId: 'com.brave.Browser', processId: 3 }, { application: 'Music', bundleId: 'com.apple.Music', processId: 4 }], 3],
+  ['several matching processes', 'chrome', [{ application: 'Google Chrome', executable: chrome, processId: 1 }, { application: 'Google Chrome', executable: chrome, processId: 2 }], undefined],
+  ['a program that only calls itself Chrome', 'chrome', [{ application: 'chrome.exe', executable: 'C:\\other.exe', processId: 5 }], undefined],
+]) test(`browser process mapping: ${name}`, async () => {
   const directory = mkdtempSync(path.join(os.tmpdir(), 'localflow-browser-'));
   const events = [];
-  const bridge = await createBrowserBridge({ directory, port: 0, onEvent: event => events.push(event), getSources: async () => ({ sessions: [
-    { application: 'chrome.exe', processId: 1, active: true }, { application: 'chrome.exe', processId: 2, active: true },
-  ] }) });
+  const bridge = await createBrowserBridge({ directory, port: 0, onEvent: event => events.push(event), getSources: async () => ({ sessions: sessions.map(session => ({ ...session, active: true })) }) });
   try {
     const code = JSON.parse(Buffer.from(bridge.pair().code.slice(10), 'base64url'));
     const base = `http://127.0.0.1:${bridge.status().port}/v1/`, headers = { Origin: `chrome-extension://${'c'.repeat(32)}`, 'Content-Type': 'application/json' };
     const pair = await (await fetch(`${base}pair`, { method: 'POST', headers, body: JSON.stringify({ secret: code.secret }) })).json();
-    await fetch(`${base}events`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${pair.token}` }, body: JSON.stringify({ state: 'connected', site: 'https://teams.microsoft.com', browser: 'chrome', pageId: 'p', callId: 'c', sequence: 1, observedAt: Date.now(), inboundPackets: 1, outboundPackets: 1 }) });
-    assert.equal(events.length, 1); assert.equal(events[0].processId, undefined);
+    await fetch(`${base}events`, { method: 'POST', headers: { ...headers, Authorization: `Bearer ${pair.token}` }, body: JSON.stringify({ state: 'connected', site: 'https://teams.microsoft.com', browser, pageId: 'p', callId: 'c', sequence: 1, observedAt: Date.now(), inboundPackets: 1, outboundPackets: 1 }) });
+    assert.equal(events.length, 1); assert.equal(events[0].processId, processId);
   } finally { await bridge.close(); rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
 });
 
