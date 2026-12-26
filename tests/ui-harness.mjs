@@ -53,7 +53,8 @@ export async function openApp({ meetingService, profile, platform = process.argv
   createInterface({ input: child.stdout }).on('line', line => {
     let packet; try { packet = JSON.parse(line); } catch { return; }
     if (packet.native) send({ nativeId: packet.nativeId, value: native(packet.native, packet.args) });
-    else if (packet.event) { events.push(packet); void emit(packet.event, packet.value); }
+    // A test with a meeting service of its own hears only that one, not the host's as well.
+    else if (packet.event) { events.push(packet); if (!(meetingService && packet.event === 'meeting-event')) void emit(packet.event, packet.value); }
     else { const request = pending.get(packet.id); pending.delete(packet.id); if (packet.error) request?.reject(new Error(packet.error)); else request?.resolve(packet.value); }
   });
   const call = (method, ...args) => meetingService && method === 'meeting-call' ? meetingService.call(...args) : new Promise((resolve, reject) => { const id = ++sequence; pending.set(id, { resolve, reject }); send({ id, method, args }); });
