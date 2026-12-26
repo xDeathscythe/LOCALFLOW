@@ -340,6 +340,21 @@ pub async fn dispatch(app: &tauri::AppHandle, method: &str, args: Value) -> Resu
                 .map_err(|e| e.to_string())?;
             Ok(json!(true))
         }
+        #[cfg(windows)]
+        "copy-audio" => {
+            use clipboard_win::{options::DoClear, raw::set_file_list_with, Clipboard};
+            let path = text(first)?;
+            let desktop = app.state::<crate::Desktop>();
+            let recording = desktop.last_recording.lock().unwrap();
+            if recording.as_deref() != Some(path)
+                || !std::fs::symlink_metadata(path).is_ok_and(|file| file.is_file() && file.len() > 0)
+            {
+                return Err("The last recording is unavailable. Record a new clip.".into());
+            }
+            let _clipboard = Clipboard::new_attempts(10).map_err(|e| e.to_string())?;
+            set_file_list_with(&[path], DoClear).map_err(|e| e.to_string())?;
+            Ok(json!(clipboard_win::seq_num().ok_or("Cannot verify the clipboard.")?))
+        }
         "open-url" => {
             let url = text(first)?;
             if !["https:", "http:", "mailto:", "tel:"]

@@ -1,0 +1,59 @@
+# LocalFlow for iPhone and Android
+
+You talk, and the text is written down by your own computer. The phone also carries your pages, databases and gardens, and works without a connection.
+
+Built with Expo SDK 58, React Native 0.88 and expo-router. It uses LocalFlow on the computer through the encrypted link in [`docs/link-protocol.md`](../docs/link-protocol.md).
+
+## Run it
+
+```sh
+cd mobile
+npm install
+npm run web        # preview in a browser with sample pages, no computer needed
+npm start          # then scan the code with Expo Go or a development build
+```
+
+`EXPO_PUBLIC_FAKE=1 npm start` opens the sample pages on a phone too.
+
+Expo Go runs everything except what needs its own native code: receiving things shared from other apps, recording in the background, and the Android side notch and voice keyboard. Those need a build of the app:
+
+```sh
+npx expo prebuild
+npx expo run:android      # or: npx expo run:ios, on a Mac
+```
+
+On Windows, `scripts/build-android.ps1` makes the installable app, `dist/LocalFlow-<version>.apk` (`-Architectures arm64-v8a` for phones only). It needs CMake 3.31.6 from the Android SDK and long paths turned on in Windows. The app is signed with a development key; publishing it in a store needs a key of your own. After a change in `app.json` run `npx expo prebuild --platform android --clean` first.
+
+An iPhone app can only be built on a Mac or with [EAS Build](https://docs.expo.dev/build/introduction/), and needs an Apple Developer account. Without either, open the project in Expo Go.
+
+On the computer turn on **Profile > Phone** and scan the code it shows.
+
+## Check it
+
+```sh
+npm run typecheck
+npm run export                       # bundles for both systems
+npx expo-doctor
+node ../tests/mobile-ui.test.mjs     # the logic behind the screens
+```
+
+## Where things are
+
+| Folder | What is in it |
+| --- | --- |
+| `src/app` | routes, one file per screen |
+| `src/ui` | colours, type, sheets, buttons, the microphone's place |
+| `src/pages` | the page tree, search and page actions |
+| `src/database` | list, table, board, gallery, calendar and editing of values |
+| `src/voice` | the microphone button, the recording screen, the result sheet |
+| `src/settings` | the computer's state in words, languages |
+| `src/garden` | the list of gardens; the canvas is shared with the desktop in `../src/garden` |
+| `src/core` | link, storage, sync and voice behind one interface, `src/core/types.ts` |
+| `src/editor` | the page editor |
+| `modules` | the Android side notch and voice keyboard |
+
+`@/` is `mobile/src/`, `~/` is the repository's root. Files outside `mobile/` always take their packages from `mobile/node_modules`.
+
+## Fonts and icons
+
+Manrope is used under the SIL Open Font License (`assets/fonts/OFL.txt`). The three files are the 500, 700 and 800 weights of the official variable font, because Android 9 and older cannot choose a weight in a variable font. Icon paths come from [Lucide](https://lucide.dev/license) (ISC).

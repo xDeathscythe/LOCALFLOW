@@ -1,17 +1,14 @@
 /* Theme tokens control how much native acrylic shows through each pane. */
-.appShell { position: relative; display: grid; grid-template-columns: clamp(180px, var(--sidebar-width, var(--default-sidebar-width, 256px)), min(480px, 35%)) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 0; background: var(--niwa-window-bg); }
-/* Windows: the strip only moves the window where nothing else is; the header beneath keeps its buttons usable and leaves room for the caption buttons. */
-.nativeTitlebar { position: fixed; z-index: 100; top: 0; left: 0; right: 0; height: 30px; user-select: none; pointer-events: none; }
-.nativeWindowButtons { display: flex; margin-left: auto; width: 138px; height: 30px; pointer-events: auto; }
-.appShell:not([data-mac]):not(.notesWindow) .workspaceHeader { padding-right: 150px; user-select: none; }
+.appShell { --sidebar-size: clamp(180px, var(--sidebar-width, var(--default-sidebar-width, 256px)), min(480px, 35vw)); position: relative; display: grid; grid-template-columns: var(--sidebar-size) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 0; background: var(--niwa-window-bg); }
+/* Caption buttons, sidebar controls and page titles share one 44 px line. */
+.nativeWindowButtons { position: fixed; z-index: 100; top: 0; right: 0; display: flex; width: 138px; height: 44px; user-select: none; }
 .nativeWindowButtons button { display: grid; place-items: center; width: 46px; border: 0; background: transparent; color: var(--color-text); }
 .nativeWindowButtons button:hover { background: #8883; }
 .nativeWindowButtons button:last-child:hover { background: #c42b1c; color: white; }
-.sidebar { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 34px 8px 12px; background: var(--sidebar-tint); border-right: 1px solid var(--color-border); }
+.sidebar { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 52px 8px 12px; background: var(--sidebar-tint); border-right: 1px solid var(--color-border); }
 .brand { display: flex; align-items: center; gap: 7px; padding: 0 7px; margin-bottom: 22px; }
 .brandLogo { width: 28px; height: 28px; flex-shrink: 0; object-fit: contain; border-radius: 50%; }
 .brand strong { font-size: 15px; letter-spacing: -.6px; font-weight: 600; }
-:root:is([data-theme="dark"], [data-theme="light"]) .sidebar { padding: 12px 8px; }
 :root:is([data-theme="dark"], [data-theme="light"]) .brand { padding-inline: 4px; margin-bottom: 24px; }
 :root:is([data-theme="dark"], [data-theme="light"]) .sidebarBottom { padding-top: 12px; }
 .navList { display: flex; flex-direction: column; gap: 5px; min-height: 0; overflow: auto; }
@@ -22,7 +19,8 @@
 .sidebarBottom { margin-top: auto; padding-top: 20px; }
 .onlineDot { width: 5px; height: 5px; border-radius: 50%; background: var(--niwa-color-success); display: inline-block; flex-shrink: 0; }
 .workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
-.workspaceHeader { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; }
+.workspaceHeader { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; user-select: none; }
+.appShell:not([data-mac]) .workspaceHeader { padding-right: 152px; }
 .workspaceHeader strong { font-weight: 500; color: var(--color-text); }
 .sidebarNotes { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 22px; }
 
@@ -38,64 +36,35 @@
 
 .sidebar { --niwa-color-text-secondary: #b9bcc7; --color-text-soft: #b9bcc7; --niwa-control-hover: rgba(175,184,215,.18); --color-accent: rgba(175,184,215,.18); }
 :root:is([data-theme="light"], [data-theme="static-white"]) .sidebar { --color-text-soft: #555b68; --niwa-color-text-secondary: #555b68; }
-.panelResize { position: absolute; z-index: 5; top: 30px; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; -webkit-app-region: no-drag; }
+.panelResize { position: absolute; z-index: 5; top: 44px; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; -webkit-app-region: no-drag; }
 .panelResize[data-edge="right"] { right: -4px; }
 .panelResize[data-edge="left"] { left: -4px; top: 0; }
 .panelResize::after { content: ''; position: absolute; inset: 0 3px; background: transparent; }
 .panelResize:is(:hover, :focus-visible, [data-dragging])::after { background: var(--niwa-color-primary); }
 body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 
-/* The sidebar wrapper only exists so macOS can collapse it; it adds no box of its own. */
-.sidebarContents { display: contents; }
-.sidebarContents[hidden] { display: none; }
+/* Sidebar toggle and history stay put while the sidebar comes and goes. */
+.appShell { --controls-width: 118px; }
+.windowNavigation { position: absolute; z-index: 6; top: 0; left: 0; display: flex; align-items: center; gap: 2px; width: var(--sidebar-size); height: 44px; padding: 0 8px 0 10px; user-select: none; }
+.windowHistory { display: flex; gap: 2px; }
+.windowNavigation button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
+.windowNavigation button:enabled:hover { background: rgba(170,180,214,.16); color: var(--color-text); }
+.windowNavigation button:disabled { opacity: .38; cursor: default; }
+/* macOS keeps its traffic lights at the start of the line and the history at the end of the sidebar. */
+.appShell[data-mac] { --default-sidebar-width: 340px; --controls-width: 196px; }
+.appShell[data-mac] .windowNavigation { justify-content: space-between; padding-left: min(88px, calc(100% - 102px)); }
 
-/* macOS: traffic lights, sidebar toggle and history share the first sidebar row, as in the earlier macOS app. */
-.appShell[data-mac] { --default-sidebar-width: 340px; --collapsed-controls-width: 196px; }
-:root .appShell[data-mac] .sidebar { padding-top: 0; }
-.macWindowControls {
-  flex: 0 0 34px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: 0 -8px 16px;
-  padding: 0 10px 0 min(88px, calc(100% - 83px));
-  user-select: none;
-}
-.macWindowHistory { display: flex; gap: 11px; }
-.macWindowControls button {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border: 0;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--color-text-soft);
-}
-.macWindowControls button:enabled:hover { background: var(--niwa-control-hover); }
-.macWindowControls button:disabled { opacity: .4; cursor: default; }
-.appShell[data-mac] .workspaceHeader { user-select: none; }
-
+.workspace { box-shadow: 480px 0 0 var(--workspace-bg); }
 .appShell[data-sidebar-collapsed] { grid-template-columns: minmax(0, 1fr); }
-.appShell[data-sidebar-collapsed] .sidebar {
-  position: absolute;
-  inset: 0 auto auto 0;
-  z-index: 1;
-  width: var(--collapsed-controls-width);
-  height: 44px;
-  padding-bottom: 0;
-}
-.appShell[data-sidebar-collapsed] .workspaceHeader { margin-left: var(--collapsed-controls-width); }
-
-/* Hidden sidebar: the left edge shows it above the page for as long as the pointer stays. */
-.sidebarEdge { position: absolute; z-index: 6; inset: 60px auto 0 0; width: 8px; }
-.appShell[data-sidebar-peek] .sidebar { inset: 0 auto 0 0; z-index: 7; width: min(300px, 85vw); height: auto; padding-bottom: 12px; background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; }
-.appShell:not([data-mac])[data-sidebar-collapsed]:not([data-sidebar-peek]) .sidebar { display: none; }
-/* The line under the header runs the whole width; the sidebar button sits inside it. */
-.appShell:not([data-mac])[data-sidebar-collapsed] .workspaceHeader { margin-left: 0; padding-left: 58px; }
-.sidebarShow { position: absolute; z-index: 5; left: 12px; top: 8px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: transparent; color: var(--color-text-soft); }
-.sidebarShow:hover { background: var(--niwa-control-hover); }
-@media (max-width: 640px) { .appShell[data-mac] { --collapsed-controls-width: 176px; }.appShell:not([data-sidebar-collapsed]) { grid-template-columns: minmax(0, 1fr); }.appShell:not([data-sidebar-collapsed]) .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 7; width: min(310px, 88vw); background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; } }
+.appShell[data-sidebar-collapsed] .windowNavigation { width: var(--controls-width); }
+.appShell[data-sidebar-collapsed] .workspaceHeader { padding-left: calc(var(--controls-width) + 8px); }
+.appShell[data-sidebar-collapsed] .sidebar { position: absolute; inset: 0 auto 0 0; width: var(--sidebar-size); visibility: hidden; }
+.sidebarEdge { position: absolute; z-index: 4; inset: 44px auto 0 0; width: 7px; }
+/* Touching the left edge lends the sidebar for a moment, above the page. */
+.appShell[data-sidebar-collapsed] .sidebar { transition: transform .26s cubic-bezier(.22, 1, .36, 1), visibility 0s .26s; }
+.appShell[data-sidebar-collapsed] .sidebar:not([data-peek]) { transform: translateX(-100%); }
+.appShell[data-sidebar-collapsed] .sidebar[data-peek] { z-index: 5; inset: 50px auto 8px 6px; padding-top: 14px; visibility: visible; transition-delay: 0s; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); box-shadow: 0 18px 50px -12px #0009; }
+.appShell[data-sidebar-collapsed] .panelResize { display: none; }
 
 /* A window with a single page: no sidebar; on macOS the traffic lights stand in its header. */
 :root .notesWindow { grid-template-columns: minmax(0, 1fr); }
