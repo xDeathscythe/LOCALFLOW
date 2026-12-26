@@ -1,13 +1,13 @@
 // Code tidying in more languages, own grammars, embeds of any page that allows frames, spelling corrections in the
 // own menu and the place search, in the built interface with the real host and the content security policy of the shell.
-//   node tests/ui-blocks-more.test.mjs [part …] [--windows] [--light]
+//   node tests/ui-blocks-more.test.mjs [part …] [--windows] [--light | --theme=static-black | --theme=static-white]
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { openApp } from './ui-harness.mjs';
 import { day, seed } from './ui-database-fixture.mjs';
 
-const windows = process.argv.includes('--windows'), theme = process.argv.includes('--light') ? 'light' : 'dark', chosen = process.argv.slice(2).filter(value => !value.startsWith('--'));
+const windows = process.argv.includes('--windows'), theme = process.argv.find(value => value.startsWith('--theme='))?.slice(8) || (process.argv.includes('--light') ? 'light' : 'dark'), chosen = process.argv.slice(2).filter(value => !value.startsWith('--'));
 // Pages of this computer stand in for web sites: one that allows frames, one that forbids them, GitHub's gist API.
 const lookups = [], site = http.createServer((request, response) => {
   if (request.url === '/deny') response.setHeader('X-Frame-Options', 'DENY');
