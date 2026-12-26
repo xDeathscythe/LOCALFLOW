@@ -9,7 +9,7 @@ import { clearText, findComputer, isAway, request } from './request';
 
 export type Pairing = { deviceId: string; hostId: string; hostKey: string; privateKey: string; name: string; endpoints: string[]; last?: string };
 type Session = { token: string; key: Uint8Array; base: string; until: number };
-export type CallOptions = { payload?: Uint8Array; timeout?: number; signal?: AbortSignal };
+export type CallOptions = { hostId?: string; payload?: Uint8Array; timeout?: number; signal?: AbortSignal };
 export type Called<T> = { value: T; data: Uint8Array };
 export type Link = {
   state: Cell<LinkState>;
@@ -101,9 +101,10 @@ export function createLink(platform: Platform): Link {
   // The computer takes six calls at a time from one phone; the long poll and the voice keyboard need theirs.
   const turn = createLimit(CALLS);
 
-  async function send<T>(op: string, args: object, { payload, timeout = 30_000, signal }: CallOptions): Promise<Called<T>> {
+  async function send<T>(op: string, args: object, { hostId, payload, timeout = 30_000, signal }: CallOptions): Promise<Called<T>> {
     for (let attempt = 1; ; attempt++) {
       const own = await ready(), id = encode(platform.random(12));
+      if (hostId && pairing?.hostId !== hostId) throw new LinkError('changed', 'Reconnect to the computer paired when this meeting started.');
       const body = await seal(platform, own.key, { id, op, args }, `call:${own.token}`, payload);
       let answer;
       // A slow uplink gets 25 kB a second.

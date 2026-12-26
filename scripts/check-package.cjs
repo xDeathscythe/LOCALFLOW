@@ -45,7 +45,7 @@ function check(root) {
     }
   }
   // Files that are opened by name and not imported.
-  for (const file of ['desktop/service.cjs', 'backend/worker.py', 'backend/meeting_speakers.py', 'host/meetings/speakers.mjs', 'assets/wespeaker.onnx', 'licenses/wespeaker-Apache-2.0.txt', 'THIRD_PARTY_NOTICES.md', 'host/notes/workspace/pdf-text-worker.mjs', 'host/notes/export/backup-worker.mjs', 'host/notes/import/import-worker.mjs', 'assets/print-math/katex.min.css', 'host-manifest.json', 'package.json', 'host/notes/import/service-files.mjs', 'host/notes/connect/granola.cjs', 'host/notes/connect/clickup.cjs', 'host/notes/ai/board-workers.mjs', 'host/notes/ai/model-speeds.mjs']) {
+  for (const file of ['desktop/service.cjs', 'backend/worker.py', 'backend/meeting_speakers.py', 'host/meetings/speakers.mjs', 'host/link/meetings.mjs', 'assets/wespeaker.onnx', 'licenses/wespeaker-Apache-2.0.txt', 'THIRD_PARTY_NOTICES.md', 'host/notes/workspace/pdf-text-worker.mjs', 'host/notes/export/backup-worker.mjs', 'host/notes/import/import-worker.mjs', 'assets/print-math/katex.min.css', 'host-manifest.json', 'package.json', 'host/notes/import/service-files.mjs', 'host/notes/connect/granola.cjs', 'host/notes/connect/clickup.cjs', 'host/notes/ai/board-workers.mjs', 'host/notes/ai/model-speeds.mjs']) {
     if (!fs.existsSync(path.join(root, file))) problems.push(`${file} is missing`);
   }
   for (const extension of fs.existsSync(path.resolve(__dirname, '../extensions')) ? fs.readdirSync(path.resolve(__dirname, '../extensions')) : []) {

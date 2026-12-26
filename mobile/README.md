@@ -4,6 +4,14 @@ You talk, and the text is written down by your own computer. The phone also carr
 
 Built with Expo SDK 58, React Native 0.88 and expo-router. It uses LocalFlow on the computer through the encrypted link in [`docs/link-protocol.md`](../docs/link-protocol.md).
 
+## Room meetings
+
+Pair once, then choose **Record a meeting** in a page’s **More actions** or in **Recordings**. You can also hold the Recordings icon in the open side notch. Tell everyone what you plan to record and wait for their agreement. The phone uses its microphone for people in the room. It cannot capture the other side of a phone call or a call in another app.
+
+Use **Pause**, **Continue** and **Stop** in Recordings. The installed app can record with the screen locked. A call may interrupt the microphone. Recording resumes when the system returns it. After an app or battery failure, reopen LocalFlow to send what was saved. Recording does not restart after a crash.
+
+Audio stays in the app’s document directory in parts. After Stop, LocalFlow sends it over the encrypted link when the paired computer is reachable. Keep the app open to finish sending. The computer applies your meeting settings, including speaker separation and audio retention, and writes the note in the first workspace. Check **Recordings** for progress, **Try again** or **Open meeting note**. Upgrade the computer too if it does not recognize meeting uploads.
+
 ## Notes and databases
 
 The phone shows the first workspace. Archived pages and row templates stay out of the page tree.

@@ -1,5 +1,5 @@
 import type { Cell, Readable } from './cell';
-import type { DatabaseResult, LinkState, NodeKind, Page, Recording, SearchHit, Settings, SyncState, VoiceState } from './types';
+import type { DatabaseResult, LinkState, Meeting, NodeKind, Page, Recording, SearchHit, Settings, SyncState, VoiceState } from './types';
 import type { Tree } from './tree';
 
 export type PageState = { page?: Page; loading: boolean; error?: string };
@@ -10,7 +10,7 @@ export type DatabaseState = DatabaseResult & { more(): void; refresh(): void };
 /** What the hooks read. The real core and the sample data both provide one. */
 export type Store = {
   link: Cell<LinkState>; sync: Cell<SyncState>; settings: Cell<Settings>; tree: Cell<Tree>;
-  voice: Cell<VoiceState>; recordings: Cell<Recording[]>; trash: Cell<TrashItem[]>;
+  voice: Cell<VoiceState>; meetings: Cell<Meeting[]>; recordings: Cell<Recording[]>; trash: Cell<TrashItem[]>;
   page(id: string): Readable<PageState>;
   search(query: string): Readable<{ hits: SearchHit[]; searching: boolean }>;
   database(id: string, options: DatabaseOptions): Readable<DatabaseState>;

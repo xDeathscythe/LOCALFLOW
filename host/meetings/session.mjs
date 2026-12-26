@@ -23,15 +23,17 @@ const FINISHED_MS = 20_000;
 const failureText = error => shortText(error?.message || String(error), 1000);
 /** What the user can paste into the chat of a call. Their own text in Meeting settings replaces it. */
 export const DEFAULT_CONSENT = 'Hi everyone, I am transcribing this call with LocalFlow so that I can write notes afterwards. The recording and the transcript stay on my computer. Tell me if you would rather I did not.';
-const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'mp4', 'aac', 'ogg', 'opus', 'webm', 'flac'];
+const AUDIO_EXTENSIONS = ['wav', 'mp3', 'm4a', 'mp4', 'caf', '3gp', 'aac', 'ogg', 'opus', 'webm', 'flac'];
 const fileName = value => String(value || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80) || 'Meeting';
 
-export async function createMeetingService({ directory, notes, transcription, native, binary, announce, separateSpeakers, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting, translate = translateMeeting, ask = askCodex, runAgent = null, familiar = systemLanguages(), pollMs = 4000 }) {
+export async function createMeetingService({ directory, notes, phoneNotes, transcription, native, binary, announce, separateSpeakers, notify = () => {}, getSettings = async () => ({}), summarize = summarizeMeeting, translate = translateMeeting, ask = askCodex, runAgent = null, familiar = systemLanguages(), pollMs = 4000 }) {
   const store = createMeetingStore(directory);
   // Settings written by earlier versions lack the newer fields; these defaults fill them in.
   const settings = { automaticOffers: true, separateSpeakers: true, retainAudio: true, summaryLanguage: 'auto', languages: [], translateTo: null, consentText: '', sayNotice: false, summaryKind: 'auto', summaryInstructions: '', afterAgent: null, fileIn: 'folder', databaseId: null, ...store.readSettings() };
   const persistSettings = () => store.saveSettings(settings);
   const writer = createMeetingNotes({ notes, store, settings, persistSettings });
+  const phoneWriter = phoneNotes ? createMeetingNotes({ notes: phoneNotes, store, settings, persistSettings }) : writer;
+  const writerFor = session => session.phoneKey ? phoneWriter : writer;
   let activeId = null, offer = null, capabilities = null, candidates = [], calendarEvents = [], closing = false, browser = null;
   let actions = Promise.resolve(), draining = null, summarizing = null, timer, currentJob = null, working = null, published = '';
   let separating = null;
@@ -52,7 +54,7 @@ export async function createMeetingService({ directory, notes, transcription, na
     return { excerpt, actionCount: actions.length, openActionCount: actions.filter(id => !session.completedActions?.[id]).length };
   };
   const publicSession = session => {
-    const { chunks, notices, speakerTurns, directory: privateDirectory, noteCreate, readable, typedNotes, ...value } = session;
+    const { chunks, notices, speakerTurns, phoneKey, phoneRetry, directory: privateDirectory, noteCreate, readable, typedNotes, ...value } = session;
     return { ...value, ...digest(session), chunkCount: chunks.length, processedChunks: chunks.filter(chunk => chunk.status === 'done').length, pendingChunks: chunks.filter(chunk => ['pending', 'processing'].includes(chunk.status)).length, failedChunks: chunks.filter(chunk => chunk.status === 'error').length };
   };
   const detail = (session, language) => {
@@ -124,7 +126,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   const recordError = (session, error) => { session.errors ||= []; const message = failureText(error); if (!session.errors.includes(message)) { session.errors.push(message); store.save(session); } };
   const syncNote = async (session, summary = store.readSummary(session.id)) => {
     if (session.deleted) return;
-    try { await writer.sync(session, store.transcript(session), summary); }
+    try { await writerFor(session).sync(session, store.transcript(session), summary); }
     catch (error) { session.noteError = failureText(error); store.save(session); }
   };
   const recover = session => {
@@ -177,7 +179,7 @@ export async function createMeetingService({ directory, notes, transcription, na
   }
   /** The user's typed notes: in the meeting block of a page, and in the meeting note itself. */
   async function ownNotes(session) {
-    const typed = shortText(session.typedNotes, 20_000), page = await writer.userText(session).catch(() => '');
+    const typed = shortText(session.typedNotes, 20_000), page = await writerFor(session).userText(session).catch(() => '');
     return [typed, page].filter(Boolean).join('\n\n');
   }
   /** The agent chosen in Meeting settings starts once per meeting, after its notes are written. Off until the user picks one. */
@@ -203,7 +205,7 @@ export async function createMeetingService({ directory, notes, transcription, na
       session.summaryError = null; session.nextSummaryRetryAt = null;
       await syncNote(session);
       if (session.deleted || session.summaryState !== 'running') return;
-      if (!settings.retainAudio && !session.noteError) { store.removeAudio(session.id); session.audioRetained = false; }
+      if (!settings.retainAudio && !session.noteError && !(session.phoneKey && session.speakerState === 'error')) { store.removeAudio(session.id); session.audioRetained = false; }
       // Whoever sees "ready" opens the note, so the note comes first.
       session.summaryState = 'ready'; session.state = finalState(session);
       if (settings.translateTo && settings.translateTo !== session.spoken?.[0]?.language && !session.translations?.[settings.translateTo]) requestTranslation(session, settings.translateTo);
@@ -445,18 +447,20 @@ export async function createMeetingService({ directory, notes, transcription, na
   };
 
   const linkPage = (session, pageId) => { if (typeof pageId === 'string' && /^[\w-]{1,100}$/.test(pageId) && pageId !== session.noteId) session.blockPages = [...new Set([...(session.blockPages || []), pageId])].slice(-10); };
-  async function createImport(path, value = {}) {
-    if (typeof path !== 'string' || !isAbsolute(path) || !importedAudio.test(path)) throw new Error('Choose an audio file: WAV, MP3, M4A, AAC, OGG, Opus, WebM or FLAC.');
+  async function createImport(path, value = {}, phone) {
+    if (typeof path !== 'string' || !isAbsolute(path) || !importedAudio.test(path)) throw new Error('Choose an audio file: WAV, MP3, M4A, CAF, 3GP, AAC, OGG, Opus, WebM or FLAC.');
     const file = statSync(path);
     if (!file.isFile() || file.size < 64) throw new Error('This file holds no audio.');
     if (file.size > 4 * 1024 ** 3) throw new Error('Recordings larger than 4 GB cannot be transcribed.');
     if (Object.hasOwn(value, 'languages') && value.languages !== undefined) value = { ...value, languages: languageList(value.languages) };
-    const id = randomUUID(), name = basename(path), extension = extname(path).toLowerCase();
+    const id = randomUUID(), extension = extname(path).toLowerCase(), name = phone ? 'Room meeting' + extension : basename(path);
     // The time of the file is the best guess of when the recording ended.
-    const startedAt = Math.min(Date.now(), Number.isFinite(file.mtimeMs) && file.mtimeMs > 0 ? file.mtimeMs : Date.now());
+    const startedAt = Math.min(Date.now(), phone?.startedAt ?? (Number.isFinite(file.mtimeMs) && file.mtimeMs > 0 ? file.mtimeMs : Date.now()));
     const session = { id, title: shortText(value.title) || shortText(name.slice(0, -extension.length), 160) || 'Recording', application: '', callId: '', conferenceId: '', startedAt, state: 'processing', elapsedMs: 0, muted: false, processId: 0, loopbackMode: 'system',
       summaryState: 'pending', errors: [], chunks: [], audioRetained: true, readable: true, ...(separateSpeakers && settings.separateSpeakers ? { speakerState: 'pending' } : {}), imported: { name: shortText(name, 200), extension: extension.slice(1) }, ...(value.languages ? { languages: value.languages } : {}) };
-    mkdirSync(store.audioDirectory(id), { recursive: true }); store.save(session);
+    if (phone) { session.phoneKey = phone.key; session.phoneRetry = phone.retry || 0; linkPage(session, phone.pageId); }
+    // Publish the session and the first pending chunk in one atomic store write.
+    mkdirSync(store.audioDirectory(id), { recursive: true });
     const copy = join(store.audioDirectory(id), `imported${extension}`);
     copyFileSync(path, copy);
     store.addChunk(session, { source: 'remote', index: 0, startMs: 0, endMs: 1000, path: copy, imported: true });
@@ -733,6 +737,34 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (!Object.hasOwn(methods, method)) return Promise.reject(new Error('Unknown meeting operation.'));
       // A double click and native events cannot create two recording sessions.
       const operation = actions.then(() => methods[method](params)); actions = operation.catch(() => {}); return operation;
+    },
+    // These two calls are internal to the paired link. No path is accepted from the phone.
+    phoneImport(path, phone) {
+      if (closing) throw new Error('Meetings are closing.');
+      const operation = actions.then(() => createImport(path, { title: phone.title }, phone));
+      actions = operation.catch(() => {});
+      return operation;
+    },
+    async phoneStatus(key, retry = 0) {
+      const session = [...store.sessions.values()].find(item => item.phoneKey === key);
+      if (!session) return null;
+      const { summaryState, speakerState, noteId } = session;
+      const failed = ['empty', 'error'].includes(summaryState) || (summaryState === 'pending' && session.summaryError)
+        || (summaryState === 'ready' && (session.noteError || speakerState === 'error'));
+      if (failed && retry > (session.phoneRetry || 0)) {
+        session.phoneRetry = retry;
+        if (speakerState === 'error') {
+          if (settings.separateSpeakers) session.speakerState = 'pending'; else delete session.speakerState;
+          delete session.speakerError;
+        }
+        if (summaryState === 'empty') for (const chunk of session.chunks) { chunk.again = true; chunk.status = 'pending'; }
+        await this.call('retry', { id: session.id });
+        return { state: 'transcribing', noteId };
+      }
+      if (failed) return { state: 'failed', noteId, error: summaryState === 'empty' ? 'No speech was heard.' :
+        session.noteError ? 'Check that the meeting page can be edited.' : session.summaryError ? 'Check the summary settings on your computer.' :
+        speakerState === 'error' ? 'Speaker separation failed on your computer.' : 'Check the speech model on your computer.' };
+      return { state: summaryState === 'ready' && noteId ? 'ready' : 'transcribing', noteId, title: session.title };
     },
     nativeEvent,
     async close() {

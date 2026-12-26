@@ -17,6 +17,7 @@ export function createHooks(store: Store): CoreHooks {
     useRecent: (limit = 20) => { const tree = useCell(store.tree); return useMemo(() => recent(tree, limit), [tree, limit]); },
     useSearch: query => useCell(useMemo(() => store.search(query), [query])),
     useVoice: () => useCell(store.voice),
+    useMeetings: () => useCell(store.meetings),
     useRecordings: () => useCell(store.recordings),
     useDatabase: (id, { viewId, search, month, archived, parentRow, pageId } = {}) => useCell(useMemo(() => store.database(id, { viewId, search, month, archived, parentRow, pageId }), [id, viewId, search, month, archived, parentRow, pageId])),
     useTrash: () => useCell(store.trash),

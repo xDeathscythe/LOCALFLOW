@@ -14,6 +14,10 @@ export type Microphone = {
   uri: string;
   stop(): Promise<void>;
 };
+export type RoomRecorder = {
+  reactivate(): Promise<void>; pause(): void; resume(): void; stop(): Promise<void>;
+  status(): { recording: boolean; seconds: number; canRecord: boolean };
+};
 export type KeyboardLink = {
   deviceId: string; hostId: string; hostKey: string; privateKey: string; endpoints: string[]; computer: string; language: string; cleanup: 'none' | 'light' | 'medium' | 'high';
 };
@@ -42,6 +46,7 @@ export type Platform = {
     remove(uri: string): void;
   };
   /** Rejects with a sentence for the user when the microphone is not available. */
+  room: { format: 'caf' | 'aac' | 'wav'; uri(id: string): string; start(id: string): Promise<RoomRecorder> };
   microphone(uri: string, events: { samples(samples: Float32Array, sampleRate: number): void; lost(): void }): Promise<Microphone>;
   /** Called with false when the app leaves the front, with true when it returns or the network changes. */
   onActive(listener: (active: boolean) => void): void;

@@ -119,6 +119,7 @@ jobs:
           npm ci --prefix mobile
           npm run test:mobile
           npm run test:mobile:desktop
+          npm run test:mobile:meeting-preview
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |
@@ -171,6 +172,8 @@ jobs:
           npm run test:meeting-speakers
           npm run test:meeting-speakers:ui
           python -m pip install --quiet faster-whisper==1.2.1 "av<19"
+          npm run test:meeting-phone
+          python tests/meeting-phone-audio.test.py
           npm run test:meeting-speakers:model
       - name: Install the Claude add-on on Windows
         if: contains(matrix.group, 'input') && runner.os == 'Windows'

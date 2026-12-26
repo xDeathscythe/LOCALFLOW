@@ -49,6 +49,10 @@ export type VoiceState = {
   text: string;               // the finished phrases joined
   error?: string;
 };
+export type Meeting = {
+  id: string; startedAt: number; seconds: number; title: string; pageId?: string; noteId?: string; error?: string;
+  state: 'starting' | 'recording' | 'paused' | 'interrupted' | 'saving' | 'waiting' | 'sending' | 'transcribing' | 'ready' | 'failed';
+};
 export type Recording = {
   id: string; createdAt: number; seconds: number; text: string; title?: string;
   source: 'voice' | 'shared'; state: 'transcribing' | 'waiting' | 'done' | 'failed'; error?: string;
@@ -84,6 +88,7 @@ export interface CoreHooks {
   /** Instant and offline; asks the computer as well when it is reachable. */
   useSearch(query: string): { hits: SearchHit[]; searching: boolean };
   useVoice(): VoiceState;
+  useMeetings(): Meeting[];
   useRecordings(): Recording[];
   useDatabase(id: string, options?: { viewId?: string; search?: string; month?: string; archived?: boolean; parentRow?: string; pageId?: string }): DatabaseResult & { more(): void; refresh(): void };
   useTrash(): { id: string; label: string; kind: NodeKind; deletedAt: string }[];
@@ -110,6 +115,11 @@ export interface CoreActions {
   uploadAsset(file: { uri: string; name: string; mime: string }): Promise<{ name: string; url: string; mime: string; size: number }>;
 
   /** Resolves when the microphone is open. */
+  startMeeting(pageId?: string): Promise<void>;
+  pauseMeeting(): void;
+  resumeMeeting(): void;
+  stopMeeting(): Promise<void>;
+  retryMeeting(id: string): void;
   startVoice(options?: { keepAudio?: boolean }): Promise<void>;
   /** Resolves with the finished recording. Offline it resolves at once with state 'waiting'. */
   stopVoice(): Promise<Recording>;

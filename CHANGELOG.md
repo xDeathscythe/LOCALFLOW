@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.
+
 - On iOS and Android, unfinished database text and number edits stay available for review after restarting.
 - Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,
   the draft is shown for copying. Escape cancels a new empty row even while it is being created. A cell

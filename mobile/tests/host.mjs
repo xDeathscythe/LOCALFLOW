@@ -15,14 +15,14 @@ export async function until(check, what, seconds = 20) {
   throw new Error(`Timed out: ${typeof what === "function" ? what() : what}`);
 }
 
-export async function createHost() {
+export async function createHost({ makeMeetings } = {}) {
   const directory = mkdtempSync(join(tmpdir(), 'lf-phone-')), sent = [], phones = [];
   let link, saved = null, count = 0;
   const speech = { sent, slow: 0, fail: null, busy: false };
   const transcription = {
     isBusy: () => speech.busy, cancel() {},
     async send(_action, { path, options }) {
-      const audio = readFileSync(path); sent.push({ size: audio.length, options });
+      const audio = readFileSync(path); speech.inspect?.(audio); sent.push({ size: audio.length, options });
       if (speech.slow) await sleep(speech.slow);
       if (speech.fail) throw new Error(speech.fail);
       const text = `Phrase of ${Math.round((audio.length - 44) / 32000)} seconds.`;
@@ -31,7 +31,9 @@ export async function createHost() {
   };
   const notes = createNotesService(directory, change => link?.notice('niwa-event', { type: 'notes-changed', ...change }));
   const gardens = createGardens({ directory, notes, generate: async () => { throw new Error('No model in this test.'); }, notify: value => link?.notice('garden-state', value) });
+  const meetings = await makeMeetings?.({ directory, notes, transcription });
   link = createLinkService({
+    getMeetings: meetings && (async () => meetings),
     directory, notes, transcription, garden: gardens.call, version: '0.4.0', name: () => 'Studio', firewall: null,
     vault: { read: async () => saved && structuredClone(saved), write: async value => { saved = structuredClone(value); } },
     status: async () => ({ speech: { model: 'large-v3', language: 'auto', ready: true }, ai: true }),
@@ -51,7 +53,7 @@ export async function createHost() {
       };
       phones.push(phone); return phone;
     },
-    async close() { for (const phone of phones) { phone.close(); await phone.engine.idle().catch(() => {}); try { phone.platform.close(); } catch { /* closed by quit */ } } await link.close(); await notes.close?.(); await sleep(100); rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); },
+    async close() { for (const phone of phones) { phone.close(); await phone.engine.idle().catch(() => {}); try { phone.platform.close(); } catch { /* closed by quit */ } } await link.close(); await meetings?.close(); await notes.close?.(); await sleep(100); rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); },
   };
   return host;
 }

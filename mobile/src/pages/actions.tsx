@@ -10,6 +10,7 @@ import { openSheet } from '@/ui/sheets';
 import { T } from '@/ui/Text';
 import { showError, showToast } from '@/ui/toast';
 import { ago } from '@/ui/time';
+import { offerMeeting } from '@/voice/RoomMeetings';
 import { PageIcon } from './PageIcon';
 import { PagePicker } from './PagePicker';
 
@@ -51,6 +52,7 @@ function PageActions({ node, inside }: { node: NoteNode; inside: boolean }) {
       </View>}
       actions={[
         !inside && { icon: 'open', label: 'Open', run: () => openPage(node.id) },
+        node.kind === 'note' && { icon: 'mic', label: 'Record a meeting', run: () => offerMeeting(node.id) },
         { icon: 'star', label: favorite ? 'Remove from favourites' : 'Add to favourites', run: () => toggleFavorite(node.id, favorites) },
         node.kind !== 'database' && !node.presentation?.locked && { icon: 'plus', label: 'New page inside', run: () => void newPage(node.id) },
         !node.presentation?.locked && { icon: 'rename', label: 'Rename', run: () => rename(node) },

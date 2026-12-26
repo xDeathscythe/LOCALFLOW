@@ -87,7 +87,7 @@ async function getMeetings() {
   if (!meetingsReady) meetingsReady = (async () => {
     const { createMeetingService } = await import('../host/meetings/session.mjs');
     const { separateSpeakers } = await import('../host/meetings/speakers.mjs');
-    meetings = await createMeetingService({ separateSpeakers, directory, notes:(await getNotes()).meetings, transcription, native,
+    meetings = await createMeetingService({ separateSpeakers, directory, notes:(await getNotes()).meetings, phoneNotes: (await getNotes()).phoneMeetings, transcription, native,
       announce: async (text, signal) => {
         const { speakNotice } = await import('../host/meetings/notice.mjs');
         return speakNotice(text, signal, voiceModel(), language => {
@@ -128,7 +128,7 @@ async function getAccount() {
 async function getLink() {
   if (!linkReady) linkReady = (async () => {
     const { createLinkService } = await import('../host/link/index.mjs');
-    link = createLinkService({ directory, notes: (await getNotes()).main, transcription, notify: value => notify('link-state', value), account: () => account?.state(),
+    link = createLinkService({ directory, getMeetings, notes: (await getNotes()).main, transcription, notify: value => notify('link-state', value), account: () => account?.state(),
       name: () => account?.state().name || require('node:os').hostname(), version: require('../package.json').version,
       garden: (action, value) => { if (!handlers['garden-call']) throw new Error('Gardens are not available on this computer.'); return handlers['garden-call'](action, value); },
       status: async () => ({ speech: { model: transcriptionConfig?.whisperModel || process.env.LOCALFLOW_WHISPER_MODEL || '', language: transcriptionConfig?.language || process.env.LOCALFLOW_WHISPER_LANGUAGE || '', ready: Boolean(transcriptionConfig) }, ai: aiConnected ?? await Promise.race([auth.inspect().then(state => state.connected, () => false), new Promise(done => setTimeout(done, 2000, false))]) }) });
