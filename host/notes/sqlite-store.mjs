@@ -1,14 +1,14 @@
-import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { displayValue } from './database-engine.mjs';
+import { openDatabase } from './open-database.mjs';
 
 // One authoritative transactional store. Old files are a recovery snapshot, not a second writer.
 export function openNotesDatabase(root) {
   mkdirSync(root, { recursive:true });
-  const db = new DatabaseSync(join(root,'workspace.sqlite'));
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;
+  const db = openDatabase(join(root,'workspace.sqlite'));
+  db.exec(`
     CREATE TABLE IF NOT EXISTS workspace_meta(key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS pages(id TEXT PRIMARY KEY,parent_id TEXT,position INTEGER NOT NULL,metadata TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS pages_parent ON pages(parent_id,position);

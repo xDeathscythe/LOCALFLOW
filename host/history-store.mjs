@@ -15,7 +15,7 @@ export function createHistoryStore(directory, { temporary = join(directory, 'run
   const root = join(directory, 'history'), audio = join(root, 'audio');
   mkdirSync(audio, { recursive: true, mode: 0o700 });
   const db = new DatabaseSync(join(root, 'history.sqlite'));
-  db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000;
+  db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS transcripts(id TEXT PRIMARY KEY,name TEXT NOT NULL,kind TEXT NOT NULL,created INTEGER NOT NULL,path TEXT,owned INTEGER NOT NULL DEFAULT 0,duration REAL,language TEXT,model TEXT,search TEXT NOT NULL,result TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS transcripts_created ON transcripts(created DESC);`);
