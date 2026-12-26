@@ -141,9 +141,14 @@ try {
   await page.keyboard.press(`${mod}+Shift+z`); await until(async () => (await read(1)).priority === 'Low' && (await read(1)).ready === true && await projects() === before + 1, 'redo brings both, without a second run');
   await db.patch(id, { metadata: { automations: [] } });
 
+  // Feed: the text of a post starts under its title. Chart: three bars in a wide chart are bars, not hairlines.
+  await db.view('Feed'); await page.locator('.dbFeed article .ProseMirror').first().waitFor(); const indent = await page.locator('.dbFeed article').first().evaluate(article => article.querySelector('.ProseMirror p, .ProseMirror > *').getBoundingClientRect().left - article.querySelector('.dbFeedTitle').getBoundingClientRect().left);
+  assert(Math.abs(indent) < 4, `the text of a post is ${indent}px off its title`);
+  await db.view('Cost'); await page.locator('.dbMark path').first().waitFor(); const thickest = await page.evaluate(() => Math.max(...[...document.querySelectorAll('.dbMark path')].map(path => path.getBoundingClientRect().width))); assert(thickest > 36, `bars are ${thickest}px wide`);
+
   // Opening a view loads its rows once.
-  await db.view('All'); await page.evaluate(() => { const invoke = window.__harnessInvoke; window.__pages = 0; window.__harnessInvoke = (command, value) => { if (command === 'host_call' && value.method === 'notes-databasePage' && !value.args?.[0]?.metadataOnly) window.__pages++; return invoke(command, value); }; });
-  await db.view('By priority'); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => window.__pages), 1, 'a view is loaded once when it opens');
+  await db.view('All'); await page.evaluate(() => { const invoke = window.__harnessInvoke; window.__pages = 0; window.__harnessInvoke = (command, value) => { if (command === 'host_call' && value.method === 'notes-databasePage' && !value.args?.[0]?.metadataOnly && value.args?.[0]?.viewId === 'grouped') { window.__pages++; (window.__asked ||= []).push(JSON.stringify(value.args[0]).slice(0, 300)); } return invoke(command, value); }; });
+  await db.view('By priority'); await page.waitForTimeout(800); assert.equal(await page.evaluate(() => window.__pages), 1, `a view is loaded once when it opens: ${await page.evaluate(() => window.__asked?.join('\n'))}`);
 
   assert.deepEqual(app.errors, []);
   console.log(`Database work checks passed (${platform}).`);

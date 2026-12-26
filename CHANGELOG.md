@@ -31,6 +31,8 @@
   sub-items made from the row menu go into the group of their parent, in the order made. Sums, averages and other
   calculations are written in the format of their property (1200.5, not 1,200.50). Keys typed after Tab while a new
   row is still being made (more Tabs, a number, Enter) are carried out instead of lost.
+- Database views: feed posts start their text under the title; chart bars of a few categories are no longer
+  hairlines; timeline names beside short bars keep clear of dependency arrows.
 - Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back
   what automations did after it and no longer starts them again (which made duplicate pages). Renaming a template
   renames its page; pages made by a repeating template are named like it; template actions open with the right arrow.
