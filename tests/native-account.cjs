@@ -3,7 +3,8 @@ const path = require('node:path');
 
 module.exports = async (page, directory) => {
   await page.getByRole('button', { name: 'Open profile menu', exact: true }).click();
-  await page.getByRole('button', { name: 'Account & connections', exact: true }).click();
+  await page.locator('#profile-menu').getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Account', exact: true }).click();
   const panel = page.getByRole('region', { name: 'Account and connections', exact: true });
   await panel.waitFor();
   const initial = await page.evaluate(() => window.localflow.accountCall('status'));
