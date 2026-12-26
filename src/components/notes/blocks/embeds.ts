@@ -1,6 +1,8 @@
-// Addresses that can be shown inside a page. The hosts are listed in src/lib/embed-hosts.json; the content security
-// policy in src-tauri/tauri.conf.json and the navigation rule in src-tauri/src/embeds.rs allow exactly these.
+// Addresses that can be shown inside a page. The providers below are listed in src/lib/embed-hosts.json and always
+// allowed by the navigation rule in src-tauri/src/embeds.rs. Any other page is asked about first: the host reads its
+// answer headers and oEmbed address (host/notes/embed-check.cjs) and the shell allows the frame after a yes.
 import hosts from '../../../lib/embed-hosts.json';
+import type { EmbedCheck } from '../../../lib/features-editor';
 
 export type Embed = { src: string; provider: string; /** width / height */ ratio?: number; height?: number };
 const id = '([\\w-]+)';
@@ -51,4 +53,27 @@ export function embedFor(value: string): Embed | null {
   for (const [provider, pattern, build, size] of rules) { const match = pattern.exec(url.host + url.pathname); if (!match) continue; const src = build(match, url); if (src && hosts.includes(new URL(src).host)) return { src, provider, ...size }; }
   return null;
 }
-export const embedProviders = [...new Set(rules.map(rule => rule[0]))].sort();
+/** Providers without a fixed frame address: their pages are checked like any other (see pageEmbed). */
+const checked: [string, RegExp][] = [
+  ['GitHub Gist', /^gist\.github\.com\/(?:[\w-]+\/)?[0-9a-f]{20,40}/i], ['Framer', /^(?:[\w-]+\.framer\.(?:website|app|ai|media)|framer\.com\/(?:projects|share|embed))\//],
+  ['Abstract', /^(?:share|app)\.goabstract\.com\//], ['Sketch', /^(?:www\.)?sketch\.com\/(?:s|embed)\//], ['Hex', /^app\.hex\.tech\//], ['Slideshare', /^(?:www\.)?slideshare\.net\/.+/],
+  ['InVision', /^(?:[\w-]+\.)?(?:invisionapp\.com|invis\.io)\//],
+];
+/** Services that are gone: their links cannot be shown any more. */
+const closed: Record<string, string> = { InVision: 'InVision closed its service at the end of 2024; its links no longer open.' };
+export type PageEmbed = { url: string; provider: string; closed?: string };
+/** Any web page that is not one of the providers above. Whether it may be framed is decided by the host. */
+export function pageEmbed(value: string): PageEmbed | null {
+  if (embedFor(value)) return null; let url: URL; try { url = new URL(value.trim()); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
+  const provider = checked.find(([, pattern]) => pattern.test(url.host + url.pathname))?.[0] || url.hostname.replace(/^www\./, '');
+  return { url: url.href, provider, ...(closed[provider] ? { closed: closed[provider] } : {}) };
+}
+const checks = new Map<string, Promise<EmbedCheck>>();
+/** The host's answer for a page, asked once per address while the app runs. */
+export function checkEmbed(url: string, force = false): Promise<EmbedCheck> {
+  const key = `${force}\n${url}`; let known = checks.get(key);
+  if (!known) { known = window.localflow.notesCall('embedCheck', { url, parent: location.origin, force }).catch(failure => ({ frame: false, reason: failure instanceof Error ? failure.message : String(failure), retry: true })); checks.set(key, known); void known.then(result => { if (!result.frame && result.retry) checks.delete(key); }); }
+  return known;
+}
+export const embedProviders = [...new Set([...rules.map(rule => rule[0]), ...checked.map(rule => rule[0]).filter(name => !closed[name])])].sort();

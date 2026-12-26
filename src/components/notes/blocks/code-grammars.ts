@@ -17,7 +17,7 @@ const haskellish = (hljs: HLJSApi, keyword: string, type: string, literal = '', 
 
 const abap: LanguageFn = hljs => ({
   name: 'ABAP', case_insensitive: true,
-  keywords: { $pattern: /[\w-]+/,
+  keywords: { $pattern: '[\\w-]+',
     keyword: words(`report program data types type ref to value constants field-symbols parameters select-options tables class endclass definition implementation
       public private protected section method methods endmethod form endform perform using changing returning importing exporting exceptions raising raise
       if else elseif endif case when others endcase do enddo while endwhile loop at into endloop select from where endselect order by group up rows
@@ -39,7 +39,7 @@ const dhall: LanguageFn = hljs => ({
 });
 const racket: LanguageFn = hljs => ({
   name: 'Racket',
-  keywords: { $pattern: /[^\s()[\]{}",'`;#|\\]+/, keyword: words('define define-values define-syntax define-syntax-rule define-struct lambda λ case-lambda let let* letrec let-values let*-values letrec-values if cond case else when unless begin begin0 and or not set! quote quasiquote unquote unquote-splicing syntax-rules syntax-case require provide module module+ module* struct match match-define for for/list for/vector for/hash for/fold for/sum for* do with-handlers parameterize raise error values call-with-values dynamic-wind delay force'), literal: words('#t #f #true #false null empty'), built_in: words('car cdr cons list list? null? pair? map filter foldl foldr apply append length reverse first rest second third assoc member display displayln printf format string-append number->string string->number vector hash hash-ref hash-set! add1 sub1 equal? eq? eqv? zero? void') },
+  keywords: { $pattern: '[^\\s()[\\]{}",\'`;#|\\\\]+', keyword: words('define define-values define-syntax define-syntax-rule define-struct lambda λ case-lambda let let* letrec let-values let*-values letrec-values if cond case else when unless begin begin0 and or not set! quote quasiquote unquote unquote-splicing syntax-rules syntax-case require provide module module+ module* struct match match-define for for/list for/vector for/hash for/fold for/sum for* do with-handlers parameterize raise error values call-with-values dynamic-wind delay force'), literal: words('#t #f #true #false null empty'), built_in: words('car cdr cons list list? null? pair? map filter foldl foldr apply append length reverse first rest second third assoc member display displayln printf format string-append number->string string->number vector hash hash-ref hash-set! add1 sub1 equal? eq? eqv? zero? void') },
   contains: [{ scope: 'meta', begin: /^#lang\b.*$/ }, hljs.COMMENT(/;/, /$/), hljs.COMMENT(/#\|/, /\|#/, { contains: ['self'] }), hljs.COMMENT(/#;/, /\s/), hljs.QUOTE_STRING_MODE, { scope: 'string', begin: /#\\(?:space|newline|tab|nul|[^\s()])/ }, { scope: 'symbol', begin: /'[^\s()[\]{}",'`;#|\\]+/ }, { scope: 'literal', begin: /#(?:t|f|true|false)\b/ }, { scope: 'number', begin: /[-+]?\b\d+(?:\.\d+)?(?:[eE][-+]?\d+)?(?:\/\d+)?\b/ }],
 });
 const hcl: LanguageFn = hljs => {

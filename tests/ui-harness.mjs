@@ -17,9 +17,10 @@ const { storeUploads } = await import('../host/notes/uploads.mjs');
 const { resolveAsset } = (await import('../host/notes/asset-path.cjs')).default;
 const types = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
 
-export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false } = {}) {
-  // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows.
-  const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp : '';
+export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false, frameHosts = [] } = {}) {
+  // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows;
+  // frameHosts adds test servers of this computer to its frame-src.
+  const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp.replace(/frame-src ([^;]+)/, (_all, list) => `frame-src ${[list, ...frameHosts].join(' ')}`) : '';
   const temporary = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
   const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };

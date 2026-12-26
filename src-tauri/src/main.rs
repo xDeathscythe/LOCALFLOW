@@ -52,10 +52,22 @@ async fn host_call(
         && !(window.label() == command_search::LABEL && command_search::allows_host(&method)) {
         return Err("This operation belongs to the main window.".into());
     }
-    app.state::<Desktop>()
+    // A page that the host found frameable (host/notes/embed-check.cjs) may load in a frame from now on.
+    let embed_check = method == "notes-call" && args.get(0).and_then(Value::as_str) == Some("embedCheck");
+    let result = app.state::<Desktop>()
         .bridge
         .call(&app, &method, args)
-        .await
+        .await;
+    if embed_check {
+        if let Ok(value) = &result {
+            if value["frame"] == Value::Bool(true) {
+                if let Some(src) = value["src"].as_str() {
+                    embeds::approve(src);
+                }
+            }
+        }
+    }
+    result
 }
 #[tauri::command]
 async fn native_call(

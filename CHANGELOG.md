@@ -21,6 +21,11 @@
 - Code blocks: "Tidy code" also for SQL, XML, PHP, Python, Rust, Go, TOML, shell, Zig, C, C++, C#, Java,
   Objective-C, Protobuf, Arduino and Verilog, all on this computer and loaded only when first used. ABAP, Agda,
   Dhall, Idris, PureScript, Racket, HCL, Solidity and Zig are coloured by grammars of their own.
+- Embeds: any web page can be embedded. LocalFlow first reads whether the site allows frames (its answer headers)
+  and uses the site's oEmbed frame when it offers one; otherwise the block says why and offers a bookmark. GitHub
+  gists show their files as code; Framer, Abstract, Sketch, Hex and Slideshare are in the embed menu. Bookmarks take
+  title, author, provider and picture from oEmbed (Figma, Slideshare and every site that names an oEmbed address),
+  and a private Google file says that it is private instead of showing the sign-in page.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

@@ -69,6 +69,8 @@ try {
   const server = http.createServer((request, response) => {
     if (request.url === '/old') return response.writeHead(302, { Location: '/page' }).end();
     if (request.url.endsWith('.png')) return response.writeHead(200, { 'Content-Type': 'image/png' }).end(png);
+    if (request.url === '/deck') return response.writeHead(200, { 'Content-Type': 'text/html' }).end(`<html><head><link rel="alternate" type="application/json+oembed" href="/deck.json"></head><body>App</body></html>`);
+    if (request.url === '/deck.json') return response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify({ title: 'Quarterly deck', author_name: 'Ana', provider_name: 'Slides Co', thumbnail_url: `http://127.0.0.1:${server.address().port}/thumb.png` }));
     if (request.url === '/page') return response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end('<html><head><title>Plain</title><meta property="og:title" content="A &amp; B  title"><meta name="description" content="Über text"><meta property="og:image" content="/cover.png"><link rel="icon" href="icon.png"></head><body>x</body></html>');
     response.writeHead(404).end();
   });
@@ -80,6 +82,7 @@ try {
   const preview = await host.linkPreview({ url: base + '/old' });
   assert.equal(preview.title, 'A & B title'); assert.equal(preview.description, 'Über text'); assert.equal(preview.url, base + '/page'); assert.match(preview.image, /^localflow-asset:\/\//); assert.match(preview.icon, /^localflow-asset:\/\//);
   await assert.rejects(host.linkPreview({ url: base + '/none' }), /404/);
+  const deck = await host.linkPreview({ url: base + '/deck' }); assert.equal(deck.title, 'Quarterly deck'); assert.equal(deck.description, 'By Ana'); assert.equal(deck.site, 'Slides Co'); assert.match(deck.image, /^localflow-asset:\/\//, 'oEmbed gives title, author, provider and picture.');
   assert.equal(await host.assetSaveAs({ url: preview.image, name: 'My/picture' }), join(directory, 'copy.png')); assert(existsSync(join(directory, 'copy.png'))); assert.equal(saved[0][1].defaultName, 'My-picture.png');
   assert.equal((await host.assetInfo({ url: preview.image })).size, png.length); server.close();
 
