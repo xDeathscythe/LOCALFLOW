@@ -19,7 +19,7 @@ export function makeCertificate() {
   return { cert: `-----BEGIN CERTIFICATE-----\n${certificate.toString('base64').replace(/.{64}/g, '$&\n')}\n-----END CERTIFICATE-----\n`, key: privateKey.export({ type: 'pkcs8', format: 'pem' }) };
 }
 
-/** A web server with routes: { 'GET /path': (request, body, url) => ({ status?, json?, text?, type?, headers? }) }. */
+/** A web server with routes: { 'GET /path': (request, body, url) => ({ status?, json?, text?, body? (bytes), type?, headers? }) }; 'GET /path/*' matches below. */
 export async function webStandIn(routes) {
   const seen = [];
   const server = createServer(async (request, response) => {
@@ -28,7 +28,7 @@ export async function webStandIn(routes) {
     const route = routes[`${request.method} ${url.pathname}`] || Object.entries(routes).find(([key]) => key.endsWith('*') && `${request.method} ${url.pathname}`.startsWith(key.slice(0, -1)))?.[1];
     const answer = route ? await route(request, body, url) : { status: 404, json: { message: 'Not Found' } };
     response.writeHead(answer.status || 200, { 'Content-Type': answer.type || (answer.json !== undefined ? 'application/json' : 'text/plain'), ...(answer.headers || {}) });
-    response.end(answer.json !== undefined ? JSON.stringify(answer.json) : answer.text || '');
+    response.end(answer.body !== undefined ? answer.body : answer.json !== undefined ? JSON.stringify(answer.json) : answer.text || '');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return { url: `http://127.0.0.1:${server.address().port}`, seen, close: () => new Promise(resolve => server.close(resolve)) };

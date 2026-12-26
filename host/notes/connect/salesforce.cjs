@@ -67,10 +67,14 @@ const salesforce = {
     }
     // The columns are the fields of the records, relationships flattened (Owner.Name).
     const flat = records.slice(0, MAX_ITEMS).map(record => { const out = {}; const walk = (value, prefix) => { for (const [key, inner] of Object.entries(value || {})) { if (key === 'attributes') continue; const name = prefix ? `${prefix}.${key}` : key; if (inner && typeof inner === 'object' && !Array.isArray(inner)) walk(inner, name); else out[name] = inner; } }; walk(record, ''); out.__type = record.attributes?.type || ''; return out; });
-    const keys = [...new Set(flat.flatMap(row => Object.keys(row)))].filter(key => key !== '__type' && key !== 'Id').slice(0, 60), title = TITLE.find(name => keys.includes(name)) || keys[0] || 'Id';
+    // An empty relationship (Owner: null) next to a filled one (Owner.Name) is the same column.
+    const every = [...new Set(flat.flatMap(row => Object.keys(row)))], keys = every.filter(key => key !== '__type' && key !== 'Id' && !every.some(other => other.startsWith(`${key}.`))).slice(0, 60);
+    for (const row of flat) for (const key of keys) if (key.includes('.') && !(key in row)) row[key] = null;
+    const title = TITLE.find(name => keys.includes(name)) || keys[0] || 'Id';
     const type = key => { const values = flat.map(row => row[key]).filter(value => value !== null && value !== undefined && value !== ''); if (!values.length) return 'text'; if (values.every(value => typeof value === 'number')) return 'number'; if (values.every(value => typeof value === 'boolean')) return 'checkbox'; if (values.every(value => /^\d{4}-\d{2}-\d{2}(T|$)/.test(String(value)))) return 'date'; if (/(^|\.)(StageName|Status|Priority|Type|Industry|LeadSource|Origin)$/.test(key)) return 'select'; return 'text'; };
     const label = key => key.replace(/__c$/, '').replace(/_/g, ' ').replace(/\.Name$/, '').replace(/([a-z])([A-Z])/g, '$1 $2');
-    const columns = [{ key: 'title', name: 'Name', type: 'title' }, { key: 'key', name: 'ID', type: 'text' }, ...keys.filter(key => key !== title).map(key => ({ key: `sf:${key}`, name: label(key), type: type(key), field: key })), { key: 'link', name: 'Link', type: 'url' }];
+    const taken = new Set(['Name', 'ID', 'Link']), unique = key => { let name = label(key) || key; if (taken.has(name)) name = key; for (let count = 2; taken.has(name); count++) name = `${key} ${count}`; taken.add(name); return name; };
+    const columns = [{ key: 'title', name: 'Name', type: 'title' }, { key: 'key', name: 'ID', type: 'text' }, ...keys.filter(key => key !== title).map(key => ({ key: `sf:${key}`, name: unique(key), type: type(key), field: key })), { key: 'link', name: 'Link', type: 'url' }];
     const page = salesforce.lightning(settings);
     const items = flat.map(row => ({ title: clean(row[title]) || row.Id, key: row.Id, link: `https://${page}/lightning/r/${row.__type}/${row.Id}/view`, ...Object.fromEntries(columns.filter(column => column.field).map(column => [column.key, column.type === 'date' ? day(row[column.field]) : column.type === 'checkbox' ? (row[column.field] ? 'true' : 'false') : row[column.field] == null ? '' : String(row[column.field])])) }));
     return { key: 'key', items, columns: columns.map(({ key, name, type: kind }) => ({ key, name, type: kind })) };
