@@ -52,7 +52,7 @@ function Screens() {
       <StatusBar style={name === 'night' ? 'light' : 'dark'} />
       {/* Android's screen reader leaves alone what is covered; iOS knows from accessibilityViewIsModal. */}
       <View style={{ flex: 1 }} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
+        <Stack screenOptions={{ headerShown: false, statusBarStyle: name === 'night' ? 'light' : 'dark', contentStyle: { backgroundColor: colors.ground } }}>
           <Stack.Screen name="search" options={{ animation: 'fade', animationDuration: 120 }} />
           <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack>

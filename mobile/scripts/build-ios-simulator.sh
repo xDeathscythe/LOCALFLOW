@@ -8,5 +8,5 @@ derived=${1:-"$PWD/ios/build/DerivedData"}
 (cd ios && pod install)
 xcodebuild -workspace ios/LocalFlow.xcworkspace -scheme LocalFlow -configuration Release \
   -destination 'generic/platform=iOS Simulator' -derivedDataPath "$derived" \
-  ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
+  ARCHS="$(uname -m)" ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- build
 echo "Built $derived/Build/Products/Release-iphonesimulator/LocalFlow.app"

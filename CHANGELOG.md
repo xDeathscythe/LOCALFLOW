@@ -4,6 +4,7 @@
 
 - Phone changes now build a Release app for the iPhone simulator and an installable Android APK.
   Windows release drafts include the development-signed Android APK for testing.
+- The phone status bar stays readable when the app theme differs from the system theme.
 
 - On iOS and Android, unfinished database text and number edits stay available for review after restarting.
 - Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,

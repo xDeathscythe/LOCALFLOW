@@ -59,7 +59,7 @@ path with a password file at `<keystore>.pass`. Keep both files outside the repo
 On a Mac with Xcode, an installed iOS Simulator runtime and CocoaPods, run
 `./scripts/build-ios-simulator.sh`. It prints the path to a Release app for the simulator.
 You can pass an absolute temporary DerivedData directory as the first argument.
-No Apple account is needed for the simulator. TestFlight or App Store distribution requires an
+Local ad hoc signing preserves the simulator entitlements needed for secure storage. No Apple account is needed for the simulator. TestFlight or App Store distribution requires an
 Apple Developer Program team, access to App Store Connect, a distribution signing identity and
 provisioning profiles for the app and sharing extension with the shared App Group
 `group.app.localflow.mobile`. Configure these in Xcode or [EAS Build](https://docs.expo.dev/build/introduction/).
@@ -68,7 +68,7 @@ The simulator app cannot be installed on a physical iPhone.
 The **Windows and macOS** workflow compares `mobile/` and `host/link/` against the last green run.
 Select **Only build and test Android and iPhone** for a manual phone-only run. It keeps the development
 APK and screenshots. Android opens the first screen and pairs with a temporary host to fetch a test note.
-The iPhone job launches the Release app on a new simulator. The **Windows release** workflow includes
+The iPhone job checks for the welcome button on a new simulator using on-device text recognition. The **Windows release** workflow includes
 `LocalFlow-<version>-Android-development.apk` in the same draft and checksum list as Windows.
 
 On the computer turn on **Profile > Phone** and scan the code it shows.
