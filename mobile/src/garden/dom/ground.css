@@ -1,0 +1,8 @@
+html, body, #root { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+.garden { font-family: Manrope, system-ui, sans-serif; }
+/* On the phone the garden is as black as the pages around it, and the stones are flat. */
+.garden:not([data-day]) {
+  --ground: #000; --panel: rgba(13, 13, 14, .95); --sheet: #0d0d0e; --panel-shadow: 0 0 0 1px rgba(255, 255, 255, .08); --ink: #e4e5e7; --soft: #96999f; --line: rgba(255, 255, 255, .08); --press: rgba(255, 255, 255, .07);
+  --stone: #1b1c1e; --stone-ink: #e4e5e7; --stone-soft: #96999f; --stone-light: rgba(255, 255, 255, .06); --stone-dark: transparent; --cast: none;
+  --pale: #dcdde0; --pale-ink: #0d0d0e; --moss: #27301f; --moss-ink: #dfe8d3; --moss-soft: #a9c08a; --leaf: #3b221a; --leaf-ink: #f6ddd0; --leaf-soft: #e0a88d;
+}

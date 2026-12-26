@@ -19,7 +19,7 @@ worker._whisper_model = model
 worker._whisper_model_key = ("large-v3", "cuda", "float16", "test")
 os.environ["LOCALFLOW_WHISPER_MODEL"] = "large-v3"
 with contextlib.redirect_stdout(io.StringIO()):
-    for language in ("en", "auto", "sr", "ja", "ar", "hi", "de", "zh"):
+    for language in ("en", "auto", "sr-en", "sr", "ja", "ar", "hi", "de", "zh"):
         worker.configure_model("test", {"language": language})
         assert worker._whisper_model is model
         assert worker.configured_language() == language
@@ -30,6 +30,15 @@ with contextlib.redirect_stdout(io.StringIO()):
     else:
         raise AssertionError("Invalid configuration accepted")
 print("Language changes preserve the loaded model")
+
+# A phone's recording may name its own language; the saved setting stays.
+heard = []
+with contextlib.redirect_stdout(io.StringIO()):
+    original, worker.transcribe_audio = worker.transcribe_audio, lambda request, path, language=None: heard.append(language) or {"text": "", "segments": [], "language": "ja", "duration": 0}
+    for options in ({"language": "ja"}, {}):
+        worker.handle_transcribe({"id": "phone", "params": {"path": "x", "options": options}})
+    worker.transcribe_audio = original
+assert heard == ["ja", None] and worker.configured_language() == "zh"
 
 # Inference is lazy: consume the generator and initialize VAD before reporting ready.
 from types import SimpleNamespace

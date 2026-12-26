@@ -32,7 +32,7 @@ async function runNoteSkill({ directory, binary, settings }, value, Client = Cod
       });
       void (async () => {
         await client.initialize();
-        if (!(await client.request('account/read', { refreshToken: false })).account) throw new Error('Connect Codex in Settings to use writing skills.');
+        if (!(await client.request('account/read', { refreshToken: false })).account) throw Object.assign(new Error('Connect Codex in Settings to use writing skills.'), { code: 'NOT_CONNECTED' });
         const catalog = (await client.request('model/list')).data;
         const model = catalog.find(item => item.model === settings.model) || catalog.find(item => item.isDefault) || catalog[0];
         if (!model) throw new Error('No writing model is available.');

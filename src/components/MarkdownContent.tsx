@@ -1,6 +1,8 @@
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Copy, FilePlus2, Pin } from 'lucide-react';
+import { Copy, FilePlus2, Sprout } from 'lucide-react';
+import { placeNear, sizeOf } from '../garden/geometry.mjs';
+import type { Garden, GardenSummary, Thought } from '../garden/types';
 import { memo, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';
 
 let highlighter: Promise<typeof import('rehype-highlight')> | undefined;
@@ -27,14 +29,14 @@ export function MessageActions({ content }: { content: string }) {
     try { await window.localflow.notesCreate({ label: `Niwa · ${new Date().toLocaleString()}`, content }); setStatus('Saved to Notes'); }
     catch (error) { setStatus(String(error)); }
   };
-  const pin = async () => {
+  const plant = async () => {
     try {
-      let state = await window.localflow.brainstormCall('load');
-      let board = state.sessions.slice().reverse().find(s => s.mode === 'board');
-      if (!board) { state = await window.localflow.brainstormCall('create', { mode: 'board', title: 'Idea board' }); board = state.sessions.at(-1)!; }
-      await window.localflow.brainstormCall('pin', { id: board.id, pin: { id: crypto.randomUUID(), kind: 'message', title: 'Niwa message', body: content.slice(0, 30000), x: 40 + board.pins.length % 4 * 250, y: 40 + Math.floor(board.pins.length / 4) * 230 } });
-      setStatus('Pinned to Idea board');
+      const { gardens } = await window.localflow.gardenCall<{ gardens: GardenSummary[] }>('list');
+      const garden = await window.localflow.gardenCall<Garden>(gardens.length ? 'open' : 'create', gardens.length ? { id: gardens[0].id } : {});
+      const thought: Thought = { id: crypto.randomUUID(), text: Array.from(content).slice(0, 4000).join(''), x: 0, y: 0, kind: 'thought', by: 'niwa', createdAt: Date.now() };
+      await window.localflow.gardenCall('edit', { id: garden.id, ops: [{ type: 'put', thought: { ...thought, ...placeNear(garden.thoughts, garden.thoughts.at(-1) ?? thought, sizeOf(thought)) } }] });
+      setStatus(garden.title ? `Planted in “${garden.title}”` : 'Planted in your garden');
     } catch (error) { setStatus(String(error)); }
   };
-  return <div className="messageActions"><button aria-label="Copy message" title="Copy message" onClick={() => void window.localflow.copyText(content)}><Copy size={13} /></button><button aria-label="Save to Notes" title="Save to Notes" onClick={() => void save()}><FilePlus2 size={13} /></button><button aria-label="Pin to Idea board" title="Pin to Idea board" onClick={() => void pin()}><Pin size={13} /></button><span role="status">{status}</span></div>;
+  return <div className="messageActions"><button aria-label="Copy message" title="Copy message" onClick={() => void window.localflow.copyText(content)}><Copy size={13} /></button><button aria-label="Save to Notes" title="Save to Notes" onClick={() => void save()}><FilePlus2 size={13} /></button><button aria-label="Plant in the garden" title="Plant in the garden" onClick={() => void plant()}><Sprout size={13} /></button><span role="status">{status}</span></div>;
 }

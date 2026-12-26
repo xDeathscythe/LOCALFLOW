@@ -1,0 +1,79 @@
+.phonePage { width: 100%; min-height: 0; padding: 28px max(clamp(20px, 4cqi, 40px), (100% - 800px) / 2) 40px; overflow: auto; font-size: 13px; line-height: 1.55; }
+.phonePage p { color: var(--color-text-soft); }
+.phonePage h2 { font-size: 15px; font-weight: 550; letter-spacing: -.2px; }
+.phonePage button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 13px; border-radius: 9px; background: var(--niwa-control-bg); color: var(--color-text); font-size: 12px; white-space: nowrap; }
+.phonePage button:not(:disabled):hover { background: var(--niwa-control-hover); }
+.phonePage .phonePrimary { background: var(--color-text); color: var(--workspace-bg); font-weight: 550; }
+.phonePage .phonePrimary:not(:disabled):hover { background: color-mix(in srgb, var(--color-text) 86%, var(--workspace-bg)); }
+.phonePage .phoneDanger { background: var(--color-danger-soft); color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text)); }
+.phonePage .phoneError { margin-bottom: 20px; color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text)); }
+
+.phoneHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.phoneHeading h1 { font-size: 26px; font-weight: 550; letter-spacing: -.6px; line-height: 1.2; }
+.phoneHeading p { max-width: 52ch; margin-top: 6px; }
+.phoneSwitch { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding-top: 3px; color: var(--color-text-soft); cursor: pointer; }
+.phoneSwitch input { appearance: none; width: 42px; height: 24px; margin: 0; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--color-text) 26%, transparent); cursor: inherit; transition: background 180ms ease-out; }
+.phoneSwitch input::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: transform 220ms cubic-bezier(.3, 1.3, .6, 1); }
+.phoneSwitch input:checked { background: #3f8a68; }
+.phoneSwitch input:checked::before { transform: translateX(18px); }
+.phoneSwitch:has(input:disabled) { cursor: default; }
+
+.phoneOff { display: grid; justify-items: center; gap: 4px; padding: 20px 0 40px; border-top: 1px solid var(--color-border); text-align: center; }
+.phoneOff .phoneRings { width: min(300px, 80%); }
+
+.phonePairing { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: clamp(24px, 6cqi, 52px); padding-top: 28px; border-top: 1px solid var(--color-border); }
+/* The code is dark on white in every theme: cameras expect it. The white edge is the code's quiet zone. */
+.phoneTile { position: relative; display: grid; place-items: center; width: 385px; aspect-ratio: 1; border-radius: 18px; background: color-mix(in srgb, var(--color-text) 4%, transparent); overflow: hidden; }
+.phoneTile:has(.phoneQr) { width: max-content; aspect-ratio: auto; padding: 20px; background: #fff; box-shadow: 0 0 0 1px var(--color-border); }
+.phoneQr { display: block; max-width: 100%; height: auto; fill: #101211; }
+.phoneTile:has(.phoneQr):not([data-code]) .phoneQr { opacity: .08; }
+.phoneTile > button { position: absolute; }
+.phoneTile:has(.phoneQr) > .phonePrimary { background: #101211; color: #fff; }
+.phoneTile:has(.phoneQr) > .phonePrimary:not(:disabled):hover { background: #333835; }
+.phoneSteps h2 { font-size: 19px; letter-spacing: -.4px; overflow-wrap: anywhere; }
+.phoneSteps ol { display: grid; gap: 12px; margin: 18px 0 22px; padding: 0; list-style: none; counter-reset: step; }
+.phoneSteps li { display: flex; gap: 12px; counter-increment: step; }
+.phoneSteps li::before { content: counter(step); flex: 0 0 22px; height: 22px; border: 1px solid color-mix(in srgb, var(--color-text) 28%, transparent); border-radius: 50%; color: var(--color-text-soft); font-size: 11px; line-height: 20px; text-align: center; }
+.phoneSteps > p { margin: 8px 0 18px; }
+.phoneExpiry { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; color: var(--color-text-soft); font-size: 12px; }
+.phoneExpiry time { font-variant-numeric: tabular-nums; }
+
+.phoneRings { position: relative; display: grid; place-items: center; width: 100%; aspect-ratio: 1; color: var(--color-text-soft); }
+.phoneRings > svg:first-child { position: absolute; inset: 0; fill: none; stroke: currentColor; opacity: .34; }
+.phoneRings[data-done] { color: var(--color-success); }
+.phoneRings[data-done] > svg:first-child { opacity: .8; }
+.phoneRings[data-done] circle { transform: rotate(-90deg); stroke-dasharray: 1; animation: phone-rake 900ms cubic-bezier(.3, .7, .2, 1) backwards; }
+.phoneRings[data-done] > svg:last-child { animation: phone-arrive 420ms 160ms cubic-bezier(.3, 1.4, .5, 1) backwards; }
+@keyframes phone-rake { from { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes phone-arrive { from { transform: scale(.4); opacity: 0; } }
+
+.phoneNotice { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 28px; padding: 16px 18px; border-radius: 14px; background: color-mix(in srgb, #c8943c 13%, transparent); }
+.phoneNotice strong { font-weight: 550; }
+.phoneNotice p { max-width: 62ch; margin-top: 3px; font-size: 12px; }
+
+.phoneSection { margin-top: 30px; padding-top: 22px; border-top: 1px solid var(--color-border); }
+.phoneSection > p { margin-top: 6px; }
+.phoneSection ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.phoneSection li { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+.phoneSection li + li { border-top: 1px solid var(--color-border); }
+.phoneSection li > svg { flex-shrink: 0; color: var(--color-text-soft); }
+.phoneSection li > div { flex: 1; min-width: 0; }
+.phoneSection li strong { display: block; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.phoneSection li small { color: var(--color-text-soft); font-size: 12px; }
+.phoneSection li small span::before { content: '·'; margin: 0 6px; }
+.phoneSection li small span[data-online] { color: var(--color-success); }
+.phoneAway { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.phoneAway p { max-width: 62ch; margin-top: 4px; }
+.phoneAway p[data-error] { color: color-mix(in srgb, var(--color-danger) 60%, var(--color-text)); }
+.phoneDetails { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 30px; padding-top: 14px; border-top: 1px solid var(--color-border); font-size: 11.5px; }
+.phoneDetails code { font: 11.5px var(--font-mono); color: var(--color-text); user-select: text; }
+.phonePage .phoneDetails button { min-height: 24px; margin-left: 8px; padding: 0 8px; font-size: 11.5px; }
+
+@container (max-width: 700px) {
+  .phonePairing { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .phoneTile { width: min(385px, 100%); }
+  .phoneTile:has(.phoneQr) { max-width: 100%; }
+  .phoneSteps { width: 100%; max-width: 385px; }
+  .phoneNotice { flex-direction: column; align-items: flex-start; gap: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .phonePage *, .phonePage *::before { animation: none !important; transition: none !important; } }
