@@ -40,6 +40,10 @@
   repeating entry can be deleted alone. Google events stay read only.
 - AI: "Compare models" beside the model menu lists what the connected account says about each model (description,
   effort levels, default effort, pictures) and marks speed, intelligence and cost as unknown.
+- Import: Confluence spaces keep their page tree also from the breadcrumbs, and their info, warning, tip and note
+  panels, code with its language, tasks, expand sections, status labels, mentions, emoticons and listed attachments.
+  WorkFlowy's completed items stay crossed out, an outline saved as text becomes a nested list, checklists of HTML
+  exports (Quip, Confluence) become task lists, and Dropbox Paper's .paper files are named with how to export them.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.
