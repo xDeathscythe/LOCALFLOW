@@ -58,6 +58,10 @@ try {
   await page.getByRole('tab', { name: 'Codex', exact: true }).click(); await page.getByRole('tabpanel', { name: 'Codex' }).scrollIntoViewIfNeeded(); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false); await shot('connections-texts');
   await page.getByRole('button', { name: 'Copy for Codex' }).click(); await page.waitForTimeout(150); assert(app.natives.some(([name, text]) => name === 'copy-text' && /bearer_token_env_var/.test(text)));
   assert.deepEqual(app.errors, []);
+  // The settings of Notes fit the smallest window, also beside Ask AI.
+  await page.setViewportSize({ width: 900, height: 600 }); await app.section('notes'); await page.getByRole('button', { name: 'Notes settings' }).click(); await page.getByLabel('Your name', { exact: true }).waitFor(); await page.waitForTimeout(300);
+  const outside = () => page.evaluate(() => { const edge = document.querySelector('.wsSettings').getBoundingClientRect().right; return [...document.querySelectorAll('.wsSettings :is(input,select,button,p)')].filter(element => element.offsetParent && element.getBoundingClientRect().right > edge + 1).map(element => element.getAttribute('aria-label') || element.closest('label')?.textContent.slice(0, 40) || element.textContent.slice(0, 40)); });
+  assert.deepEqual(await outside(), [], 'no setting of Notes leaves its page'); await page.locator('.askToggle').click(); await page.locator('.askPanel').waitFor(); await page.waitForTimeout(400); assert.deepEqual(await outside(), [], 'nor beside Ask AI');
   console.log('UI_SETTINGS_OK: start page, week start, date and time format, page look, spell check, notifications, trash, backup, connection texts');
 } catch (error) { await shot('failed'); throw error; }
 finally { await app.close(); await removeFolder(profile); }
