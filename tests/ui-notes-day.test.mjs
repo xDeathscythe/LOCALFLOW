@@ -230,6 +230,8 @@ try {
     const parents = await Promise.all(Array.from({ length: 20 }, (_, index) => app.call('notes-create', { label: `Archive ${String(index + 1).padStart(2, '0')}` })));
     await measure('writing 2,000 pages through the host', async () => { for (const parent of parents) await Promise.all(Array.from({ length: 99 }, (_, index) => app.call('notes-create', { label: `Note ${parent.label.slice(-2)}-${index + 1}`, content: `Entry ${index + 1} of ${parent.label} about seeds number ${parent.label.slice(-2)}${index + 1}.`, parentId: parent.id }))); });
     assert(flatten((await app.call('notes-list')).items).length >= 2000);
+    // While Notes is open every change used to reload the whole tree: 107 s for these pages before the changes were gathered.
+    assert(times['writing 2,000 pages through the host'] < 45000, `2,000 pages took ${times['writing 2,000 pages through the host']} ms with Notes open`);
     await page.reload(); const start = performance.now(); await page.locator('[data-section="notes"]').first().waitFor({ timeout: 60000 }); times['window ready with 2,000 pages'] = Math.round(performance.now() - start); await page.waitForTimeout(300); await app.section('notes'); await row('Archive 20').waitFor({ timeout: 30000 }); times['opening Notes with 2,000 pages'] = Math.round(performance.now() - start);
     await measure('expanding a parent of 99 pages', async () => { await row('Archive 07').getByRole('button', { name: 'Expand Archive 07' }).click(); await row('Note 07-99').waitFor(); });
     await page.keyboard.press(`${mod}+k`); const input = page.getByRole('combobox', { name: 'Search pages and commands' });

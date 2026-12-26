@@ -23,6 +23,9 @@ file changed**; do not run them by hand after every change.
   finds files and modules missing in a package. The workflow runs both.
 - Use `tests/ui-harness.mjs` to try or test the interface: it runs the built interface with the real host in a hidden
   browser. New interface tests belong there, not in the window tests.
+- `npm run test:ui-crawl` presses every control of every screen in the Mac and Windows form and checks errors, dead
+  controls, covered or cut-off text, names, Escape, keyboard and contrast in all four themes (`--deep` also every menu
+  item). `npm run test:ui:notes-day` uses Notes for a long day, up to 2,000 pages. Both are in the workflow.
 
 ## Notes
 
