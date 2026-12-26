@@ -9,6 +9,11 @@ import onnxruntime as ort
 from faster_whisper.vad import VadOptions, get_speech_timestamps
 
 RATE = 16000
+# Be stricter when adding to a prototype. A weak match here could collapse two
+# similar voices for the entire meeting. Replies never change the prototypes.
+JOIN = 0.55
+MATCH = 0.38
+MARGIN = 0.08
 MODEL = Path(__file__).resolve().parents[1] / "assets" / "wespeaker.onnx"
 if not MODEL.exists():
     MODEL = MODEL.parents[1] / "runtime" / "speakers" / "wespeaker.onnx"
@@ -66,7 +71,7 @@ def cluster(spans, vectors):
         if vector is None or spans[i][1] - spans[i][0] < 1200:
             continue
         scores = [float(center @ vector) for center in centers]
-        if not scores or max(scores) < 0.38:
+        if not scores or max(scores) < JOIN:
             if len(centers) < 64:
                 centers.append(vector)
                 sums.append(vector.copy())
@@ -80,7 +85,7 @@ def cluster(spans, vectors):
         if vector is not None and centers:
             scores = sorted(((float(center @ vector), i) for i, center in enumerate(centers)), reverse=True)
             score, best = scores[0]
-            if score >= 0.38 and (len(scores) == 1 or score - scores[1][0] >= 0.08):
+            if score >= MATCH and (len(scores) == 1 or score - scores[1][0] >= MARGIN):
                 speaker = labels.setdefault(best, len(labels) + 1)
         turns.append([start, end, speaker])
     return turns
@@ -92,7 +97,7 @@ def separate(files):
     options.inter_op_num_threads = 1
     model = ort.InferenceSession(str(MODEL), options, providers=["CPUExecutionProvider"])
     name = model.get_inputs()[0].name
-    vad = VadOptions(min_silence_duration_ms=250, min_speech_duration_ms=150, speech_pad_ms=80, max_speech_duration_s=5)
+    vad = VadOptions(min_silence_duration_ms=250, min_speech_duration_ms=150, speech_pad_ms=32, max_speech_duration_s=5)
     spans, vectors = [], []
     for file in files:
         offset = round(file["startMs"] * RATE / 1000)

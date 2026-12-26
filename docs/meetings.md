@@ -56,6 +56,17 @@ Both packages include the [WeSpeaker VoxCeleb ResNet34 ONNX model](https://huggi
 
 Very short replies, overlap, noise and similar voices can confuse the model. A line without a clear match says **Speaker unclear**. The transcript keeps the original words and times. If the recognizer grouped two voices into one line, LocalFlow cannot tell which words belong to whom. It uses a dominant voice only when it covers at least three quarters of the detected speech in the line.
 
+### Speaker measurements
+
+On a busy M1 Pro, `tests/meeting-speakers-benchmark.py` wrote 15 alternating English turns directly to WAV with macOS `say`, including two short replies. It trimmed each clip to the first and last sample above 1% amplitude and inserted 400 ms of silence after each turn. The worker received only the concatenated audio. The first set guided the clustering threshold. The second uses different voices with the same script.
+
+| Voices | Audio | Missed | False alarm | Wrong speaker | Total error | Seconds per audio minute |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Samantha, Daniel, Karen | 46.37 s | 0.01% | 2.58% | 0.00% | 2.59% | 20.79 |
+| Moira, Rishi, Tessa | 50.28 s | 0.92% | 2.53% | 0.00% | 3.45% | 17.11 |
+
+The worker found three speakers in each recording and left the short “Yes” in the second one unclear. Diarization error is missed speech (including unclear speech), extra speech in silence and speech assigned to the wrong person, divided by reference speech time. The scorer matches speaker numbers to voices one to one and counts every millisecond, with no allowance around boundaries. Timing includes process startup, decoding and model loading, excluding voice generation and transcription. These clean, non-overlapping synthetic turns do not measure accuracy on real calls or the alignment of recognized words.
+
 ## Summary and translation
 
 Both send the text, never the audio, to Codex with the account of LocalFlow, in a session without tools. The summary is written in the language that was spoken most, or in the one chosen in the settings. Every point names its place in the transcript. A translation is stored next to the original and can be made for one meeting or for all. Without Codex the transcript is complete and the summary can be written later.
@@ -92,7 +103,7 @@ Meeting notes are ordinary Notes pages, so the phone app (`mobile/`) shows them.
 
 - `npm run test:meetings`: host, transcript, summary, translation, calls, language decisions, and the abilities above (`tests/meeting-abilities.test.mjs`).
 - `npm run build:release && npm run test:meeting-ui`: the interface against the real host in a hidden browser, also the meeting block, skills, uploads, joining, filters and settings in the Mac and the Windows form (`tests/meeting-block-ui.test.mjs`).
-- `npm run test:meeting-speakers` checks host behavior. After the release UI build, `npm run test:meeting-speakers:ui` checks both interface forms and all four themes. With the Python speech environment active, `npm run test:meeting-speakers:model` checks CPU inference and silence. On macOS `npm run benchmark:meeting-speakers` measures synthetic voices.
+- `npm run test:meeting-speakers` checks host behavior. After the release UI build, `npm run test:meeting-speakers:ui` checks both interface forms and all four themes. With the Python speech environment active, `npm run test:meeting-speakers:model` checks CPU inference and silence. On macOS `npm run benchmark:meeting-speakers` measures synthetic voices. Append `-- --alternate` for the second set.
 - `cargo test --manifest-path src-tauri/Cargo.toml meeting`: recorder and detection.
 - `python tests/meeting-speech-benchmark.py`: language, words, invented text and speed on known speech.
 - Windows: `npm run test:native:meetings`. macOS: `npm run test:native:meetings:mac -- <speech.wav>` runs a whole meeting with a stand-in call and a hidden main window.

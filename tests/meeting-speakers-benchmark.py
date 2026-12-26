@@ -1,6 +1,7 @@
 """macOS only. Synthetic speech written straight to WAV, never played. No reference times enter the worker."""
 from pathlib import Path
 import itertools
+import json
 import subprocess
 import sys
 import tempfile
@@ -13,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 from meeting_speakers import RATE, audio_blocks
 
-voices = ["Samantha", "Daniel", "Karen"]
+voices = ["Moira", "Rishi", "Tessa"] if "--alternate" in sys.argv else ["Samantha", "Daniel", "Karen"]
 script = [
     "Please send a copy of the new schedule to the team this morning.",
     "I have already sent the first version to our project manager.",
@@ -32,7 +33,6 @@ script = [
     "Please bring the report and we'll take it from there.",
 ]
 with tempfile.TemporaryDirectory() as temp:
-    import json
     audio, truth = [], []
     for i, sentence in enumerate(script):
         source = Path(temp) / f"{i}.wav"
@@ -63,6 +63,6 @@ with tempfile.TemporaryDirectory() as temp:
     miss = np.sum((reference != 0) & (found == 0))
     extra = np.sum((reference == 0) & (found != 0))
     confused = speech - miss - matched
-    print(turns)
+    print(voices, turns)
     print(f"{len(reference)/1000:.3f}s audio, {speech/1000:.3f}s speech, {len(ids)} speakers, {elapsed:.3f}s cold, {60000*elapsed/len(reference):.2f}s/min")
     print(f"Miss {miss/speech:.2%}, false alarm {extra/speech:.2%}, confusion {confused/speech:.2%}, DER {(extra+miss+confused)/speech:.2%}")

@@ -19,16 +19,19 @@ assert(labelSpeakers(long, { speakerTurns: [[0, 5000, 1], [5000, 10000, 2]] })[0
 
 const directory = mkdtempSync(join(tmpdir(), 'localflow-speakers-')), notes = createNotesService(directory, () => {});
 const calls = [], requests = [];
-let capture, fail = false;
+let capture, fail = false, hold = false, interrupted = false;
 const native = async (_, command) => {
   if (command.action === 'status') return { state: 'idle' };
   if (command.action === 'start') { capture = command; return { state: 'recording' }; }
   if (command.action === 'stop') { capture = null; return { state: 'stopped' }; }
   return {};
 };
-const separateSpeakers = async files => {
+const separateSpeakers = async (files, signal) => {
   assert.equal(capture, null);
   calls.push(files);
+  if (hold) return new Promise((_, reject) => signal.addEventListener('abort', () => {
+    interrupted = true; reject(signal.reason);
+  }, { once: true }));
   if (fail) throw Error('Model unavailable');
   return [[0, 2000, 1], [2000, 4000, 2], [4000, 6000, 1], [6000, 6500, null]];
 };
@@ -43,7 +46,7 @@ const summarize = options => summarizeMeeting({ ...options, ask: async ({ payloa
   const remote = payload.transcript.find(item => item.speakerRef);
   const point = { text: remote ? remote.speakerRef + ' said hello.' : 'Hello', evidence: [(remote || payload.transcript[0]).id] };
   const labels = Object.fromEntries(['overview', 'keyPoints', 'topics', 'decisions', 'actions', 'openQuestions', 'nextSteps', 'transcript', 'microphone', 'remote', 'owner', 'dueDate'].map(key => [key, key]));
-  return { title: 'Call', language: 'en', labels, topics: [{ title: 'Greeting', points: [point] }], overview: [point], keyPoints: [], actions: [], decisions: [], openQuestions: [], nextSteps: [] };
+  return { title: 'Call', language: 'en', labels, topics: [{ title: 'Greeting', points: [point] }], overview: [point], keyPoints: [], actions: [{ ...point, owner: null, dueDate: null, ownerQuote: null, dueQuote: null }], decisions: [], openQuestions: [], nextSteps: [] };
 } });
 const start = () => createMeetingService({ directory, notes, native, transcription, separateSpeakers, summarize, familiar: ['en'], pollMs: 1e6 });
 let service = await start();
@@ -75,10 +78,12 @@ try {
   assert.match(calls[0][0].path, /remote.wav$/);
   assert.equal(requests[0].find(s => s.source === 'remote').speaker, 'Speaker 1');
   assert(!('speakerTurns' in first.session));
+  await call('action-check', { id, index: 0, text: first.summary.actions[0].text, checked: true });
   await call('edit-speaker', { id, speakerId: 1, name: 'Ana' });
   await assert.rejects(call('edit-speaker', { id, speakerId: 2, mergeInto: 99 }), /different/);
   const merged = await call('edit-speaker', { id, speakerId: 2, mergeInto: 1 });
   assert.deepEqual(merged.transcript.map(s => s.id), first.transcript.map(s => s.id));
+  assert.deepEqual(merged.actionStatus, [true], 'A name change keeps the checked action.');
   assert.equal(merged.summary.overview[0].text, 'Ana said hello.');
   assert.equal(merged.transcript.filter(s => s.speaker === 'Ana').length, 3);
   assert((await notes.read(first.session.noteId)).content.includes('Ana'));
@@ -103,6 +108,16 @@ try {
   fail = true;
   const fallback = await wait((await call('import', { path })).id);
   assert.equal(fallback.session.speakerState, 'error'); assert(fallback.transcript.length);
+  // A live call preempts the speaker pass. The old meeting resumes when recording ends.
+  fail = false; hold = true;
+  const waiting = await call('import', { path });
+  await wait(waiting.id, d => d.session.speakerState === 'running');
+  await call('start', { loopbackMode: 'system' });
+  assert(interrupted);
+  await wait(waiting.id, d => d.session.speakerState === 'pending');
+  hold = false;
+  await call('stop');
+  assert.equal((await wait(waiting.id)).session.speakerState, 'ready');
   const store = createMeetingStore(directory);
   assert.equal(store.get(id).speakerTurns.length, 4);
   console.log('MEETING_SPEAKERS_OK');

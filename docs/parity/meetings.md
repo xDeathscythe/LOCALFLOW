@@ -23,5 +23,5 @@ and Windows form). The recorder itself is checked by the native tests in `docs/m
 | meet.calendar-link | done | A calendar event gives the offer, the title, the attendees and the series of a meeting. Join opens the event's Meet or video link and offers to transcribe it; nothing is recorded before the user agrees. Needs the Google Calendar connection of the account. |
 | meet.auto-start | not applicable | LocalFlow asks when a scheduled meeting begins, by design: nothing is recorded before the user agrees. |
 | meet.share | needs | Sending notes to participants needs a mail or sharing service. |
-| meet.mobile | missing | There is no LocalFlow phone app on GitHub. A phone can record a meeting in the room; iPhone does not let an app record the audio of other apps' calls. |
+| meet.mobile | missing | The iPhone and Android apps display meeting notes, including speaker headings, as ordinary pages. Their dictation flow has no meeting sessions, call audio or meeting transcript controls. |
 | meet.agent-after | done | Meeting settings → After a meeting: one of the user's Notes agents starts once with the meeting note (and the pages of its blocks) when the summary is written; off until chosen. An agent with the trigger "When meeting notes are finished" works as well. `meeting-abilities` |
