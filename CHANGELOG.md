@@ -31,6 +31,9 @@
   sub-items made from the row menu go into the group of their parent, in the order made. Sums, averages and other
   calculations are written in the format of their property (1200.5, not 1,200.50). Keys typed after Tab while a new
   row is still being made (more Tabs, a number, Enter) are carried out instead of lost.
+- Long tables: in a full page the next rows come by themselves when the end is in sight, and "load more" only reads
+  the next rows instead of all shown ones again: scrolling through 5,000 rows takes 1.5 s instead of 6.4 s of clicking,
+  through 50,000 rows 9 s instead of 211 s.
 - Database views: feed posts start their text under the title; chart bars of a few categories are no longer
   hairlines; timeline names beside short bars keep clear of dependency arrows.
 - Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back

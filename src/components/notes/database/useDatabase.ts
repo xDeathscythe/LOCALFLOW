@@ -40,13 +40,19 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const openNew = useCallback((page: string) => { let done = false; const go = () => { if (!done) { done = true; off(); setTimeout(() => opener.current(page), 60); } }, off = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.tree !== false) setTimeout(go, 250); }); setTimeout(go, 700); }, []);
   const past = useRef<Undo[]>([]), future = useRef<Undo[]>([]), quiet = useRef(false);
 
+  /** What the view asks the store for, without paging. */
+  const request = (now: typeof live.current): DatabasePageRequest => {
+    const preview: Partial<DatabaseView> = { ...(now.draft.filter !== undefined ? { filter: completeFilter(now.draft.filter || undefined) || { operator: 'and', filters: [] } } : {}), ...(now.draft.sorts ? { sorts: now.draft.sorts } : {}) };
+    if (now.folded) { const stored = (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId)), group = stored && groupingOf(stored); if (group) preview.group = { ...group, collapsed: now.folded }; }
+    if (now.extraFilter) { const base = preview.filter || (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId))?.filter; preview.filter = { operator: 'and', filters: [...(base && base.filters?.length !== 0 ? [base] : []), now.extraFilter] }; }
+    return { id, ...(now.viewId ? { viewId: now.viewId } : {}), ...(now.search ? { search: now.search } : {}), ...(now.pageId ? { pageId: now.pageId } : {}), ...(Object.keys(preview).length ? { view: preview } : {}), ...(now.range || {}) };
+  };
+  /** The request of the rows shown now; "load more" only appends to them while it is the same. */
+  const shownRequest = useRef('');
   const load = useCallback(async () => {
     const current = ++sequence.current, now = live.current; clearTimeout(timer.current); setLoading(true);
     try {
-      const preview: Partial<DatabaseView> = { ...(now.draft.filter !== undefined ? { filter: completeFilter(now.draft.filter || undefined) || { operator: 'and', filters: [] } } : {}), ...(now.draft.sorts ? { sorts: now.draft.sorts } : {}) };
-      if (now.folded) { const stored = (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId)), group = stored && groupingOf(stored); if (group) preview.group = { ...group, collapsed: now.folded }; }
-      if (now.extraFilter) { const base = preview.filter || (now.data?.container || now.data?.database)?.views.find(view => view.id === (now.viewId || now.data?.viewId))?.filter; preview.filter = { operator: 'and', filters: [...(base && base.filters?.length !== 0 ? [base] : []), now.extraFilter] }; }
-      const base: DatabasePageRequest = { id, ...(now.viewId ? { viewId: now.viewId } : {}), ...(now.search ? { search: now.search } : {}), ...(now.pageId ? { pageId: now.pageId } : {}), ...(Object.keys(preview).length ? { view: preview } : {}), ...(now.range || {}) };
+      const base = request(now);
       const result = await window.localflow.notesDatabasePage({ ...base, ...(now.wanted ? { limit: Math.min(1000, now.wanted) } : {}) });
       if (current !== sequence.current || !mounted.current) return;
       if (!result.groups?.length) while (result.rows.length < Math.min(now.wanted, result.total)) {
@@ -63,7 +69,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
       // A write is on its way: what we just read is already old.
       if (writing.current) { schedule(); return; }
       stored.current.clear(); stored.current.set(result.database.id, { revision: result.database.revision, database: result.database }); if (result.container) revisions.current.set(result.container.id, result.container.revision); revisions.current.set(result.database.id, result.database.revision);
-      setData({ ...result, nested }); setError(''); setReady(count => count + 1);
+      shownRequest.current = JSON.stringify(base); setData({ ...result, nested }); setError(''); setReady(count => count + 1);
     } catch (failure) { if (current === sequence.current && mounted.current) setError(errorText(failure)); }
     finally { if (current === sequence.current && mounted.current) setLoading(false); }
   }, [id]);
@@ -72,7 +78,9 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   useEffect(() => onFlush(() => Promise.resolve().then(() => chain.current)), []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(timer.current); }; }, []);
   const extra = JSON.stringify(extraFilter);
-  useEffect(() => { schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
+  // Rows appended by "load more" need no new load; anything else that changed does.
+  const appended = useRef({ wanted: -1, key: '' }), loadKey = JSON.stringify([id, viewId, search, draft, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
+  useEffect(() => { if (appended.current.wanted === wanted && appended.current.key === loadKey) { appended.current.wanted = -1; return; } schedule(search ? 150 : 0); }, [id, viewId, search, draft, wanted, groupWanted, range?.from, range?.to, pageId, extra, expanded, folded]);
   useEffect(() => window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && (!event.ids?.length || event.ids.some(value => (live.current.data?.dependencies || [id]).includes(value) || value === id)) && !writing.current) schedule(150); }), [id, schedule]);
   useEffect(() => { if (localUser.name === 'Me') void loadPeople(); }, [id]);
 
@@ -226,7 +234,17 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const loadMore = useCallback((group?: string) => {
     const now = live.current.data, amount = saved?.limit || 100; if (!now) return;
     if (group !== undefined) { const count = now.rows.filter(row => now.rowGroups?.[row.id]?.some(place => place.group === group)).length; setGroupWanted(current => ({ ...current, [group]: Math.max(current[group] || 0, count) + Math.max(amount, Math.min(1000, count)) })); }
-    else setWanted(now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)));
+    else {
+      // The next rows are read and put below the shown ones; only when something else changed meanwhile is all read again.
+      const target = now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)), base = request(live.current), current = sequence.current;
+      if (now.groups?.length || writing.current || JSON.stringify(base) !== shownRequest.current) { setWanted(target); return; }
+      void window.localflow.notesDatabasePage({ ...base, offset: now.rows.length, limit: Math.min(1000, target - now.rows.length) }).then(next => {
+        if (current !== sequence.current || !mounted.current || live.current.data !== now || writing.current || next.total !== now.total) { setWanted(target); return; }
+        const result: DatabasePageResult = { ...now, rows: [...now.rows], database: { ...now.database, rows: [...now.database.rows] }, related: now.related.map(database => ({ ...database, rows: [...database.rows] })) }; merge(result, next);
+        appended.current = { wanted: target, key: JSON.stringify([id, live.current.viewId, live.current.search, live.current.draft, live.current.groupWanted, live.current.range?.from, live.current.range?.to, live.current.pageId, JSON.stringify(live.current.extraFilter), live.current.expanded, live.current.folded]) };
+        setData({ ...result, nested: now.nested }); setWanted(target);
+      }, () => setWanted(target));
+    }
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
   /** What a button changed is one step to undo: its new rows go, rows it removed come back, values return; redo does it again. */
