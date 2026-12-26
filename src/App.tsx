@@ -166,8 +166,6 @@ const hotkeyModeOptions: Array<{
   { id: "press", label: "Press to speak", description: "Press to start; press again to finish." },
 ];
 
-const HOTKEY_RELEASE_BUFFER_MS = 450;
-
 const cleanupLevelOptions: Array<{
   id: CleanupLevel;
   label: string;
@@ -288,7 +286,6 @@ export function App() {
   const mediaRecorderRef = useRef<AudioRecording | null>(null);
   const recordingGeneration = useRef(0);
   const activeRequest = useRef<string | null>(null);
-  const hotkeyStopTimerRef = useRef<number | null>(null);
   const hotkeyStopRequestedRef = useRef(false);
   const startedAtRef = useRef(0);
   const optionsRef = useRef(options);
@@ -473,12 +470,8 @@ export function App() {
       if (payload.event === "pressed") {
         if (hotkeyRecordingRef.current && recordingModeRef.current !== mode) return;
         if (action !== 'niwa-agent' && hotkeyModeRef.current === "press" && hotkeyRecordingRef.current) {
-          stopRecordingAfterBuffer(0);
+          stopHotkeyRecording();
           return;
-        }
-        if (hotkeyStopTimerRef.current !== null) {
-          window.clearTimeout(hotkeyStopTimerRef.current);
-          hotkeyStopTimerRef.current = null;
         }
         hotkeyStopRequestedRef.current = false;
         if (stateRef.current === "idle" || stateRef.current === "ready" || stateRef.current === "done" || stateRef.current === "error") {
@@ -492,7 +485,7 @@ export function App() {
         if (action === 'niwa-agent') {
           if (stateRef.current === 'starting') reset();
           else stopRecording();
-        } else stopRecordingAfterBuffer();
+        } else stopHotkeyRecording();
       }
     });
   }, []);
@@ -509,10 +502,6 @@ export function App() {
     if (microphoneOwner.current === 'dictation') microphoneOwner.current = null;
     if (startedAtRef.current) setRecordingSeconds(Math.floor((Date.now() - startedAtRef.current) / 1000));
     startedAtRef.current = 0;
-    if (hotkeyStopTimerRef.current !== null) {
-      window.clearTimeout(hotkeyStopTimerRef.current);
-      hotkeyStopTimerRef.current = null;
-    }
     hotkeyStopRequestedRef.current = false;
     setAudioStream(null);
   };
@@ -635,11 +624,12 @@ export function App() {
       stateRef.current = "recording";
       setState("recording");
       setStatus("Recording");
-      if (mode !== "manual" && hotkeyStopRequestedRef.current && hotkeyStopTimerRef.current === null) stopRecordingAfterBuffer();
+      if (mode !== "manual" && hotkeyStopRequestedRef.current) stopRecording();
       const blob = await recorder.complete;
       if (generation !== recordingGeneration.current) return;
       mediaRecorderRef.current = null;
       cleanupRecordingResources();
+      stateRef.current = "saving";
       setState("saving");
       setStatus("Saving local recording");
       const buffer = await blob.arrayBuffer();
@@ -702,11 +692,6 @@ export function App() {
   };
 
   const stopRecording = () => {
-    if (hotkeyStopTimerRef.current !== null) {
-      window.clearTimeout(hotkeyStopTimerRef.current);
-      hotkeyStopTimerRef.current = null;
-    }
-    hotkeyStopRequestedRef.current = false;
     if (mediaRecorderRef.current) {
       setStatus("Stopping");
       mediaRecorderRef.current.stop();
@@ -714,20 +699,10 @@ export function App() {
     mediaRecorderRef.current = null;
   };
 
-  const stopRecordingAfterBuffer = (delay = HOTKEY_RELEASE_BUFFER_MS) => {
+  const stopHotkeyRecording = () => {
+    // Remember release through microphone startup and the final dataavailable event.
     hotkeyStopRequestedRef.current = true;
-    if (hotkeyStopTimerRef.current !== null) {
-      return;
-    }
-    setStatus("Finishing phrase");
-    const attemptStop = () => {
-      hotkeyStopTimerRef.current = null;
-      if (mediaRecorderRef.current) {
-        stopRecording();
-        return;
-      }
-    };
-    hotkeyStopTimerRef.current = window.setTimeout(attemptStop, delay);
+    if (mediaRecorderRef.current) stopRecording();
   };
 
   useEffect(() => {
@@ -1018,12 +993,12 @@ export function App() {
                 </div>
                 <div>
                   <small>Runs on</small>
-                  <strong>{speechRuntime ? `${speechRuntime.device === "cuda" ? "NVIDIA GPU" : speechRuntime.device.toUpperCase()} · ${speechRuntime.model}` : speechNotice || "Shown after the model is loaded"}</strong>
+                  <strong>{speechRuntime ? `${speechRuntime.device === "cuda" ? "NVIDIA GPU" : speechRuntime.device === "mps" ? "Apple GPU" : speechRuntime.device.toUpperCase()} · ${speechRuntime.model}` : speechNotice || "Shown after the model is loaded"}</strong>
                 </div>
               </div>
             </div>
 
-            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU and may be slow. GPU acceleration requires compatible NVIDIA hardware.</p>}
+            {speechRuntime?.device === "cpu" && ["large-v3", "large-v3-turbo"].includes(speechRuntime.model) && <p role="status">This large model is running on the CPU and may be slow.</p>}
             <div className="settingsGroup">
               <div className="settingsGroupHeading">
                 <strong>Cleanup & formatting</strong>

@@ -7,6 +7,7 @@
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow
   restores the previous clipboard unless you copied something else.
 - macOS packages sign the app and bundled programs with the same identity across updates.
+- Whisper Small, Large v3 and Large v3 Turbo use the Apple GPU on supported Apple silicon Macs with the same downloaded models and fall back to the CPU if needed. Releasing the dictation shortcut now stops recording immediately on macOS and Windows.
 
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written

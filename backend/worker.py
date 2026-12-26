@@ -9,6 +9,7 @@ from time import perf_counter
 from typing import Any
 
 from codex_cleanup import clean_transcript
+from whisper_runtime import MetalError
 from host_cleanup import clean_with_host, next_command, begin_job, end_job, check_cancelled
 from onnx_stt import is_onnx_stt_model, load_model as load_onnx_stt_model, model_cache_root, model_label, transcribe as transcribe_onnx
 
@@ -166,7 +167,7 @@ def resolve_whisper_download_root() -> str:
     return env("LOCALFLOW_WHISPER_DOWNLOAD_ROOT", DEFAULT_WHISPER_DOWNLOAD_ROOT)
 
 
-def load_whisper_model(request_id: str) -> WhisperModel:
+def load_whisper_model(request_id: str, *, force_cpu: bool = False) -> WhisperModel:
     global _whisper_model, _whisper_model_key
 
     model_name = env("LOCALFLOW_WHISPER_MODEL", DEFAULT_WHISPER_MODEL)
@@ -180,7 +181,7 @@ def load_whisper_model(request_id: str) -> WhisperModel:
 
     started = perf_counter()
     from whisper_runtime import load_profile
-    model, runtime = load_profile(model_name, device, compute_type, download_root, DEFAULT_WHISPER_DOWNLOAD_ROOT,
+    model, runtime = load_profile(model_name, "cpu" if force_cpu else device, compute_type, download_root, DEFAULT_WHISPER_DOWNLOAD_ROOT,
                                   lambda message: emit({"id": request_id, "type": "progress", "stage": "loading-whisper", "message": message}))
     _whisper_model = model
     _whisper_model_key = key
@@ -454,7 +455,25 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
 
     transcript_only = options.get("transcriptOnly") is True
     language = str(options.get("language") or "") or None  # For this recording only; the saved setting stays.
-    result = transcribe_meeting(request_id, audio_path, options) if transcript_only else transcribe_audio(request_id, audio_path, language)
+
+    def recognize():
+        if transcript_only:
+            return transcribe_meeting(request_id, audio_path, options)
+        return transcribe_audio(request_id, audio_path, language)
+
+    try:
+        result = recognize()
+    except MetalError:
+        check_cancelled(request_id)
+        reset_whisper_model()
+        result = None
+
+    if result is None:
+        # Leave the exception scope before loading a second copy of the weights.
+        # Keep CPU under the original cache key for subsequent recordings.
+        load_whisper_model(request_id, force_cpu=True)
+        result = recognize()
+
     check_cancelled(request_id)
     emit(
         {

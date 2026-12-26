@@ -143,6 +143,7 @@ jobs:
           npm run test:edge
           npm run test:quick-note
           node tests/shortcut-config.test.cjs
+          npm run test:stt:device
           python tests/hotkey-watcher.test.py
           python tests/hotkey-watcher.test.py --overlap
           python tests/hotkey-watcher.test.py --no-hooks

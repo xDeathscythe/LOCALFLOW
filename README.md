@@ -6,7 +6,7 @@ Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
 The React/Tiptap editor is retained; local AI runs in separate feature processes.
 
-Whisper large-v3 runs on the PC, with NVIDIA CUDA when supported and CPU otherwise.
+Whisper Large v3 runs locally on NVIDIA CUDA or Apple Metal where available, with a CPU fallback.
 Hold the configured dictation shortcut, speak, and release to insert the transcript
 in the foreground application. Notes, databases, page history and conversation
 history persist locally. Optional Codex cleanup, realtime voice, browser use,
@@ -104,6 +104,11 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
+On Apple silicon with macOS 15 or later, Whisper Small, Large v3 and Large v3 Turbo
+use CTranslate2’s Metal backend. Base stays on the CPU for Croatian accuracy.
+Settings → Dictation shows **Apple GPU** when active. Windows keeps CUDA on supported
+NVIDIA hardware. See [speech performance and fallback](docs/speech-performance.md).
+
 macOS ties privacy permissions to the app's signature. The installer uses your
 Apple Development identity when there is one name to choose from. To select one
 explicitly, set `LOCALFLOW_CODESIGN_IDENTITY` to a fingerprint from
@@ -123,9 +128,8 @@ If a switch is already on after an update, turn LocalFlow off and back on in
 that pane, or remove and add it again. Return to LocalFlow to recheck access.
 
 **Ctrl + Option + N** (Windows: **Ctrl + Alt + N**) opens a [note above any app](docs/note-anywhere.md).
-The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. On Apple silicon,
-`LOCALFLOW_WHISPER_DEVICE=mps` in the profile's `.env` runs Whisper on Metal. Piper
-voice output runs locally; XTTS and OmniVoice use the CPU and need a reference WAV
+The Niwa push-to-talk shortcut on a Mac is **Ctrl + Option**. Piper voice output
+runs locally. XTTS and OmniVoice use the CPU and need a reference WAV
 (`LOCALFLOW_XTTS_REFERENCE_AUDIO`, `LOCALFLOW_OMNIVOICE_REFERENCE_AUDIO`). Select Copy
 uses macOS Vision; PDF export uses the bundled headless Chromium. Account credentials
 are encrypted with a key kept in the login Keychain.
