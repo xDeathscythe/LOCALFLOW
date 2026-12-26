@@ -18,7 +18,7 @@
 .navItem.active { font-weight: 500; }
 .sidebarBottom { margin-top: auto; padding-top: 20px; }
 .onlineDot { width: 5px; height: 5px; border-radius: 50%; background: var(--niwa-color-success); display: inline-block; flex-shrink: 0; }
-.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
+.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
 .workspaceHeader { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; user-select: none; }
 .appShell:not([data-mac]) .workspaceHeader { padding-right: 152px; }
 .workspaceHeader strong { font-weight: 500; color: var(--color-text); }
@@ -65,3 +65,7 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 .appShell[data-sidebar-collapsed] .sidebar:not([data-peek]) { transform: translateX(-100%); }
 .appShell[data-sidebar-collapsed] .sidebar[data-peek] { z-index: 5; inset: 50px auto 8px 6px; padding-top: 14px; visibility: visible; transition-delay: 0s; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); box-shadow: 0 18px 50px -12px #0009; }
 .appShell[data-sidebar-collapsed] .panelResize { display: none; }
+
+/* A window with a single page: no sidebar; on macOS the traffic lights stand in its header. */
+:root .notesWindow { grid-template-columns: minmax(0, 1fr); }
+.notesWindow[data-mac] .workspaceHeader { padding-left: 88px; }

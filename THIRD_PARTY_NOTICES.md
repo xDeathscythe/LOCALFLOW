@@ -63,9 +63,7 @@ dependency notices under `licenses/dependencies`, including compiled UI and Rust
 components. Installed Node/Python packages retain their own notices. Node 24.12.0's
 complete upstream notice is in `licenses/node-24.12.0-LICENSE.txt`.
 Python dependencies are listed in `backend/requirements.txt`, `tts/requirements`
-and `build/windows-mcp-requirements.txt`. The optional macOS speech runtime also
-installs [MLX and mlx-metal](https://github.com/ml-explore/mlx) (MIT) through
-`scripts/install-speech-macos.sh`. Codex, Windows MCP and local inference
+and `build/windows-mcp-requirements.txt`. Codex, Windows MCP and local inference
 engines retain their upstream terms. The system WebView2 runtime is provided by
 Microsoft; Electron is not included.
 
@@ -104,6 +102,9 @@ The optional en_US-kristin-medium voice was trained by Bryce Beattie using
 LibriVox recordings. The publisher's [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)
 identifies the training dataset as public domain. Personal voice references and
 XTTS/OmniVoice weights are excluded from the standard package.
+
+The emoji names and search words in `src/assets/emoji.json` come from
+[emojibase-data 18.0.0](https://github.com/milesj/emojibase), Copyright (c) 2017-2019 Miles Johnson, under MIT.
 
 ## Phone app
 

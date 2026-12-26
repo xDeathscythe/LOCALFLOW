@@ -5,7 +5,8 @@ import { readBody, sendJson } from '../account/http.mjs';
 import { readNoteAsset } from './assets.mjs';
 import { openRemote, publicEncryptionKey, sealRemote } from './envelope.mjs';
 
-export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0, link = () => false }) {
+/** allows: what the owner turned on, asked for every request. replica: the sync of the notes (host/sync/manager.mjs). direct: sessions inside the home network, see host/sync/direct.mjs. */
+export async function createRemoteNotesServer({ directory, notes, hostId, workspaceId, ownerId, broker, configuration, encryptionKey, port = 0, allows = () => ({ notes: true, sync: false }), replica = null, direct = null, link = () => false }) {
   const sessions = new Map(), key = createLocalJWKSet(configuration.jwks), hostKey = await calculateJwkThumbprint(publicEncryptionKey(encryptionKey));
   let active = 0, windowStart = performance.now(), requests = 0;
   const session = (claims, extra = {}) => {
@@ -92,9 +93,17 @@ export async function createRemoteNotesServer({ directory, notes, hostId, worksp
     finally { handled = true; release(); }
   };
   // Encrypting an error can itself fail (invalid client key, closed socket).
-  const server = createServer((request, response) => { void handle(request, response).catch(() => response.destroy()); });
-  server.maxConnections = 48;
-  server.requestTimeout = 180_000; server.headersTimeout = 15_000;
-  await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, '127.0.0.1', resolve); });
-  return { port: server.address().port, close: () => new Promise(resolve => { sessions.clear(); server.close(resolve); server.closeAllConnections(); }) };
+  const listen = async (address, port) => {
+    const server = createServer((request, response) => { void handle(request, response).catch(() => response.destroy()); });
+    server.maxConnections = 48;
+    server.requestTimeout = 180_000; server.headersTimeout = 15_000;
+    await new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, address, resolve); }); return server;
+  };
+  const stop = server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
+  const server = await listen('127.0.0.1', port); let near = null;
+  return { port: server.address().port,
+    /** The home network can reach this computer only while the owner allows it. */
+    async openNetwork(wanted = 0) { if (!near) near = await listen('0.0.0.0', wanted).catch(error => { if (!wanted || error.code !== 'EADDRINUSE') throw error; return listen('0.0.0.0', 0); }); return near.address().port; },
+    async closeNetwork() { const old = near; near = null; if (old) await stop(old); },
+    close: async () => { sessions.clear(); await Promise.all([stop(server), near && stop(near)]); near = null; } };
 }

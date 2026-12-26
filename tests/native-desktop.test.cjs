@@ -16,7 +16,11 @@ fs.writeFileSync(path.join(profile, 'niwa/projects.json'), JSON.stringify({
   folders: [{ id: 'motion-project', label: '開発 العربية', cwd: path.join(profile, 'niwa/workspace') }],
   chats: ['日本語', 'Српски', 'العربية'].map((label, index) => ({ id: `motion-${index}`, folderId: 'motion-project', label })), activeId: 'niwa',
 }));
-const port = 19223;
+// Port 0: WebView2 takes a free port and names it in DevToolsActivePort. A fixed port fails now and then on Windows:
+// the previous run's closed debugging connections keep it in TIME_WAIT, the server socket is exclusive, and WebView2
+// then starts without a debugging port at all.
+const port = 0;
+const activePort = () => { try { return Number(fs.readFileSync(path.join(profile, 'webview/EBWebView/DevToolsActivePort'), 'utf8').split('\n')[0]) || 0; } catch { return 0; } };
 const launch = performance.now();
 const environment={...process.env,LOCALFLOW_APP_ROOT:path.resolve('.'),LOCALFLOW_DEBUG_BRIDGE:'1',LOCALFLOW_USER_DATA:profile,LOCALFLOW_PACKAGED:'1',LOCALFLOW_TEST_NO_INPUT:'1',LOCALFLOW_TEST_NO_WARMUP:'1',WEBVIEW2_USER_DATA_FOLDER:path.join(directory,'webview'),WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:`--remote-debugging-port=${port} --use-fake-device-for-media-stream --autoplay-policy=no-user-gesture-required`};
 delete environment.WEBVIEW2_USER_DATA_FOLDER; // Exercise native per-window profile selection.

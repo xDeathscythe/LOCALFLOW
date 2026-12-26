@@ -1,5 +1,115 @@
 # Changelog
 
+## Unreleased
+
+- Whisper uses the Apple GPU on supported Apple silicon Macs with the same downloaded models and falls back to the CPU if needed. Releasing the dictation shortcut now stops recording immediately on macOS and Windows.
+
+- Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
+  a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
+  on two computers at once keep the messages of both; two computers that were apart make one page of a repeating
+  template; the notes store waits for a file that is read at the moment and starts again by itself after a failure.
+- **More services with your own key** (Settings → Connections, everything off until a key is entered): live links and
+  table cells for Asana, Trello, Figma, Zendesk, Salesforce, Dropbox, Box and Confluence, Zoom links without a key or any
+  request; synced databases of Asana projects, Trello boards, Zendesk tickets, Salesforce objects or queries and Figma
+  projects. Jira, GitHub and Asana can be two-way per synced database (off at first): status (Jira through its
+  transitions), name, assignee and due date go back; when both sides changed a field the service wins and your value
+  becomes a comment on the row, a refused change stays here with a notice in the inbox. GitHub pull request comments and
+  reviews become comments on the task they name. A web address in a table shows the live state of the pull request, file
+  or ticket it names (a switch on the URL property turns it off). Import → From a service brings an Asana project, a
+  Trello or monday.com board, Jira issues or a Confluence space straight into a database or page tree.
+- Third audit of every screen, menu and setting (`docs/audit.md`, findings 38–57), with two lasting tests:
+  `npm run test:ui-crawl` presses every safe control in the Mac and Windows form and checks errors, dead controls,
+  covered or cut-off text, names, Escape, keyboard and contrast in all four themes; `npm run test:ui:notes-day` uses
+  Notes for a long day as someone who left Notion, up to 2,000 pages.
+- Notes: Ask AI and Comment in the block menu work again; "Suggest edits" in the page menu is suggestion mode (the AI
+  version is "Suggest edits with AI…"); the import dialog reports its own import; right-to-left titles stand right;
+  long titles end with an ellipsis in the path; comments push the page aside instead of hiding it; Escape closes
+  version history and other panels also after a click outside their buttons.
+- Notes stays quick when many pages change at once (local API, sync, AI): 2,000 new pages with Notes open took 107 s,
+  now about 7 s.
+- Errors are sentences: a broken speech engine, a folder that cannot be written, a file that is no backup, a stopped
+  Codex service; Meetings says why Transcribe is off when the computer cannot record meeting audio.
+- Faint text and "Move to Trash" reach 4.5:1 contrast in all four themes.
+- **Notes can replace Notion for one person.** `docs/notion-features.md` compares 976 abilities one by one and says
+  where each is, or what it would take. In short:
+  - Import: Notion exports (HTML and Markdown & CSV, zips in zips, a newer export updates the first), Word, Evernote,
+    Trello, Jira, Asana, monday.com, Google Keep and Docs, Confluence, OPML, EPUB, Excel, CSV, HTML, Markdown, PDF.
+    A report says what an export does not contain.
+  - Pages: new editor with all blocks, columns by dragging, synced blocks edited in place, embeds, code with Mermaid,
+    mentions, reminders, comments, suggestions, versions with comparison, covers, icons, own emoji, slides.
+  - Databases: 11 views (table, board, list, gallery, calendar, timeline, chart, feed, map, form, dashboard, own
+    views), formula language with 94 functions, relations, rollups, sub-items, dependencies, sprints, templates,
+    buttons, automations, archive, history. Databases of 0.3.23 open unchanged.
+  - Workspace: search over everything (Cmd/Ctrl + K, and Cmd/Ctrl + Shift + K above any app), Home, Inbox,
+    Calendar, sidebar tabs, tab groups, split view, page windows, several workspaces, Trash, daily backups, export as
+    Markdown, HTML, PDF, PowerPoint or a website folder, web clipper for Chrome, Edge and Firefox.
+  - AI with the connected Codex account: Ask with sources and approval, skills, own agents, autofill, building of
+    databases and forms. A local API, an MCP server and webhooks, all off until switched on.
+  - Sync between the owner's computers, end-to-end encrypted, both versions kept when the same text was changed twice.
+- Code blocks: "Tidy code" also for SQL, XML, PHP, Python, Rust, Go, TOML, shell, Zig, C, C++, C#, Java,
+  Objective-C, Protobuf, Arduino and Verilog, all on this computer and loaded only when first used. ABAP, Agda,
+  Dhall, Idris, PureScript, Racket, HCL, Solidity and Zig are coloured by grammars of their own.
+- Embeds: any web page can be embedded. LocalFlow first reads whether the site allows frames (its answer headers)
+  and uses the site's oEmbed frame when it offers one; otherwise the block says why and offers a bookmark. GitHub
+  gists show their files as code; Framer, Abstract, Sketch, Hex and Slideshare are in the embed menu. Bookmarks take
+  title, author, provider and picture from oEmbed (Figma, Slideshare and every site that names an oEmbed address),
+  and a private Google file says that it is private instead of showing the sign-in page.
+- Spelling: a right click on a misspelled word in a page shows the suggestions of the system's spell checker
+  (macOS spelling, Windows spell checking) in LocalFlow's own menu, with "Add to dictionary"; a correct word opens
+  the block menu as before.
+- Places: "Look up addresses" in Settings → Places and maps (off at first) lets place properties search addresses
+  with OpenStreetMap's Nominatim (only when asked, one request a second, the app named only as LocalFlow).
+  "Current location" fills in the position: on macOS from Location Services (LocalFlow asks once), on Windows from
+  the web view with Windows' location permission; a refusal says where to allow it.
+- Calendar: a click on an entry of a database opens its details: location, guests, description, colour, reminder
+  and repeat (every day, week, two weeks, month or year, until a day), stored in the row (Location, Guests,
+  Description and Color properties, added when first used; reminder and repeat in the date). Shift-click chooses
+  several entries; drag one or use the bar to move them together, Delete removes them, each with undo. One day of a
+  repeating entry can be deleted alone. Google events stay read only.
+- AI: "Compare models" beside the model menu lists what the connected account says about each model (description,
+  effort levels, default effort, pictures) and marks speed, intelligence and cost as unknown.
+- Import: Confluence spaces keep their page tree also from the breadcrumbs, and their info, warning, tip and note
+  panels, code with its language, tasks, expand sections, status labels, mentions, emoticons and listed attachments.
+  WorkFlowy's completed items stay crossed out, an outline saved as text becomes a nested list, checklists of HTML
+  exports (Quip, Confluence) become task lists, and Dropbox Paper's .paper files are named with how to export them.
+- Databases, used for real work (`tests/ui-database-work.test.mjs`): a name typed into a new row survives Escape, also
+  when typed before the row was there, and keys typed after Tab are no longer lost; a rollup or formula that is not set
+  up yet stays empty instead of showing "Error", and a new rollup takes the only relation; formula and rollup numbers
+  line up on the right; a cell being typed and writes on their way are saved when a window closes or the app quits;
+  300 pasted spreadsheet lines take about 0.1 s instead of 6.5 s and are one step to undo; tables copied from web
+  pages paste cell by cell and copied cells paste as a table into documents; a CSV merge can be undone and redone;
+  text typed right after inserting a linked view or a new database goes below it; no empty band under a table in a
+  page; timeline bars too short for their name show it beside them, month names stay in sight, rows without
+  sub-items show no open arrow; calendar day numbers stand under their weekday; a view loads once when it opens.
+- Grouped tables: opening a row with sub-items no longer empties its group ("Load more" with nothing above), and
+  sub-items made from the row menu go into the group of their parent, in the order made. Sums, averages and other
+  calculations are written in the format of their property (1200.5, not 1,200.50). Keys typed after Tab while a new
+  row is still being made (more Tabs, a number, Enter) are carried out instead of lost.
+- Long tables: in a full page the next rows come by themselves when the end is in sight, and "load more" only reads
+  the next rows instead of all shown ones again: scrolling through 5,000 rows takes 1.5 s instead of 6.4 s of clicking,
+  through 50,000 rows 9 s instead of 211 s.
+- Board by keyboard: the arrows go up and down a column and across to the next column; Alt + left or right arrow
+  moves the card to the next column and keeps the focus on it.
+- Database views: feed posts start their text under the title; chart bars of a few categories are no longer
+  hairlines; timeline names beside short bars keep clear of dependency arrows.
+- Database buttons and automations: what a button did is one step to undo and redo; undoing an edit also takes back
+  what automations did after it and no longer starts them again (which made duplicate pages). Renaming a template
+  renames its page; pages made by a repeating template are named like it; template actions open with the right arrow.
+- Pages: Enter in a page picker before its list is there chooses once it is; a key typed right after a panel closes
+  goes into the text.
+- History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
+- Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
+- Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.
+- A page made while Notes starts no longer stays hidden until the next change.
+- The tests that open windows run only after a graphical change (`AGENTS.md`, `scripts/graphical-tests.mjs`).
+  Interface tests use a hidden browser (`tests/ui-harness.mjs`).
+- New packages: mermaid, pdfjs-dist, prettier, lowlight, unpdf; cloudflared is part of the packages.
+- Meetings, on Windows and macOS: `/meet` puts meeting notes with Summary, Notes and Transcript into any page; kinds of
+  summary (sales call, stand-up, team meeting, own instructions) that also read what you typed; Catch me up, Decisions,
+  Questions to ask, More detail and Make tasks over a meeting; meetings from uploaded recordings; the audio of a meeting
+  as one file; a meetings database with date, attendees and series, and Filed in; Join for calendar events; a notice to
+  copy into the call; one of your agents after a meeting (off at first); filters and groups on the Meetings page.
+
 ## 0.5.1
 
 - Includes the Windows release installer from 0.3.24 and the mobile app, Garden and meeting updates.

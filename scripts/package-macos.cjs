@@ -36,7 +36,7 @@ for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statS
 copy('assets/tts/README.md');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
-for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh','src/garden/geometry.mjs'])copy(file);
+for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','scripts/install-tts-macos.sh','scripts/prepare-tts-models.py','scripts/enable-whisper-single-pass-macos.sh','build/faster-whisper-1.2.1-single-pass.patch','src/garden/geometry.mjs'])copy(file);
 copy('runtime/node/node');
 copy('runtime/tools/localflow-input');
 copy('runtime/tools/localflow-ocr');

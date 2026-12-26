@@ -1,6 +1,7 @@
 import Markdown, { defaultUrlTransform } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Copy, FilePlus2, Sprout } from 'lucide-react';
+import { assetUrl } from '../lib/asset-url';
 import { placeNear, sizeOf } from '../garden/geometry.mjs';
 import type { Garden, GardenSummary, Thought } from '../garden/types';
 import { memo, useDeferredValue, useEffect, useRef, useState, type ReactNode } from 'react';

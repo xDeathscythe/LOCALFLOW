@@ -123,12 +123,12 @@ export async function summarizeMeeting({ session, segments, summaryLanguage = 'a
   const summaries = [];
   const request = async (payload, evidence) => {
     const key = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
-    if (progress[key]) try { return validateMeetingSummary(progress[key], evidence); } catch { delete progress[key]; }
+    if (progress[key]) try { return validateMeetingSummary(progress[key], evidence, ownNotes); } catch { delete progress[key]; }
     for (let attempt = 0; ; attempt++) {
       options.signal?.throwIfAborted();
       const value = await ask({ ...options, instructions, schema: meetingSummarySchema, payload });
       // A misquoted name is common enough to ask once more before the meeting waits for its next retry.
-      try { progress[key] = validateMeetingSummary(value, evidence); } catch (error) { if (attempt) throw error; payload = { ...payload, rejectedBecause: error.message }; continue; }
+      try { progress[key] = validateMeetingSummary(value, evidence, ownNotes); } catch (error) { if (attempt) throw error; payload = { ...payload, rejectedBecause: error.message }; continue; }
       if (checkpoint) writeRecord(checkpoint, progress);
       return progress[key];
     }

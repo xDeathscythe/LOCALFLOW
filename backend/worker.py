@@ -182,8 +182,7 @@ def load_whisper_model(request_id: str, *, force_cpu: bool = False) -> WhisperMo
     started = perf_counter()
     from whisper_runtime import load_profile
     model, runtime = load_profile(model_name, "cpu" if force_cpu else device, compute_type, download_root, DEFAULT_WHISPER_DOWNLOAD_ROOT,
-                                  lambda message: emit({"id": request_id, "type": "progress", "stage": "loading-whisper", "message": message}),
-                                  beam_size=env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1))
+                                  lambda message: emit({"id": request_id, "type": "progress", "stage": "loading-whisper", "message": message}))
     _whisper_model = model
     _whisper_model_key = key
     emit(
@@ -338,10 +337,10 @@ def transcribe_meeting(request_id: str, audio_path: str, options: dict[str, Any]
         from meeting_audio import meeting_audio
         from meeting_speech import window
         audio, whole = meeting_audio(path), None
-        if part:
-            audio, whole = window(audio, start)
         model = load_whisper_model(request_id)
         emit({"id": request_id, "type": "progress", "stage": "transcribing", "message": "Transcribing meeting"})
+        if part:
+            audio, whole = window(audio, start)
         result = transcribe(model, audio, languages, familiar, heard,
                             env_int("LOCALFLOW_WHISPER_BEAM_SIZE", 1), lambda: check_cancelled(request_id))
         if whole is not None:
@@ -456,7 +455,25 @@ def handle_transcribe(payload: dict[str, Any]) -> None:
 
     transcript_only = options.get("transcriptOnly") is True
     language = str(options.get("language") or "") or None  # For this recording only; the saved setting stays.
-    result = transcribe_meeting(request_id, audio_path, options) if transcript_only else transcribe_audio(request_id, audio_path, language)
+
+    def recognize():
+        if transcript_only:
+            return transcribe_meeting(request_id, audio_path, options)
+        return transcribe_audio(request_id, audio_path, language)
+
+    try:
+        result = recognize()
+    except MetalError:
+        check_cancelled(request_id)
+        reset_whisper_model()
+        result = None
+
+    if result is None:
+        # Leave the exception scope before loading a second copy of the weights.
+        # Keep CPU under the original cache key for subsequent recordings.
+        load_whisper_model(request_id, force_cpu=True)
+        result = recognize()
+
     check_cancelled(request_id)
     emit(
         {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, Mic, MicOff, Pause, Play } from 'lucide-react';
-import { useMeetingClock, type MeetingDetail, type MeetingRun, type MeetingSegment, type MeetingSession, type MeetingSources } from '../lib/meetings';
+import { speakerOf, useMeetingClock, type MeetingDetail, type MeetingRun, type MeetingSegment, type MeetingSession, type MeetingSources } from '../lib/meetings';
+import { MeetingConsent } from './MeetingConsent';
 import { MeetingMeter } from './MeetingMeter';
 
 // The wrong application can be corrected while the microphone goes on.
@@ -14,7 +15,7 @@ function CallAudio({ session, busy, run }: { session: MeetingSession; busy: bool
     <select value={system ? 'system' : String(session.processId)} aria-label="Call audio" disabled={busy || !['recording', 'paused'].includes(session.state)} onFocus={refresh} onPointerEnter={refresh} onChange={event => choose(event.target.value)}><option value="system">All computer audio</option>{sources?.processLoopback !== false && [...applications].map(([id, label]) => <option key={id} value={id}>{label || `Application ${id}`}</option>)}</select></label>;
 }
 
-export function MeetingLive({ session, busy, run }: { session: MeetingSession; busy: boolean; run: MeetingRun }) {
+export function MeetingLive({ session, busy, run, consent }: { session: MeetingSession; busy: boolean; run: MeetingRun; consent?: string }) {
   const clock = useMeetingClock(session);
   const [tail, setTail] = useState<MeetingSegment[]>([]);
   useEffect(() => {

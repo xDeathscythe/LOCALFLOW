@@ -13,7 +13,7 @@ import { startNativeLogin, completeNativeLogin } from './native-login.mjs';
 import { createSyncManager } from '../sync/manager.mjs';
 import { thisComputer } from '../notes/ai/store.mjs';
 
-export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', link }) {
+export function createAccountService({ directory, notes, workspaces = null, openStore = null, notifyAi = () => {}, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', tunnelStarter = startTunnel, syncTiming, bundledTunnel = '', link }) {
   const file = join(directory, 'account', 'config.json');
   let settings = readJsonFile(file, { serviceUrl: '', hostId: randomUUID(), workspaceId: randomUUID(), name: hostname(), remoteEnabled: false });
   thisComputer.id = settings.hostId; // Agents of the AI that belong to this computer run here.
@@ -65,7 +65,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
         if (!configuration) await checkConnection().catch(failure => { if (!settings.configuration || !syncLan) throw failure; configuration = settings.configuration; });
         if (closed || credentials !== active || !remoteWanted()) return;
         if (!configuration.managedTunnels && !configuration.quickTunnels) throw new Error('Remote Notes is unavailable on this account service.');
-        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey, link });
+        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey, allows: () => ({ notes: settings.remoteEnabled, sync: syncOn }), replica: sync.serve, direct: sync.direct, link }); await applyNetwork();
         const provisioned = configuration.managedTunnels ? await request('/v1/hosts/tunnel', { ...hostBody(), port: remoteServer.port }) : {};
         if (closed || credentials !== active || !remoteWanted()) { await stopRemote(); return; }
         tunnel = await tunnelStarter({ token: provisioned.token, localPort: remoteServer.port, command: settings.cloudflaredPath, bundled: bundledTunnel, publishEndpoint: endpoint => request('/v1/hosts/endpoint', { ...hostBody(), endpoint }), changed: update => { remoteStatus = update.status; remoteError = update.error; emit(); if (update.status === 'online') void refresh(); } });

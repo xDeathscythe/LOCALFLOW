@@ -8,12 +8,13 @@ const { page } = app;
 try {
   await app.section('settings');
   await page.getByRole('tab', { name: 'Dictation' }).click();
-  const device = platform === 'windows' ? 'cuda' : 'metal';
+  const device = platform === 'windows' ? 'cuda' : 'mps';
   await app.emit('worker-progress', { speechRuntime: { model: 'large-v3', device, computeType: 'float16' } });
   await page.getByText((device === 'cuda' ? 'NVIDIA' : 'Apple') + ' GPU · large-v3').waitFor();
   await page.evaluate(() => {
     navigator.mediaDevices.getUserMedia = async () => new MediaStream();
     window.MediaRecorder = class {
+      static isTypeSupported() { return false; }
       start() { window.capturing = true; }
       stop() {
         window.capturing = false;

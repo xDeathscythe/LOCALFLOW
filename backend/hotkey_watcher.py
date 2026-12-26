@@ -27,7 +27,7 @@ VK_XBUTTON2 = 0x06
 KEYEVENTF_KEYUP = 0x0002
 LOCALFLOW_INJECTED_MARKER = 0x4C464C57
 # These windows must not receive the letter that opened them, and neither must the app below.
-SWALLOWING_ACTIONS = {"quick-note", "command-search", "join-call"}
+SWALLOWING_ACTIONS = {"quick-note", "command-search", "join-call", "voice-prompt", "paste-audio"}
 # Windows sends a left Ctrl with this scan code before every AltGr.
 ALTGR_CONTROL_SCAN = 0x21D
 # A shortcut that begins a longer one waits this long for the rest of it.
@@ -103,7 +103,10 @@ def normalize_shortcuts(value: object) -> list[tuple[str, str, tuple[int, ...]]]
     shortcuts: list[tuple[str, str, tuple[int, ...]]] = []
     assigned = [set(binding["keys"]) for binding in source.values() if isinstance(binding, dict) and isinstance(binding.get("keys"), list)]
     for action, default in DEFAULT_SHORTCUTS.items():
-        binding = source.get(action, default)
+        binding = source.get(action, default) if isinstance(source, dict) else default
+        # The user turned this shortcut off (host/shortcuts.cjs writes false).
+        if binding is False:
+            continue
         if binding is None:
             continue
         # The default of a new action never takes a shortcut the user already assigned.
@@ -260,8 +263,8 @@ def main() -> None:
                         deferred_copy_keys.add(data.vk_code)
                     physical_keys.add(data.vk_code)
                     update_active()
-                    # The trigger key of these, including repeats, reaches neither the note nor the app below.
-                    if active and active[0] in ("quick-note", "voice-prompt", "paste-audio") and data.vk_code in active[2]:
+                    # The note must not receive the letter that opened it, and neither must the app below.
+                    if active is not None and active[0] in SWALLOWING_ACTIONS and data.vk_code in active[2]:
                         swallowed_keys.add(data.vk_code)
                     if data.vk_code in swallowed_keys:
                         return 1

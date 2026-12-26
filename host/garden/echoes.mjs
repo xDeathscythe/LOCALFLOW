@@ -7,7 +7,7 @@ const same = (a, b) => { if (a === b) return true; let i = 0; while (i < a.lengt
 
 /** Passages from Notes that share enough telling words with `text`. Runs on this computer, without a model. */
 export async function findEchoes(notes, text, garden) {
-  const { results } = await notes.search({ query: text, limit: CANDIDATES, any: true });
+  const { results } = await notes.quickSearch({ query: text, limit: CANDIDATES, any: true });
   const wanted = [...new Set(words(text))], passages = results.filter(result => result.quote).map(result => ({ ...result, words: [...new Set(words(`${result.label} ${result.quote}`))] }));
   // Words found in many passages say little, and so do short ones: in every language the common words are short.
   const weights = new Map(wanted.map(word => {

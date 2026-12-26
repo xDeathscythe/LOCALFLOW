@@ -471,6 +471,11 @@ export async function createMeetingService({ directory, notes, transcription, na
       if (Object.hasOwn(value, 'languages')) settings.languages = languageList(value.languages);
       if (Object.hasOwn(value, 'translateTo')) { if (value.translateTo !== null && !isLanguage(value.translateTo)) throw new Error('Choose a language code.'); settings.translateTo = value.translateTo; }
       if (!settings.automaticOffers && offer?.kind !== 'manual') offer = null;
+      if (Object.hasOwn(value, 'consentText')) { if (typeof value.consentText !== 'string' || value.consentText.length > 2000) throw new Error('The notice can be at most 2000 characters long.'); settings.consentText = value.consentText.trim() === DEFAULT_CONSENT ? '' : value.consentText.trim(); }
+      if (Object.hasOwn(value, 'summaryKind')) { if (!summaryKinds.includes(value.summaryKind)) throw new Error('Choose a kind of summary.'); settings.summaryKind = value.summaryKind; }
+      if (Object.hasOwn(value, 'summaryInstructions')) { if (typeof value.summaryInstructions !== 'string' || value.summaryInstructions.length > 2000) throw new Error('Own instructions can be at most 2000 characters long.'); settings.summaryInstructions = value.summaryInstructions.trim(); }
+      if (Object.hasOwn(value, 'afterAgent')) { if (value.afterAgent !== null && (typeof value.afterAgent !== 'string' || !/^[\w-]{1,100}$/.test(value.afterAgent))) throw new Error('Choose an agent.'); settings.afterAgent = value.afterAgent; }
+      if (Object.hasOwn(value, 'fileIn')) { if (!['folder', 'database'].includes(value.fileIn) || value.fileIn === 'database' && !settings.databaseId) throw new Error('Make the meetings database first.'); settings.fileIn = value.fileIn; }
       persistSettings(); publish(); return status();
     },
     'set-languages': value => {

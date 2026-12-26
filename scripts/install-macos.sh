@@ -49,7 +49,8 @@ fi
 
 mkdir -p "$data_dir" "$app_dir"
 "$uv_bin" venv --allow-existing --python 3.11 "$data_dir/.venv"
-bash scripts/install-speech-macos.sh "$uv_bin" "$data_dir/.venv/bin/python"
+"$uv_bin" pip install --python "$data_dir/.venv/bin/python" -r backend/requirements.txt
+bash scripts/enable-whisper-single-pass-macos.sh "$data_dir/.venv/bin/python"
 
 staging="$(mktemp -d "$app_dir/.localflow-install.XXXXXX")"
 trap 'rmdir "$staging" 2>/dev/null || true' EXIT

@@ -105,7 +105,7 @@ async function getAccount() {
     const { createAccountService } = await import('../host/account/service.mjs'), { createNotesService } = await import('../host/notes-service.mjs');
     const deploymentFile = path.join(runtime.resourcesRoot(), 'account-service.json');
     const deployment = fs.existsSync(deploymentFile) ? JSON.parse(fs.readFileSync(deploymentFile, 'utf8')) : {};
-    account = await createAccountService({ directory, allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:await getNotes(), openBrowser:url => native('open-url', url),
+    account = await createAccountService({ directory, bundledTunnel: (await import('../host/remote/tunnel.mjs')).bundledCloudflared(runtime.resourcesRoot()), allowLoopback:process.env.LOCALFLOW_ACCOUNT_DEVELOPMENT === '1', defaultServiceUrl:process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || deployment.serviceUrl || '', notes:(await getNotes()).main, workspaces:(await getNotes()).workspaces, openStore:(folder, changed) => createNotesService(directory, changed, folder), notifyAi:value => notify('notes-ai', value), openBrowser:url => native('open-url', url),
       link:(request, response) => Boolean(link?.handleRemote(request, response)),
       notify:value => {
         notify('account-state', value);
@@ -120,7 +120,7 @@ async function getAccount() {
 async function getLink() {
   if (!linkReady) linkReady = (async () => {
     const { createLinkService } = await import('../host/link/index.mjs');
-    link = createLinkService({ directory, notes: await getNotes(), transcription, notify: value => notify('link-state', value), account: () => account?.state(),
+    link = createLinkService({ directory, notes: (await getNotes()).main, transcription, notify: value => notify('link-state', value), account: () => account?.state(),
       name: () => account?.state().name || require('node:os').hostname(), version: require('../package.json').version,
       garden: (action, value) => { if (!handlers['garden-call']) throw new Error('Gardens are not available on this computer.'); return handlers['garden-call'](action, value); },
       status: async () => ({ speech: { model: transcriptionConfig?.whisperModel || process.env.LOCALFLOW_WHISPER_MODEL || '', language: transcriptionConfig?.language || process.env.LOCALFLOW_WHISPER_LANGUAGE || '', ready: Boolean(transcriptionConfig) }, ai: aiConnected ?? await Promise.race([auth.inspect().then(state => state.connected, () => false), new Promise(done => setTimeout(done, 2000, false))]) }) });
@@ -128,6 +128,8 @@ async function getLink() {
   })().catch(error => { linkReady = null; throw error; });
   return linkReady;
 }
+// The account state also changes with every sync of the notes; the meetings only want to know about other events.
+let calendarShown = '';
 async function updateMeetingCalendar(events) {
   const next = JSON.stringify(events || []); if (closing || next === calendarShown) return;
   const { meetingCalendarEvents } = await import('../host/meetings/calendar-events.mjs');
@@ -239,9 +241,23 @@ const handlers = {
   'transcribe-file': async value => {
     if (!value || typeof value.path !== 'string' || !path.isAbsolute(value.path) || !fs.statSync(value.path).isFile()) throw new Error('Choose an existing audio file.');
     const { discard, ...job } = value;
-    try { return await transcription.send('transcribe', job, job.requestId); }
     // Only the app's own temporary recordings may be thrown away, never a file someone chose.
-    finally { if (discard === true && path.dirname(path.resolve(job.path)) === path.join(directory, 'runtime', 'temp')) await fs.promises.rm(job.path, { force: true }).catch(report); }
+    const temporary = discard === true && path.dirname(path.resolve(job.path)) === path.join(directory, 'runtime', 'temp');
+    let result; try { result = await transcription.send('transcribe', job, job.requestId); } catch (error) { if (temporary) await fs.promises.rm(job.path, { force: true }).catch(report); throw error; }
+    try {
+      const entry = (await getHistory()).add({ id: value.requestId, name: value.name || path.basename(value.path), kind: value.kind, path: value.path, result, model: transcriptionConfig?.whisperModel });
+      if (entry.id) notify('history-changed', { id: entry.id });
+      return { ...result, path: entry.path, historyId: entry.id };
+    } catch (error) { report(new Error(`The transcript could not be saved to History: ${error.message}`)); return result; }
+  },
+  'app-info': () => ({ data: directory, models: process.env.LOCALFLOW_WHISPER_DOWNLOAD_ROOT || '', system: `${systemName()} · ${process.arch}` }),
+  'history-call': async (method, value) => {
+    const store = await getHistory();
+    if (method === 'reveal') return native('reveal-path', store.call('path', value));
+    if (method === 'openFolder') return native('reveal-path', store.call('storage').folder);
+    const result = store.call(method, value);
+    if (['configure','rename','remove','removeAudio','clear','removeLeftovers'].includes(method)) notify('history-changed', { id: value?.id });
+    return result;
   },
   'cancel-transcription': requestId => transcription.cancel(requestId),
   'set-whisper-model': async model => {
@@ -298,7 +314,7 @@ const handlers = {
   'niwa-select-files': () => native('open-dialog', { title:'Add files to chat', multiple:true }),
   'niwa-add-project': async () => { const files = await native('open-dialog', { title:'Choose a project', directory:true }); return files.length ? (await getAgent()).addProject({ path:files[0] }) : null; },
   'niwa-connect-browser': async () => require('../host/chrome-connection.cjs').connectChrome(await getAgent()),
-  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,linkReady]); await link?.close(); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
+  close: async () => { closing = true; await Promise.allSettled([meetingsReady,accountReady,linkReady,...notesListeners.close.map(async run => run())]); await link?.close(); await account?.close(); await meetings?.close(); await agent?.close(); await notes?.close(); history?.close(); transcription.stop(); duplex?.close(); terminateProcess(hotkey); hotkey = null; voice?.stop(); auth.close(); return true; },
 };
 // Notes features: a method of host/notes/features.mjs, or a host-side one that needs files, dialogs or the network.
 const { createNotesHost } = require('../host/notes/host-features.cjs');

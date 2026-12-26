@@ -99,7 +99,7 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
-On Apple silicon with macOS 15 or later, the installer adds MLX for Whisper.
+On Apple silicon with macOS 15 or later, Whisper uses CTranslate2’s Metal backend.
 Settings → Dictation shows **Apple GPU** when active. Windows keeps CUDA on supported
 NVIDIA hardware. See [speech performance and fallback](docs/speech-performance.md).
 

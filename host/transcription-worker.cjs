@@ -2,6 +2,16 @@ const { spawn } = require("child_process");
 const { createInterface } = require("readline");
 const { terminateProcess } = require("./child-process.cjs");
 
+// The last line of a Python failure, said as a sentence a person can act on.
+function exitReason(code, stderr = '') {
+  const last = String(stderr).trim().split('\n').at(-1)?.trim() || '';
+  const missing = last.match(/^(?:ModuleNotFoundError|ImportError): No module named '([^']+)'/);
+  if (missing) return `The speech engine is incomplete: its part “${missing[1].split('.')[0]}” is missing. Install LocalFlow again to repair it.`;
+  if (/^MemoryError\b|out of memory/i.test(last)) return 'There is not enough memory to load the speech model. Close other programs or choose a smaller model in Settings → Dictation.';
+  if (/^(?:FileNotFoundError|OSError).*(model|\.bin|\.pt|ggml)/i.test(last)) return 'The speech model could not be found. Download it again in Settings → Dictation.';
+  return `The speech engine stopped unexpectedly (code ${code})${last ? `: ${last.replace(/^\w+(Error|Exception): /, '')}` : '.'}`;
+}
+
 function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000 }) {
   // Keep the loaded model across cancellation. Failures, app exit and a long idle pause terminate it;
   // the next request starts it again, and recording already warms it up.

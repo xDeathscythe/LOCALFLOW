@@ -53,7 +53,7 @@ export type RecordingOverlayState = {
   elapsedSeconds: number;
 };
 
-export type ShortcutAction = 'dictation' | 'voice-prompt' | 'paste-audio' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note';
+export type ShortcutAction = 'dictation' | 'voice-prompt' | 'paste-audio' | 'import-audio' | 'reset-session' | 'niwa-agent' | 'select-copy' | 'quick-note' | 'command-search' | 'join-call';
 
 export type ShortcutBinding = {
   keys: number[];
@@ -117,7 +117,11 @@ declare global {
       setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string; microphone?: boolean }) => Promise<string>;
-      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult>;
+      transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind']; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
+      historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
+      onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;
+      onNotesConnections: (callback: (state: import('./lib/features-ai').ConnectionsState) => void) => () => void;
+      onNotesAi: (callback: (event: import('./lib/features-ai').AiEvent) => void) => () => void;
       cancelTranscription: (requestId?: string) => Promise<void>;
       meetingCall: <T = import('./lib/meetings').MeetingState>(method: string, value?: unknown) => Promise<T>;
       onMeetingEvent: (callback: (event: import('./lib/meetings').MeetingEvent) => void) => () => void;
