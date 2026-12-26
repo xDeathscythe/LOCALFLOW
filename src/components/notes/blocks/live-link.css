@@ -1,0 +1,10 @@
+/* The live line of a bookmark (live-link.tsx). Tones are the note colors of the four themes. */
+.noteLiveLink, .noteBookmarkText > span.noteLiveLink, .noteBookmarkText small.noteLiveLink { display: flex; -webkit-line-clamp: unset; overflow: visible; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; color: var(--color-text-soft); font-size: 12px; line-height: 1.45; }
+.noteLiveLink b { color: var(--color-text); font-weight: 600; }
+.noteBookmarkText small.noteLiveLink[data-problem] { display: block; margin-top: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noteLiveTitle { flex-basis: 100%; color: var(--color-text); }
+.noteLiveDetails { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.noteLiveState { --tone: var(--note-gray); display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--tone) 18%, transparent); color: var(--color-text); font-weight: 500; }
+.noteLiveState::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
+.noteLiveState[data-tone=green] { --tone: var(--note-green); } .noteLiveState[data-tone=purple] { --tone: var(--note-purple); } .noteLiveState[data-tone=red] { --tone: var(--note-red); }
+.noteLiveState[data-tone=blue] { --tone: var(--note-blue); } .noteLiveState[data-tone=orange] { --tone: var(--note-orange); } .noteLiveState[data-tone=gray] { --tone: var(--note-gray); }

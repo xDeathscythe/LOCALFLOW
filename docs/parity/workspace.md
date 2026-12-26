@@ -301,7 +301,7 @@ they are not in the repository. What was learned from them is rebuilt with made-
 
 | id | status | where, proof or reason |
 | --- | --- | --- |
-| cal.accounts | partial | the Google calendars of the connected account; iCloud and Outlook need their own sign-in in the account service |
+| cal.accounts | partial | Settings → Connections with the own key, see docs/parity/connect.md: Google calendars of the account plus any number of calendar subscriptions by address: iCloud public calendars, published Outlook calendars, any https .ics; repeating events, exceptions, moved occurrences, IANA and Windows time zones; each with its own color and switch in the Notes calendar (`ics.cjs`, `connectCalendar`; test:connect, ui-connect "calendar"). |
 | cal.db | done | up to 40 databases, moving and stretching writes the date, new entries, done entries. ui-workspace.test step calendar |
 | cal.views | done | month, week, 2 to 14 days (keys 2–9), day, 30-day agenda; weekends, week numbers, all-day row; declined Google events hidden unless chosen. ui-calendar-site.test, notes-calendar-site.test |
 | cal.agenda | done | agenda; it is the start view on narrow windows |

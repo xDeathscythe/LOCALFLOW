@@ -8,6 +8,7 @@ import { openLink } from './image';
 import { inControl, mediaAttributes, MediaFrame } from './MediaFrame';
 import { registerBox, writeBox } from './markdown';
 import { message } from './platform';
+import { LiveLink } from './live-link';
 
 const data = (name: string, number = false) => ({ default: null, parseHTML: (element: HTMLElement) => { const value = element.getAttribute(`data-${name}`); return number ? Number(value) || null : value; }, renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: attrs[name] } : {} });
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return url; } };
@@ -25,7 +26,7 @@ function BookmarkView(props: NodeViewProps) {
   return <MediaFrame props={props} className="noteBookmark" minWidth={240} tools={<button type="button" aria-label="Reload bookmark" title="Reload" disabled={busy || !editor.isEditable} onClick={() => void load()}><RefreshCw size={14}/></button>}
     menu={embed && <button type="button" onClick={() => { const at = pos(); if (typeof at === 'number') editor.chain().insertContentAt({ from: at, to: at + node.nodeSize }, { type: 'embed', attrs: { url: attrs.url } }).run(); }}>Show {embed.provider}</button>}>
     <a href={attrs.url} className="noteBookmarkCard" draggable={false} data-drag-handle title={attrs.url} onClick={event => { event.preventDefault(); event.stopPropagation(); openLink(attrs.url); }}>
-      <span className="noteBookmarkText"><strong>{attrs.title || (busy ? 'Reading the page…' : host(attrs.url))}</strong>{attrs.description && <span>{attrs.description}</span>}<small>{attrs.icon ? <img src={assetUrl(attrs.icon)} alt="" data-asset-src={attrs.icon}/> : <Globe size={13}/>}<span>{attrs.url}</span></small>{error && <small role="status">{error}</small>}</span>
+      <span className="noteBookmarkText"><strong>{attrs.title || (busy ? 'Reading the page…' : host(attrs.url))}</strong>{attrs.description && <span>{attrs.description}</span>}<LiveLink url={attrs.url}/><small>{attrs.icon ? <img src={assetUrl(attrs.icon)} alt="" data-asset-src={attrs.icon}/> : <Globe size={13}/>}<span>{attrs.url}</span></small>{error && <small role="status">{error}</small>}</span>
       {attrs.image && <img className="noteBookmarkImage" src={assetUrl(attrs.image)} data-asset-src={attrs.image} alt="" draggable={false}/>}</a>
   </MediaFrame>;
 }

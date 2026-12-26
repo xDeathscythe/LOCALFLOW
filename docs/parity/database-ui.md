@@ -96,7 +96,7 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | prop.button | done | EditableValue.tsx, PropertyPane.tsx; `tests/ui-database-table.test.mjs` |
 | prop.place | partial | editors.tsx PlaceEditor: name, address, coordinates, open in maps. Address search and current location need a service and a location permission; `tests/ui-database-details.test.mjs` |
 | prop.verification | done | values.tsx, editors.tsx; screenshots; `tests/ui-database-details.test.mjs` |
-| prop.connected | not applicable | Needs accounts at the other services |
+| prop.connected | partial | Settings → Connections with the own key, see docs/parity/connect.md: A GitHub pull request that names a task ID writes its address into a chosen URL property of the task (`connectSyncRule`, `connectTaskStatus`; test:connect). |
 | prop.ai-autofill | partial | PropertyPane.tsx AutofillFields, column menu "Fill with AI now"; the filling is done by the AI area (autofillRun); not run here |
 | prop.ai-agent-autofill | not applicable | AI area / other people |
 | prop.add | done | menus.tsx, properties.ts, PropertyPane.tsx; `tests/ui-database-table.test.mjs` `tests/ui-database-setup.test.mjs` |
@@ -283,9 +283,9 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | auto.action.edit-pages | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
 | auto.action.archive-pages | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
 | auto.action.notify | partial | A message on this computer; sending it to other people needs other users |
-| auto.action.mail | partial | Opens the written mail in the mail program; sending by itself needs a mail account |
+| auto.action.mail | done | Settings → Connections with the own key, see docs/parity/connect.md: "Send by itself" sends through the own mail server (SMTP over TLS or STARTTLS, app password): to, cc, bcc, subject, message, sender name, reply-to; without a mail server, or when sending fails, the draft opens as before (`database-actions.mjs`, `database-host.cjs`, `smtp.cjs`; test:connect "mail", "Slack: … automations and buttons"). |
 | auto.action.webhook | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
-| auto.action.slack | not applicable | Needs a Slack account; a webhook action can post to a Slack address |
+| auto.action.slack | done | Settings → Connections with the own key, see docs/parity/connect.md: Action "Send a Slack message" with message and channel; sent by the host through the Slack connection, failures as a notice and an automation error (test:connect). |
 | auto.action.variables | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
 | auto.action.confetti | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
 | auto.mentions | done | automations.tsx, ActionsEditor.tsx; `tests/ui-database-setup.test.mjs` runs one from trigger to action |
@@ -305,9 +305,9 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 | btn.action.confirm | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.action.open | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.action.notify | partial | A message on this computer; sending it to other people needs other users |
-| btn.action.mail | partial | Opens the written mail in the mail program; sending by itself needs a mail account |
+| btn.action.mail | done | Settings → Connections with the own key, see docs/parity/connect.md: As auto.action.mail, for database buttons and buttons on a page; the host sends at once after the press. |
 | btn.action.webhook | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
-| btn.action.slack | not applicable | Needs a Slack account; a webhook action can post to a Slack address |
+| btn.action.slack | done | Settings → Connections with the own key, see docs/parity/connect.md: As auto.action.slack, for database buttons and buttons on a page. |
 | btn.action.variables | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.multi-step | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
 | btn.trigger-automation | done | ActionsEditor.tsx; `tests/ui-database-table.test.mjs` runs confirm, edit and notify |
@@ -365,4 +365,4 @@ Files are under `src/components/notes/database/` unless a path is given. The sto
 
 - `prop.place`: looking up an address and the current location need a geocoding service and a location permission; coordinates are typed or pasted, and the map view shows them without a server.
 - `prop.ai-autofill`, `formula.ai`: the filling and writing are done by the AI area (`autofillRun`, `aiBuild`).
-- `auto.action.notify`, `btn.action.notify`, `auto.action.mail`, `btn.action.mail`: notices to other people need their accounts; sending a mail by itself needs a sign-in at a mail service.
+- `auto.action.notify`, `btn.action.notify`: notices to other people need their accounts. `auto.action.mail`, `btn.action.mail` send by themselves through the own mail server (docs/parity/connect.md).

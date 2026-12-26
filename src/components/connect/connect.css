@@ -1,0 +1,16 @@
+/* Settings → Connections → Services, and live link cards in notes. Colors come from the themes (foundations.css, themes.css). */
+.connectServices article > svg { flex: none; color: var(--color-text-soft); }
+.connectServices article small[data-state="ok"] { color: var(--color-text-soft); }
+.connectServices article small[data-state="error"] { color: var(--color-danger-text); }
+.connectServices article > button.connectText { padding: 6px 10px; color: var(--color-text); font-size: 12px; }
+.connectServices article > select { width: auto; max-width: 96px; padding: 5px 8px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--niwa-color-surface, transparent); color: var(--color-text); font-size: 12px; }
+.connectForm { margin: 6px 0 4px; padding: 12px; border: 1px solid var(--color-border); border-radius: 10px; }
+.connectForm select { width: 100%; padding: 8px 10px; border: 1px solid var(--color-border); border-radius: 8px; background: var(--niwa-color-surface, transparent); color: var(--color-text); }
+.connectNotice { display: flex; align-items: center; gap: 6px; color: var(--color-text-soft); font-size: 12px; }
+.connectWarn { color: var(--color-danger-text) !important; }
+.connectSpin { animation: connectSpin 0.9s linear infinite; }
+@keyframes connectSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .connectSpin { animation: none; } }
+.connectSwatch[data-color=gray] { color: var(--note-gray, #9b9b9b) !important; } .connectSwatch[data-color=brown] { color: var(--note-brown, #b98a70) !important; } .connectSwatch[data-color=orange] { color: var(--note-orange, #d99b52) !important; }
+.connectSwatch[data-color=yellow] { color: var(--note-yellow, #d8bd65) !important; } .connectSwatch[data-color=green] { color: var(--note-green, #70af8b) !important; } .connectSwatch[data-color=blue] { color: var(--note-blue, #76aadd) !important; }
+.connectSwatch[data-color=purple] { color: var(--note-purple, #ad8ed6) !important; } .connectSwatch[data-color=pink] { color: var(--note-pink, #d58fb0) !important; } .connectSwatch[data-color=red] { color: var(--note-red, #df7d76) !important; }

@@ -7,5 +7,6 @@ import type { EditorFeatures } from './features-editor';
 import type { SyncFeatures } from './features-sync';
 import type { WorkspaceFeatures } from './features-workspace';
 import type { TabsFeatures } from './features-tabs';
-export interface NotesFeatures extends AiFeatures, DatabaseFeatures, DraftFeatures, EditorFeatures, SyncFeatures, WorkspaceFeatures, TabsFeatures {
+import type { ConnectFeatures } from './features-connect';
+export interface NotesFeatures extends AiFeatures, DatabaseFeatures, DraftFeatures, EditorFeatures, SyncFeatures, WorkspaceFeatures, TabsFeatures, ConnectFeatures {
 }
