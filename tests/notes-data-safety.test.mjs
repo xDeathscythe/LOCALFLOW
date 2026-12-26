@@ -14,6 +14,18 @@ const directory = mkdtempSync(join(tmpdir(), 'localflow-data-safety-'));
 const worker = data => new Promise((resolve, reject) => { const thread = new Worker(join(here, '..', 'host', 'notes', 'export', 'backup-worker.mjs'), { workerData: data }); thread.on('message', packet => { if (packet.error) reject(new Error(packet.error)); else if (!packet.progress) resolve(packet.value); }); thread.on('error', reject); });
 const doc = text => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 try {
+  // 0. A page renamed or given an icon elsewhere while somebody writes in it: the text is saved, the new title and look stay.
+  {
+    const store = createNotesStore(join(directory, 'renamed')), page = store.create({ label: 'Old title', content: 'Start', document: doc('Start') });
+    let open = store.read(page.id); store.rename({ id: page.id, label: 'New title' }); let saved = store.save({ ...open, content: 'Typed meanwhile', document: doc('Typed meanwhile') });
+    assert.equal(saved.label, 'New title'); assert.equal(store.read(page.id).content, 'Typed meanwhile'); assert.equal(store.list().items[0].label, 'New title');
+    open = saved; store.save({ ...store.read(page.id), presentation: { iconText: '🌱' } }); saved = store.save({ ...open, content: 'And more', document: doc('And more') }); assert.equal(saved.presentation.iconText, '🌱'); assert.equal(store.read(page.id).content, 'And more');
+    // A new title typed here and an icon set there: both.
+    open = saved; store.save({ ...store.read(page.id), presentation: { iconText: '🌻' } }); saved = store.save({ ...open, label: 'Title from here' }); assert.equal(saved.label, 'Title from here'); assert.equal(saved.presentation.iconText, '🌻');
+    // Two different titles, or other text there: refused as before.
+    open = saved; store.rename({ id: page.id, label: 'Title from there' }); assert.throws(() => store.save({ ...open, label: 'Another one' }), /changed elsewhere/);
+    open = store.read(page.id); store.save({ ...open, content: 'Other text', document: doc('Other text') }); store.rename({ id: page.id, label: 'Again' }); assert.throws(() => store.save({ ...open, content: 'Mine', document: doc('Mine') }), /changed elsewhere/); store.close();
+  }
   // 1. Two editors on one page (tab and side peek, a page window, a quick note, AI or sync): the later save is refused,
   //    and its text is kept in the page history, so that closing the peek or reloading never throws it away.
   {

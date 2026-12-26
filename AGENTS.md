@@ -23,6 +23,8 @@ file changed**; do not run them by hand after every change.
   finds files and modules missing in a package. The workflow runs both.
 - Use `tests/ui-harness.mjs` to try or test the interface: it runs the built interface with the real host in a hidden
   browser. New interface tests belong there, not in the window tests.
+  `LOCALFLOW_TEST_LATE=300` lets the answers of the store come late and `LOCALFLOW_TEST_SLOW=6` slows the interface
+  down: try a change that way, it shows what is lost on a busy computer.
 
 ## Notes
 

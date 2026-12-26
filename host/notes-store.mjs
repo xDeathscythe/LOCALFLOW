@@ -35,7 +35,16 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
     const item = find(id);
     if (!item || item.kind !== 'note') throw new Error('Note not found.');
     const {content,rich,serialized} = storage.read(id);
-    return snapshot(item, content, rich,serialized);
+    const page = snapshot(item, content, rich,serialized); handedOut(page); return page;
+  };
+  // Title and look of the states that were read lately. A page renamed elsewhere, in the sidebar, a table or the settings
+  // of a template, while somebody writes in it, still takes the text: only one side changed each part.
+  const looks = new Map(), handedOut = page => { looks.delete(page.revision); looks.set(page.revision, { label: page.label, presentation: page.presentation }); if (looks.size > 500) looks.delete(looks.keys().next().value); };
+  const followed = (value, current) => {
+    const old = looks.get(value.revision), json = JSON.stringify; if (!old) return null; const { content, document, html } = current, serialized = storage.richJson(value.id);
+    if (snapshot({ ...current, label: old.label, presentation: old.presentation }, content, { document, html }, serialized).revision !== value.revision) return null;
+    const same = value.presentation === undefined || json(value.presentation) === json(old.presentation), title = value.label === old.label || value.label === current.label || old.label === current.label, look = same || json(value.presentation) === json(current.presentation) || json(old.presentation) === json(current.presentation);
+    return title && look ? { ...value, revision: current.revision, label: value.label === old.label ? current.label : value.label, presentation: same ? undefined : value.presentation } : null;
   };
   const versions = {read:storage.history,remember:storage.remember};
   const assertUnlocked = item => { if (item?.presentation?.locked) throw new Error('Unlock this page before editing.'); };
@@ -84,8 +93,8 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
       if(parent?.kind==='database'){const db=storage.database.metadata(parent.id);methods.databasePatch({id:parent.id,revision:db.revision,insertRows:[{id:item.id,pageId:item.id,values:{[db.properties.find(p=>p.type==='title').id]:item.label}}]});}commit();
       return kind === 'note' ? read(item.id) : structuredClone(item);
     },
-    save({ id, label: title, content, revision, document, html, presentation }) {
-      const current = read(id);
+    save(value) {
+      const current = read(value.id), { id, label: title, content, revision, document, html, presentation } = value.revision === current.revision ? value : followed(value, current) || value;
       if (revision !== current.revision) throw new Error('This note changed elsewhere. Your draft is preserved; reload or save it as a new note.');
       const item = find(id), nextLabel = label(title);
       const nextPresentation = presentation === undefined ? item.presentation : validatePresentation(presentation);
@@ -100,7 +109,7 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
       versions.remember(current);
       if (contentChanged) write(id, content);
       if (contentChanged || richChanged) writeRich(id, content, rich,serialized);
-      item.presentation = nextPresentation; if(item.label!==nextLabel)rename(item,nextLabel); item.updatedAt = new Date().toISOString(); commit([id], false,treeChanged); return snapshot(item, content, rich,serialized);
+      item.presentation = nextPresentation; if(item.label!==nextLabel)rename(item,nextLabel); item.updatedAt = new Date().toISOString(); commit([id], false,treeChanged); const saved = snapshot(item, content, rich,serialized); handedOut(saved); return saved;
     },
     trash() { return (state.trash || []).map(({item, deletedAt}) => ({id:item.id,label:item.label,kind:item.kind,deletedAt})); },
     restore(id) {

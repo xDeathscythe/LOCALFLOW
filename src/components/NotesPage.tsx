@@ -47,6 +47,7 @@ import '../styles/note-pages.css';
 import '../styles/note-layout.css';
 import './notes/workspace/workspace.css';
 import './notes/workspace/polish.css';
+import { afterSave } from '../lib/saved-page';
 import { draftJournal, restoredDraft, type DraftEntry } from '../lib/features-drafts';
 const DatabasePage = lazy(() => import('./notes/DatabasePage').then(module => ({ default: module.DatabasePage })));
 const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: module.NoteEditor })));
@@ -90,7 +91,8 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
   // The newest unsaved state goes to disk at once, so that a crash or a forced quit loses nothing (src/lib/features-drafts.ts).
   const journal = useRef(draftJournal()).current, keepDraft = () => { const id = draft.current?.id; if (id) journal.keep(() => draft.current?.id === id ? { ...draft.current, ...editorDraft.current?.() } as DraftEntry : null); };
   const listed = useRef(false);
-  const list = async () => { const value = await window.localflow.notesList(); listed.current = true; itemsRef.current = value.items; setItems(value.items); return value.items; };
+  // Asked twice in a row, only the last answer counts; whoever waits for the first one gets the last one too.
+  const listing = useRef<{ turn: number; latest: Promise<NoteNode[]> }>({ turn: 0, latest: Promise.resolve([]) }), list = (): Promise<NoteNode[]> => { const turn = ++listing.current.turn, work: Promise<NoteNode[]> = window.localflow.notesList().then(value => { if (turn !== listing.current.turn) return listing.current.latest; listed.current = true; itemsRef.current = value.items; setItems(value.items); return value.items; }); listing.current.latest = work; return work; };
   const flush = async (): Promise<void> => {
     if (saving.current) return saving.current;
     const task = (async () => {
@@ -100,7 +102,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
         const before = draft.current, blank = !before.label.trim(), result = await window.localflow.notesSave(blank ? { ...before, label: 'Untitled' } : before);
         if (draft.current?.id !== before.id) return;
         const unchanged = draft.current === before && !editorDraft.current;
-        draft.current = unchanged ? { ...result, label: before.label } : { ...draft.current, revision: result.revision };
+        draft.current = afterSave(draft.current, before, result, unchanged);
         dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged); if (unchanged) journal.drop(before.id);
       }
     })();
@@ -133,7 +135,7 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
   // The keys held during a click decide where a link opens, also for links inside the text.
   const held = useRef({ alt: false, shift: false, mod: false, at: 0 }); useEffect(() => { const remember = (event: MouseEvent) => { held.current = { alt: event.altKey, shift: event.shiftKey, mod: modKey(event), at: event.timeStamp }; }; window.addEventListener('click', remember, true); return () => window.removeEventListener('click', remember, true); }, []);
   const openWindow = (id: string) => { void flush().then(() => window.localflow.notesCall('pageWindow', { id })).catch(error => showToast({ text: errorText(error), error: true })); };
-  const select = (next: string, inNewTab = false) => { const keysHeld = performance.now() - held.current.at < 400 ? held.current : null; if (keysHeld?.alt && !parseRef(next).view) { if (keysHeld.shift) openWindow(parseRef(next).id); else setPeek(current => ({ ref: next, mode: current?.mode || 'side' })); return; } void run(() => open(next, inNewTab || Boolean(keysHeld?.mod))); };
+  const select = (next: string, inNewTab = false) => { const keysHeld = performance.now() - held.current.at < 400 ? held.current : null; if (keysHeld?.alt && !parseRef(next).view) { if (keysHeld.shift) openWindow(parseRef(next).id); else setPeek(current => ({ ref: next, mode: current?.mode || 'side' })); return; } if (!readyRef.current) { /* the start is still choosing a page: this click wins */ early.current = { id: next, newTab: inNewTab || Boolean(keysHeld?.mod) }; return; } void run(() => open(next, inNewTab || Boolean(keysHeld?.mod))); };
   const refresh = useRef(open); refresh.current = open;
   // A page asked for while Notes still starts opens as soon as it can.
   const readyRef = useRef(ready), early = useRef<{ id: string; newTab?: boolean; peek?: 'side' | 'center' } | null>(null); readyRef.current = ready;

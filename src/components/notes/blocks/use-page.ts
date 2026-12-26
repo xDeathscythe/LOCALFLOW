@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MarkdownNote } from '../../../lib/workspace';
 import { message } from './platform';
+import { afterSave } from '../../../lib/saved-page';
 import { draftJournal, restoredDraft, type DraftEntry } from '../../../lib/features-drafts';
 
 type Body = Pick<MarkdownNote, 'content' | 'document'>;
@@ -21,7 +22,7 @@ export function usePageDraft(noteId: string) {
         const result = await window.localflow.notesSave(before);
         if (draft.current?.id !== before.id) return;
         const unchanged = draft.current === before && !editor.current;
-        draft.current = unchanged ? result : { ...draft.current, revision: result.revision }; dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged); if (unchanged) journal.drop(before.id);
+        draft.current = afterSave(draft.current, before, result, unchanged); dirty.current = !unchanged; setNote(draft.current); setSaved(unchanged); if (unchanged) journal.drop(before.id);
       }
       setError('');
     })();

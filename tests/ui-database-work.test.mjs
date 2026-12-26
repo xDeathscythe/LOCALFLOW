@@ -61,6 +61,7 @@ try {
   // A table copied from a web page or a document arrives as HTML without tabs; copied cells go out as an HTML table as well.
   await cell(1, 'title').click(); await page.keyboard.press('Escape');
   await paste({ 'text/plain': 'Rake the leaves Done', 'text/html': '<table><tr><td>Rake the leaves</td><td>Done</td></tr></table>' }); await until(async () => (await read(1)).title === 'Rake the leaves' && (await read(1)).status === 'Done', 'an HTML table is pasted cell by cell');
+  await until(async () => /Rake the leaves/.test(await cell(1, 'title').innerText()), 'and shown');
   await page.keyboard.press('Shift+ArrowRight'); const copied = await page.evaluate(() => { const transfer = new DataTransfer(); document.activeElement.dispatchEvent(new ClipboardEvent('copy', { clipboardData: transfer, bubbles: true, cancelable: true })); return { plain: transfer.getData('text/plain'), html: transfer.getData('text/html') }; });
   assert.equal(copied.plain, 'Rake the leaves\tDone'); assert.match(copied.html, /<table><tr><td>Rake the leaves<\/td><td>Done<\/td><\/tr><\/table>/);
   await page.keyboard.press(`${mod}+z`); await until(async () => (await read(1)).title === 'Water the seedlings', 'the pasted HTML is undone');

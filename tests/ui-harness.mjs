@@ -27,6 +27,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp.replace(/frame-src ([^;]+)/, (_all, list) => `frame-src ${[list, ...frameHosts].join(' ')}`) : '';
   const temporary = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
+  let due = 0;
   const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
   const child = spawn(process.execPath, [path.join(root, 'desktop/service.cjs')], { cwd: root, stdio: ['pipe', 'pipe', 'pipe'],
     env: { ...process.env, LOCALFLOW_USER_DATA: profile, LOCALFLOW_APP_ROOT: root, LOCALFLOW_PACKAGED: '0', LOCALFLOW_TEST_NO_INPUT: '1', LOCALFLOW_TEST_NO_WARMUP: '1', ...env } });
@@ -70,7 +71,9 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     });
     await page.exposeFunction('__harnessInvoke', async (command, value) => {
       try {
-        if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
+        // LOCALFLOW_TEST_LATE=300 lets the answers of the host come up to that many milliseconds late, in their order as in the app.
+      if (command === 'host_call' && Number(process.env.LOCALFLOW_TEST_LATE) > 0) { const answer = await call(value.method, ...(value.args || [])); due = Math.max(due, Date.now() + Math.random() * Number(process.env.LOCALFLOW_TEST_LATE)); await new Promise(resolve => setTimeout(resolve, due - Date.now())); return { value: answer }; }
+      if (command === 'host_call') return { value: await call(value.method, ...(value.args || [])) };
         if (command === 'native_call') return { value: native(value.method, value.args || []) };
         if (command === 'upload_note_assets') {
           const bytes = Buffer.from(value.data, 'base64'), files = JSON.parse(decodeURIComponent(value.files)); let offset = 0;
@@ -102,6 +105,8 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
     }, { theme, platform, label });
   };
   page = await context.newPage(); await prepare(page, 'main');
+  // LOCALFLOW_TEST_SLOW=6 makes the interface six times slower, as on a small or busy computer: it brings out what only works when everything is quick.
+  if (Number(process.env.LOCALFLOW_TEST_SLOW) > 1) await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.LOCALFLOW_TEST_SLOW) });
   await page.goto(`http://127.0.0.1:${server.address().port}/${file}`);
   /** A second window of the same app on the same host, as when a page is opened in a new window. */
   const openWindow = async (target = file) => { const other = await context.newPage(); await prepare(other, `window-${windows.length}`); await other.goto(`http://127.0.0.1:${server.address().port}/${target}`); return other; };

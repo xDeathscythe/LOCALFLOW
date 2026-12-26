@@ -118,11 +118,15 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     if (entries.length) record({ label, undo: async () => { for (const entry of [...entries].reverse()) await entry.undo(); }, redo: async () => { for (const entry of entries) await entry.redo(); } });
   }, []);
   const record = useCallback((entry: Undo) => { if (quiet.current) return; if (collecting.current) { collecting.current.push(entry); return; } past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
-  const step = useCallback(async (from: Undo[], to: Undo[], kind: 'undo' | 'redo') => {
-    const entry = from.pop(); if (!entry) return; quiet.current = true;
-    try { await entry[kind](); to.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
-  }, []);
-  const undo = useCallback(() => step(past.current, future.current, 'undo'), [step]), redo = useCallback(() => step(future.current, past.current, 'redo'), [step]);
+  // One step after the other, and never before the changes on their way are stored: undo pressed right after an edit takes
+  // back that edit, and redo pressed right after undo finds it.
+  const turn = useRef<Promise<void>>(Promise.resolve());
+  const step = useCallback((kind: 'undo' | 'redo') => turn.current = turn.current.then(async () => {
+    for (let at; at !== chain.current || collecting.current;) { at = chain.current; await at; await new Promise(resolve => setTimeout(resolve)); }
+    const entry = (kind === 'undo' ? past : future).current.pop(); if (!entry) return; quiet.current = true;
+    try { await entry[kind](); (kind === 'undo' ? future : past).current.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
+  }), []);
+  const undo = useCallback(() => step('undo'), [step]), redo = useCallback(() => step('redo'), [step]);
 
   const showRows = (change: (row: DatabaseRow) => DatabaseRow) => setData(current => current && { ...current, rows: current.rows.map(change), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.map(change)])), database: { ...current.database, rows: current.database.rows.map(change) } });
   /** again: undo or redo, which starts no automation; journal hears what the change and its automations did. */
@@ -171,7 +175,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     return patchStructure(holder, database => ({ views: change(database.views) })).then(() => {}, () => {});
   }, [holder, patchStructure, record]);
   const saveView = useCallback((patch: Partial<DatabaseView> | ((view: DatabaseView) => Partial<DatabaseView>), viewId = saved?.id, label?: string) => editViews(views => views.map(view => view.id === viewId ? { ...view, ...(typeof patch === 'function' ? patch(view) : patch) } : view), label), [editViews, saved?.id]);
-  const saveDraft = useCallback(async () => { const next = live.current.draft; await saveView({ ...(next.filter !== undefined ? { filter: completeFilter(next.filter || undefined) } : {}), ...(next.sorts ? { sorts: next.sorts } : {}) }); resetDraft(); }, [saveView, resetDraft]);
+  const saveDraft = useCallback(async () => { const next = live.current.draft; await saveView({ ...(next.filter !== undefined ? { filter: completeFilter(next.filter || undefined) } : {}), ...(next.sorts ? { sorts: next.sorts } : {}) }); /* changed again while it was being saved: that stays */ if (live.current.draft === next) resetDraft(); }, [saveView, resetDraft]);
   const editSource = useCallback((build: (database: NotesDatabase) => Patch, label?: string) => {
     const current = live.current.data?.database; if (!current) return Promise.resolve();
     if (label) { const patch = build(current), back: Patch = { ...(patch.properties ? { properties: current.properties } : {}), ...(patch.views ? { views: current.views } : {}), ...(patch.metadata ? { metadata: Object.fromEntries(Object.keys(patch.metadata).map(key => [key, current[key as keyof NotesDatabase] ?? null])) as Patch['metadata'] } : {}) };
