@@ -113,6 +113,7 @@ jobs:
           node tests/ui-editor.test.mjs
           node tests/ui-editor.test.mjs --windows --light
           node tests/ui-editor-finish.test.mjs
+          npm run test:ui-blocks-more
       - name: Workspace, tabs, sync settings and shell settings in the interface
         if: matrix.group == 'workspace'
         run: |

@@ -15,9 +15,11 @@ if (!process.env.PLAYWRIGHT_BROWSERS_PATH && fs.existsSync(path.join(root, 'runt
 const { chromium } = await import('playwright');
 const { storeUploads } = await import('../host/notes/uploads.mjs');
 const { resolveAsset } = (await import('../host/notes/asset-path.cjs')).default;
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
+const types = { '.wasm': 'application/wasm', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.pdf': 'application/pdf', '.json': 'application/json' };
 
-export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {} } = {}) {
+export async function openApp({ profile, platform = 'mac', theme = 'dark', viewport = { width: 1280, height: 820 }, page: file = 'index.html', ui = path.join(root, 'runtime/release-ui'), env = {}, csp = false } = {}) {
+  // csp: pages get the content security policy of the shell (src-tauri/tauri.conf.json), as in the desktop windows.
+  const policy = csp ? JSON.parse(fs.readFileSync(path.join(root, 'src-tauri/tauri.conf.json'), 'utf8')).app.security.csp : '';
   const temporary = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'localflow-ui-'));
   const natives = [], events = [], errors = [], answers = { 'open-dialog': [], 'save-dialog': [], 'confirm-model': [] };
@@ -48,7 +50,7 @@ export async function openApp({ profile, platform = 'mac', theme = 'dark', viewp
   const server = http.createServer((request, response) => {
     const target = path.join(ui, decodeURIComponent(new URL(request.url, 'http://x').pathname));
     if (!target.startsWith(ui) || !fs.existsSync(target) || !fs.statSync(target).isFile()) { response.writeHead(404).end(); return; }
-    response.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream' }).end(fs.readFileSync(target));
+    response.writeHead(200, { 'Content-Type': types[path.extname(target)] || 'application/octet-stream', ...(policy && path.extname(target) === '.html' ? { 'Content-Security-Policy': policy } : {}) }).end(fs.readFileSync(target));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const browser = await chromium.launch(), context = await browser.newContext({ viewport, colorScheme: theme === 'light' ? 'light' : 'dark' });

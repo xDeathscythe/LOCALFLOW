@@ -18,6 +18,9 @@
   - AI with the connected Codex account: Ask with sources and approval, skills, own agents, autofill, building of
     databases and forms. A local API, an MCP server and webhooks, all off until switched on.
   - Sync between the owner's computers, end-to-end encrypted, both versions kept when the same text was changed twice.
+- Code blocks: "Tidy code" also for SQL, XML, PHP, Python, Rust, Go, TOML, shell, Zig, C, C++, C#, Java,
+  Objective-C, Protobuf, Arduino and Verilog, all on this computer and loaded only when first used. ABAP, Agda,
+  Dhall, Idris, PureScript, Racket, HCL, Solidity and Zig are coloured by grammars of their own.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

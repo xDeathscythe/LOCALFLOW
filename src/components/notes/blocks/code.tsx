@@ -13,7 +13,7 @@ import { below, moveFocus, Popover, type Anchor } from './Popover';
 
 type Low = ReturnType<typeof import('lowlight')['createLowlight']>;
 let low: Low | null = null, loading: Promise<void> | null = null;
-const loadGrammars = () => loading ||= import('lowlight').then(({ all, createLowlight }) => { low = createLowlight(all); });
+const loadGrammars = () => loading ||= Promise.all([import('lowlight'), import('./code-grammars')]).then(([{ all, createLowlight }, { ownGrammars }]) => { low = createLowlight({ ...all, ...ownGrammars }); });
 type Part = { from: number; to: number; className: string };
 const cache = new WeakMap<ProseNode, Part[]>();
 /** Colors of one block; an unchanged block is never read again. */
