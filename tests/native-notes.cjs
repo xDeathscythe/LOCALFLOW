@@ -154,7 +154,7 @@ async function run() {
 
   // Allowed sites load in a frame; others show a card, and the shell refuses a frame made by hand.
   await until('main', () => { const frame = document.querySelector('.noteProse iframe[title="YouTube embed"]'); frame?.scrollIntoView(); return frame?.dataset.testLoaded === '1'; }, null, 'The allowed embed loads', 45_000);
-  assert(await evaluate('main', () => [...document.querySelectorAll('.noteProse .noteFileCard')].some(card => /cannot be shown inside a page/.test(card.textContent))), 'An unknown site gets a card instead of a frame');
+  await until('main', () => { document.querySelectorAll('.noteProse .noteEmbed').forEach(embed => embed.scrollIntoView()); return [...document.querySelectorAll('.noteProse .noteFileCard')].some(card => /cannot be shown inside a page/.test(card.textContent)); }, null, 'An unknown site gets a card instead of a frame', 45_000);
   await evaluate('main', () => { const frame = document.createElement('iframe'); frame.id = 'test-blocked'; frame.src = 'https://example.com/'; document.body.append(frame); return true; });
   // Pages that the host did not check may not load in a frame: WKWebView asks the navigation rule for every frame,
   // WebView2 through FrameNavigationStarting (src-tauri/src/embeds.rs). The frame stays empty and readable.
