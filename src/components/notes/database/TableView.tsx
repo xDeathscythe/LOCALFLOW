@@ -178,7 +178,20 @@ export function TableView({ scroller }: { scroller: RefObject<HTMLDivElement | n
       else if (key === 'Tab') { handled(); freshRow.current = null; if (commit()) tab(event.shiftKey); }
       return;
     }
-    if (carry.current !== null) { const tail = carryTail(); if (key === 'Backspace') { handled(); tail.text = tail.text.slice(0, -1); keepCarry(); } else if ((key === 'Enter' || key === 'Tab' || key === 'Escape') && !mod) { handled(); tail.then = { key, rest: { text: '' } }; } else if (key.length > 1 || mod) handled(); return; }
+    if (carry.current !== null) {
+      const tail = carryTail();
+      if (key === 'Backspace') { handled(); tail.text = tail.text.slice(0, -1); keepCarry(); }
+      else if ((key === 'Enter' || key === 'Tab' || key === 'Escape') && !mod) {
+        handled(); tail.then = { key, rest: { text: '' } };
+        // The request still owns this buffer, but the cancelled row no longer
+        // owns the keyboard while we wait for the host to remove it.
+        if (key === 'Escape' && tail === carry.current && !tail.text.trim() && !db.fresh && !view.defaultTemplate && !database.defaultTemplate) {
+          carry.current = null;
+          pendingName.cancel();
+        }
+      } else if (key.length > 1 || mod) handled();
+      return;
+    }
     if (mod && key.toLowerCase() === 'z') { handled(); void (event.shiftKey ? db.redo() : db.undo()); return; } if (mod && !isMac && key.toLowerCase() === 'y') { handled(); void db.redo(); return; }
     if (!active) { if (key.startsWith('Arrow') || key === 'Tab' || key === 'Home') { handled(); step(0, 0); } return; } const item = itemOf(active), property = propertyOf(active);
     if (key.startsWith('Arrow')) { handled(); if (event.altKey && item && (key === 'ArrowUp' || key === 'ArrowDown')) { const other = rowItems[(position.get(active.key) ?? 0) + (key === 'ArrowUp' ? -1 : 1)]; if (other) placeRow(item, other, key === 'ArrowUp' ? 'before' : 'after'); return; } step(key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0, key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0, event.shiftKey, mod); }

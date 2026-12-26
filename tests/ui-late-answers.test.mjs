@@ -74,6 +74,9 @@ const undoes = async () => {
     const removals = () => app.calls.filter(([name, method]) => name === 'notes-call' && method === 'databaseRowsRemove').length;
     const removed = removals();
     await page.locator('.dbNewRow button').last().click(); await page.keyboard.press('Escape');
+    await page.keyboard.press(`${mod}+k`);
+    await page.getByRole('combobox', { name: 'Search pages and commands' }).waitFor();
+    await page.keyboard.press('Escape');
     await db.view('Board');
     await until(page, () => removals() > removed, 'Escape cancels the pending request');
     await until(page, async () => (await titles()).length === 6, 'the new empty row is gone');
