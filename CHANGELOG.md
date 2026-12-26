@@ -18,6 +18,17 @@
   - AI with the connected Codex account: Ask with sources and approval, skills, own agents, autofill, building of
     databases and forms. A local API, an MCP server and webhooks, all off until switched on.
   - Sync between the owner's computers, end-to-end encrypted, both versions kept when the same text was changed twice.
+- Databases, used for real work (`tests/ui-database-work.test.mjs`): a name typed into a new row survives Escape, also
+  when typed before the row was there, and keys typed after Tab are no longer lost; a rollup or formula that is not set
+  up yet stays empty instead of showing "Error", and a new rollup takes the only relation; formula and rollup numbers
+  line up on the right; a cell being typed and writes on their way are saved when a window closes or the app quits;
+  300 pasted spreadsheet lines take about 0.1 s instead of 6.5 s and are one step to undo; tables copied from web
+  pages paste cell by cell and copied cells paste as a table into documents; a CSV merge can be undone and redone;
+  text typed right after inserting a linked view or a new database goes below it; no empty band under a table in a
+  page; timeline bars too short for their name show it beside them, month names stay in sight, rows without
+  sub-items show no open arrow; calendar day numbers stand under their weekday; a view loads once when it opens.
+- Pages: Enter in a page picker before its list is there chooses once it is; a key typed right after a panel closes
+  goes into the text.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.

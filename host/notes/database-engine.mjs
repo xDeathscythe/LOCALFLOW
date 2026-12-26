@@ -6,7 +6,7 @@ export { displayValue, isEmpty } from './database-values.mjs';
 // ---------- filters ----------
 const lower = value => displayValue(value).toLocaleLowerCase();
 const listOf = value => value == null || value === '' ? [] : Array.isArray(value) ? value : [value];
-/** A formula or rollup that is not set up yet: its cells stay empty instead of showing an error. */
+/** A formula or rollup that is not set up yet: its empty cells stay empty instead of showing an error; a value kept from an import still shows what is missing. */
 const unfinished = message => Object.assign(new Error(message), { unfinished: true });
 const isDate = value => value !== null && typeof value === 'object' && !Array.isArray(value) && 'start' in value;
 const today = context => dayText(new Date(context.now ?? Date.now()));
@@ -216,7 +216,7 @@ export function createResolver(source) {
     now, database, add, fetch, prepare, value, formulaScope, forFormula, title,
     get(db, row, id) { const property = database(db).byId.get(id); if (!property) return undefined; try { return value(db, row, property); } catch { return property.type === 'formula' || property.type === 'rollup' ? row.values[id] : undefined; } },
     label(db, id) { const entry = fetch(db, [id])[0]; return entry ? displayValue(title(db, entry.row)) || 'Untitled' : ''; },
-    row(db, row, properties = database(db).properties) { const values = { ...row.values }, errors = {}; for (const property of properties) try { const result = value(db, row, property); if (result !== undefined) values[property.id] = clean(result); } catch (error) { if (!error.unfinished) errors[property.id] = error.message; } return { ...row, values, errors }; },
+    row(db, row, properties = database(db).properties) { const values = { ...row.values }, errors = {}; for (const property of properties) try { const result = value(db, row, property); if (result !== undefined) values[property.id] = clean(result); } catch (error) { if (!error.unfinished || !isEmpty(row.values[property.id])) errors[property.id] = error.message; } return { ...row, values, errors }; },
   };
 }
 const clean = value => Array.isArray(value) ? value.map(clean) : value?.page && 'db' in value ? { page: value.page, name: value.name } : value;

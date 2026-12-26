@@ -79,7 +79,8 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const container = data ? data.container || data.database : null, database = data?.database || null;
   const views = useMemo(() => container?.views.filter(view => fixedView ? view.id === fixedView : viewIds?.length ? viewIds.includes(view.id) : !view.hidden) || [], [container?.views, viewIds?.join(), fixedView]);
   const saved = views.find(view => view.id === viewId) || views.find(view => view.id === data?.viewId) || views[0] || null;
-  useEffect(() => { if (saved) setDraftState(fixedView ? {} : readStore<Draft>(DRAFTS)[saved.id] || {}); }, [saved?.id]);
+  // An unchanged draft stays the same object, so that opening a view loads it once.
+  useEffect(() => { if (saved) { const next = fixedView ? {} : readStore<Draft>(DRAFTS)[saved.id] || {}; setDraftState(current => same(current, next) ? current : next); } }, [saved?.id]);
   const view = useMemo<DatabaseView | null>(() => saved && { ...saved, ...(draft.filter !== undefined ? { filter: draft.filter || undefined } : {}), ...(draft.sorts ? { sorts: draft.sorts } : {}), ...(folded && groupingOf(saved) ? { group: { ...groupingOf(saved)!, collapsed: folded } } : {}) }, [saved, draft, folded]);
   const dirty = Boolean(saved && ((draft.filter !== undefined && !same(draft.filter || undefined, saved.filter)) || (draft.sorts && !same(draft.sorts, saved.sorts || []))));
 
@@ -101,7 +102,14 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     chain.current = next.catch(() => {});
     return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule((live.current.data?.rows.length || 0) < 300 ? 0 : 900); } });
   }, [schedule]);
-  const record = useCallback((entry: Undo) => { if (quiet.current) return; past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
+  /** Changes made inside `work` are undone and redone as one step, such as the edits and new rows of a paste. */
+  const collecting = useRef<Undo[] | null>(null);
+  const batch = useCallback(async (label: string, work: () => Promise<unknown>) => {
+    if (collecting.current) return work(); const entries: Undo[] = collecting.current = [];
+    try { await work(); } finally { collecting.current = null; }
+    if (entries.length) record({ label, undo: async () => { for (const entry of [...entries].reverse()) await entry.undo(); }, redo: async () => { for (const entry of entries) await entry.redo(); } });
+  }, []);
+  const record = useCallback((entry: Undo) => { if (quiet.current) return; if (collecting.current) { collecting.current.push(entry); return; } past.current.push(entry); if (past.current.length > 200) past.current.shift(); future.current = []; }, []);
   const step = useCallback(async (from: Undo[], to: Undo[], kind: 'undo' | 'redo') => {
     const entry = from.pop(); if (!entry) return; quiet.current = true;
     try { await entry[kind](); to.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
@@ -155,6 +163,14 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   }, [patchStructure, record]);
   const saveProperty = useCallback((property: Property, label = 'Edit property') => editSource(database => ({ properties: database.properties.map(value => value.id === property.id ? property : value) }), label), [editSource]);
 
+  /** Many rows in one write and one step, below the last one shown, such as lines pasted from a spreadsheet. */
+  const addRows = useCallback(async (list: Record<string, unknown>[], options: { group?: string; subgroup?: string } = {}) => {
+    const now = live.current, current = now.data; if (!current || !saved || !list.length) return [];
+    const source = current.database.id, title = titleOf(current.database), shared = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database) };
+    const result = await write(source, () => window.localflow.notesDatabasePageAction({ id: source, ...(source !== holder ? { containerId: holder } : {}), viewId: saved.id, action: 'add', templateId: 'none', rows: list.map(values => ({ label: String(values[title.id] ?? ''), values: { ...shared, ...values } })), ...(options.group !== undefined ? { group: options.group } : {}), ...(options.subgroup !== undefined ? { subgroup: options.subgroup } : {}), ...(now.pageId ? { pageId: now.pageId } : {}) }));
+    const rowIds = result.rowIds || []; if (rowIds.length) record({ label: rowIds.length === 1 ? 'New row' : `${rowIds.length} new rows`, undo: () => write(source, revision => store('databaseRowsRemove', { id: source, revision, rowIds })), redo: () => write(source, async () => store('databaseRowsRestore', { id: source, rowIds })) });
+    return rowIds;
+  }, [write, record, holder, saved]);
   const addRow = useCallback(async (options: { label?: string; values?: Record<string, unknown>; group?: string; subgroup?: string; templateId?: string; beforeId?: string; afterId?: string; parentRow?: string; edit?: boolean } = {}) => {
     const now = live.current, current = now.data; if (!current || !saved) return null;
     const source = current.database.id, values = { ...(now.draft.filter ? filterValues(now.draft.filter, current.database) : {}), ...filterValues(now.extraFilter, current.database), ...options.values };
@@ -226,7 +242,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const openRow = useCallback((row: DatabaseRow, mode?: OpenMode) => { if (!row.pageId) return; const how = mode || view?.openIn || (view && ['board', 'gallery', 'calendar', 'timeline'].includes(view.type) ? 'center' : 'side'); if (how === 'side' || how === 'center') setPeek({ rowId: row.id, pageId: row.pageId, mode: how }); else { setPeek(null); openPage(row.pageId, how, open); } }, [view?.openIn, view?.type, open]);
   return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, runButton, saveOptions, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
     draft, dirty, setDraft, saveDraft, resetDraft, search, setSearch, range, setRange, error, setError, loading, saving, ready, loadMore, setWanted, fresh, setFresh, people: persons, me: localUser, locked: Boolean(container?.locked || database?.locked),
-    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
+    expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, edit, editViews, saveView, editSource, saveProperty, patchStructure, addRow, addRows, batch, removeRows, duplicateRows, moveRows, placeRow, run, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
 }
 export type DatabaseApi = ReturnType<typeof useDatabase>;
 /** The same api once the database is loaded. */

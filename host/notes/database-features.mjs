@@ -40,7 +40,7 @@ export function createDatabaseEngine(context, { label, assertUnlocked }) {
     databaseRunButton(value) { const { confirm } = actions.button(value); if (confirm) throw new Error(`This button asks first: ${confirm.message}`); return methods.databaseRow(value).database; },
     databaseAddRow({ id, label: title, values = {}, templateId }) { const { rowIds } = rows.addRows(id, [{ label: title, values, templateId }]); return methods.databaseRow({ id, rowId: rowIds[0] }).database; },
     databasePageAction(value) {
-      const { action, rowId } = value; if (action === 'add') { const result = rows.add(value); if (value.revision && value.id !== result.id) writer.metadata(value.id); return { revision: result.revision, rowId: result.rowId, pageId: result.pageId }; }
+      const { action, rowId } = value; if (action === 'add') { const result = rows.add(value); if (value.revision && value.id !== result.id) writer.metadata(value.id); return { revision: result.revision, rowId: result.rowId, pageId: result.pageId, ...(value.rows ? { rowIds: result.rowIds } : {}) }; }
       const database = writer.metadata(value.id), row = storage.database.row(value.id, rowId)?.row; if (value.revision && value.revision !== database.revision) throw new Error('This database changed elsewhere. Reload before saving.'); if (!row) throw new Error('Database row not found.');
       switch (action) {
         case 'duplicate': { const result = rows.duplicate(value.id, undefined, [rowId]); return { revision: result.revision, rowId: result.rowIds[0], pageId: result.rowIds[0] }; }

@@ -251,6 +251,15 @@ export function parseTable(text: string): string[][] {
   }
   rows.at(-1)!.push(cell); return rows;
 }
+/** The first table of copied HTML as rows of text, for a table copied from a web page or a document. */
+export function htmlTable(html: string): string[][] | null {
+  const table = new DOMParser().parseFromString(html, 'text/html').querySelector('table'); if (!table) return null;
+  const rows = [...table.querySelectorAll('tr')].map(row => [...row.querySelectorAll('th,td')].map(cell => (cell.textContent || '').replace(/[ \t\r\n]+/g, ' ').trim())).filter(row => row.length);
+  return rows.length ? rows : null;
+}
+const escapeHtml = (text: string) => text.replace(/[&<>"]/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[char]!);
+/** Copied cells as an HTML table too, so that documents and spreadsheets take them as a table. */
+export const writeHtmlTable = (rows: string[][]) => `<table>${rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell).replace(/\n/g, '<br>')}</td>`).join('')}</tr>`).join('')}</table>`;
 export const writeTable = (rows: string[][]) => rows.map(row => row.map(cell => /[\t\n"]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell).join('\t')).join('\n');
 export const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 /** Values a new row needs so that an unsaved filter still shows it. */
