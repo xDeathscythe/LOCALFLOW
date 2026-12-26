@@ -38,7 +38,9 @@ const copy = value => JSON.parse(JSON.stringify(value));
   assert.equal(changes().length, 0); assert.equal(title.value, 'Page'); assert(said('asset').includes('localflow-asset://photos/%D0%B2%D1%80%D1%82.png'));
   click(body.querySelector('[data-page="tasks-0001"]')); click(body.querySelector('[data-page="home-0002"]')); assert.deepEqual(said('page'), ['tasks-0001', 'home-0002']);
   click(body.querySelector('a[href^="localflow-note:"]')); assert.equal(said('page').at(-1), 'trip-0001');
-  click(body.querySelector('a[href^="https:"]')); click(body.querySelector('[data-link]')); assert.deepEqual(said('link'), ['https://example.com/a?b=c', 'localflow-asset://files/offer.pdf']);
+  click(body.querySelector('a[href^="https:"]')); click(body.querySelector('[data-link="localflow-asset://files/offer.pdf"]'));
+  click(body.querySelector('[data-type="bookmark"]'));
+  assert.deepEqual(said('link'), ['https://example.com/a?b=c', 'localflow-asset://files/offer.pdf', 'https://example.com']);
   assert.equal(changes().length, 0); surface.close(); assert.equal(changes().length, 0);
 }
 { // A checkbox and a toggle work without the keyboard, and everything else about the block stays.
@@ -46,7 +48,7 @@ const copy = value => JSON.parse(JSON.stringify(value));
   box.checked = false; box.dispatchEvent(new window.Event('change')); assert.equal(prose.getAttribute('contenteditable'), 'false'); assert.equal(document.activeElement, document.body);
   const toggle = body.querySelector('[data-type=details]'); toggle.querySelector('button').dispatchEvent(new window.Event('click', { bubbles: true })); assert(!toggle.classList.contains('is-open'));
   await wait(450); assert.equal(changes().length, 1, 'one report for both');
-  const after = copy(changes()[0].document), task = after.content.find(node => node.type === 'taskList').content[0], details = after.content.find(node => node.type === 'details');
+  const after = copy(editor.schema.nodeFromJSON(changes()[0].document).toJSON()), task = after.content.find(node => node.type === 'taskList').content[0], details = after.content.find(node => node.type === 'details');
   assert.equal(task.attrs.checked, false); assert.equal(details.attrs.open, false); assert.equal(details.attrs.tone, 'orange'); task.attrs.checked = details.attrs.open = true; assert.deepEqual(after, before);
   surface.close();
 }
@@ -92,6 +94,37 @@ const copy = value => JSON.parse(JSON.stringify(value));
 }
 { // Text added by the app lands at the end of a page that is only being read.
   const { surface, editor, changes } = open({ content: 'One' }); surface.insertMarkdown('- two\n- three'); assert.equal(editor.getMarkdown().trim(), 'One\n\n- two\n- three'); assert.equal(changes().length, 1); surface.close();
+}
+{
+  const { surface, body, click, said, changes } = open({ document: everything });
+  assert(body.textContent.includes('Synced words')); assert(body.textContent.includes('Website')); assert(body.textContent.includes('Minutes'));
+  for (const [selector, answer] of [['aside button', '⭐'], ['[data-kind=date] button', '2026-12-27'], ['[data-kind=person] button', 'Alex']]) {
+    click(body.querySelector(selector)); surface.answer(said('ask').filter(Boolean).at(-1), answer);
+  }
+  const content = changes().at(-1).document.content;
+  assert.equal(content.find(block => block.type === 'callout').attrs.icon, '⭐');
+  const mentions = content.flatMap(block => block.content ?? []).filter(node => node.type === 'mention');
+  assert.equal(mentions[1].attrs.value.start, '2026-12-27T10:00');
+  assert.equal(mentions[1].attrs.value.reminder.minutesBefore, 30); assert.equal(mentions[2].attrs.label, 'Alex');
+  surface.close();
+}
+for (const format of ['html', 'content']) {
+  const page = open({ [format]: '<div data-type="hologram">Future page</div>' });
+  assert(page.surface.broken()); assert(page.title.readOnly);
+  page.surface.insertMarkdown('no edit'); page.surface.close(); assert.deepEqual(page.changes(), []);
+}
+for (const block of [{ type: 'paragraph', attrs: { future: 1 } }, { type: 'paragraph', content: [{ type: 'text', text: 'x', marks: [{ type: 'bold', attrs: { future: 1 } }] }] }]) {
+  const future = open({ content: 'Readable', document: { type: 'doc', content: [block] } });
+  assert(future.surface.broken()); future.surface.insertMarkdown('lost'); future.surface.close(); assert.deepEqual(future.changes(), []);
+}
+{
+  const { surface, editor, find, changes, title } = open({ document: everything });
+  editor.commands.insertContentAt(find('The end.'), ' Edited'); surface.report();
+  assert.deepEqual(copy(changes()[0].document.content.slice(0, -1)), everything.content.slice(0, -1));
+  title.value = 'Updated'; surface.report();
+  assert.deepEqual(changes()[1].document, changes()[0].document);
+  assert.equal(changes()[1].content, changes()[0].content);
+  surface.close();
 }
 console.log('EDITOR_SURFACE_OK: reports, echoes, links, checkboxes, title, blocks, dictation, locked and unknown pages');
 process.exit(0);

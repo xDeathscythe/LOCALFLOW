@@ -11,13 +11,20 @@ import { useColors } from '@/ui/theme';
 import { showError } from '@/ui/toast';
 import { MonthGrid } from './MonthGrid';
 import { StatusDot } from './StatusDot';
-import { canEdit, dateOf, dateText, isoDay, listOf, progressOf, textOf } from './values';
+import { canEdit, dateOf, dateText, isoDay, listOf, progressOf, propertyText, textOf } from './values';
 
 type Editing = { databaseId: string; rowId: string; property: DatabaseProperty; value: unknown };
 /** Opens the right way to change this kind of value. A checkbox changes at once. */
 export function editProperty(target: Editing) {
-  const { property, value } = target, save = (next: unknown) => void patchRow(target.databaseId, target.rowId, { [property.id]: next }).catch(showError);
-  if (!canEdit(property)) return openSheet(<ReadOnly property={property} value={value} />);
+  const { property, value } = target;
+  let previous = value, pending = Promise.resolve();
+  const save = (next: unknown) => {
+    pending = pending.then(async () => {
+      await patchRow(target.databaseId, target.rowId, { [property.id]: next }, { [property.id]: previous });
+      previous = next;
+    }).catch(showError);
+  };
+  if (!canEdit(property) || (property.type === 'text' && value && typeof value === 'object')) return openSheet(<ReadOnly property={property} value={value} />);
   if (property.type === 'checkbox') return save(!value);
   if (property.type === 'select' || property.type === 'status') {
     const now = textOf(value);
@@ -30,7 +37,7 @@ export function editProperty(target: Editing) {
 type SheetProps = { property: DatabaseProperty; value: unknown; save(value: unknown): void };
 
 const ReadOnly = ({ property, value }: { property: DatabaseProperty; value: unknown }) => (
-  <View style={styles.box}><T variant="heading">{property.name}</T><T selectable>{textOf(value) || 'Empty'}</T><T variant="small" tone="soft">This one can be changed on your computer.</T></View>
+  <View style={styles.box}><T variant="heading">{property.name}</T><T selectable>{propertyText(property, value) || 'Empty'}</T><T variant="small" tone="soft">This one can be changed on your computer.</T></View>
 );
 
 const KEYBOARDS: Record<string, KeyboardTypeOptions> = { number: 'numbers-and-punctuation', url: 'url', email: 'email-address', phone: 'phone-pad' };
@@ -65,7 +72,7 @@ function DateSheet({ property, value, save }: SheetProps) {
   const [date, setDate] = useState(() => dateOf(value)), [range, setRange] = useState(Boolean(date.end)), [month, setMonth] = useState((date.start || isoDay(new Date())).slice(0, 7)), close = useCloseSheet();
   // A second day after the first makes a range; anything else starts again.
   const pick = (day: string) => {
-    const next = range && date.start && !date.end && day > date.start ? { ...date, end: day } : { ...date, start: day, end: null };
+    const next = range && date.start && !date.end && day > date.start.slice(0, 10) ? { ...date, end: day } : { ...date, start: day + (date.start?.slice(10) ?? ''), end: null };
     setDate(next); save(next); if (!range) close();
   };
   const today = isoDay(new Date());
@@ -87,7 +94,7 @@ export function PropertyRows({ databaseId, rowId, properties, values }: { databa
   return (
     <ScrollView bounces={false} style={{ flexGrow: 0 }} contentContainerStyle={{ paddingBottom: 8 }}>
       {properties.map(property => {
-        const value = values[property.id], text = textOf(value);
+        const value = values[property.id], text = propertyText(property, value);
         return (
           <Press key={property.id} to={.985} style={styles.property} onPress={() => editProperty({ databaseId, rowId, property, value })} accessibilityLabel={`${property.name}, ${text || 'empty'}`}>
             <T tone="soft" variant="small" numberOfLines={1} style={styles.name}>{property.name}</T>

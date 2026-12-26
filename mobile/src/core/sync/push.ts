@@ -42,7 +42,7 @@ export function createPush(ctx: Context, workspace: Workspace, { snapshot, known
       if (value.kind === 'note' && draft) {
         documents.put(rowOf(value), value.revision, value.updatedAt);
         // Edited since, or it has a look, which a new page cannot carry.
-        if (draft.version !== sent.version || draft.presentation) { documents.setDraft({ ...documents.draft(value.id)!, base: value.revision }); if (!outbox.open(value.id, 'save')) outbox.add('save', value.id); }
+        if (draft.version !== sent.version || draft.presentation) { documents.setDraft({ ...documents.draft(value.id)!, base: value.revision }); if (!outbox.open(value.id, 'save')) outbox.add('save', value.id, { schema: asked.schema }); }
         else documents.dropDraft(value.id);
       }
       known.set(value.id, cursor); workspace.follow(value.id, '', value.revision);
@@ -105,7 +105,7 @@ export function createPush(ctx: Context, workspace: Workspace, { snapshot, known
       }
       let result: Applied;
       const count = (failures.get(entry.seq) ?? 0) + 1;
-      try { ({ value: result } = await link.call<Applied>('notes.apply', { operationId: sent.operationId, operation: entry.op, value: sent.value, treeRevision: server.revision() }, { timeout: 60_000 })); }
+      try { ({ value: result } = await link.call<Applied>('notes.apply', { operationId: sent.operationId, operation: entry.op, schema: entry.value.schema, value: sent.value, treeRevision: server.revision() }, { timeout: 60_000 })); }
       catch (error) {
         if (isOffline(error)) throw error;
         failures.set(entry.seq, count);

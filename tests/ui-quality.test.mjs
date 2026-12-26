@@ -32,6 +32,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 820 }); await page.locator('.notesTreePane').waitFor();
   // Windows draws its own title strip: the header buttons under it answer clicks, and the caption buttons cover nothing.
   if (platform === 'win') {
+    await page.waitForTimeout(400); // the page slides over
     const covered = await page.evaluate(() => [...document.querySelectorAll('.workspaceHeader button')].filter(button => { const box = button.getBoundingClientRect(); return box.width && document.elementFromPoint(box.x + box.width / 2, box.y + 6)?.closest('button') !== button; }).map(button => button.getAttribute('aria-label') || button.textContent));
     assert.deepEqual(covered, [], 'Header buttons under the title strip can be clicked.');
     await page.keyboard.press(`${mod}+\\`); await page.locator('.windowNavigation [aria-label="Show sidebar"]').click(); await page.locator('.notesTreePane').waitFor();

@@ -15,6 +15,7 @@
   Hex, GRID, Lucid and Whimsical show available metadata and explain when a preview is private.
 - Board tasks and comment mentions can start a signed-in Claude Code, Codex CLI or Cursor Agent in a folder you choose. External workers start off. Follow progress or stop a run in Ask AI → Agents.
 - Compare models now shows local response times, words per second and answer counts. Notes chat can send a reviewed draft to Niwa for computer and code tasks.
+- Notes on iPhone and Android use the same rich page format as Windows and macOS. Unsupported pages open read-only, and the computer refuses incompatible phone saves. The phone shows database calculations, sub-items, archived rows and templates, and keeps both values when a cell changes on both devices.
 - Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
   Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow

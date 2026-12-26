@@ -2,7 +2,7 @@ import { FlashList } from '@shopify/flash-list';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, type SharedValue, useAnimatedStyle, useSharedValue, withDecay } from 'react-native-reanimated';
-import type { DatabaseProperty, DatabaseRow } from '@/core';
+import { useNode, type DatabaseProperty, type DatabaseRow } from '@/core';
 import { Icon } from '@/ui/Icon';
 import { Press } from '@/ui/Press';
 import { T } from '@/ui/Text';
@@ -10,7 +10,7 @@ import { EDGE, useColors } from '@/ui/theme';
 import type { ViewProps } from './DatabaseScreen';
 import { editProperty } from './PropertySheet';
 import { propertyIcon, PropertyValue } from './PropertyValue';
-import { shownIn, textOf, titleOf } from './values';
+import { shownIn, propertyText, titleOf } from './values';
 
 const CELL = 132;
 /** A table for a narrow screen: names stay put, the values under them slide sideways together. */
@@ -43,15 +43,15 @@ function Slide({ x, children }: { x: SharedValue<number>; children: React.ReactN
 }
 
 function Row({ databaseId, row, cells, properties, x, onPress }: { databaseId: string; row: DatabaseRow; cells: DatabaseProperty[]; properties: DatabaseProperty[]; x: SharedValue<number>; onPress(): void }) {
-  const colors = useColors();
+  const colors = useColors(), locked = useNode(row.pageId ?? row.id)?.presentation?.locked;
   return (
     <View style={[styles.row, { borderBottomColor: colors.hairline }]}>
       <Press to={.985} style={styles.title} onPress={onPress}><T variant="label" style={{ fontSize: 16.5 }} numberOfLines={1}>{titleOf(row, properties)}</T></Press>
       <Slide x={x}>
         {cells.map(property => {
           const value = row.values[property.id];
-          return <Press key={property.id} style={styles.cell} onPress={() => editProperty({ databaseId, rowId: row.id, property, value })} accessibilityLabel={`${property.name}: ${textOf(value) || 'empty'}`}>
-            {textOf(value) ? <PropertyValue property={property} value={value} /> : <View style={[styles.none, { backgroundColor: colors.hairline }]} />}
+          return <Press key={property.id} style={styles.cell} onPress={() => editProperty({ databaseId, rowId: row.id, property: locked ? { ...property, readonly: true } : property, value })} accessibilityLabel={`${property.name}: ${propertyText(property, value) || 'empty'}`}>
+            {propertyText(property, value) ? <PropertyValue property={property} value={value} /> : <View style={[styles.none, { backgroundColor: colors.hairline }]} />}
           </Press>;
         })}
       </Slide>

@@ -13,7 +13,7 @@ export function createOperations({ directory, notes, garden, status, transcriber
     'notes.changes': ({ cursor, limit }) => notes.syncChanges({ cursor, limit }),
     'notes.read': ({ id }) => notes.syncRead(id),
     'notes.readMany': ({ ids }) => notes.syncReadMany({ ids }),
-    'notes.apply': (args, { device }) => notes.syncApply({ ...args, deviceId: device.id }),
+    'notes.apply': (args, { device }) => notes.syncApply({ ...args, deviceId: device.id, phone: true }),
     'notes.trash': async () => ({ items: (await notes.trash()).reverse() }),
     'notes.search': ({ query, limit }) => notes.quickSearch({ query, limit }),
     async 'notes.asset'({ noteId, url, offset, etag }, call) {
@@ -28,8 +28,8 @@ export function createOperations({ directory, notes, garden, status, transcriber
     },
     'database.page': args => notes.databasePage(args),
     'database.row': ({ id, rowId, pageId }) => notes.databaseRow({ id, rowId, pageId }),
-    'database.patch': args => notes.databasePatch(args),
-    'database.addRow': ({ id, label, values, templateId }) => notes.databaseAddRow({ id, label, values, templateId }),
+    'database.patch': args => notes.databasePatch({ ...args, phone: true }),
+    'database.addRow': ({ id, label, values, templateId }) => notes.databaseAddRow({ id, label, values, templateId, phone: true }),
     'database.options': ({ id }) => notes.databaseOptions(id),
     garden({ action, value }) { if (typeof action !== 'string' || !/^[a-z]{2,20}$/i.test(action)) throw linkError('invalid', 'Choose a garden action.'); return garden(action, value); },
   };

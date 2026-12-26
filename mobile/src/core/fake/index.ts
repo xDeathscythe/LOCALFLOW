@@ -1,6 +1,7 @@
 // Sample data behind the real interface, for the web preview and for screens under construction.
 import { placeNear, arrange, groupsOf, sizeOf } from '~/src/garden/geometry.mjs';
 import type { Garden, GardenOp, Thought, Verb } from '~/src/garden/types';
+import { writableValues } from '../properties';
 import { cell, keyed, type Cell } from '../cell';
 import { editGarden, newGarden, summarize } from '../garden-ops';
 import { defaultSettings, idleVoice, type DatabaseState, type PageState, type Store, type TrashItem } from '../state';
@@ -70,20 +71,20 @@ export function createFake(): { store: Store; actions: CoreActions } {
   };
 
   const databaseCells = keyed(key => {
-    const [id, viewId, needle] = JSON.parse(key) as [string, string | undefined, string | undefined];
+    const [id, viewId, needle, archived, pageId] = JSON.parse(key);
     const load = (): DatabaseState => {
       const value = databases.get(id), actions = { more: () => undefined, refresh: () => state.set(load()) };
       if (!value) return { database: { id, revision: '', properties: [], views: [] }, rows: [], total: 0, loading: false, error: 'This database is not on the computer any more.', ...actions };
       const { rows: all, ...rest } = value, view = value.views.find(item => item.id === viewId) ?? value.views[0], filter = view.filter as { property: string; value: unknown } | undefined;
       const sort = (view.sorts as { property: string; direction: string }[] | undefined)?.[0], key = (row: DatabaseRow): string => { const cellValue = sort && row.values[sort.property] as { start?: string } | string | null; return typeof cellValue === 'object' ? cellValue?.start ?? '9999' : String(cellValue ?? ''); };
-      const rows = all.filter(row => (!filter || row.values[filter.property] === filter.value) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
+      const rows = all.filter(row => !archived && (!pageId || (row.pageId ?? row.id) === pageId) && (pageId || !filter || row.values[filter.property] === filter.value) && (!needle || fold(JSON.stringify(row.values)).includes(fold(needle))));
       if (sort) rows.sort((a, b) => key(a).localeCompare(key(b)) * (sort.direction === 'desc' ? -1 : 1));
       return { database: rest, rows, total: rows.length, viewId: view.id, loading: false, ...actions };
     };
     const state = cell<DatabaseState>({ ...({} as DatabaseState) }); state.set(load());
     return state;
   });
-  const database: Store['database'] = (id, { viewId, search: needle }) => databaseCells(JSON.stringify([id, viewId, needle]));
+  const database: Store['database'] = (id, { viewId, search: needle, archived, pageId }) => databaseCells(JSON.stringify([id, viewId, needle, archived, pageId]));
   const refreshDatabases = (): void => databaseCells.each(value => value.get().refresh());
 
   const say = (garden: Garden, origin?: string): Garden => { gardens.set(garden.id, garden); gardenListeners.forEach(listener => listener({ id: garden.id, origin, garden })); return garden; };
@@ -172,13 +173,13 @@ export function createFake(): { store: Store; actions: CoreActions } {
     ...fakeVoice(store.voice, store.recordings),
     async patchRow(id, rowId, values) {
       const value = databases.get(id); if (!value) return;
-      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: value.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...values } } : row) });
+      databases.set(id, { ...value, revision: String(Number(value.revision) + 1), rows: value.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...writableValues(value.properties, values) } } : row) });
       if ('title' in values) edit({ op: 'rename', page: rowId, value: { label: String(values.title) } });
       refreshDatabases();
     },
     async addRow(id, label = 'Untitled', values = {}) {
       const rowId = await actions.createPage({ label, parentId: id }), value = databases.get(id)!, title = value.properties.find(property => property.type === 'title')!.id;
-      databases.set(id, { ...value, rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...values, [title]: label } }] }); refreshDatabases();
+      databases.set(id, { ...value, rows: [...value.rows, { id: rowId, pageId: rowId, values: { ...writableValues(value.properties, values), [title]: label } }] }); refreshDatabases();
       return rowId;
     },
     async garden<T>(action: string, value?: unknown) { if (!gardenActions[action]) throw new Error('The garden cannot do that yet.'); return await gardenActions[action]((value ?? {}) as GardenValue) as T; },

@@ -10,6 +10,8 @@ import { Extension, type JSONContent, type MarkdownToken } from '@tiptap/core';
 type Box = { node: string; tag?: string; atom?: boolean; attributes?: string[]; read?: (element: Record<string, string>) => Record<string, unknown>; /** makes the node from the parsed blocks */ build?: (attrs: Record<string, unknown>, content: JSONContent[]) => JSONContent };
 const boxes = new Map<string, Box>();
 export const registerBox = (type: string, box: Box) => { boxes.set(type, box); };
+// A future block in a Markdown-only page must not be parsed as ordinary HTML and then overwritten.
+export const hasUnknownBox = (markdown: string) => Array.from(markdown.matchAll(/^<\w+ data-type="([\w-]+)"/gm)).some(match => !boxes.has(match[1]));
 const encode = (text: string) => text.replaceAll('&', '&amp;').replaceAll("'", '&#39;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 const decode = (text: string) => text.replaceAll('&quot;', '"').replaceAll('&#39;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 /** Attributes that differ from their defaults are kept in data-attrs. */

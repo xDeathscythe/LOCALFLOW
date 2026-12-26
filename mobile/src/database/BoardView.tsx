@@ -15,21 +15,27 @@ import { showError } from '@/ui/toast';
 import type { ViewProps } from './DatabaseScreen';
 import { PropertyValue } from './PropertyValue';
 import { StatusDot } from './StatusDot';
-import { progressOf, telling, textOf, titleOf } from './values';
+import { progressOf, telling, propertyText, textOf, titleOf } from './values';
 
 const GAP = 10, PAD = 12, TURN = 620;
-type Column = { name: string; rows: DatabaseRow[] };
+type Column = { key?: string; count?: number; name: string; rows: DatabaseRow[] };
 type Drag = { x: SharedValue<number>; y: SharedValue<number>; dx: SharedValue<number>; dy: SharedValue<number>; on: SharedValue<boolean> };
 
 /** Columns to swipe between. Hold a card to lift it; carry it to the edge to turn to the next column. */
-export function BoardView({ databaseId, properties, view, rows, open, space, head }: ViewProps) {
+export function BoardView({ databaseId, properties, view, rows, groups, more, open, space, head }: ViewProps) {
   const { width } = useWindowDimensions(), wide = Math.min(width * .8, 340), pitch = wide + GAP, colors = useColors();
-  const group = properties.find(property => property.id === view?.groupBy) ?? properties.find(property => property.type === 'status' || property.type === 'select');
+  const group = properties.find(property => property.id === (view?.group?.property ?? view?.groupBy)) ?? properties.find(property => property.type === 'status' || property.type === 'select');
   const columns = useMemo<Column[]>(() => {
     if (!group) return [];
+    if (groups?.length) {
+      const byId = new Map(rows.map(row => [row.id, row]));
+      return groups.filter(column => !column.hidden).map(column => ({
+        key: column.key, name: column.label, count: column.count, rows: (column.rowIds ?? []).flatMap(id => byId.get(id) ?? []),
+      }));
+    }
     const names = [...new Set([...(group.options ?? []).map(option => option.name), ...rows.map(row => textOf(row.values[group.id]))])], none = names.includes('') || rows.some(row => !textOf(row.values[group.id]));
     return [...names.filter(Boolean), ...(none ? [''] : [])].map(name => ({ name, rows: rows.filter(row => textOf(row.values[group.id]) === name) }));
-  }, [group, rows]);
+  }, [group, groups, rows]);
   const told = telling(properties, view).filter(property => property.id !== group?.id);
 
   const [lifted, setLifted] = useState<DatabaseRow>(), board = useAnimatedRef<Animated.View>(), scroller = useAnimatedRef<Animated.ScrollView>(), offset = useScrollOffset(scroller);
@@ -49,7 +55,7 @@ export function BoardView({ databaseId, properties, view, rows, open, space, hea
   }, false);
   useEffect(() => { setActive(Boolean(lifted)); }, [lifted, setActive]);
 
-  const put = (row: DatabaseRow, name: string) => { if (group && textOf(row.values[group.id]) !== name) void patchRow(databaseId, row.id, { [group.id]: name }).catch(showError); };
+  const put = (row: DatabaseRow, name: string) => { if (group && !group.readonly && ['status', 'select'].includes(group.type) && (!name || group.options?.some(option => option.name === name)) && textOf(row.values[group.id]) !== name) void patchRow(databaseId, row.id, { [group.id]: name }, { [group.id]: row.values[group.id] }).catch(showError); };
   const drop = (row: DatabaseRow, at: number, moved: boolean) => {
     setLifted(undefined);
     if (moved && columns[at]) { feel(); put(row, columns[at].name); }
@@ -65,12 +71,12 @@ export function BoardView({ databaseId, properties, view, rows, open, space, hea
       <Animated.View ref={board} style={{ flex: 1 }} collapsable={false}>
         <Animated.ScrollView ref={scroller} horizontal showsHorizontalScrollIndicator={false} decelerationRate="fast" snapToInterval={pitch} scrollEnabled={!lifted} contentContainerStyle={{ paddingHorizontal: PAD, gap: GAP }}>
           {columns.map((column, at) => (
-            <Pile key={column.name} at={at} target={target} width={wide}>
+            <Pile key={column.key ?? column.name} at={at} target={target} width={wide}>
               <View style={styles.head}>
                 {group.type === 'status' && <StatusDot progress={progressOf(group, column.name)} size={17} />}
-                <T variant="label" style={{ flexShrink: 1 }} numberOfLines={1}>{column.name || `No ${group.name}`}</T><T variant="label" tone="soft" style={styles.count}>{column.rows.length}</T>
+                <T variant="label" style={{ flexShrink: 1 }} numberOfLines={1}>{column.name || `No ${group.name}`}</T><T variant="label" tone="soft" style={styles.count}>{column.count ?? column.rows.length}</T>
               </View>
-              <FlashList data={column.rows} keyExtractor={row => row.id} extraData={lifted} contentContainerStyle={{ paddingBottom: space, paddingHorizontal: 6 }} showsVerticalScrollIndicator={false}
+              <FlashList onEndReached={more} data={column.rows} keyExtractor={row => row.id} extraData={lifted} contentContainerStyle={{ paddingBottom: space, paddingHorizontal: 6 }} showsVerticalScrollIndicator={false}
                 ListEmptyComponent={<T variant="small" tone="soft" style={{ padding: 10 }}>Empty</T>}
                 renderItem={({ item }) => (
                   <Lift drag={drag} board={board} target={target} onLift={() => { feel(); setLifted(item); }} onDrop={(to, moved) => drop(item, to, moved)}>
@@ -110,7 +116,7 @@ function Lift({ drag, board, target, onLift, onDrop, children }: { drag: Drag; b
 }
 
 function Card({ row, properties, told, raised }: { row: DatabaseRow; properties: DatabaseProperty[]; told: DatabaseProperty[]; raised?: string }) {
-  const colors = useColors(), values = told.filter(property => textOf(row.values[property.id])).slice(0, 3);
+  const colors = useColors(), values = told.filter(property => propertyText(property, row.values[property.id])).slice(0, 3);
   return (
     <View style={[styles.card, { backgroundColor: raised ?? colors.stone, borderColor: colors.hairline }]}>
       <T variant="label" style={{ fontSize: 16, lineHeight: 21.5 }} numberOfLines={4}>{titleOf(row, properties)}</T>

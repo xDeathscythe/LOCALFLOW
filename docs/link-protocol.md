@@ -108,6 +108,24 @@ is the raw text. `language` overrides the
 computer's setting for that recording. Phone audio is never pasted into an application on
 the computer.
 
+## Notes compatibility
+
+The phone connects to the first workspace, even when another workspace is open on the computer.
+The full snapshot participates in revision checks. The phone hides archived branches and database
+template pages from navigation, recents and search. The database archive is separate from Trash.
+
+For a rich edit, `notes.apply` with `operation: "save"` carries a sibling `schema` object.
+Its `nodes` and `marks` maps list the attribute names understood by the editor for each type.
+The phone records this with the queued edit. The worker checks it against the stored document
+inside the same transaction as the revision check. Unknown types or attributes cause a refusal
+and the phone retains its draft. Older senders can still edit plain paragraphs, rename without
+changing the body and append intact blocks. A missing schema cannot authorize replacing rich content.
+
+Database screens read computed `rows` and relation titles from `related`. They send only writable
+properties. A cell edit checks the values seen when editing began against `database.row` and uses
+that row's database revision for the patch. Conflicting values are kept on the phone, with the
+computer's value left intact. For linked views, the container owns the tabs and the source owns the rows.
+
 ## Errors
 
 In clear text, JSON `{ error, code }`:
