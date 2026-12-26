@@ -42,10 +42,10 @@ export type MeetingSources = {
   candidates: { processId: number; application: string; [key: string]: unknown }[];
 };
 export type MeetingSettings = { automaticOffers: boolean; retainAudio: boolean; summaryLanguage: string; languages?: string[]; translateTo?: string | null; declined?: Record<string, number>; folderId?: string;
-  /** empty: the default notice in MeetingState.consent */ consentText?: string; summaryKind?: SummaryKind; summaryInstructions?: string; /** a Notes agent started after each meeting; null is off */ afterAgent?: string | null;
+  /** empty: the default notice in MeetingState.consent */ consentText?: string; sayNotice?: boolean; summaryKind?: SummaryKind; summaryInstructions?: string; /** a Notes agent started after each meeting; null is off */ afterAgent?: string | null;
   fileIn?: 'folder' | 'database'; databaseId?: string | null };
 export type MeetingState = {
-  active: MeetingSession | null; offer: MeetingOffer | null; sessions: MeetingSession[]; settings: MeetingSettings; /** the notice to paste into the chat of a call */ consent?: string;
+  active: MeetingSession | null; offer: MeetingOffer | null; sessions: MeetingSession[]; settings: MeetingSettings; /** the notice to paste into the chat of a call */ consent?: string; speakingNotice?: boolean; noticeError?: string;
   capabilities: MeetingSources | null; candidates: MeetingSources['candidates']; errors: { sessionId?: string; message: string }[];
   browser?: { listening: boolean; paired: boolean; lastSeenAt: number | null; error: string | null } | null;
 };

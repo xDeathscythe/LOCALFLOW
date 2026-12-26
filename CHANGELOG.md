@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Meetings on Windows and macOS can read your notice aloud through speakers. Choose **Say it** or turn on playback at recording start in Meeting settings. With headphones, use **Copy notice** and paste it in chat.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

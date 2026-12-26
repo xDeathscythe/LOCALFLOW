@@ -12,6 +12,33 @@ function common(first, second) {
   return row[second.length];
 }
 
+/** Suppress the local announcement on either track, including partial sentences across chunks.
+ * Keep unrelated speech in the same time window and repetitions later in the call. */
+export function withoutNotices(segments, notices) {
+  if (!notices?.length) return segments;
+  return segments.flatMap(segment => {
+    for (const { startMs, endMs, text } of notices) {
+      if (segment.endMs < startMs - 1000 || segment.startMs > (endMs ?? Infinity) + 1500) continue;
+      const heard = words(segment.text), notice = words(text);
+      if (!heard.length || !notice.length) continue;
+      // Recognition can put the first real reply in the same segment as the announcement.
+      if (heard.length > notice.length) {
+        const at = (' ' + heard.join(' ') + ' ').indexOf(' ' + notice.join(' ') + ' ');
+        if (at < 0) continue;
+        const first = words(heard.join(' ').slice(0, at)).length;
+        const tokens = [...segment.text.matchAll(/[\p{L}\p{N}\p{M}]+/gu)];
+        const before = segment.text.slice(0, tokens[first].index).trim();
+        const after = segment.text.slice(tokens[first + notice.length]?.index ?? segment.text.length);
+        return [{ ...segment, text: [before, after].filter(Boolean).join(' ') }];
+      }
+      if (heard.length === 1) {
+        if (notice.includes(heard[0]) && (heard[0].length >= 5 || notice.length === 1)) return [];
+      } else if (common(heard, notice) >= heard.length * 0.7) return [];
+    }
+    return [segment];
+  });
+}
+
 /** Speakers play the call into the room, so the microphone hears it again at the same moment. */
 export function withoutEcho(segments) {
   const remote = segments.filter(segment => segment.source === 'remote').map(segment => ({ ...segment, words: words(segment.text) }));

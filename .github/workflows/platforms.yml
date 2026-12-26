@@ -152,6 +152,7 @@ jobs:
           for test in meetings meeting-host meeting-abilities meeting-restart meeting-notes meeting-summary meeting-summary-isolation meeting-calendar meeting-browser-bridge meeting-ui; do node tests/$test.test.mjs; done
           node tests/meeting-block-ui.test.mjs
           node tests/meeting-block-ui.test.mjs --windows
+          npm run test:meeting-consent
           python tests/meeting-transcription.test.py
       - name: Install the Claude add-on on Windows
         if: contains(matrix.group, 'input') && runner.os == 'Windows'

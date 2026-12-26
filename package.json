@@ -32,6 +32,7 @@
     "test:ui-crawl": "node tests/ui-crawl.test.mjs",
     "test:ui:notes-day": "node tests/ui-notes-day.test.mjs && node tests/ui-notes-day.test.mjs --windows",
     "test:native:meetings:mac": "node scripts/graphical-tests.mjs --run tests/native-meetings-macos.cjs",
+    "test:meeting-consent": "node tests/meeting-consent.test.mjs && node tests/meeting-consent-ui.test.mjs && node tests/meeting-consent-ui.test.mjs --windows",
     "test:meeting-ui": "node tests/meeting-ui.test.mjs && node tests/meeting-block-ui.test.mjs && node tests/meeting-block-ui.test.mjs --windows",
     "test:meetings": "node tests/meetings.test.mjs && node tests/meeting-host.test.mjs && node tests/meeting-abilities.test.mjs && node tests/meeting-restart.test.mjs && node tests/meeting-notes.test.mjs && node tests/meeting-summary.test.mjs && node tests/meeting-summary-isolation.test.mjs && node tests/meeting-calendar.test.mjs && node --test tests/meeting-browser-bridge.test.mjs && node scripts/run-python.cjs tests/meeting-transcription.test.py",
     "test:account": "node tests/account-remote.test.mjs",
@@ -117,6 +118,7 @@
     "react-markdown": "10.1.0",
     "rehype-highlight": "7.0.2",
     "remark-gfm": "4.0.1",
+    "tinyld": "1.3.4",
     "typebox": "1.3.7",
     "unpdf": "3.1.0"
   },

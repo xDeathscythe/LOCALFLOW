@@ -1,7 +1,7 @@
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { readableTranscript } from './transcript.mjs';
+import { readableTranscript, withoutNotices } from './transcript.mjs';
 
 export function writeRecord(path, value) {
   mkdirSync(dirname(path), { recursive: true });
@@ -129,7 +129,8 @@ export function createMeetingStore(directory) {
   function transcript(session) {
     const segments = session.chunks.filter(chunk => chunk.status === 'done' || chunk.again).flatMap(chunk => read(chunkPath(session.id, chunk), { segments: [] }).segments).sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
     // Older meetings lack this field; their summaries cite every single fragment.
-    return session.readable ? readableTranscript(segments) : segments;
+    const conversation = withoutNotices(segments, session.notices);
+    return session.readable ? readableTranscript(conversation) : conversation;
   }
   const translationPath = (id, language) => join(folder(id), 'translations', `${language}.json`);
   return { root, errors, folder, audioDirectory, sessions, get, save, addChunk, recover, completeChunk, transcript, heard: session => total(session, 'heard'),

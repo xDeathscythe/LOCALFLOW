@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Mic, MicOff, Pause, Play } from 'lucide-react';
-import { speakerOf, useMeetingClock, type MeetingDetail, type MeetingRun, type MeetingSegment, type MeetingSession } from '../lib/meetings';
+import { speakerOf, useMeetingClock, type MeetingDetail, type MeetingRun, type MeetingSegment, type MeetingState, type MeetingSession } from '../lib/meetings';
 import { MeetingConsent } from './MeetingConsent';
 import { MeetingMeter } from './MeetingMeter';
 
-export function MeetingLive({ session, busy, run, consent }: { session: MeetingSession; busy: boolean; run: MeetingRun; consent?: string }) {
+export function MeetingLive({ session, busy, run, meeting }: { session: MeetingSession; busy: boolean; run: MeetingRun; meeting: MeetingState | null }) {
   const clock = useMeetingClock(session);
   const [tail, setTail] = useState<MeetingSegment[]>([]);
   useEffect(() => {
@@ -29,8 +29,9 @@ export function MeetingLive({ session, busy, run, consent }: { session: MeetingS
         {paused ? <button className="meetingButton" disabled={busy} onClick={() => void run('stop')}>Finish</button> : <button className="meetingButton" disabled={busy} onClick={() => void run('pause')}><Pause size={15} />Pause</button>}
         <button className="meetingButton" aria-pressed={session.muted} disabled={busy} onClick={() => void run('mute', { muted: !session.muted })}>{session.muted ? <><Mic size={15} />Unmute</> : <><MicOff size={15} />Mute me</>}</button>
       </> : session.state === 'error' && <button className="meetingPrimary" disabled={busy} onClick={() => void run('stop')}>Stop recording</button>}
-      {ready && <MeetingConsent text={consent} />}
+      {ready && <MeetingConsent meeting={meeting} />}
       {session.noteId && <button className="meetingButton meetingQuiet" disabled={busy} onClick={() => void run('open-note', { id: session.id })}>Open note</button>}
     </footer>
+    <p className="meetingNoticeHint">Use speakers and unmute your call microphone. With headphones, others won’t hear the notice. Paste it in chat instead.</p>
   </section>;
 }

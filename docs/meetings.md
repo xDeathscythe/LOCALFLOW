@@ -68,7 +68,13 @@ Meeting settings can make a meetings database in the Meetings folder: Date, Atte
 
 ## Calendar, notice and agents
 
-An upcoming event with a Meet or video link has **Join**: it opens the link and the notch asks whether to transcribe; nothing is recorded before you agree. The attendees and the series of a repeating event are kept with the meeting. **Copy notice** puts a short text on the clipboard that tells the others the call is transcribed; its wording is yours in Meeting settings. **After a meeting** in the settings starts one of your Notes agents once with the meeting note when the summary is written; it is off until you choose one.
+An upcoming event with a Meet or video link has **Join**: it opens the link and the notch asks whether to transcribe; nothing is recorded before you agree. The attendees and the series of a repeating event are kept with the meeting.
+
+**Copy notice** puts the wording from Meeting settings on the clipboard. **Say it** reads it aloud before or during a recording. **Stop notice** ends playback. To play it once on each new recording, enable **Say the notice when a recording starts** in Meeting settings. It starts off.
+
+LocalFlow detects the language locally and uses an installed LocalFlow voice or a system voice. Use speakers and unmute the microphone in the call. Headphones and echo cancellation can keep others from hearing it, so check with them or paste it in chat. Matching speech during playback is excluded from the transcript. The original recording can still contain it.
+
+**After a meeting** in the settings starts one of your Notes agents once with the meeting note when the summary is written; it is off until you choose one.
 
 The Meetings page filters by open action items, problems, recorded or uploaded and time, and groups by day, week, month, series or app.
 
@@ -78,6 +84,7 @@ There is no LocalFlow phone app yet. Meeting notes are ordinary Notes pages, so 
 
 ## Checks
 
+- After the release build, `npm run test:meeting-consent` checks playback with silent stand-ins and both desktop forms in a hidden browser.
 - `npm run test:meetings`: host, transcript, summary, translation, calls, language decisions, and the abilities above (`tests/meeting-abilities.test.mjs`).
 - `npm run build:release && npm run test:meeting-ui`: the interface against the real host in a hidden browser, also the meeting block, skills, uploads, joining, filters and settings in the Mac and the Windows form (`tests/meeting-block-ui.test.mjs`).
 - `cargo test --manifest-path src-tauri/Cargo.toml meeting`: recorder and detection.
