@@ -31,12 +31,23 @@ const native = (method, ...args) => new Promise((resolve, reject) => {
 });
 let upcomingEvents = [], notes, notesReady, agent, agentReady, hotkey, capture = false, voice, duplex, meetings, meetingsReady, account, accountReady;
 const notesListeners = { changed: [], ready: [], close: [] };
+// Many changes in a short time (pages written through the local API, a sync, an AI agent) reach the windows as one
+// event every 80 ms: each event makes them read the whole page tree again, which froze Notes with thousands of pages.
+// The first change of a quiet moment goes out at once, so a single edit is not delayed.
+const mergeChanges = (a, b) => ({ ...a, ...b, tree: a.tree === false && b.tree === false ? false : a.tree === undefined && b.tree === undefined ? undefined : true, ids: a.ids?.length && b.ids?.length ? [...new Set([...a.ids, ...b.ids])] : undefined });
+let heldChange = null, holdingChanges = null;
+function windowsChanged(change) {
+  if (holdingChanges) { if (heldChange && (heldChange.workspace ?? null) !== (change.workspace ?? null)) { notify('niwa-event', { type: 'notes-changed', ...heldChange }); heldChange = change; } else heldChange = heldChange ? mergeChanges(heldChange, change) : change; return; }
+  notify('niwa-event', { type: 'notes-changed', ...change });
+  holdingChanges = setTimeout(() => { holdingChanges = null; const next = heldChange; heldChange = null; if (next) windowsChanged(next); }, 80);
+  holdingChanges.unref?.();
+}
 async function getNotes() {
   if (!notesReady) notesReady = (async () => {
     const { createNotesWorkspaces } = await import('../host/notes/workspaces.mjs');
     notes = createNotesWorkspaces(directory, change => {
       for (const listen of notesListeners.changed) try { listen(change); } catch (error) { report(error); }
-      notify('niwa-event', { type: 'notes-changed', ...change }); account?.notesChanged(change);
+      windowsChanged(change); account?.notesChanged(change);
     });
     return notes;
   })().catch(error => { notesReady = null; throw error; });

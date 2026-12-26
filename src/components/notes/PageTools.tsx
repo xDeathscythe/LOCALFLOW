@@ -14,7 +14,7 @@ export function PageTools({ tool, note, close, refreshed }: { tool: PageTool; no
   const [trash,setTrash] = useState<Awaited<ReturnType<typeof window.localflow.notesTrash>>>([]);
   const run = async (work:()=>Promise<void>) => { setBusy(true);setError('');try{await work();}catch(error){setError(error instanceof Error?error.message:String(error));}finally{setBusy(false);} };
   useEffect(() => { void run(async()=>{if(tool==='trash')setTrash(await window.localflow.notesTrash());}); },[tool,note?.id]);
-  const title = {history:'Version history',trash:'Trash',ai:'Use with AI',suggest:'Suggest edits',translate:'Translate page',info:'Page information'}[tool];
+  const title = {history:'Version history',trash:'Trash',ai:'Use with AI',suggest:'Suggest edits with AI',translate:'Translate page',info:'Page information'}[tool];
   const panel = useRef<HTMLDivElement>(null); useOutsideEscape(panel, close, !busy);
   const writing = tool === 'ai' || tool === 'suggest' || tool === 'translate';
   if (tool === 'history' && note) return <Suspense fallback={null}><VersionHistory note={note} close={close} restored={() => refreshed(note.id)}/></Suspense>;

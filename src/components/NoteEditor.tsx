@@ -31,7 +31,7 @@ import { callNotes, message } from './notes/blocks/platform';
 import { Popover, type Anchor } from './notes/blocks/Popover';
 import { revealPosition } from './notes/blocks/structure';
 import { SelectionToolbar } from './notes/blocks/SelectionToolbar';
-import { setSuggesting, Suggest } from './notes/blocks/suggest';
+import { isSuggesting, setSuggesting, Suggest } from './notes/blocks/suggest';
 import { ColumnResizer, TableControls, tableText } from './notes/blocks/tables';
 import { Triggers } from './notes/blocks/triggers';
 import { InsertMenu, TriggerMenu, type MenuApi } from './notes/blocks/TriggerMenu';
@@ -107,6 +107,7 @@ export function NoteEditor({ content, document: noteDocument, html, loadVersion,
   });
   editorRef.current = editor;
   useEffect(() => { editor?.setEditable(editable && !uploading, false); if (!editable) { setHandle(null); setPanel(null); setOffer(null); setSource(null); } }, [editor, editable, uploading]);
+  useEffect(() => { const suggest = (event: Event) => { const { id } = (event as CustomEvent<{ id: string }>).detail || {}; if (!editor || !id || id !== noteId || embedded || editor.isDestroyed || !editor.isEditable) return; setSuggesting(editor, !isSuggesting(editor.state)); editor.commands.focus(); }; window.addEventListener('localflow-suggest-page', suggest); return () => window.removeEventListener('localflow-suggest-page', suggest); }, [noteId, embedded, editor]);
   useEffect(() => {
     if (!editor || editor.isDestroyed || loadedVersion.current === loadVersion) return; loadedVersion.current = loadVersion;
     editor.commands.setContent(noteDocument || html || content, { contentType: noteDocument ? 'json' : html ? 'html' : 'markdown', emitUpdate: false }); addTail(editor); if (source !== null) setSource(content);

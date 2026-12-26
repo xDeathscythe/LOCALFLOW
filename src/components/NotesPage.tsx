@@ -249,6 +249,8 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
       if (action === 'link' || action === 'id') { await window.localflow.copyText(action === 'id' ? id : pageLink(id)); showToast({ text: action === 'id' ? 'ID copied' : 'Link copied' }); return; }
       if (action === 'duplicate') { const item = await window.localflow.notesDuplicate({ id }); await list(); await open(item.id); return; }
       if (action === 'info') { setInfo(id); return; }
+      // Suggestion mode of the page, as in the block menu: typing is kept as a suggestion until someone accepts it.
+      if (action === 'suggesting') { if (id !== selectedId) await open(id); requestAnimationFrame(() => window.dispatchEvent(new CustomEvent('localflow-suggest-page', { detail: { id } }))); return; }
       const value = await window.localflow.notesRead(id);
       if (['history', 'ai', 'suggest', 'translate'].includes(action)) { setTool({ kind: action as PageTool, note: value }); return; }
       if (action === 'present' || action === 'customize') { if (id !== selectedId) await open(id); if (action === 'present') requestAnimationFrame(() => { const event = new CustomEvent('localflow-present-page', { detail: { id }, cancelable: true }); if (window.dispatchEvent(event)) setPresenting(true); }); else requestAnimationFrame(() => document.querySelector<HTMLButtonElement>('[aria-label="Page design"]')?.click()); return; }
