@@ -11,6 +11,9 @@ mod audio;
 #[cfg(target_os = "macos")]
 #[path = "meeting_coreaudio.rs"]
 mod coreaudio;
+#[cfg(windows)]
+#[path = "meeting_apps.rs"]
+mod apps;
 #[cfg_attr(windows, path = "meeting_probe.rs")]
 #[cfg_attr(target_os = "macos", path = "meeting_probe_macos.rs")]
 mod probe;
@@ -146,7 +149,7 @@ mod controller {
             .to_owned();
         match action.as_str() {
             "probe" | "sources" => return probe::probe(),
-            "detect" => return probe::detect(),
+            "detect" => return probe::detect(value["browser"] == true),
             "request-permission" | "open-privacy-settings" => {
                 let kind = value["kind"]
                     .as_str()
@@ -226,7 +229,7 @@ mod controller {
                 }
             };
         }
-        if !matches!(action.as_str(), "pause" | "resume" | "stop" | "mute") {
+        if !matches!(action.as_str(), "pause" | "resume" | "stop" | "mute" | "set-source") {
             return Err("Unknown meeting action.".into());
         }
         let current = manager.status.lock().map_err(|e| e.to_string())?.clone();
@@ -297,6 +300,7 @@ mod controller {
                 "errors":self.errors.iter().flatten().collect::<Vec<_>>(),
                 "sources":([0,1].map(|index| json!({"source":SOURCES[index],"available":self.streams[index].is_some(),
                     "peak":self.streams[index].as_ref().map(|s|s.writer.peak).unwrap_or(0.0),"error":self.errors[index],
+                    "quiet":!self.paused && self.streams[index].as_ref().is_some_and(|s| s.writer.quiet()),
                     "echoCancellation":self.streams[index].as_ref().map(|s|s.echo_cancellation)})))})
         }
         fn events(&mut self, app: &tauri::AppHandle, events: Vec<Value>) {
@@ -376,8 +380,37 @@ mod controller {
                 let _ = app.emit_to(window, "meeting-level", json!({"microphone":microphone,"remote":remote}));
             }
         }
+        /// Records another application. The microphone goes on, and the old source stays until the new one is open.
+        fn set_source(&mut self, app: &tauri::AppHandle, value: &Value) -> Result<(), String> {
+            let pid = match value["loopbackMode"].as_str() {
+                Some("system") => 0,
+                Some("process") => value["processId"]
+                    .as_u64()
+                    .and_then(|pid| u32::try_from(pid).ok())
+                    .filter(|pid| *pid > 0 && *pid != std::process::id() && probe::process_path(*pid).is_some())
+                    .ok_or("The selected application is no longer available.")?,
+                _ => return Err("Choose an audio source.".into()),
+            };
+            let mut config = self.config.clone();
+            config["processId"] = json!(pid);
+            config["loopbackMode"] = value["loopbackMode"].clone();
+            let mut next = audio::Stream::open(&config, &self.directory, SOURCES[1])?;
+            if !self.paused {
+                next.start()?;
+            }
+            if let Err(error) = self.finish_source(app, 1, !self.paused) {
+                self.source_error(app, 1, error.clone());
+                return Err(error);
+            }
+            next.writer.set_index(self.indices[1]);
+            self.streams[1] = Some(next);
+            self.errors[1] = None;
+            self.config = config;
+            Ok(())
+        }
         fn command(&mut self, app: &tauri::AppHandle, value: &Value) -> Result<Value, String> {
             match value["action"].as_str().unwrap_or_default() {
+                "set-source" => self.set_source(app, value)?,
                 "mute" => {
                     self.muted = value["muted"]
                         .as_bool()
@@ -487,10 +520,13 @@ mod controller {
                 runtime.report_error(&app, index);
             }
         }
-        let process = config["processId"]
-            .as_u64()
-            .filter(|_| config["loopbackMode"] == "process")
-            .and_then(|pid| probe::Process::open(pid as u32));
+        let watch = |config: &Value| {
+            config["processId"]
+                .as_u64()
+                .filter(|_| config["loopbackMode"] == "process")
+                .and_then(|pid| probe::Process::open(pid as u32))
+        };
+        let mut process = watch(&config);
         let mut process_ended = false;
         let mut reported = Instant::now();
         let mut levels_shown = Instant::now();
@@ -500,6 +536,10 @@ mod controller {
                 let stop = value["action"] == "stop";
                 let result = runtime.command(&app, &value);
                 if let Ok(state) = &result {
+                    if value["action"] == "set-source" {
+                        process = watch(&runtime.config);
+                        process_ended = false;
+                    }
                     *status.lock().unwrap() = state.clone();
                     notify(
                         &app,
@@ -539,7 +579,7 @@ mod controller {
             }
             if audio::changed() || devices_checked.elapsed() >= Duration::from_secs(2) {
                 for index in 0..2 {
-                    let reason = runtime.streams[index].as_mut().and_then(|stream| stream.outdated(&config));
+                    let reason = runtime.streams[index].as_mut().and_then(|stream| stream.outdated(&runtime.config));
                     if let Some(reason) = reason {
                         if let Err(error) = runtime.finish_source(&app, index, !runtime.paused) {
                             runtime.source_error(&app, index, error);
@@ -555,11 +595,19 @@ mod controller {
                 }
                 if !process_ended && process.as_ref().is_some_and(|process| process.ended()) {
                     process_ended = true;
-                    runtime.events(&app, vec![json!({"type":"process-ended","processId":config["processId"],"startMs":runtime.elapsed_ms()})]);
+                    runtime.events(&app, vec![json!({"type":"process-ended","processId":runtime.config["processId"],"startMs":runtime.elapsed_ms()})]);
                 }
                 devices_checked = Instant::now();
             }
             if reported.elapsed() >= Duration::from_secs(1) {
+                let now = runtime.elapsed_ms() as f64;
+                if let Some(remote) = runtime.streams[1].as_mut().filter(|stream| !runtime.paused && stream.writer.idle_since(now)) {
+                    match remote.writer.finish() {
+                        Ok(Some(chunk)) => runtime.events(&app, vec![chunk]),
+                        Ok(None) => {}
+                        Err(error) => runtime.source_error(&app, 1, error),
+                    }
+                }
                 let state = runtime.snapshot(if runtime.paused {
                     "paused"
                 } else {

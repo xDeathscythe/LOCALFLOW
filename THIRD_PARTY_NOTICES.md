@@ -78,3 +78,10 @@ The optional en_US-kristin-medium voice was trained by Bryce Beattie using
 LibriVox recordings. The publisher's [model card](https://huggingface.co/rhasspy/piper-voices/blob/main/en/en_US/kristin/medium/MODEL_CARD)
 identifies the training dataset as public domain. Personal voice references and
 XTTS/OmniVoice weights are excluded from the standard package.
+
+## Phone app
+
+Icon paths in `mobile/src/ui/icon-paths.ts` come from [Lucide](https://lucide.dev/license)
+(ISC). Manrope in `mobile/assets/fonts` is used under the SIL Open Font License
+(`mobile/assets/fonts/OFL.txt`). The QR code on the Phone page is drawn with
+[uqr](https://github.com/unjs/uqr) (MIT).

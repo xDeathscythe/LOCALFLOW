@@ -1,0 +1,4 @@
+<input-method xmlns:android="http://schemas.android.com/apk/res/android" android:supportsSwitchingToNextInputMethod="true">
+  <!-- No locale: the computer decides the language, or finds it out. -->
+  <subtype android:imeSubtypeMode="voice" android:label="@string/localflow_keyboard_mode" />
+</input-method>

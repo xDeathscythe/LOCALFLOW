@@ -9,7 +9,7 @@ const identifier = /^[a-zA-Z0-9_-]{1,100}$/;
 const browsers = {
   chrome: ['chrome.exe', 'com.google.chrome'],
   edge: ['msedge.exe', 'com.microsoft.edgemac'],
-  chromium: ['chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'opera.exe', 'com.google.chrome', 'com.microsoft.edgemac', 'org.chromium.chromium', 'com.brave.browser', 'com.vivaldi.vivaldi', 'com.operasoftware.opera'],
+  chromium: ['chrome.exe', 'msedge.exe', 'brave.exe', 'vivaldi.exe', 'opera.exe', 'aera.exe', 'com.google.chrome', 'com.microsoft.edgemac', 'org.chromium.chromium', 'com.brave.browser', 'com.vivaldi.vivaldi', 'com.operasoftware.opera'],
 };
 const program = session => String(session.bundleId || path.win32.basename(String(session.executable || ''))).toLowerCase();
 const sites = new Map([

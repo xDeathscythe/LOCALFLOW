@@ -11,7 +11,7 @@ import { createRemoteKey, publicEncryptionKey } from '../remote/envelope.mjs';
 import { readJsonFile, writeJsonFile } from '../niwa/host/niwa-store.mjs';
 import { startNativeLogin, completeNativeLogin } from './native-login.mjs';
 
-export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '' }) {
+export function createAccountService({ directory, notes, openBrowser, notify = () => {}, vault = createAccountVault(directory), fetchImpl = fetch, allowLoopback = false, defaultServiceUrl = process.env.LOCALFLOW_ACCOUNT_SERVICE_URL || '', link }) {
   const file = join(directory, 'account', 'config.json');
   let settings = readJsonFile(file, { serviceUrl: '', hostId: randomUUID(), workspaceId: randomUUID(), name: hostname(), remoteEnabled: false });
   if (!settings.serviceUrl && !settings.ownerId) settings.serviceUrl = defaultServiceUrl;
@@ -49,7 +49,7 @@ export function createAccountService({ directory, notes, openBrowser, notify = (
         if (!configuration) await checkConnection();
         if (closed || credentials !== active || !settings.remoteEnabled) return;
         if (!configuration.managedTunnels && !configuration.quickTunnels) throw new Error('Remote Notes is unavailable on this account service.');
-        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey });
+        remoteServer = await createRemoteNotesServer({ directory, notes, ...hostBody(), ownerId: credentials.user.id, broker: request, configuration, encryptionKey: credentials.encryptionKey, link });
         const provisioned = configuration.managedTunnels ? await request('/v1/hosts/tunnel', { ...hostBody(), port: remoteServer.port }) : {};
         if (closed || credentials !== active || !settings.remoteEnabled) { await stopRemote(); return; }
         tunnel = await startTunnel({ token: provisioned.token, localPort: remoteServer.port, command: settings.cloudflaredPath, publishEndpoint: endpoint => request('/v1/hosts/endpoint', { ...hostBody(), endpoint }), changed: update => { remoteStatus = update.status; remoteError = update.error; emit(); if (update.status === 'online') void refresh(); } });

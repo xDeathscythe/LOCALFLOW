@@ -1,0 +1,19 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.localflow.keyboard'
+version = '0.4.5'
+
+android {
+  namespace "expo.modules.localflowkeyboard"
+}
+
+dependencies {
+  // The version React Native already puts in the app.
+  implementation "com.squareup.okhttp3:okhttp:4.9.2"
+
+  testImplementation "junit:junit:4.13.2"
+  testImplementation "org.json:json:20250517"
+}

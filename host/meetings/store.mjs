@@ -97,6 +97,9 @@ export function createMeetingStore(directory) {
     }
     save(session);
   }
+  // The parts of the meeting read last. The live view and the note ask for all of them again after every new one.
+  const cache = new Map();
+  let cachedSession;
   function completeChunk(session, chunk, result) {
     if (session.deleted) return;
     const duration = chunk.endMs - chunk.startMs;
@@ -109,6 +112,7 @@ export function createMeetingStore(directory) {
     })).filter(segment => segment.endMs > segment.startMs);
     if (!segments.length && typeof result.rawText === 'string' && result.rawText.trim()) segments.push({ id: `${chunk.id}-0`, source: chunk.source, startMs: chunk.startMs, endMs: chunk.endMs, text: result.rawText.trim(), language: result.language || 'auto' });
     writeRecord(chunkPath(session.id, chunk), { ...chunk, status: 'done', segments });
+    if (cachedSession === session.id) cache.set(chunk.id, { segments });
     chunk.status = 'done'; delete chunk.error; delete chunk.again;
     // Kept with the chunk so the totals stay right when a part is recognized again.
     chunk.heard = result.heard || {}; chunk.spoken = {};
@@ -123,7 +127,16 @@ export function createMeetingStore(directory) {
     return sum;
   }
   function transcript(session) {
-    const segments = session.chunks.filter(chunk => chunk.status === 'done' || chunk.again).flatMap(chunk => read(chunkPath(session.id, chunk), { segments: [] }).segments).sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
+    if (cachedSession !== session.id) { cache.clear(); cachedSession = session.id; }
+    const parts = new Map();
+    for (const chunk of session.chunks) if (chunk.status === 'done' || chunk.again) {
+      const record = cache.get(chunk.id) || read(chunkPath(session.id, chunk), { segments: [] });
+      cache.set(chunk.id, record);
+      // Windows 0.3.27 to 0.4.0 recognized four short parts once more together; the last one holds the better text.
+      for (const id of record.replaces || []) parts.delete(id);
+      parts.set(chunk.id, record.segments);
+    }
+    const segments = [...parts.values()].flat().sort((a, b) => a.startMs - b.startMs || a.id.localeCompare(b.id));
     // Older meetings lack this field; their summaries cite every single fragment.
     return session.readable ? readableTranscript(segments) : segments;
   }

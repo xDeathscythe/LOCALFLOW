@@ -49,9 +49,9 @@ window.edge.onState(next => {
   document.body.classList.toggle('collapsed', !state.expanded);
   const capturing = state.recording || state.starting;
   activeTarget = state.agentListening ? 'agent' : capturing ? state.recordingTarget : null;
-  document.body.classList.toggle('recording', capturing && state.recordingTarget === 'microphone');
-  document.body.classList.toggle('listening', state.agentListening);
-  document.body.classList.toggle('busy', state.busy);
+  document.body.classList.toggle('recording', Boolean(capturing && state.recordingTarget === 'microphone'));
+  document.body.classList.toggle('listening', Boolean(state.agentListening));
+  document.body.classList.toggle('busy', Boolean(state.busy));
   selected = state.selected || 'microphone';
   const microphone = document.querySelector('.microphone');
   const label = capturing ? 'Stop dictation' : 'Start dictation';

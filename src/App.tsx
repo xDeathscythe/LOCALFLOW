@@ -1,6 +1,4 @@
 import {
-  ChevronLeft,
-  ChevronRight,
   FileAudio,
   FolderOpen,
   History,
@@ -9,11 +7,10 @@ import {
   KeyRound,
   Link2,
   LogOut,
-  MessageCircle,
   Mic,
   NotebookPen,
-  PanelLeft,
   Settings,
+  Smartphone,
   Upload,
   UserRound,
   X,
@@ -21,6 +18,9 @@ import {
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { version as APP_VERSION } from '../package.json';
 import { WindowControls } from './components/WindowControls';
+import { WindowNavigation } from './components/WindowNavigation';
+import { GardenIcon } from './components/garden/GardenIcon';
+import { useSidebar } from './lib/use-sidebar';
 import { startWindowDrag, windowControl } from './lib/desktop';
 import { TextTools } from './components/TextTools';
 import { MeetingIcon } from './components/MeetingIcon';
@@ -34,7 +34,8 @@ import { EdgeSettings } from './components/EdgeSettings';
 import { NiwaAgent } from './components/NiwaAgent';
 import { ModelSettings } from './components/ModelSettings';
 import { BrowserConnection } from './components/BrowserConnection';
-import { ShortcutsPage } from "./components/ShortcutsPage";
+import { ShortcutEditor } from "./components/ShortcutEditor";
+import { ShortcutsPage, voiceShortcutRows } from "./components/ShortcutsPage";
 import type {
   CleanupLevel,
   CleanupAuthStatus,
@@ -48,14 +49,15 @@ import type {
 } from "./types";
 
 type RunState = "idle" | "starting" | "recording" | "saving" | "ready" | "processing" | "done" | "error";
-type NavSection = "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "files" | "history" | "account" | "settings" | "shortcuts" | "about";
+type NavSection = "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "files" | "history" | "account" | "phone" | "settings" | "shortcuts" | "about";
 type WhisperModelId = "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2";
 type HotkeyMode = "hold" | "press";
-type RecordingMode = "manual" | "paste" | "notes" | "niwa";
+type RecordingMode = "manual" | "dictation" | "voice-prompt" | "notes" | "niwa";
 const isMac = navigator.platform.startsWith("Mac");
 const NotesPage = lazy(() => import('./components/NotesPage').then(module => ({ default: module.NotesPage })));
 const MeetingsPage = lazy(() => import('./components/MeetingsPage').then(module => ({ default: module.MeetingsPage })));
 const AccountSettings = lazy(() => import('./components/AccountSettings').then(module => ({ default: module.AccountSettings })));
+const PhonePage = lazy(() => import('./components/PhonePage').then(module => ({ default: module.PhonePage })));
 const ScrubBoard = lazy(() => import('./components/ScrubBoard').then(module => ({default:module.ScrubBoard})));
 const CLEANUP_LEVEL_STORAGE_KEY = "localflow.cleanup-level.v1";
 const HOTKEY_MODE_STORAGE_KEY = "localflow.hotkey-mode.v1";
@@ -171,7 +173,8 @@ const transcriptionLanguageOptions: Array<{
 }> = [
   { id: "sr", label: "Srpski", description: "Srpski govor, izlaz latinicom." },
   { id: "en", label: "English", description: "English speech and output." },
-  { id: "auto", label: "Auto detect", description: "Podržani modeli biraju jezik za svaki snimak." },
+  { id: "sr-en", label: "Srpski + English", description: "Whisper proverava jezik po delovima snimka. Srpski piše latinicom." },
+  { id: "auto", label: "Auto detect", description: "Automatski izbor između svih jezika koje model podržava." },
 ];
 
 const hotkeyModeOptions: Array<{
@@ -179,8 +182,8 @@ const hotkeyModeOptions: Array<{
   label: string;
   description: string;
 }> = [
-  { id: "hold", label: "Hold to speak", description: "Drži shortcut dok govoriš; pusti za slanje." },
-  { id: "press", label: "Press to speak", description: "Pritisni za početak; pritisni ponovo za kraj." },
+  { id: "hold", label: "Hold to speak", description: "Drži prečicu dok govoriš i pusti je za kraj snimanja." },
+  { id: "press", label: "Press to speak", description: "Pritisni jednom za početak snimanja i još jednom za kraj." },
 ];
 
 const HOTKEY_RELEASE_BUFFER_MS = 450;
@@ -198,7 +201,7 @@ const cleanupLevelOptions: Array<{
   {
     id: "light",
     label: "Light",
-    description: "Punctuation, pauses, fillers.",
+    description: "Punctuation, spacing and capitalization.",
   },
   {
     id: "medium",
@@ -216,10 +219,11 @@ const navItems = [
   { id: "transcribe", label: "Transcribe", icon: Mic },
   { id: "meetings", label: "Meetings", icon: MeetingIcon },
   { id: "notes", label: "Notes", icon: NotebookPen },
-  { id: "niwa", label: "Brainstorm space", icon: MessageCircle },
+  { id: "niwa", label: "Brainstorm space", icon: GardenIcon },
   { id: "files", label: "Files", icon: FolderOpen },
   { id: "history", label: "History", icon: History },
   { id: "account", label: "Account & connections", icon: UserRound },
+  { id: "phone", label: "Phone", icon: Smartphone },
   { id: "settings", label: "Settings", icon: Settings },
   { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
   { id: "about", label: "About", icon: Info },
@@ -260,14 +264,14 @@ export function App() {
     position: 0,
   });
   const activeSection = navigation.sections[navigation.position];
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const sidebarPane = useRef<HTMLElement>(null), workspacePane = useRef<HTMLElement>(null);
+  const sidebar = useSidebar(sidebarPane, workspacePane);
   const setActiveSection = useCallback((section: NavSection) => {
     setNavigation(current => current.sections[current.position] === section ? current : {
       sections: [...current.sections.slice(0, current.position + 1), section],
       position: current.position + 1,
     });
   }, []);
-  // Back and forward are offered by the macOS title bar controls.
   function moveInHistory(direction: -1 | 1) {
     setNavigation(current => {
       const position = current.position + direction;
@@ -309,7 +313,7 @@ export function App() {
   const stateRef = useRef<RunState>(state);
   const hotkeyRecordingRef = useRef(false);
   const recordingModeRef = useRef<RecordingMode>("manual");
-  const recordingHotkeyLabelRef = useRef("");
+  const lastRecordingRef = useRef("");
   const hotkeyModeRef = useRef<HotkeyMode>(hotkeyMode);
 
   useEffect(() => window.localflow.onWindowVisibility(setWindowVisible), []);
@@ -446,14 +450,29 @@ export function App() {
         if (payload.event === "pressed") reset();
         return;
       }
+      if (action === "paste-audio") {
+        if (payload.event !== "pressed") return;
+        const dictating = recordingModeRef.current === "dictation";
+        if (hotkeyStopRequestedRef.current || stateRef.current === "saving") {
+          if (dictating) recordingModeRef.current = "voice-prompt";
+          return;
+        }
+        if (stateRef.current === "starting" || stateRef.current === "recording") return;
+        // If transcription is still running, don't paste its text after the file.
+        if (dictating) recordingModeRef.current = "manual";
+        void pasteRecording();
+        return;
+      }
       if (action === 'niwa-agent' && niwaModeRef.current === 'realtime') {
         if (payload.event === 'pressed') setActiveSection('niwa');
         // NiwaAgent handles both edges directly so key release mutes capture immediately.
         return;
       }
       if (microphoneOwner.current === 'niwa') return;
-      const mode: RecordingMode = action === 'niwa-agent' ? 'niwa' : 'paste';
+      if (action !== "dictation" && action !== "voice-prompt" && action !== "niwa-agent") return;
+      const mode = action === "niwa-agent" ? "niwa" : action;
       if (payload.event === "pressed") {
+        if (hotkeyRecordingRef.current && recordingModeRef.current !== mode) return;
         if (action !== 'niwa-agent' && hotkeyModeRef.current === "press" && hotkeyRecordingRef.current) {
           stopRecordingAfterBuffer(0);
           return;
@@ -465,8 +484,6 @@ export function App() {
         hotkeyStopRequestedRef.current = false;
         if (stateRef.current === "idle" || stateRef.current === "ready" || stateRef.current === "done" || stateRef.current === "error") {
           hotkeyRecordingRef.current = true;
-          recordingModeRef.current = mode;
-          recordingHotkeyLabelRef.current = payload.hotkey || "";
           if (mode === 'niwa') setActiveSection('niwa');
           void startRecording(mode);
         }
@@ -486,7 +503,7 @@ export function App() {
     if (action === 'agent') { setActiveSection('niwa'); return; }
     if (stateRef.current === 'starting') { reset(); return; }
     if (stateRef.current === 'recording') { stopRecording(); return; }
-    if (!['saving', 'processing'].includes(stateRef.current) && microphoneOwner.current !== 'niwa') void startRecording('paste');
+    if (!['saving', 'processing'].includes(stateRef.current) && microphoneOwner.current !== 'niwa') void startRecording('dictation');
   }), []);
 
   const cleanupRecordingResources = () => {
@@ -575,6 +592,22 @@ export function App() {
     }
   };
 
+  const pasteRecording = async () => {
+    const path = lastRecordingRef.current;
+    if (!path) {
+      setError("Record a voice prompt or dictate something first.");
+      return;
+    }
+    try {
+      await window.localflow.pasteAudio(path);
+      if (path !== lastRecordingRef.current) return;
+      setError("");
+      setStatus("Audio on clipboard");
+    } catch (error) {
+      if (path === lastRecordingRef.current) setError(`Could not paste audio. ${String(error)}`);
+    }
+  };
+
   const startRecording = async (mode: RecordingMode = "manual") => {
     if (mediaRecorderRef.current || stateRef.current === "starting" || microphoneOwner.current === 'niwa') return;
     microphoneOwner.current = 'dictation';
@@ -582,6 +615,8 @@ export function App() {
     setState("starting");
     setStatus("Opening microphone");
     recordingModeRef.current = mode;
+    const shareable = mode === "manual" || mode === "dictation" || mode === "voice-prompt";
+    if (shareable) lastRecordingRef.current = "";
     const generation = ++recordingGeneration.current;
     try {
       setError("");
@@ -590,7 +625,7 @@ export function App() {
       setRecordingSeconds(0);
       const recorder = await createAudioRecording((stream) => {
         if (generation === recordingGeneration.current) setAudioStream(stream);
-      });
+      }, shareable);
       if (generation !== recordingGeneration.current) { recorder.stop(); return; }
       mediaRecorderRef.current = recorder;
       startedAtRef.current = Date.now();
@@ -606,13 +641,22 @@ export function App() {
       setStatus("Saving local recording");
       const buffer = await blob.arrayBuffer();
       const extension = audioExtensionFromMime(blob.type);
-      const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension });
+      const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension, microphone: shareable });
       if (generation !== recordingGeneration.current) return;
+      if (shareable) lastRecordingRef.current = savedPath;
       const name = `Recording ${new Date().toLocaleTimeString()}`;
+      if (recordingModeRef.current === "voice-prompt") {
+        setAudioPath(savedPath);
+        setAudioName(name);
+        setStatus("Audio recorded");
+        await pasteRecording();
+        if (generation === recordingGeneration.current) setState("ready");
+        return;
+      }
       const data = await transcribePath(savedPath, name);
       if (generation !== recordingGeneration.current) return;
       const completedMode = recordingModeRef.current;
-      if (completedMode === "paste" && data) {
+      if (completedMode === "dictation" && data) {
         const text = data.polishedText || data.rawText;
         if (text) {
           await window.localflow.pasteText(text);
@@ -629,19 +673,19 @@ export function App() {
           setStatus("Saving voice transcript to note");
         }
       }
-      hotkeyRecordingRef.current = false;
-      recordingModeRef.current = "manual";
-      recordingHotkeyLabelRef.current = "";
     } catch (recordingError) {
       if (generation !== recordingGeneration.current) return;
       mediaRecorderRef.current = null;
       cleanupRecordingResources();
-      hotkeyRecordingRef.current = false;
-      hotkeyStopRequestedRef.current = false;
       const message = recordingError instanceof Error ? recordingError.message : String(recordingError);
       setError(`Microphone recording failed: ${message}`);
       setStatus("Recording failed");
       setState("error");
+    } finally {
+      if (generation === recordingGeneration.current) {
+        hotkeyRecordingRef.current = false;
+        recordingModeRef.current = "manual";
+      }
     }
   };
 
@@ -720,6 +764,8 @@ export function App() {
 
   const reset = () => {
     recordingGeneration.current += 1;
+    lastRecordingRef.current = "";
+    recordingModeRef.current = "manual";
     mediaRecorderRef.current?.stop();
     mediaRecorderRef.current = null;
     if (activeRequest.current) void window.localflow.cancelTranscription();
@@ -743,6 +789,7 @@ export function App() {
     setError(""); setActiveSection("transcribe");
   };
 
+  const audioOnly = recordingModeRef.current === "voice-prompt";
   const isBusy = niwaMicrophone || state === "starting" || state === "processing" || state === "saving" || switchingModel || switchingLanguage || switchingVoiceOutput;
   const activeNavItem = navItems.find((item) => item.id === activeSection) || navItems[0];
   const pageTitle = activeSection==='scrub'?'Scrub board':activeNavItem.label;
@@ -911,6 +958,26 @@ export function App() {
           </header>
           <div className="settingsList">
             <AppearanceSettings />
+            <div className="settingsGroup">
+              <div className="settingsGroupHeading">
+                <strong>Voice shortcuts</strong>
+              </div>
+              <ShortcutEditor rows={voiceShortcutRows} config={shortcutConfig} onChange={setShortcutConfig} onStatus={setStatus} showHint={false} />
+              <div className="modelSwitch" role="group" aria-label="Recording mode for voice prompts and dictation">
+                {hotkeyModeOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    className={hotkeyMode === option.id ? "active" : ""}
+                    aria-pressed={hotkeyMode === option.id}
+                    disabled={state === "recording"}
+                    onClick={() => updateHotkeyMode(option.id)}
+                  >
+                    <strong>{option.label}</strong>
+                    <span>{option.description}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
             <EdgeSettings />
             <button className="settingsGroup" onClick={() => setActiveSection('account')}><UserRound size={18} /> Account, Google Calendar & devices</button>
             <div className="settingsGroup cleanupAuthGroup">
@@ -1002,27 +1069,8 @@ export function App() {
                   <button
                     key={option.id}
                     className={config.language === option.id ? "active" : ""}
-                    disabled={switchingLanguage || state === "recording"}
+                    disabled={isBusy || state === "recording" || (option.id === "sr-en" && config.whisperModel.startsWith("nemo-"))}
                     onClick={() => switchWhisperLanguage(option.id)}
-                  >
-                    <strong>{option.label}</strong>
-                    <span>{option.description}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="settingsGroup">
-              <div className="settingsGroupHeading">
-                <strong>Shortcut recording mode</strong>
-              </div>
-              <div className="modelSwitch">
-                {hotkeyModeOptions.map((option) => (
-                  <button
-                    key={option.id}
-                    className={hotkeyMode === option.id ? "active" : ""}
-                    disabled={state === "recording"}
-                    onClick={() => updateHotkeyMode(option.id)}
                   >
                     <strong>{option.label}</strong>
                     <span>{option.description}</span>
@@ -1040,9 +1088,9 @@ export function App() {
                   <button
                     key={model.id}
                     className={model.id === config.whisperModel ? "active" : ""}
-                    disabled={switchingModel || state === "recording"}
+                    disabled={isBusy || state === "recording" || (config.language === "sr-en" && model.id.startsWith("nemo-"))}
                     onClick={() => switchWhisperModel(model.id)}
-                    title={model.description}
+                    title={config.language === "sr-en" && model.id.startsWith("nemo-") ? "Select a different language mode first." : model.description}
                   >
                     <strong>{model.label}</strong>
                     <span>{model.description}</span>
@@ -1171,27 +1219,17 @@ export function App() {
     </button>;
   };
 
-  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebarOpen || undefined}>
+  return <main className="appShell" data-mac={isMac || undefined} data-sidebar-collapsed={!sidebar.open || undefined}>
       <RecordingOverlay startedAt={state === 'recording' ? startedAtRef.current : 0} seconds={recordingSeconds} section={activeSection}
         recording={state === 'recording'} starting={state === 'starting'}
+        audioOnly={audioOnly}
         agentListening={niwaListening || (state === 'recording' && recordingModeRef.current === 'niwa')}
         recordingTarget={recordingModeRef.current === 'niwa' ? 'agent' : 'microphone'} />
       {!isMac && <WindowControls />}
-      <aside className="sidebar">
-        {isMac && <div className="macWindowControls" role="group" aria-label="Window navigation"
-          onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button')) void windowControl('maximize'); }}>
-          <button type="button" aria-label={sidebarOpen ? "Hide sidebar" : "Show sidebar"}
-            title={sidebarOpen ? "Hide sidebar" : "Show sidebar"} aria-expanded={sidebarOpen} aria-controls="workspace-sidebar"
-            onClick={() => setSidebarOpen(open => !open)}><PanelLeft size={16} /></button>
-          <div className="macWindowHistory">
-            <button type="button" aria-label="Back" title="Back" disabled={navigation.position === 0}
-              onClick={() => moveInHistory(-1)}><ChevronLeft size={16} /></button>
-            <button type="button" aria-label="Forward" title="Forward" disabled={navigation.position === navigation.sections.length - 1}
-              onClick={() => moveInHistory(1)}><ChevronRight size={16} /></button>
-          </div>
-        </div>}
-        {sidebarOpen && <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />}
-        <div className="sidebarContents" id="workspace-sidebar" hidden={!sidebarOpen}>
+      <WindowNavigation open={sidebar.open} toggle={sidebar.toggle} move={moveInHistory} canGoBack={navigation.position > 0} canGoForward={navigation.position < navigation.sections.length - 1} />
+      {!sidebar.open && <div className="sidebarEdge" {...sidebar.edge} />}
+      <aside className="sidebar" id="workspace-sidebar" ref={sidebarPane} data-peek={sidebar.peek || undefined} inert={!sidebar.open && !sidebar.peek} {...sidebar.pane}>
+        <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />
         <div className="brand">
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>
@@ -1202,11 +1240,10 @@ export function App() {
           <TextTools onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
           <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => !["niwa", "notes"].includes(item.id)).map(renderNavItem)}</ProfileMenu>
         </div>
-        </div>
       </aside>
-      <section className="workspace">
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={isMac ? startWindowDrag : undefined}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
-        <NiwaAgent sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
+      <section className="workspace" ref={workspacePane}>
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (event.target === event.currentTarget) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{pageTitle}</strong>}</header>
+        <NiwaAgent openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (navigator.platform.startsWith('Mac') ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {
@@ -1227,11 +1264,13 @@ export function App() {
           recordDisabled={isBusy || (state === "recording" && recordingModeRef.current !== "notes")}
           onToggleRecording={() => state === "recording" && recordingModeRef.current === "notes" ? stopRecording() : void startRecording("notes")}
         /></Suspense>}
-        {activeSection === 'scrub' ? <Suspense fallback={null}><ScrubBoard capture={scrubCapture}/></Suspense> : activeSection === 'meetings' ? <Suspense fallback={<div className="meetingEmpty">Loading meetings…</div>}><MeetingsPage onAccount={() => setActiveSection('account')} /></Suspense> : activeSection === "transcribe" ? <TranscribePage
+        {activeSection === 'phone' ? <Suspense fallback={null}><PhonePage /></Suspense> : activeSection === 'scrub' ? <Suspense fallback={null}><ScrubBoard capture={scrubCapture}/></Suspense> : activeSection === 'meetings' ? <Suspense fallback={<div className="meetingEmpty">Loading meetings…</div>}><MeetingsPage onAccount={() => setActiveSection('account')} /></Suspense> : activeSection === "transcribe" ? <TranscribePage
           result={result} name={audioName} state={state} status={status} error={error}
+          audioOnly={audioOnly}
           seconds={recordingSeconds} startedAt={state === 'recording' ? startedAtRef.current : 0} stream={audioStream} visible={windowVisible} busy={isBusy} hasAudio={Boolean(audioPath)}
           model={config.whisperModel} language={config.language as TranscriptionLanguage} cleanup={options.cleanupLevel}
-          shortcut={shortcutConfig?.dictation?.label || "Ctrl + Shift"} hold={hotkeyMode === "hold"} sessions={recentSessions}
+          shortcut={audioOnly ? shortcutConfig?.["voice-prompt"]?.label || "Ctrl + F8" : shortcutConfig?.dictation?.label || "Ctrl + Shift"}
+          hold={hotkeyMode === "hold"} sessions={recentSessions}
           onLanguage={language => void switchWhisperLanguage(language)} onCleanup={updateCleanupLevel}
           onRecord={() => void startRecording()} onStop={stopRecording} onReset={reset} onImport={() => void chooseFile()} onRetry={() => void runTranscription()}
           onCopy={text => void copyText(text)} onExport={(text, name) => void exportText(text, name)}

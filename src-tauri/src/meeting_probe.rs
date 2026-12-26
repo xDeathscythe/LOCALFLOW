@@ -70,7 +70,9 @@ pub unsafe fn device_id(device: &IMMDevice) -> windows::core::Result<String> {
 }
 
 pub unsafe fn default_id(flow: EDataFlow) -> windows::core::Result<String> {
-    device_id(&enumerator()?.GetDefaultAudioEndpoint(flow, eCommunications)?)
+    // Browsers and most applications play on the ordinary output, not on the one for calls.
+    let role = if flow == eRender { eMultimedia } else { eCommunications };
+    device_id(&enumerator()?.GetDefaultAudioEndpoint(flow, role)?)
 }
 
 pub fn process_path(pid: u32) -> Option<String> {
@@ -225,7 +227,8 @@ unsafe fn active(manager: &IMMDeviceEnumerator, flow: EDataFlow) -> windows::cor
     Ok(result)
 }
 
-fn candidates(tree: &HashMap<u32, (u32, String)>, capture: &[(u32, String)], render: &[(u32, String)]) -> Vec<Value> {
+/// `service` names a known meeting application or the meeting in the open browser tab; other calls have none.
+fn candidates(tree: &HashMap<u32, (u32, String)>, capture: &[(u32, String)], render: &[(u32, String)], browser: bool) -> Vec<Value> {
     let mut capturing: Vec<(u32, &String)> = Vec::new();
     for (pid, device) in capture.iter().filter(|(pid, _)| !own_process(tree, *pid)) {
         let root = application_pid(tree, *pid);
@@ -239,22 +242,24 @@ fn candidates(tree: &HashMap<u32, (u32, String)>, capture: &[(u32, String)], ren
         .zip(ids)
         .map(|((pid, device), id)| {
             let executable = process_path(pid).unwrap_or_default();
-            json!({"callId":id,"processId":pid,"application":application_name(tree, pid, &executable),"executable":executable,
-                "microphoneDeviceId":device,"capture":true,"render":render.iter().any(|(other, _)| application_pid(tree, *other) == pid)})
+            let audible = render.iter().any(|(other, _)| application_pid(tree, *other) == pid);
+            let service = tree.get(&pid).filter(|_| audible).and_then(|(_, name)| super::apps::identify(pid, name, browser));
+            json!({"callId":id,"processId":pid,"application":application_name(tree, pid, &executable),"service":service,"executable":executable,
+                "microphoneDeviceId":device,"capture":true,"render":audible})
         })
         .collect()
 }
 
-pub fn detect() -> Result<Value, String> {
+pub fn detect(browser: bool) -> Result<Value, String> {
     let _com = Com::new()?;
     let result = || -> windows::core::Result<Vec<Value>> {
         unsafe {
             let manager = enumerator()?;
             let capture = active(&manager, eCapture)?;
             if capture.is_empty() {
-                return Ok(candidates(&HashMap::new(), &[], &[]));
+                return Ok(candidates(&HashMap::new(), &[], &[], false));
             }
-            Ok(candidates(&process_tree(), &capture, &active(&manager, eRender)?))
+            Ok(candidates(&process_tree(), &capture, &active(&manager, eRender)?, browser))
         }
     };
     Ok(json!({"candidates":result().map_err(|e| e.to_string())?}))
@@ -339,12 +344,19 @@ pub fn probe() -> Result<Value, String> {
     }
     Ok(
         json!({"supported":true,"platform":"windows","permissions":permissions(),"processLoopback":process_loopback.is_ok(),"processLoopbackError":process_loopback.err(),"processLoopbackMinimumWindowsBuild":20348,"devices":devices,"sessions":listed,
-            "candidates":super::audible(candidates(&tree, &capture, &render)),"warnings":warnings}),
+            "candidates":super::audible(candidates(&tree, &capture, &render, false)),"warnings":warnings}),
     )
 }
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    #[ignore = "Requires a foreground Google Meet call in Aera with both audio streams active"]
+    fn aera_meet_activity() {
+        let result = super::detect(true).expect("Windows audio activity");
+        assert!(result["candidates"].as_array().unwrap().iter().any(|call| call["service"] == "Google Meet" && call["executable"].as_str().unwrap().to_ascii_lowercase().ends_with("\\aera.exe")));
+    }
+
     #[test]
     fn applications_are_named_by_their_description() {
         let explorer = format!("{}\\explorer.exe", std::env::var("WINDIR").unwrap());
@@ -362,7 +374,7 @@ mod tests {
 
     #[test]
     fn detection_reports_only_other_applications() {
-        let result = super::detect().expect("Windows audio sessions");
+        let result = super::detect(true).expect("Windows audio sessions");
         for candidate in result["candidates"].as_array().unwrap() {
             assert_eq!(candidate["capture"], true);
             assert_ne!(candidate["processId"], std::process::id());

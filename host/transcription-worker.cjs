@@ -2,8 +2,10 @@ const { spawn } = require("child_process");
 const { createInterface } = require("readline");
 const { terminateProcess } = require("./child-process.cjs");
 
-function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeoutMs = 30 * 60 * 1000 }) {
-  // Keep the loaded model across cancellation; only failures and app exit terminate it.
+function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeoutMs = 30 * 60 * 1000, idleMs = 10 * 60 * 1000 }) {
+  // Keep the loaded model across cancellation. Failures, app exit and a long idle pause terminate it;
+  // the next request starts it again, and recording already warms it up.
+  let idle = null;
   let worker = null;
   let sequence = 0;
   const pending = new Map();
@@ -16,6 +18,7 @@ function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeo
     clearTimeout(request.timer);
     if (error) request.reject(error);
     else request.resolve(data);
+    if (!pending.size) idle = setTimeout(stop, idleMs).unref();
   }
 
   function stop(error = Object.assign(new Error("Transcription cancelled"), { code: "CANCELLED" })) {
@@ -76,6 +79,7 @@ function createTranscriptionWorker({ python, script, cwd, notify, cleanup, timeo
   }
 
   function send(action, params = {}, requestId, { owner = 'dictation' } = {}) {
+    clearTimeout(idle);
     const child = ensureWorker();
     const id = requestId || `worker-${++sequence}`;
     if (pending.has(id)) return Promise.reject(new Error("Duplicate transcription request"));

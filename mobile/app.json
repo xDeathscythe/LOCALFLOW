@@ -1,0 +1,73 @@
+{
+  "expo": {
+    "name": "LocalFlow",
+    "slug": "localflow",
+    "version": "0.4.5",
+    "scheme": "localflow",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "backgroundColor": "#000000",
+    "ios": {
+      "bundleIdentifier": "app.localflow.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "LocalFlow finds your computer on this network, to turn your voice into text and keep your pages in step.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "10.0.0.0/8": { "NSExceptionAllowsInsecureHTTPLoads": true },
+            "172.16.0.0/12": { "NSExceptionAllowsInsecureHTTPLoads": true },
+            "192.168.0.0/16": { "NSExceptionAllowsInsecureHTTPLoads": true },
+            "100.64.0.0/10": { "NSExceptionAllowsInsecureHTTPLoads": true },
+            "169.254.0.0/16": { "NSExceptionAllowsInsecureHTTPLoads": true }
+          }
+        }
+      }
+    },
+    "android": {
+      "package": "app.localflow.mobile",
+      "adaptiveIcon": {
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/icon-mark.png",
+        "monochromeImage": "./assets/icon-mark.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": { "output": "single", "favicon": "./assets/favicon.png" },
+    "plugins": [
+      ["expo-router", { "asyncRoutes": { "web": false } }],
+      ["expo-splash-screen", { "backgroundColor": "#000000", "image": "./assets/splash-mark.png", "imageWidth": 132 }],
+      ["expo-audio", {
+        "microphonePermission": "LocalFlow records your voice so your own computer can write it down.",
+        "enableBackgroundRecording": true,
+        "enableBackgroundPlayback": false
+      }],
+      ["expo-camera", {
+        "cameraPermission": "LocalFlow uses the camera to read the pairing code on your computer.",
+        "microphonePermission": "LocalFlow records your voice so your own computer can write it down.",
+        "barcodeScannerEnabled": true
+      }],
+      ["expo-image-picker", { "photosPermission": "LocalFlow adds the pictures you choose to your pages.", "cameraPermission": "LocalFlow uses the camera to read the pairing code on your computer.", "microphonePermission": "LocalFlow records your voice so your own computer can write it down." }],
+      ["expo-sharing", {
+        "ios": {
+          "enabled": true,
+          "activationRule": { "supportsText": true, "supportsWebUrlWithMaxCount": 1, "supportsImageWithMaxCount": 5, "supportsFileWithMaxCount": 5, "supportsAttachmentsWithMaxCount": 5 }
+        },
+        "android": {
+          "enabled": true,
+          "singleShareMimeTypes": ["audio/*", "application/ogg", "text/plain", "image/*"],
+          "multipleShareMimeTypes": ["audio/*", "image/*"]
+        }
+      }],
+      ["expo-build-properties", { "android": { "usesCleartextTraffic": true } }],
+      "expo-sqlite",
+      "expo-secure-store",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-localization"
+    ],
+    "experiments": { "reactCompiler": true }
+  }
+}
