@@ -168,7 +168,7 @@ jobs:
           python tests/meeting-transcription.test.py
           npm run test:meeting-speakers
           npm run test:meeting-speakers:ui
-          python -m pip install --quiet faster-whisper==1.2.1
+          python -m pip install --quiet faster-whisper==1.2.1 "av<19"
           npm run test:meeting-speakers:model
       - name: Install the Claude add-on on Windows
         if: contains(matrix.group, 'input') && runner.os == 'Windows'

@@ -1,4 +1,6 @@
 faster-whisper==1.2.1
+# faster-whisper 1.2.1 opens audio with metadata_errors, which PyAV 19 (Python 3.12 and newer) no longer accepts.
+av>=11,<19
 onnx-asr==0.12.0
 requests>=2.32,<3
 # The arm64 wheel includes CTranslate2's Metal backend. Windows keeps its CUDA dependency.
