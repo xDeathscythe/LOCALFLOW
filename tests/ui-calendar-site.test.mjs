@@ -12,7 +12,7 @@ const app = await openApp({ platform, theme }), { page } = app, sample = notionE
 const notes = (method, value) => app.call('notes-call', method, value), button = (name, scope = page) => scope.getByRole('button', { name, exact: true }), dialog = () => page.getByRole('dialog').last(), pane = () => page.locator('.notesTreePane');
 const open = (target, detail = {}) => page.evaluate(detail => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail })), { id: target, ...detail });
 let width = 1280; const shot = async name => { if (shots) await page.screenshot({ path: join(shots, `${platform}-${theme}-${width}-${name}.png`) }); };
-const nav = async name => { if (!(await pane().isVisible())) await page.keyboard.press(`${platform === 'mac' ? 'Meta' : 'Control'}+\\`); await button(name, pane()).click(); if (width < 700 && await pane().isVisible()) await page.keyboard.press(`${platform === 'mac' ? 'Meta' : 'Control'}+\\`); };
+const nav = async name => { if (!(await pane().isVisible())) await page.keyboard.press(`${platform === 'mac' ? 'Meta' : 'Control'}+\\`); await app.place(name); if (width < 700 && await pane().isVisible()) await page.keyboard.press(`${platform === 'mac' ? 'Meta' : 'Control'}+\\`); };
 try {
   await app.section('notes'); await pane().waitFor();
   await writeNotionZip(zip, sample.files); app.answers['open-dialog'].push([zip]); const [file] = await notes('importPick', {}); await notes('importStart', { paths: [file.path] }); while ((await notes('importState', {})).status !== 'done') await new Promise(resolve => setTimeout(resolve, 60)); await page.waitForTimeout(300); if (await dialog().count()) await button('Close dialog', dialog()).click();

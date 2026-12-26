@@ -180,8 +180,8 @@ try {
   const settings = async query => { await app.place('Notes settings'); await page.getByRole('textbox', { name: 'Search settings' }).fill(query); };
   const titlesOf = async () => flatten((await app.call('notes-list')).items).map(item => item.label);
 
-  const switchTo = async name => { await page.getByRole('button', { name: /^Workspace / }).click(); await page.getByRole('menuitemradio', { name: new RegExp(name) }).click(); await page.getByRole('button', { name: new RegExp(`^Workspace ${name}`) }).waitFor({ timeout: 20000 }); await page.waitForTimeout(400); };
-  const newWorkspace = async name => { await page.getByRole('button', { name: /^Workspace / }).click(); await page.getByRole('menuitem', { name: 'New workspace…' }).click(); await page.getByRole('textbox', { name: 'Workspace name' }).fill(name); await button('Create and open').click(); await page.getByRole('button', { name: `Workspace ${name}` }).waitFor({ timeout: 20000 }); await page.waitForTimeout(400); };
+  const switchTo = async name => { await app.section('notes'); await page.getByRole('button', { name: /^Workspace / }).click(); await page.getByRole('menuitemradio', { name: new RegExp(name) }).click(); await page.getByRole('button', { name: new RegExp(`^Workspace ${name}`) }).waitFor({ timeout: 20000 }); await page.waitForTimeout(400); };
+  const newWorkspace = async name => { await app.section('notes'); await page.getByRole('button', { name: /^Workspace / }).click(); await page.getByRole('menuitem', { name: 'New workspace…' }).click(); await page.getByRole('textbox', { name: 'Workspace name' }).fill(name); await button('Create and open').click(); await page.getByRole('button', { name: `Workspace ${name}` }).waitFor({ timeout: 20000 }); await page.waitForTimeout(400); };
 
   await step('export-import', async () => {
     // Everything leaves as Markdown & CSV and comes back through the import into an empty workspace: the same pages.

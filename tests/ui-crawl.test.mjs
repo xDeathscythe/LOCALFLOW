@@ -196,8 +196,8 @@ async function round({ platform, theme, viewport, press }) {
       if (skip.test(control.name)) { add('skipped', `${screen}: ${control.name}`); continue; }
       if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Open profile menu|Back|Forward)$/.test(control.name)) continue;
       // A control can be drawn anew or go away by itself between two looks, or its screen can be left late. Go back and look once more.
-      const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]') }), null, { timeout: PATIENCE }).catch(async error => ({ gone: `${why(error)}; ${await still(control)}` })) }; };
-      let now = await read(); if (now?.gone) now = await read(); if (!now) continue;
+      const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]'), off: element.disabled }), null, { timeout: PATIENCE }).catch(async error => ({ gone: `${why(error)}; ${await still(control)}` })) }; };
+      let now = await read(); if (now?.gone) now = await read(); if (!now || now.off) continue; // off: an earlier press switched off what it belongs to
       if (now.gone) { add('covered', `${screen}: ${control.described} could not be read (${now.gone})`); continue; }
       let { target } = now; control.pressedBefore = now.pressed;
       const current = now.current, before = await state(), natives = app.natives.length, calls = app.calls.length, errors = app.errors.length;
