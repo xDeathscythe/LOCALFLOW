@@ -1,0 +1,94 @@
+# Builds the complete Windows package, installs it once as a user would and keeps it as a draft release.
+# Publishing the draft is a separate step. Runs for release-* branches or by hand.
+name: Windows release
+on:
+  push:
+    branches: ['release-*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: windows-release-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Python, CUDA, Whisper large-v3, the Windows MCP and the Visual C++ runtime are taken unchanged from this release.
+  RUNTIMES: 0.3.1
+jobs:
+  package:
+    name: Windows package
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24.12.x, cache: npm }
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+      - run: npm ci
+      - name: Take the large runtimes from the earlier release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p runtime/earlier runtime/distribution models/whisper && cd runtime/earlier
+          gh release download "v$RUNTIMES" --repo "$GITHUB_REPOSITORY" --pattern '*.7z.*' --pattern 'SHA256SUMS-*'
+          grep '7z' SHA256SUMS-*.txt | tr -d '\r' | sha256sum --check
+          name="LocalFlow-$RUNTIMES-Windows-x64"
+          7z x "$name.7z.001" -y -bso0 -bsp0 "$name/runtime/*" "$name/models/*" "$name/runtime-components.json"
+          rm ./*.7z.*
+          for part in python python-packages cuda prerequisites; do mv "$name/runtime/$part" ../; done
+          mv "$name/runtime/windows-mcp" ../distribution/
+          mv "$name/models/whisper/large-v3" ../../models/whisper/
+          rm -r "$name"
+          df -h .
+      - name: Browser for pages and PDF
+        run: PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/browsers" npx playwright install chromium-headless-shell
+      - name: Build LocalFlow
+        run: npm run desktop:build
+      - name: Package
+        run: |
+          node scripts/package-windows.cjs
+          version=$(node -p "require('./package.json').version")
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          cd release
+          name="LocalFlow-$version-Windows-x64"
+          7z a -tzip -mx=5 -mmt=on -v1900m -bso0 -bsp0 "$name.zip" "$name"
+          (cd "$name-update" && 7z a -tzip -mx=5 -bso0 -bsp0 "../$name-update.zip" .)
+          cp ../scripts/install-windows.ps1 .
+          sha256sum "$name".zip.* "$name-update.zip" install-windows.ps1 | sed 's/ \*/  /' > "SHA256SUMS-$version.txt"
+          cat "SHA256SUMS-$version.txt"; ls -l
+          rm -rf "$name" "$name-update" .components
+      - name: Install the package as a user would
+        shell: powershell
+        run: |
+          & release\install-windows.ps1 -From release -Directory "$env:RUNNER_TEMP\Programs" -NoStart
+          $app = "$env:RUNNER_TEMP\Programs\LocalFlow-$env:VERSION-Windows-x64"
+          $longest = Get-ChildItem -LiteralPath $app -Recurse -File | ForEach-Object { $_.FullName.Length - $app.Length } | Measure-Object -Maximum
+          "Longest path inside the package: $($longest.Maximum)"
+          if ($longest.Maximum -gt 180) { throw 'Some paths are too long for a normal Windows folder.' }
+          "APP=$app" >> $env:GITHUB_ENV
+          # The runner is elevated; the policy opens the debugging port of the test's web view there as well.
+          $key = 'HKLM:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'LocalFlow.exe' -Value '--remote-debugging-port=19223' -PropertyType String -Force | Out-Null
+      - name: Speech recognition in the installed package, offline
+        run: node tests/windows-payload.test.cjs "$APP"
+      - name: Notch of the installed package
+        run: node tests/native-desktop.test.cjs "$APP/LocalFlow.exe" --edge-only --packaged
+      - name: Meetings of the installed package
+        run: node tests/native-desktop.test.cjs "$APP/LocalFlow.exe" --meetings --packaged
+      - name: Keep the package as a draft release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd release
+          # A draft from an earlier attempt is replaced; a published release never is.
+          if [ "$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then gh release delete "v$VERSION" --repo "$GITHUB_REPOSITORY" --yes; fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "LocalFlow $VERSION" --notes "Draft built from $GITHUB_SHA." \
+            LocalFlow-"$VERSION"-Windows-x64.zip.* LocalFlow-"$VERSION"-Windows-x64-update.zip install-windows.ps1 "SHA256SUMS-$VERSION.txt"

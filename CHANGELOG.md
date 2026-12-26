@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.3.24 (2026-12-26, Windows and macOS)
+
+- Windows: `install-windows.ps1` downloads, checks and installs a release and adds shortcuts. GitHub now builds the
+  complete Windows package and installs it once before a release (`.github/workflows/windows-release.yml`).
 
 - Meetings, redone on Windows and macOS (`docs/meetings.md`). The notch itself changes shape through
   the offer, recording, paused, working and finished states: its green part is always the same
