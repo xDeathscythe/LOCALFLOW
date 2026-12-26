@@ -114,7 +114,7 @@ export interface CoreActions {
   retryRecording(id: string): Promise<void>;
   removeRecording(id: string): Promise<void>;
 
-  patchRow(databaseId: string, rowId: string, values: Record<string, unknown>): Promise<void>;
+  patchRow(databaseId: string, rowId: string, values: Record<string, unknown>, expected?: { propertyId: string; type: string; before: unknown }): Promise<void>;
   addRow(databaseId: string, label?: string, values?: Record<string, unknown>): Promise<string>;
 
   /** docs/garden.md. Opening and editing work offline; Niwa's actions need the computer. */

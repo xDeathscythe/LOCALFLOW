@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- On iOS and Android, unfinished database text and number edits stay available for review after restarting.
 - Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,
   the draft is shown for copying. Escape cancels a new empty row even while it is being created. A cell
   edited after undoing a paste has its own undo step. Switching views, restoring a backup and deleting

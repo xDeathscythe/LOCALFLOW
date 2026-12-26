@@ -9,6 +9,14 @@ type Kept = Pick<DatabaseResult, 'database' | 'rows' | 'total' | 'viewId'>;
 const PAGE = 100, OFFLINE = 'Connect to your computer to change this database.', KEPT = 200;
 const slim = ({ id, revision, properties, views }: DatabaseResult['database']): DatabaseResult['database'] => ({ id, revision, properties, views });
 
+export function checkCell(database: Pick<DatabaseResult['database'], 'properties'>, row: DatabaseRow | undefined, expected: Parameters<CoreActions['patchRow']>[3]) {
+  if (!expected) return;
+  const property = database.properties.find(item => item.id === expected.propertyId);
+  if (!row || !property || property.readonly || property.type !== expected.type ||
+    JSON.stringify(row.values[property.id] ?? null) !== JSON.stringify(expected.before ?? null))
+    throw new Error('This cell changed. Your draft is still on this phone.');
+}
+
 export type Databases = Pick<CoreActions, 'patchRow' | 'addRow'> & { open(id: string, options: DatabaseOptions): Cell<DatabaseState>; changed(ids?: string[]): void };
 export function createDatabases({ db, link, resolve }: Context): Databases {
   const cells = keyed((key: string): Cell<DatabaseState> => {
@@ -48,9 +56,19 @@ export function createDatabases({ db, link, resolve }: Context): Databases {
   return {
     open: (id, { viewId, search, month }) => cells(JSON.stringify([id, viewId ?? null, search || null, month ?? null])),
     changed: ids => cells.each((state, key) => { if (!ids || ids.includes(resolve((JSON.parse(key) as string[])[0]))) state.get().refresh(); }),
-    async patchRow(key, rowKey, values) {
+    async patchRow(key, rowKey, values, expected) {
       const id = resolve(key), rowId = resolve(rowKey);
       if (link.state.get().phase !== 'online') throw new LinkError('offline', OFFLINE);
+      if (expected) {
+        // Do not apply an old draft over an edit on the computer. Never retry
+        // the patch against a revision we did not inspect.
+        try {
+          const { value: { database, rows } } = await link.call<PageResult>('database.row', { id, rowId });
+          checkCell(database, rows[0], expected);
+          await link.call('database.patch', { id, revision: database.revision, rows: [{ id: rowId, values }] });
+        } finally { each(id, state => state.refresh()); }
+        return;
+      }
       each(id, state => ({ ...state, rows: state.rows.map(row => row.id === rowId ? { ...row, values: { ...row.values, ...values } } : row) }));
       try {
         // Other cells may change on the computer meanwhile; this cell is the owner's latest word.
