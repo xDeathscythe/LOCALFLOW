@@ -9,6 +9,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { start, useSettings } from '@/core';
+import { PhoneSystem } from '@/system/PhoneSystem';
 import { SideNotch } from '@/ui/SideNotch';
 import { setHaptics } from '@/ui/feel';
 import { SheetHost } from '@/ui/SheetHost';
@@ -57,6 +58,7 @@ function Screens() {
           <Stack.Screen name="search" options={{ animation: 'fade', animationDuration: 120 }} />
           <Stack.Screen name="welcome" options={{ animation: 'fade', gestureEnabled: false }} />
         </Stack>
+        <PhoneSystem />
         <SideNotch />
         <MeetingPill />
       </View>

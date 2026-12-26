@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- On iPhone and Android, open a page, favorites, recents or a quick action from a home screen widget. Hold the app icon for a new note, dictation, a meeting or search. Use Shortcuts on iPhone to open, create, search or add to pages.
+- Share text, web links, pictures and files to a page or database while offline. Read text and QR codes in downloaded page pictures on the phone. Settings can turn off page titles in system search.
+
 - Dictation on macOS and Windows starts again right after the last text is ready. Before, a shortcut pressed while that
   text was being pasted could be ignored.
 - Record a room meeting on iPhone or Android from a page or Recordings. After everyone agrees, you can pause, continue or lock the screen. Saved audio goes to your paired Mac or Windows computer for a meeting note with a transcript, speaker labels and a summary. Call audio from other apps is unavailable.

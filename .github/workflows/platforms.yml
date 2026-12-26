@@ -117,6 +117,7 @@ jobs:
         if: contains(matrix.group, 'pages')
         run: |
           npm ci --prefix mobile
+          npm run test:mobile-system
           npm run test:mobile
           npm run test:mobile:desktop
           npm run test:mobile:meeting-preview

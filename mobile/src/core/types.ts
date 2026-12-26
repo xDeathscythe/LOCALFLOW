@@ -112,7 +112,7 @@ export interface CoreActions {
   resolveConflict(id: string, keep: 'mine' | 'theirs' | 'both'): Promise<void>;
   /** A local file URI for an image or attachment in a page; downloads it once. */
   assetFile(noteId: string, url: string): Promise<string>;
-  uploadAsset(file: { uri: string; name: string; mime: string }): Promise<{ name: string; url: string; mime: string; size: number }>;
+  uploadAsset(file: { defer?: boolean; uri: string; name: string; mime: string }): Promise<{ name: string; url: string; mime: string; size: number; discard?(): void }>;
 
   /** Resolves when the microphone is open. */
   startMeeting(pageId?: string): Promise<void>;

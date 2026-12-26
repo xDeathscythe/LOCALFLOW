@@ -7,7 +7,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 - **missing**: could be built on the computer and is not yet. **needs**: takes a server, paid service, store, credentials or other people; the note says which.
 - **not applicable**: makes no sense for this app; the note says why. **open**: not judged yet.
 
-976 abilities: 837 done, 8 partial, 0 missing, 50 needs, 81 not applicable, 0 open.
+976 abilities: 843 done, 8 partial, 0 missing, 44 needs, 81 not applicable, 0 open.
 
 ## Workspace and sidebar
 
@@ -1120,12 +1120,12 @@ The abilities and their sources are in `notion-features-raw.md`.
 | mob.apps | iPhone, iPad, Android phone and tablet apps | pre-2020 | account | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.home | Home, chats, meetings, inbox by swipe; bottom bar with search and new page | 2026-05 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.toolbar | Toolbar over the keyboard: blocks, mention, comment, image, indent, colour, move, duplicate, delete, undo | 2021-07 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.widgets | Home screen widgets: page, favourites, recents, AI | 2020-11 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.quick-note | Android quick note widget and app icon shortcuts | 2021-03 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.share-sheet | Save web pages, photos, files from the system share sheet | pre-2020 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.shortcuts | iOS Shortcuts: create page, search, add text to page, open page; Siri; action button | 2021-09 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.spotlight | Pages in iPhone search | 2021-09 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.live-text | Text, links, QR codes in images (iOS) | 2022-10 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.widgets | Home screen widgets: page, favourites, recents, AI | 2020-11 | local | done | WidgetKit and Android home widgets show a chosen page, favourites, recent pages and quick actions. App Group and privacy tests cover title-only snapshots and clearing on unpair. Device gallery placement still needs a manual check. |
+| mob.quick-note | Android quick note widget and app icon shortcuts | 2021-03 | local | done | Android Quick note widget and four app icon actions on both phones. The meeting and dictation routes wait for confirmation before recording. |
+| mob.share-sheet | Save web pages, photos, files from the system share sheet | pre-2020 | local | done | Save links, text, pictures and files to a page, new page or database row. phone-system.test covers offline copies, restart and sync for all three destinations. Web pages are saved as links, files up to 25 MB each. |
+| mob.shortcuts | iOS Shortcuts: create page, search, add text to page, open page; Siri; action button | 2021-09 | local | done | Four foreground App Intents and Siri phrases for create, search, append and open. Xcode extracted the shortcuts and the simulator ran the handlers. Siri and Action button assignment need device testing. Android uses launcher shortcuts and widgets. |
+| mob.spotlight | Pages in iPhone search | 2021-09 | local | done | Core Spotlight and Android 12+ AppSearch index visible page titles. Phone tests cover removal, unpairing and opt-out. Android result visibility depends on the launcher. |
+| mob.live-text | Text, links, QR codes in images (iOS) | 2022-10 | local | done | Read text uses VisionKit on supported Apple devices and bundled Latin text recognition and QR scanning on Android. The editor action and Android recognition of text, a link and a QR code were tested. Requires a downloaded picture. VisionKit needs compatible hardware for a recognition check. |
 | mob.swipe | Swipe and long-press actions in inbox | 2025-02 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.tablet | Tablet: sidebar, columns, keyboard shortcuts, drag, split view | 2020-04 | local | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.agents-app | Separate Notion Agents app for iPhone | 2026-07 | hosted | not applicable | A second phone app only for agents; the phone app itself is still missing. |

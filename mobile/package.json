@@ -72,6 +72,7 @@
     "start": "expo start",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
+    "check:system:android": "node scripts/check-system-android.mjs",
     "export": "expo export --platform ios --platform android"
   },
   "private": true

@@ -13,9 +13,9 @@ import { flatPages } from './tree-rows';
 
 type Choice = { node: NoteNode; path: string };
 /** Finds one page. `first` puts a page on top; `without` leaves out a branch; `top` offers the first level itself. */
-export function PagePicker({ title, first, without, top, notesOnly, onPick }: { title: string; first?: string; without?: string; top?: string; notesOnly?: boolean; onPick(node?: NoteNode): void }) {
+export function PagePicker({ title, first, without, top, notesOnly, databasesOnly, onPick }: { title: string; first?: string; without?: string; top?: string; notesOnly?: boolean; databasesOnly?: boolean; onPick(node?: NoteNode): void }) {
   const { items } = useTree(), recent = useRecent(8), [query, setQuery] = useState(''), close = useCloseSheet();
-  const all = useMemo(() => flatPages(items, without).filter(({ node }) => !notesOnly || node.kind === 'note'), [items, without, notesOnly]);
+  const all = useMemo(() => flatPages(items, without).filter(({ node }) => databasesOnly ? node.kind === 'database' : !notesOnly || node.kind === 'note'), [items, without, notesOnly, databasesOnly]);
   const choices = useMemo<Choice[]>(() => {
     if (query.trim()) return all.filter(({ node }) => matches(node.label, query)).slice(0, 80);
     const ids = [first, ...recent.map(node => node.id)].filter(id => id !== undefined), known = new Map(all.map(choice => [choice.node.id, choice]));

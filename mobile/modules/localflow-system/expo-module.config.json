@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["LocalFlowSystemModule"], "appDelegateSubscribers": ["FlowSubscriber"] },
+  "android": { "modules": ["expo.modules.localflowsystem.LocalFlowSystemModule"] }
+}

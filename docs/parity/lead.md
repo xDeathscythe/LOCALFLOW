@@ -50,12 +50,12 @@
 | mob.apps | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.home | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.toolbar | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.widgets | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.quick-note | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.share-sheet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.shortcuts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.spotlight | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
-| mob.live-text | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
+| mob.widgets | done | WidgetKit and Android home widgets show a chosen page, favourites, recent pages and quick actions. App Group and privacy tests cover title-only snapshots and clearing on unpair. Device gallery placement still needs a manual check. |
+| mob.quick-note | done | Android Quick note widget and four app icon actions on both phones. The meeting and dictation routes wait for confirmation before recording. |
+| mob.share-sheet | done | Save links, text, pictures and files to a page, new page or database row. phone-system.test covers offline copies, restart and sync for all three destinations. Web pages are saved as links, files up to 25 MB each. |
+| mob.shortcuts | done | Four foreground App Intents and Siri phrases for create, search, append and open. Xcode extracted the shortcuts and the simulator ran the handlers. Siri and Action button assignment need device testing. Android uses launcher shortcuts and widgets. |
+| mob.spotlight | done | Core Spotlight and Android 12+ AppSearch index visible page titles. Phone tests cover removal, unpairing and opt-out. Android result visibility depends on the launcher. |
+| mob.live-text | done | Read text uses VisionKit on supported Apple devices and bundled Latin text recognition and QR scanning on Android. The editor action and Android recognition of text, a link and a QR code were tested. Requires a downloaded picture. VisionKit needs compatible hardware for a recognition check. |
 | mob.swipe | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.tablet | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |
 | mob.layouts | needs | The phone app is not on GitHub yet. The data and the notes screens are prepared for it; the owner has to push the app, and stores need developer accounts. |

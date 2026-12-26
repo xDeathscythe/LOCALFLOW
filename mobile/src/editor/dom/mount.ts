@@ -18,7 +18,7 @@ export type SurfaceHost = {
   elements: { page: HTMLElement; title: HTMLTextAreaElement; body: HTMLElement; tail: HTMLElement; scroller(): Element };
   topInset: number; unsupported?(): void;
   onChange(value: PageChange): unknown; onState(state: EditorState): void; onCopy(html: string): void;
-  openPage(id: string): void; openLink(url: string): void; loadAsset: LoadAsset; ask(question: Ask | null): void;
+  readPicture?(url: string): void; openPage(id: string): void; openLink(url: string): void; loadAsset: LoadAsset; ask(question: Ask | null): void;
 };
 
 /** What a page says, in the order the desktop looks for it. */
@@ -53,7 +53,7 @@ function unknownHTML(schema: Editor['schema'], html: string) {
 export function mountSurface(first: EditorPage, writable: boolean, host: SurfaceHost) {
   const { page, title, body, tail, scroller } = host.elements;
   let latest = first, canWrite = writable, writing = false, timer = 0, slash: string | null = null, said = '', later: EditorPage | null = null, broken = false, gestures: ReturnType<typeof createGestures> | undefined;
-  const assets = createAssets(host.loadAsset), views = phoneViews({ assets, breadcrumb: () => [latest.parentLabel, latest.label].filter(Boolean).join(' › '), ask: host.ask, canEdit: () => canWrite && !broken });
+  const assets = createAssets(host.loadAsset), views = phoneViews({ assets, readPicture: host.readPicture, breadcrumb: () => [latest.parentLabel, latest.label].filter(Boolean).join(' › '), ask: host.ask, canEdit: () => canWrite && !broken });
   const extensions = [...phoneSchema(views, (latex, pos) => { if (canWrite && !broken && !gestures?.held) { write(pos); host.ask({ kind: 'math', value: latex, at: pos }); } }),
     Placeholder.configure({ includeChildren: false, showOnlyWhenEditable: false, showOnlyCurrent: false, placeholder: ({ editor, node }) => node.type.name === 'heading' ? 'Heading' : editor.isEmpty && canWrite ? 'Write here' : '' })];
 

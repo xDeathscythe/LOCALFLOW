@@ -11,6 +11,8 @@ import { showError, showToast } from '@/ui/toast';
 import { BlockList } from './BlockList';
 import { BlockMenu } from './BlockMenu';
 import { type BlockKind, findBlocks } from './blocks';
+import { system } from '../../modules/localflow-system';
+import { readPicture } from '@/system/read-picture';
 import { type Command, type EditorPage, type EditorState, type PageChange, type PickedImage, restState, type SurfaceRef } from './contract';
 import Surface from './dom/Surface';
 import { ListeningStrip } from './ListeningStrip';
@@ -71,6 +73,7 @@ export function PageEditor({ page, parentLabel, theme, editable, topInset, botto
     <Surface ref={dom} page={opened ? shown : undefined} theme={theme} editable={editable} topInset={topInset} bottomInset={bottomInset} fontScale={Platform.OS === 'ios' ? Math.min(fontScale, 1.6) : 1}
       onChange={async value => now.current.onChange(value)} onState={async next => setState(next)} onFlushed={async ticket => waiting.current.get(ticket)?.()}
       onReady={async () => { ready.current = true; for (const work of early.current.splice(0)) work(); }}
+      onReadPicture={system ? url => readPicture(url, now.current.assetFile) : undefined}
       onOpenPage={async to => now.current.onOpenPage(to)} onOpenLink={async url => openLink(url, now.current)} loadAsset={(url, inline) => loadAsset(url, inline, now.current.assetFile)}
       onCopy={async copied => { await Clipboard.setStringAsync(copied, { inputFormat: Clipboard.StringFormat.HTML }); feel(); }}
       {...(scrolls ? { onScroll: async (y: number) => scroll.current?.(y) } : {})}
