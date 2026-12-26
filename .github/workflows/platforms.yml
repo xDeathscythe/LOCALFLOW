@@ -20,7 +20,9 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-latest }
+          - name: macOS
+            # Exercise Intel on PRs and build for Apple Silicon on main.
+            os: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-latest' }}
     defaults:
       run:
         shell: bash
@@ -34,7 +36,7 @@ jobs:
           path: |
             ~/.cargo/registry
             src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: npm ci
       - name: Build the interface
         run: npm run build:release
@@ -89,7 +91,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: runner.os == 'macOS'
         with:
-          name: LocalFlow-macOS
+          name: LocalFlow-macOS-${{ runner.arch }}
           path: release/LocalFlow-*-macOS-*.zip
           if-no-files-found: error
       - name: Recorder and call detection
