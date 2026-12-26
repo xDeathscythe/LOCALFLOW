@@ -50,9 +50,11 @@ try {
 
   // Killed in the middle of typing: what was typed is back after the restart, and saved.
   const note = await app.call('notes-create', { label: 'Typing', content: 'First line' }); await open(page, note.id); await title(page).waitFor();
+  // The save never gets through, however long the closing takes: only the journal has the words.
+  await page.evaluate(() => { const inner = window.__TAURI_INTERNALS__, real = inner.invoke; inner.invoke = (command, value, options) => value?.method === 'notes-save' ? new Promise(() => {}) : real(command, value, options); });
   await page.locator('.noteProse').getByText('First line').click(); await page.keyboard.press('End'); await page.keyboard.type(' typed just before the crash');
-  await wait(page, 350); // later than the journal, sooner than the save
-  assert.doesNotMatch((await app.call('notes-read', note.id)).content, /before the crash/, 'The save has not happened yet.');
+  for (let turn = 0; turn < 60 && !(fs.existsSync(path.join(profile, 'note-drafts', `${note.id}.json`)) && fs.readFileSync(path.join(profile, 'note-drafts', `${note.id}.json`), 'utf8').includes('before the crash')); turn++) await wait(page, 100);
+  assert.doesNotMatch((await app.call('notes-read', note.id)).content, /before the crash/, 'The save has not happened.');
   await app.close(); // the window is gone without a chance to save, like a forced quit
   app = await start(); ({ page } = app);
   await open(page, note.id); await page.locator('.noteProse').getByText('typed just before the crash').waitFor();
