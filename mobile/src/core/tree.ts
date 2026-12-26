@@ -33,10 +33,12 @@ export function buildTree(items: Raw[], edits: TreeEdit[], previous: Tree): Tree
     if (op === 'restore' && !node && value.node) { const back = copy(value.node, value.parentId); index([back]); attach(back, value.parentId); }
     if (!node) continue;
     if (op === 'rename') node.label = value.label;
-    if (op === 'look') Object.assign(node, { label: value.label, updatedAt: value.updatedAt }, value.presentation && { presentation: value.presentation });
+    if (op === 'look') Object.assign(node, { label: value.label, updatedAt: value.updatedAt }, value.presentation && !node.presentation?.locked && !node.presentation?.archived && !node.presentation?.template && { presentation: value.presentation });
     if (op === 'move' && !within(byId, value.parentId, page)) { detach(node); attach(node, value.parentId, value.beforeId); }
     if (op === 'remove') { detach(node); forget(node); }
   }
+  // Keep the full server tree for revision checks. Hidden branches never enter navigation, search or recents.
+  for (const node of byId.values()) if (node.presentation?.archived || node.presentation?.template) { detach(node); forget(node); }
   const shared = share(root, previous, byId);
   return { items: shared, ready: true, byId };
 }

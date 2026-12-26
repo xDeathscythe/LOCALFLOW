@@ -111,6 +111,12 @@ jobs:
           npm run test:workspace
           npm run test:garden
           npm run test:link
+      - name: Phone sync, editor and desktop round trips
+        if: contains(matrix.group, 'pages')
+        run: |
+          npm ci --prefix mobile
+          npm run test:mobile
+          npm run test:mobile:desktop
       - name: Page editor and workspace in the interface
         if: contains(matrix.group, 'pages')
         run: |

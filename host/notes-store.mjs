@@ -5,6 +5,7 @@ import { writeJsonFile } from './niwa/host/niwa-store.mjs';
 import { createDatabaseStore, validateDatabase } from './notes/database-store.mjs';
 import { createDatabaseEngine } from './notes/database-features.mjs';
 import { detachCopy } from './notes/database-rows.mjs';
+import { computedTypes } from './notes/database-values.mjs';
 import { displayValue } from './notes/database-engine.mjs';
 import { openNotesDatabase } from './notes/sqlite-store.mjs';
 import { validatePresentation } from './notes/presentation.mjs';
@@ -48,6 +49,15 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
     return title && look ? { ...value, revision: current.revision, label: value.label === old.label ? current.label : value.label, presentation: same ? undefined : value.presentation } : null;
   };
   const versions = {read:storage.history,remember:storage.remember};
+  // Check phone row writes against the live schema and page lock in the write transaction.
+  const phoneValues = (id, values, rowId) => {
+    const pageId = rowId && storage.database.row(id, rowId)?.row?.pageId;
+    const page = find(pageId || id);
+    assertUnlocked(page);
+    if (page?.presentation?.archived || page?.presentation?.template) throw new Error('This page is read-only on the phone.');
+    const { properties } = storage.database.metadata(id);
+    return Object.fromEntries(properties.filter(property => !property.readonly && !computedTypes.includes(property.type) && Object.hasOwn(values || {}, property.id)).map(property => [property.id, values[property.id]]));
+  };
   const assertUnlocked = item => { if (item?.presentation?.locked) throw new Error('Unlock this page before editing.'); };
   const list = () => ({ items: structuredClone(state.items), directory: root });
   const rename = (item, title) => {
@@ -178,14 +188,17 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
     databaseRead(id) { if (find(id)?.kind !== 'database') throw new Error('Database not found.'); return databases.read(id); },
     databasePage(value) { return engine.methods.databasePage(value); },
     databaseRow(value) { return engine.methods.databaseRow(value); },
-    databasePatch(value) { return engine.methods.databasePatch(value); },
+    databasePatch(value) {
+      if (value.phone && value.rows) value = { ...value, rows: value.rows.map(row => ({ id: row.id, values: phoneValues(value.id, row.values, row.id) })) };
+      return engine.methods.databasePatch(value);
+    },
     databasePageAction(value) { return engine.methods.databasePageAction(value); },
     databaseOptions(id) { const database=storage.database.metadata(id),title=database.properties.find(property=>property.type==='title').id;return storage.db.prepare("SELECT id,json_extract(payload,'$.pageId') AS pageId,json_extract(payload,?) AS title FROM database_rows WHERE database_id=? ORDER BY position").all(`$.values.${JSON.stringify(title)}`,id).map(row=>({value:row.pageId||row.id,label:displayValue(row.title)||'Untitled'})); },
     databaseExport(value) { return engine.methods.databaseExport(value); },
     databaseSave(value) { return engine.methods.databaseSave(value); },
     databaseQuery(value) { const related=new Map(); const visit=id=>{if(related.has(id)||find(id)?.kind!=='database')return;const db=databases.read(id);related.set(id,db);db.properties.filter(p=>p.type==='relation'&&p.target).forEach(p=>visit(p.target));};visit(value.id);return databases.query({...value,databases:[...related.values()]}); },
     databaseRunButton(value) { return engine.methods.databaseRunButton(value); },
-    databaseAddRow(value) { return engine.methods.databaseAddRow(value); },
+    databaseAddRow(value) { return engine.methods.databaseAddRow(value.phone ? { ...value, values: phoneValues(value.id, value.values) } : value); },
     databaseMoveRow({id,rowId,targetId,revision}) {
       const source=storage.database.metadata(id),row=storage.database.row(id,rowId)?.row;storage.database.metadata(targetId);
       if(source.revision!==revision)throw new Error('This database changed elsewhere. Reload before moving.');

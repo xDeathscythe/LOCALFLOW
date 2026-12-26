@@ -1,5 +1,6 @@
+import type { JSONContent } from '@tiptap/core';
+import { TableOfContents as TableOfContentsNode, Breadcrumb as BreadcrumbNode, PageLink as PageLinkNode, Tabs as TabsNode, ButtonBlock as ButtonBlockNode, SyncedBlock as SyncedBlockNode, AiBlock as AiBlockNode } from './node-schema';
 import { createContext, lazy, Suspense, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Node, mergeAttributes, type JSONContent } from '@tiptap/core';
 import type { Node as ProseNode } from '@tiptap/pm/model';
 import { NodeViewContent, NodeViewWrapper, ReactNodeViewRenderer, useEditorState, type Editor, type NodeViewProps } from '@tiptap/react';
 import { ChevronRight, Copy, MoreHorizontal, MousePointerClick, Pencil, Plus, RefreshCw, Settings2, Sparkles, Trash2, Unlink } from 'lucide-react';
@@ -9,15 +10,12 @@ import { PageIcon, iconColors } from '../PageIcon';
 import { runButton } from './button-actions';
 import { bridgeOf, iconOf, iconText, openPage } from './bridge';
 import { inControl } from './MediaFrame';
-import { registerBox, writeBox } from './markdown';
 import { usePage, usePages } from './pages';
 import { callNotes, message, missingMethod } from './platform';
 import { below, moveFocus, Popover, type Anchor } from './Popover';
 const PageBody = lazy(() => import('../PageBody').then(module => ({ default: module.PageBody })));
 const ActionsEditor = lazy(() => import('../database/ActionsEditor').then(module => ({ default: module.ActionsEditor })));
 
-const attr = (name: string, json = false) => ({ default: null, parseHTML: (element: HTMLElement) => { const value = element.getAttribute(`data-${name}`); if (!json) return value; try { return JSON.parse(value || 'null'); } catch { return null; } }, renderHTML: (attrs: Record<string, unknown>) => attrs[name] ? { [`data-${name}`]: json ? JSON.stringify(attrs[name]) : attrs[name] } : {} });
-const linkText = (text: unknown) => String(text || 'Untitled').replace(/[[\]\\]/g, '\\$&');
 
 export type Heading = { text: string; level: number; pos: number };
 /** Headings and toggle headings in reading order. */
@@ -40,32 +38,19 @@ function TocView({ editor, node }: NodeViewProps) {
   const headings = useHeadings(editor), least = Math.min(...headings.map(heading => heading.level));
   return <NodeViewWrapper className="noteToc" as="nav" aria-label="Table of contents" contentEditable={false} data-block-tone={node.attrs.tone !== 'default' ? node.attrs.tone : undefined}>{headings.map((heading, index) => <button key={index} type="button" style={{ paddingLeft: 4 + (heading.level - least) * 18 }} onClick={() => revealPosition(editor, heading.pos)}>{heading.text}</button>)}{!headings.length && <p>Headings of this page appear here.</p>}</NodeViewWrapper>;
 }
-registerBox('table-of-contents', { node: 'tableOfContents', atom: true, attributes: ['tone', 'textTone', 'blockId'] });
-export const TableOfContents = Node.create({
-  name: 'tableOfContents', group: 'block', atom: true, draggable: true, parseHTML: () => [{ tag: 'div[data-type="table-of-contents"]' }, { tag: 'nav.table_of_contents' }], renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'table-of-contents' })],
-  renderMarkdown: node => writeBox('table-of-contents', node.attrs, ''), addNodeView: () => ReactNodeViewRenderer(TocView, { stopEvent: inControl }),
-});
+export const TableOfContents = TableOfContentsNode.extend({ addNodeView: () => ReactNodeViewRenderer(TocView, { stopEvent: inControl }) });
 
 function BreadcrumbView({ editor }: NodeViewProps) {
   const page = usePage(bridgeOf(editor).noteId), pages = usePages();
   return <NodeViewWrapper className="noteBreadcrumb" as="nav" aria-label="Breadcrumb" contentEditable={false}>{page ? [...page.path, { id: page.id, label: page.label }].map((step, index) => <span key={step.id}>{index > 0 && <i aria-hidden>/</i>}<button type="button" onClick={() => openPage(editor, step.id)}><PageIcon value={pages.get(step.id)?.presentation} kind={pages.get(step.id)?.kind || 'note'} size={14}/>{step.label}</button></span>) : <span>Path of this page</span>}</NodeViewWrapper>;
 }
-registerBox('breadcrumb', { node: 'breadcrumb', atom: true, attributes: ['blockId'] });
-export const Breadcrumb = Node.create({
-  name: 'breadcrumb', group: 'block', atom: true, draggable: true, parseHTML: () => [{ tag: 'div[data-type="breadcrumb"]' }], renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'breadcrumb' })],
-  renderMarkdown: node => writeBox('breadcrumb', node.attrs, ''), addNodeView: () => ReactNodeViewRenderer(BreadcrumbView, { stopEvent: inControl }),
-});
+export const Breadcrumb = BreadcrumbNode.extend({ addNodeView: () => ReactNodeViewRenderer(BreadcrumbView, { stopEvent: inControl }) });
 
 function PageLinkView({ editor, node }: NodeViewProps) {
   const id = node.attrs.id as string, page = usePage(id?.split('#')[0]), loaded = usePages().size > 0;
   return <NodeViewWrapper className="notePageLink" contentEditable={false}><button type="button" data-drag-handle data-page-id={id} data-missing={loaded && !page} aria-label={`Open ${page?.label || node.attrs.label}`} onClick={event => { if (event.metaKey || event.ctrlKey) window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id, newTab: true } })); else openPage(editor, id); }}><PageIcon value={page?.presentation} kind={page?.kind || 'note'} size={17}/><span>{page?.label || node.attrs.label || 'Untitled'}</span>{loaded && !page && <small>deleted</small>}</button></NodeViewWrapper>;
 }
-registerBox('page-link', { node: 'pageLink', atom: true, attributes: ['id', 'label', 'blockId'] });
-export const PageLink = Node.create({
-  name: 'pageLink', group: 'block', atom: true, draggable: true, addAttributes: () => ({ id: { ...attr('id'), default: '' }, label: attr('label') }), parseHTML: () => [{ tag: 'div[data-type="page-link"]' }],
-  renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'page-link' }), ['a', { href: `localflow-note://${node.attrs.id}` }, node.attrs.label || 'Untitled']],
-  renderMarkdown: node => writeBox('page-link', node.attrs, `[${linkText(node.attrs?.label)}](localflow-note://${node.attrs?.id})`), addNodeView: () => ReactNodeViewRenderer(PageLinkView, { stopEvent: ({ event }) => event.type !== 'dragstart' && inControl({ event }) }),
-});
+export const PageLink = PageLinkNode.extend({ addNodeView: () => ReactNodeViewRenderer(PageLinkView, { stopEvent: ({ event }) => event.type !== 'dragstart' && inControl({ event }) }) });
 
 function TabsView({ editor, node, getPos }: NodeViewProps) {
   const [active, setActive] = useState(0), [renaming, setRenaming] = useState(-1), [menu, setMenu] = useState<{ index: number; anchor: Anchor; icon?: boolean } | null>(null), root = useRef<HTMLDivElement>(null), tabs: ProseNode[] = []; node.forEach(tab => { tabs.push(tab); });
@@ -90,8 +75,8 @@ function TabsView({ editor, node, getPos }: NodeViewProps) {
       <hr/><button type="button" role="menuitem" onClick={() => { remove(menu.index); setMenu(null); }}><Trash2 size={14}/><span>{tabs.length === 1 ? 'Remove tabs, keep content' : 'Delete tab'}</span></button></div>}</Popover>}
   </NodeViewWrapper>;
 }
-export const Tabs = Node.create({ name: 'tabs', group: 'block', content: 'tab{1,20}', defining: true, isolating: true, parseHTML: () => [{ tag: 'div[data-type="tabs"]' }], renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'tabs' }), 0], renderMarkdown: (node, helpers) => writeBox('tabs', node.attrs, helpers.renderChildren(node.content || [], '\n\n')), addNodeView: () => ReactNodeViewRenderer(TabsView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('[role=tablist]')) && !/drag/.test(event.type) }) });
-export const Tab = Node.create({ name: 'tab', content: 'block+', defining: true, isolating: true, addAttributes: () => ({ title: { ...attr('title'), default: 'Tab' }, icon: attr('icon') }), parseHTML: () => [{ tag: 'div[data-type="tab"]' }], renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'tab' }), 0], renderMarkdown: (node, helpers) => writeBox('tab', node.attrs, helpers.renderChildren(node.content || [], '\n\n')) });
+export const Tabs = TabsNode.extend({ addNodeView: () => ReactNodeViewRenderer(TabsView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('[role=tablist]')) && !/drag/.test(event.type) }) });
+export { Tab } from './node-schema';
 
 function ButtonView({ editor, node, getPos, updateAttributes }: NodeViewProps) {
   const [edit, setEdit] = useState<Anchor | null>(null), [icon, setIcon] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(''), [confirm, setConfirm] = useState<{ message: string; confirmLabel?: string; cancelLabel?: string; answer: (yes: boolean) => void } | null>(null), actions = (node.attrs.actions || []) as DatabaseAction[], root = useRef<HTMLDivElement>(null);
@@ -104,11 +89,7 @@ function ButtonView({ editor, node, getPos, updateAttributes }: NodeViewProps) {
       <Suspense fallback={<p>Loading…</p>}><ActionsEditor actions={actions} change={next => updateAttributes({ actions: next })}/></Suspense></>}</Popover>}
   </NodeViewWrapper>;
 }
-registerBox('button', { node: 'buttonBlock', atom: true, attributes: ['label', 'icon', 'color', 'actions', 'blockId'] });
-export const ButtonBlock = Node.create({
-  name: 'buttonBlock', group: 'block', atom: true, draggable: true, addAttributes: () => ({ label: attr('label'), icon: attr('icon'), color: attr('color'), actions: attr('actions', true), fresh: { default: null, rendered: false } }), parseHTML: () => [{ tag: 'div[data-type="button"]' }],
-  renderHTML: ({ node, HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'button' }), node.attrs.label || 'Button'], renderMarkdown: node => writeBox('button', node.attrs, String(node.attrs?.label || 'Button')), addNodeView: () => ReactNodeViewRenderer(ButtonView, { stopEvent: inControl }),
-});
+export const ButtonBlock = ButtonBlockNode.extend({ addNodeView: () => ReactNodeViewRenderer(ButtonView, { stopEvent: inControl }) });
 
 const parents = createContext<string[]>([]);
 function SyncedView({ node, editor, getPos, extension }: NodeViewProps) {
@@ -129,13 +110,7 @@ function SyncedView({ node, editor, getPos, extension }: NodeViewProps) {
   </NodeViewWrapper>;
 }
 /** The content lives in its own page; every copy edits that page. */
-export const SyncedBlock = Node.create<{ openNote?: (id: string) => void }>({
-  name: 'syncedBlock', group: 'block', atom: true, draggable: true, addOptions: () => ({ openNote: undefined }),
-  addAttributes: () => ({ sourceId: { default: '', parseHTML: element => element.getAttribute('data-source-id'), renderHTML: attrs => ({ 'data-source-id': attrs.sourceId }) } }), parseHTML: () => [{ tag: 'div[data-type="synced-block"]' }],
-  renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'synced-block' })], renderMarkdown: node => `<div data-type="synced-block" data-source-id="${String(node.attrs?.sourceId || '').replace(/[^\w-]/g, '')}"></div>`,
-  addNodeView: () => ReactNodeViewRenderer(SyncedView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('.noteNested,button')) }),
-});
-registerBox('synced-block', { node: 'syncedBlock', atom: true, read: element => ({ sourceId: element['data-source-id'] || '' }) });
+export const SyncedBlock = SyncedBlockNode.extend({ addNodeView: () => ReactNodeViewRenderer(SyncedView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('.noteNested,button')) }) });
 
 /** Text written by the language model that stays in the page and can be written again. */
 function AiView({ editor, node, getPos, updateAttributes }: NodeViewProps) {
@@ -151,6 +126,5 @@ function AiView({ editor, node, getPos, updateAttributes }: NodeViewProps) {
   };
   return <NodeViewWrapper className="noteAiBlock"><form contentEditable={false} onSubmit={event => { event.preventDefault(); void run(); }}><Sparkles size={14}/><input aria-label="Instruction" readOnly={!editor.isEditable} placeholder="Summarize this page, list action items…" value={node.attrs.prompt || ''} onChange={event => updateAttributes({ prompt: event.target.value })}/><button disabled={busy || !editor.isEditable || !node.attrs.prompt}>{busy ? 'Writing…' : node.attrs.at ? <><RefreshCw size={13}/>Update</> : 'Write'}</button></form><NodeViewContent/>{error && <p role="alert" contentEditable={false}>{error}</p>}</NodeViewWrapper>;
 }
-registerBox('ai', { node: 'aiBlock', attributes: ['prompt', 'at', 'blockId'] });
-export const AiBlock = Node.create({ name: 'aiBlock', group: 'block', content: 'block+', defining: true, isolating: true, draggable: true, addAttributes: () => ({ prompt: attr('prompt'), at: attr('at') }), parseHTML: () => [{ tag: 'div[data-type="ai"]' }], renderHTML: ({ HTMLAttributes }) => ['div', mergeAttributes(HTMLAttributes, { 'data-type': 'ai' }), 0], renderMarkdown: (node, helpers) => writeBox('ai', node.attrs, helpers.renderChildren(node.content || [], '\n\n')), addNodeView: () => ReactNodeViewRenderer(AiView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('form')) }) });
+export const AiBlock = AiBlockNode.extend({ addNodeView: () => ReactNodeViewRenderer(AiView, { stopEvent: ({ event }) => Boolean((event.target as HTMLElement).closest('form')) }) });
 export { iconText };

@@ -19,13 +19,13 @@ import { useDictation } from './useDictation';
 
 export type PageEditorRef = { insertMarkdown(markdown: string): void; focus(): void; flush(): Promise<void> };
 export type PageEditorProps = {
-  page: Page; theme: 'night' | 'day'; editable: boolean; onChange(value: PageChange): void; onOpenPage(id: string): void; onOpenLink(url: string): void;
+  page: Page; parentLabel?: string; theme: 'night' | 'day'; editable: boolean; onChange(value: PageChange): void; onOpenPage(id: string): void; onOpenLink(url: string): void;
   assetFile(url: string): Promise<string>; pickImage(): Promise<PickedImage | null>; topInset: number; bottomInset: number; onScroll?(y: number): void; ref?: Ref<PageEditorRef>;
 };
 const FLUSH_PATIENCE = 1000, GAP = 8;
 
 /** One page to read and write, one editor for each: its id may change while it is open, when the computer accepts a new page. It reaches down to the edge of the screen, and needs `KeyboardProvider` above it. */
-export function PageEditor({ page, theme, editable, topInset, bottomInset, onScroll, ref, ...actions }: PageEditorProps) {
+export function PageEditor({ page, parentLabel, theme, editable, topInset, bottomInset, onScroll, ref, ...actions }: PageEditorProps) {
   const colors = useColors(), { fontScale } = useWindowDimensions(), dom = useRef<SurfaceRef>(null), now = useRef(actions), waiting = useRef(new Map<number, () => void>()), scrolls = Boolean(onScroll);
   const [state, setState] = useState<EditorState>(restState), [keyboard, setKeyboard] = useState(0), [tray, setTray] = useState(0);
   now.current = actions;
@@ -66,7 +66,7 @@ export function PageEditor({ page, theme, editable, topInset, bottomInset, onScr
   useEffect(() => { if (held && !wasHeld.current) feel(); wasHeld.current = held; }, [held]);
 
   const { id, label, content, document, html, presentation, revision } = page;
-  const shown = useMemo<EditorPage>(() => ({ id, label, content, document, html, presentation, revision }), [id, label, content, document, html, presentation, revision]);
+  const shown = useMemo<EditorPage>(() => ({ id, parentLabel, label, content, document, html, presentation, revision }), [parentLabel, id, label, content, document, html, presentation, revision]);
   const surface = useMemo(() => (
     <Surface ref={dom} page={opened ? shown : undefined} theme={theme} editable={editable} topInset={topInset} bottomInset={bottomInset} fontScale={Platform.OS === 'ios' ? Math.min(fontScale, 1.6) : 1}
       onChange={async value => now.current.onChange(value)} onState={async next => setState(next)} onFlushed={async ticket => waiting.current.get(ticket)?.()}

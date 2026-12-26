@@ -77,6 +77,7 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
 
   const create: CoreActions['createPage'] = async ({ label = '', parentId, content = '', kind = 'note' }) => {
     const id = ctx.newId('local'), parent = parentId ? find(parentId) : undefined;
+    if (parent?.presentation?.locked) throw new Error(LOCKED);
     if (parent?.kind === 'database' && kind !== 'note') throw new Error('Only pages can be placed in a database.');
     const row: Row = { id, label: title(label), content: swap(content), document: null, html: null, presentation: null };
     commit(() => {
@@ -85,25 +86,32 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
     }, id);
     return id;
   };
-  const save: CoreActions['savePage'] = async ({ id: key, label, content, document, html, presentation, revision }) => {
+  const save: CoreActions['savePage'] = async ({ id: key, label, content, document, html, presentation, revision, schema }) => {
     const id = resolve(key), node = find(key), old: Draft | Row | undefined = documents.draft(id) ?? documents.get(id);
     if (content.length > 2_000_000) throw new Error('This page is too long. Split it into two pages.');
     const current = parse<Presentation>(old?.presentation ?? null) ?? node.presentation, look = presentation ?? current;
     const text = document ? JSON.stringify(document) : null, own = text && swap(text);
     const row: Row = { id, label: title(label), content: swap(content), document: own, html: html ? swap(html) : null, presentation: look ? JSON.stringify(look) : null };
     if (old && sameRow(old, row)) return;
-    if (current?.locked && look?.locked !== false) throw new Error(LOCKED);
+    if (current?.locked || node.presentation?.locked) throw new Error(LOCKED);
     // The editor gets back the very document it handed over, so it has nothing to load.
     if (text && own === text) open.remember(key, text, document);
     const saved = documents.get(id), base = revision === undefined || !saved ? undefined : latest(id, revision);
     commit(() => {
       keepDraft(row, base);
+      const pending = outbox.open(id, 'save', 'create');
+      if (pending && schema) outbox.change(pending.seq, { ...pending.value, schema });
       // Written on an older version than the one that arrived meanwhile.
       if (saved && base !== undefined && base !== saved.revision && !documents.conflict(id) && documents.draft(id)?.base === base) contradict(noteOf(saved));
     }, id);
   };
   const noteOf = (row: DocumentRow): Note => ({ id: row.id, kind: 'note', label: row.label, content: row.content, document: parse(row.document), html: row.html, presentation: parse<Presentation>(row.presentation), revision: row.revision, updatedAt: row.updated_at ?? undefined });
-  const contradict = (note: Note): void => { documents.setConflict(note.id, note); outbox.all().filter(entry => entry.page === note.id && entry.op === 'save').forEach(entry => outbox.remove(entry.seq)); };
+  const contradict = (note: Note): void => {
+    const queued = outbox.all().filter(entry => entry.page === note.id && entry.op === 'save');
+    const schema = queued.at(-1)?.value.schema ?? documents.conflict(note.id)?.draftSchema;
+    documents.setConflict(note.id, { ...note, draftSchema: schema });
+    queued.forEach(entry => outbox.remove(entry.seq));
+  };
 
   const disagree = (note: Note): void => db.transaction(() => contradict(note));
 
@@ -134,7 +142,9 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
     },
     async moveNode(key, parentKey, beforeKey) {
       const id = resolve(key), node = find(key), parent = parentKey ? find(parentKey) : undefined, beforeId = beforeKey && resolve(beforeKey);
+      if (node.presentation?.locked) throw new Error(LOCKED);
       if (within(tree.get().byId, parent?.id, id) || beforeId === id) throw new Error('A page cannot be placed inside itself.');
+      if (parent?.presentation?.locked) throw new Error(LOCKED);
       if (parent?.kind === 'database' && node.kind !== 'note') throw new Error('Only pages can be placed in a database.');
       commit(() => {
         const last = outbox.all().at(-1); if (last?.op === 'move' && last.page === id && !last.sent) outbox.remove(last.seq);
@@ -143,6 +153,7 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
     },
     async removeNode(key) {
       const node = find(key), { id, label, kind, parentId } = node;
+      if (node.presentation?.locked) throw new Error(LOCKED);
       commit(() => outbox.add('remove', id, { label, kind, parentId, deletedAt: now(), node }));
     },
     async restoreNode(key) {
@@ -163,7 +174,7 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
       commit(() => {
         documents.setConflict(id, null); documents.put(rowOf(theirs), theirs.revision, theirs.updatedAt); documents.dropDraft(id);
         if (keep === 'mine' && mine) follow(id, mine.base, theirs.revision);
-        if (keep === 'mine' && mine) { documents.setDraft({ ...mine, base: theirs.revision, version: mine.version + 1, updated_at: now() }); outbox.add('save', id); }
+        if (keep === 'mine' && mine) { documents.setDraft({ ...mine, base: theirs.revision, version: mine.version + 1, updated_at: now() }); outbox.add('save', id, { schema: theirs.draftSchema }); }
       }, id);
     },
 
@@ -183,7 +194,7 @@ export function createWorkspace(ctx: Context, { changed, wanted }: { changed(): 
         db.transaction(() => {
           documents.put(theirs, note.revision, note.updatedAt); documents.setConflict(id, null);
           documents.setDraft({ ...mine, base: note.revision, label: mine.label === base.label ? theirs.label : mine.label, presentation: mine.presentation === base.presentation ? theirs.presentation : mine.presentation });
-          waiting().forEach(entry => outbox.remove(entry.seq)); outbox.add('save', id);
+          const queued = waiting(); queued.forEach(entry => outbox.remove(entry.seq)); outbox.add('save', id, queued.at(-1)?.value);
         });
         return;
       }

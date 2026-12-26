@@ -4,6 +4,19 @@ You talk, and the text is written down by your own computer. The phone also carr
 
 Built with Expo SDK 58, React Native 0.88 and expo-router. It uses LocalFlow on the computer through the encrypted link in [`docs/link-protocol.md`](../docs/link-protocol.md).
 
+## Notes and databases
+
+The phone shows the first workspace. Archived pages and row templates stay out of the page tree.
+Trash contains deleted pages. Locked pages and pages with unfamiliar rich content open for reading.
+Tap a toggle, a checkbox, a callout icon or the pencil beside a mention to edit it. Desktop actions,
+interactive HTML and embeds appear as cards. A synced block opens its source page.
+
+Choose a database tab to switch views. Tap a parent row to open its sub-items and use the plus
+button to choose a template. Archived rows have a separate read-only table. On small screens charts
+show their values, dashboards link to widgets, maps list places, and forms list their questions.
+Custom and unknown layouts show their rows as a table. Calculations come from the computer.
+If a cell changed on both devices, both values appear on the database screen for comparison.
+
 ## Run it
 
 ```sh
@@ -35,6 +48,9 @@ npm run typecheck
 npm run export                       # bundles for both systems
 npx expo-doctor
 node ../tests/mobile-ui.test.mjs     # the logic behind the screens
+# From the repository root, with both npm dependency trees installed
+npm run test:mobile
+npm run build:release && npm run test:mobile:desktop
 ```
 
 ## Where things are

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Notes on iPhone and Android use the same rich page format as Windows and macOS. Unsupported pages open read-only, and the computer refuses incompatible phone saves. The phone shows database calculations, sub-items, archived rows and templates, and keeps both values when a cell changes on both devices.
+
 - Dictation can paste even when global shortcuts are unavailable on macOS or Windows.
   Settings → Dictation shows each input status and opens the relevant macOS privacy pane.
   A failed paste leaves the transcript on the clipboard. After a successful paste, LocalFlow
