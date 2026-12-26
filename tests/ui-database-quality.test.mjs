@@ -15,7 +15,7 @@ const newDatabase = async name => {
   await until(async () => (await tree()).some(note => note.label === name), `${name} is named`); return (await tree()).find(note => note.label === name);
 };
 try {
-  await app.section('notes'); await page.locator('.notesPageTreeRow').first().waitFor();
+  await app.section('notes'); await page.locator('.notesTreePane').waitFor();
   const tasks = await newDatabase('Tasks'); await page.locator('.dbSetups button').filter({ hasText: 'Tasks' }).click(); await until(async () => (await meta(tasks.id)).properties.length > 3, 'the setup is used');
   // The icon of a database page stands where its title starts, as on every other page.
   const icon = await page.locator('.dbDesign .notePageIcon').boundingBox(), title = await page.getByLabel('Database title').boundingBox();

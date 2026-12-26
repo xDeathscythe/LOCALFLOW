@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useOutsideEscape } from './escape';
 
 export type Anchor = { x: number; y: number; /** the space above this line stays free when the panel opens upwards */ top?: number };
 export const below = (element: Element, gap = 4): Anchor => { const rect = element.getBoundingClientRect(); return { x: rect.left, y: rect.bottom + gap, top: rect.top - gap }; };
@@ -23,6 +24,7 @@ export function Popover({ anchor, close, label, role = 'dialog', className = '',
     document.addEventListener('pointerdown', outside, true);
     return () => { document.removeEventListener('pointerdown', outside, true); if (focus && before?.isConnected && (document.activeElement === document.body || !document.activeElement)) before.focus({ preventScroll: true }); };
   }, []);
+  useOutsideEscape(panel, close, focus);
   return createPortal(<div ref={panel} data-note-popover className={`notePopover ${className}`} role={role} aria-label={label} tabIndex={-1} style={place || { left: anchor.x, top: anchor.y, visibility: 'hidden' }}
     onKeyDown={event => { if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); close(); } }}>{children}</div>, document.body);
 }

@@ -4,6 +4,7 @@ import type { CSSProperties, KeyboardEvent, ReactNode, SyntheticEvent } from 're
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, ChevronLeft, ChevronRight, GripVertical, X } from 'lucide-react';
 import { reorder, side, startDrag } from './drag';
+import { useOutsideEscape } from '../blocks/escape';
 
 export type Anchor = { left: number; top: number; right: number; bottom: number };
 export const anchorOf = (event: SyntheticEvent | Element): Anchor => { const { left, top, right, bottom } = ('currentTarget' in event ? event.currentTarget as Element : event).getBoundingClientRect(); return { left, top, right, bottom }; };
@@ -29,6 +30,7 @@ export function Popover({ anchor, close, children, label, className = '', width,
     const resize = () => place(); document.addEventListener('pointerdown', outside, true); window.addEventListener('resize', resize);
     return () => { document.removeEventListener('pointerdown', outside, true); window.removeEventListener('resize', resize); const element = before.current as HTMLElement | null; if (focus && element?.isConnected && (!document.activeElement || document.activeElement === document.body)) element.focus({ preventScroll: true }); };
   }, []);
+  useOutsideEscape(ref, close, focus);
   // React events bubble through the portal; nothing in here concerns the table or the editor below.
   return createPortal(<Layer.Provider value={layer}><div ref={ref} role={role} aria-label={label} data-db-layer={layer} tabIndex={-1} className={`dbPopover dbTheme ${className}`} style={{ left: anchor.left, top: anchor.bottom, width, zIndex: 300 + layer, ...style }}
     onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); close(); } else if (role === 'menu' || role === 'listbox') arrows(event); }}
@@ -95,6 +97,7 @@ export function PanelHeader({ title, back, close, children }: { title: string; b
 export function Dialog({ label, close, children, className = '', wide }: { label: string; close: () => void; children: ReactNode; className?: string; wide?: boolean }) {
   const layer = useContext(Layer) + 1, ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const before = document.activeElement as HTMLElement | null; if (!ref.current?.contains(document.activeElement)) (ref.current?.querySelector<HTMLElement>('[data-autofocus]') || ref.current)?.focus({ preventScroll: true }); return () => { if (before?.isConnected) before.focus({ preventScroll: true }); }; }, []);
+  useOutsideEscape(ref, close);
   return createPortal(<Layer.Provider value={layer}><div className="dbShade dbTheme" data-db-layer={layer} style={{ zIndex: 300 + layer }} onPointerDown={event => { event.stopPropagation(); if (event.target === event.currentTarget) close(); }} onClick={contain} onMouseDown={contain} onPaste={contain} onCopy={contain} onCut={contain} onContextMenu={contain} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); close(); } }}>
     <div ref={ref} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className={`dbDialog ${className}`} data-wide={wide || undefined}>{children}</div></div></Layer.Provider>, document.body);
 }

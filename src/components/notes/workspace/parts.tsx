@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useOutsideEscape } from '../blocks/escape';
 import { Search, X } from 'lucide-react';
 import type { NoteNode } from '../../../lib/workspace';
 import { PageIcon } from '../PageIcon';
@@ -9,6 +10,7 @@ import { flatNodes, lookOf, trailOf, type Toast } from './data';
 export function Dialog({ label, close, children, wide, busy, className = '' }: { label: string; close: () => void; children: ReactNode; wide?: boolean; busy?: boolean; className?: string }) {
   const panel = useRef<HTMLDivElement>(null);
   useEffect(() => { const before = document.activeElement as HTMLElement | null; requestAnimationFrame(() => { if (panel.current && !panel.current.contains(document.activeElement)) (panel.current.querySelector<HTMLElement>('[autofocus],input,select,button:not(.notesDialogClose)') || panel.current).focus(); }); return () => { if (before?.isConnected) before.focus({ preventScroll: true }); }; }, []);
+  useOutsideEscape(panel, close, !busy);
   // Tab stays inside while the dialog is open.
   const trap = (event: React.KeyboardEvent) => { if (event.key === 'Escape' && !busy) { event.stopPropagation(); close(); } if (event.key !== 'Tab') return; const list = [...panel.current!.querySelectorAll<HTMLElement>('button:not(:disabled),input:not(:disabled),select,textarea,a[href],[tabindex="0"]')].filter(item => item.offsetParent); if (!list.length) return; const edge = event.shiftKey ? list[0] : list.at(-1)!; if (document.activeElement === edge) { event.preventDefault(); (event.shiftKey ? list.at(-1)! : list[0]).focus(); } };
   return createPortal(<div className="notesDialogBackdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) close(); }}><div ref={panel} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className={`notesPageDialog ${wide ? 'wsWideDialog' : ''} ${className}`} onKeyDown={trap}>

@@ -12,6 +12,8 @@ const SIZE: (f64, f64) = (700., 470.);
 static OPENED: AtomicU64 = AtomicU64::new(0);
 static CREATING: Mutex<()> = Mutex::new(());
 #[cfg(windows)]
+static SHOWN: Mutex<Option<std::time::Instant>> = Mutex::new(None);
+#[cfg(windows)]
 static PREVIOUS: std::sync::atomic::AtomicIsize = std::sync::atomic::AtomicIsize::new(0);
 
 pub fn allows_host(method: &str) -> bool { method.starts_with("notes-") }
@@ -71,6 +73,8 @@ fn place(app: &tauri::AppHandle, window: &WebviewWindow) -> Result<(), String> {
 fn show(app: &tauri::AppHandle, window: &WebviewWindow) -> Result<(), String> {
     if !window.is_visible().map_err(|e| e.to_string())? { place(app, window)?; }
     let opened = OPENED.fetch_add(1, Ordering::Relaxed) + 1;
+    #[cfg(windows)]
+    { *SHOWN.lock().unwrap() = Some(std::time::Instant::now()); }
     #[cfg(target_os = "macos")]
     panel::on_main(window, panel::focus)?;
     #[cfg(not(target_os = "macos"))]
@@ -102,9 +106,23 @@ fn hide(window: &WebviewWindow, back: bool) -> Result<(), String> {
     let _ = back;
     Ok(())
 }
+/// Closing the window only hides it.
+pub fn closed(window: &tauri::Window) {
+    if let Some(window) = window.app_handle().get_webview_window(LABEL) { let _ = hide(&window, false); }
+}
 /// The window goes away when another window gets the keyboard, like a launcher.
 pub fn blurred(window: &tauri::Window) {
-    if let Some(window) = window.app_handle().get_webview_window(LABEL) { let _ = hide(&window, false); }
+    let Some(window) = window.app_handle().get_webview_window(LABEL) else { return };
+    // Opened from the tray, the closing tray menu passes the keyboard on for a moment; that is nobody clicking elsewhere.
+    #[cfg(windows)]
+    if SHOWN.lock().unwrap().is_some_and(|shown| shown.elapsed() < std::time::Duration::from_millis(400)) {
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(120));
+            if window.is_visible().unwrap_or(false) && !window.is_focused().unwrap_or(true) { let _ = window.set_focus(); let _ = window.as_ref().set_focus(); }
+        });
+        return;
+    }
+    let _ = hide(&window, false);
 }
 
 pub fn dispatch(app: &tauri::AppHandle, method: &str, value: &Value) -> Result<Value, String> {

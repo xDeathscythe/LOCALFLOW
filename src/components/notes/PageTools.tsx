@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { MarkdownNote } from '../../lib/workspace';
 import { MarkdownContent } from '../MarkdownContent';
 import { showMoment } from '../../lib/dates';
+import { useOutsideEscape } from './blocks/escape';
 
 
 const VersionHistory = lazy(() => import('./blocks/VersionHistory').then(module => ({ default: module.VersionHistory })));
@@ -14,9 +15,10 @@ export function PageTools({ tool, note, close, refreshed }: { tool: PageTool; no
   const run = async (work:()=>Promise<void>) => { setBusy(true);setError('');try{await work();}catch(error){setError(error instanceof Error?error.message:String(error));}finally{setBusy(false);} };
   useEffect(() => { void run(async()=>{if(tool==='trash')setTrash(await window.localflow.notesTrash());}); },[tool,note?.id]);
   const title = {history:'Version history',trash:'Trash',ai:'Use with AI',suggest:'Suggest edits',translate:'Translate page',info:'Page information'}[tool];
+  const panel = useRef<HTMLDivElement>(null); useOutsideEscape(panel, close, !busy);
   const writing = tool === 'ai' || tool === 'suggest' || tool === 'translate';
   if (tool === 'history' && note) return <Suspense fallback={null}><VersionHistory note={note} close={close} restored={() => refreshed(note.id)}/></Suspense>;
-  return createPortal(<div className="notesDialogBackdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)close();}}><div role="dialog" aria-modal="true" aria-label={title} className="notesPageDialog noteToolsDialog" onKeyDown={event=>{if(event.key==='Escape'&&!busy)close();}}>
+  return createPortal(<div className="notesDialogBackdrop" onMouseDown={event=>{if(event.target===event.currentTarget&&!busy)close();}}><div ref={panel} role="dialog" aria-modal="true" aria-label={title} className="notesPageDialog noteToolsDialog" onKeyDown={event=>{if(event.key==='Escape'&&!busy)close();}}>
     <button className="notesDialogClose" aria-label="Close page tools" disabled={busy} onClick={close}><X size={16}/></button><h3>{title}</h3>
     {error && <p role="alert">{error}</p>}
     {tool==='trash' && <><p>Deleted pages and their children can be restored here.</p>{!trash.length && !busy && <p>Trash is empty.</p>}{trash.map(value=><article className="noteVersion" key={value.id}><strong>{value.label}</strong><time>{showMoment(value.deletedAt)}</time><button disabled={busy} onClick={()=>void run(async()=>{await window.localflow.notesRestore(value.id);await refreshed(value.id);setTrash(await window.localflow.notesTrash());})}>Restore page</button></article>)}</>}

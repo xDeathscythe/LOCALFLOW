@@ -318,7 +318,7 @@ fn main() {
                 if matches!(event, tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_)) { quick_note::moved(window.app_handle()); }
             }
             if window.label() == command_search::LABEL && matches!(event, tauri::WindowEvent::Focused(false)) { command_search::blurred(window); }
-            if window.label() == command_search::LABEL { if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); command_search::blurred(window); } }
+            if window.label() == command_search::LABEL { if let tauri::WindowEvent::CloseRequested { api, .. } = event { api.prevent_close(); command_search::closed(window); } }
             // Windows reports the change between light and dark to every window that follows the system.
             if matches!(event, tauri::WindowEvent::ThemeChanged(_)) { native::follow_system(window.app_handle()); }
             if notes_shell::is_window(window.label()) {

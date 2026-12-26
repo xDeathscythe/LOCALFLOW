@@ -87,6 +87,7 @@ jobs:
           npm run test:history
           npm run test:ai
           npm run test:local-api
+          npm run test:connect
           npm run test:security
           npm run test:ui-ai
           npm run test:ui-audit
@@ -111,6 +112,7 @@ jobs:
         run: |
           node tests/ui-editor.test.mjs
           node tests/ui-editor.test.mjs --windows --light
+          node tests/ui-editor-finish.test.mjs
       - name: Workspace, tabs, sync settings and shell settings in the interface
         if: matrix.group == 'workspace'
         run: |
@@ -118,6 +120,8 @@ jobs:
           npm run test:ui:workspaces
           npm run test:ui:tabs
           npm run test:sync:ui
+          npm run test:ui-connect
+          npm run test:ui:clipper
           npm run test:ui:quality
           npm run test:shell
       - name: Databases in the store and in the interface
