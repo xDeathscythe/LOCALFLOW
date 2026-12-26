@@ -130,6 +130,10 @@ function NotesArea({ workspaceId, sidebar, header, visible, onOpen, openRequest,
     if (!target.view) { const parents = trailOf(itemsRef.current, target.id).slice(0, -1); if (parents.length && parents.every(item => item.kind !== 'database')) expandInTree(parents.map(item => item.id)); } await load(next);
   };
   const go = (by: number) => void run(async () => { const current = tabsRef.current.find(item => item.key === activeRef.current); if (!current) return; const at = current.at + by; if (at < 0 || at >= current.stack.length) return; await flush(); setTabs(list => list.map(item => item.key === current.key ? { ...item, at } : item)); await load(current.stack[at]); });
+  // The arrows at the top of the window, the side buttons of the mouse and their keys go through the pages of the tab.
+  const place = tabs.find(item => item.key === activeKey), canBack = Boolean(place && place.at > 0), canForward = Boolean(place && place.at < place.stack.length - 1), historyRef = useRef({ go, canBack, canForward, visible }); historyRef.current = { go, canBack, canForward, visible };
+  useEffect(() => { window.dispatchEvent(new CustomEvent('localflow-notes-history-state', { detail: { back: canBack, forward: canForward } })); }, [canBack, canForward]);
+  useEffect(() => { const move = (event: Event) => { const now = historyRef.current, by = (event as CustomEvent<number>).detail; if (!now.visible || !(by < 0 ? now.canBack : now.canForward)) return; event.preventDefault(); now.go(by); }; window.addEventListener('localflow-notes-history', move); return () => window.removeEventListener('localflow-notes-history', move); }, []);
   // Whatever happened in between, the page of the open tab is the page that is shown.
   useEffect(() => { if (!ready || pending || !selectedId || note?.id === selectedId || findNode(items, selectedId)?.kind !== 'note') return; const timer = setTimeout(() => { if (!dirty.current) void load(ref).catch(error => setError(errorText(error))); }, 60); return () => clearTimeout(timer); }, [ready, pending, ref, note?.id, items]);
   // The keys held during a click decide where a link opens, also for links inside the text.

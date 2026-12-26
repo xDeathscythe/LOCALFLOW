@@ -246,11 +246,15 @@ export function App() {
     });
   }, []);
   function moveInHistory(direction: -1 | 1) {
+    // Inside Notes back and forward go through its pages first, then through the sections of the app.
+    if (activeSection === 'notes' && !window.dispatchEvent(new CustomEvent('localflow-notes-history', { cancelable: true, detail: direction }))) return;
     setNavigation(current => {
       const position = current.position + direction;
       return position >= 0 && position < current.sections.length ? { ...current, position } : current;
     });
   }
+  const [notesHistory, setNotesHistory] = useState({ back: false, forward: false });
+  useEffect(() => { const changed = (event: Event) => setNotesHistory((event as CustomEvent<{ back: boolean; forward: boolean }>).detail); window.addEventListener('localflow-notes-history-state', changed); return () => window.removeEventListener('localflow-notes-history-state', changed); }, []);
   const [scrubCapture,setScrubCapture]=useState<{id:string;text:string}|null>(null);
   const [notesOpened, setNotesOpened] = useState(false);
   const [openMeetingNote, setOpenMeetingNote] = useState<{id:string;request:number} | null>(null);
@@ -1164,7 +1168,7 @@ export function App() {
         hidden={Boolean(error || agentNotice) || (!pasteFailure && activeSection === 'settings' && settingsTab === 'dictation')} />
       {error && activeSection !== "transcribe" && <div className="appNotice" role="alert"><p>{error}</p><button aria-label="Dismiss message" title="Dismiss" onClick={() => setError("")}><X size={14} /></button></div>}
       {agentNotice && !error && <div className="appNotice" role="status"><p>The agent “{agentNotice}” needs your answer.</p><button className="appNoticeAction" onClick={() => { setAgentNotice(''); window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { view: 'agents' } })); }}>Open</button><button aria-label="Dismiss message" title="Dismiss" onClick={() => setAgentNotice('')}><X size={14} /></button></div>}
-      <WindowNavigation open={sidebar.open} toggle={sidebar.toggle} move={moveInHistory} canGoBack={navigation.position > 0} canGoForward={navigation.position < navigation.sections.length - 1} />
+      <WindowNavigation open={sidebar.open} toggle={sidebar.toggle} move={moveInHistory} canGoBack={navigation.position > 0 || activeSection === 'notes' && notesHistory.back} canGoForward={navigation.position < navigation.sections.length - 1 || activeSection === 'notes' && notesHistory.forward} />
       {!sidebar.open && <div className="sidebarEdge" {...sidebar.edge} />}
       <aside className="sidebar" id="workspace-sidebar" ref={sidebarPane} data-peek={sidebar.peek || undefined} inert={!sidebar.open && !sidebar.peek} {...sidebar.pane}>
         <PanelResize label="Resize folders" property="--sidebar-width" edge="right" min={180} max={480} fraction={0.35} />

@@ -11,6 +11,7 @@ export function WindowNavigation({ open, toggle, canGoBack, canGoForward, move }
   const act = useRef({ toggle, move }); act.current = { toggle, move };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return; // a board moves its card with Alt + arrow
       const history = mac ? event.metaKey && !event.altKey && { BracketLeft: -1, BracketRight: 1 }[event.code] : event.altKey && !event.ctrlKey && { ArrowLeft: -1, ArrowRight: 1 }[event.code];
       if (history) { event.preventDefault(); act.current.move(history as -1 | 1); }
       else if ((mac ? event.metaKey : event.ctrlKey) && !event.altKey && (event.code === 'Backslash' || event.key === '\\')) { event.preventDefault(); act.current.toggle(); }

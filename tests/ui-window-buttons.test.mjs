@@ -11,7 +11,7 @@ try {
   const parent = await app.call('notes-create', { kind: 'folder', label: 'Plans' }), child = await app.call('notes-create', { label: 'Garden', parentId: parent.id });
   await app.section('notes'); await page.evaluate(id => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })), child.id); await page.waitForFunction(() => document.querySelector('[aria-label="Note title"]')?.value === 'Garden');
   assert.deepEqual(await blocked(), [], 'with the sidebar');
-  await page.keyboard.press('Control+\\'); await page.locator('.sidebarShow').waitFor(); assert.deepEqual(await blocked(), [], 'without the sidebar'); await page.locator('.sidebarShow').click(); await page.locator('.notesTreePane').waitFor();
+  await page.keyboard.press('Control+\\'); await page.locator('.windowNavigation [aria-label="Show sidebar"]').waitFor(); assert.deepEqual(await blocked(), [], 'without the sidebar'); await page.locator('.windowNavigation [aria-label="Show sidebar"]').click(); await page.locator('.notesTreePane').waitFor();
   await page.locator('.askToggle').click(); await page.getByRole('complementary', { name: 'Ask AI' }).waitFor(); assert.deepEqual(await blocked(), [], 'with Ask AI');
   for (const section of ['settings', 'history', 'transcribe', 'niwa']) { await app.section(section); await page.waitForTimeout(200); assert.deepEqual(await blocked(), [], section); }
   await page.getByRole('button', { name: 'Minimize window' }).click(); assert(app.natives.some(([name]) => name === 'window-minimize'));
