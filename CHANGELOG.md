@@ -38,6 +38,8 @@
   Description and Color properties, added when first used; reminder and repeat in the date). Shift-click chooses
   several entries; drag one or use the bar to move them together, Delete removes them, each with undo. One day of a
   repeating entry can be deleted alone. Google events stay read only.
+- AI: "Compare models" beside the model menu lists what the connected account says about each model (description,
+  effort levels, default effort, pictures) and marks speed, intelligence and cost as unknown.
 - History and Files keep recordings and transcripts, with search, retention and an off switch (`docs/audit.md`).
 - Settings: sections, "Follow the system" theme, open at login, tray or menu bar icon on or off.
 - Windows: buttons in the top strip get their clicks and no longer lie under the window buttons.
