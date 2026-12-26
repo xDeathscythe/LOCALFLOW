@@ -24,11 +24,14 @@ export const pageLink = (ref: string) => `localflow-note://${ref}`;
 const empty: Workspace = { favorites: [], recents: [], sections: [{ id: 'favorites', kind: 'favorites' }, { id: 'recents', kind: 'recents' }, { id: 'private', kind: 'private' }], tabs: [{ id: 'main' }], home: { widgets: [] }, calendar: { sources: [], reminders: true, google: true }, settings: { user: { name: '', color: 'blue' }, weekStart: 1, startPage: 'last', newTab: 'search', trashDays: 0, notifications: true, zoom: 1, backup: { enabled: false, folder: '', count: 7 } }, unread: 0 };
 let current = empty, loaded = false, stop: (() => void) | null = null; const listeners = new Set<() => void>();
 const publish = (value: Workspace) => { current = value; loaded = true; const { timeFormat: time, dateFormat: date, timeZone: zone } = value.settings; setMoments({ time, date, zone, weekStart: value.settings.weekStart }); for (const listener of [...listeners]) listener(); };
-export const loadWorkspace = async () => { publish(await window.localflow.notesCall('workspaceRead')); return current; };
+// An answer that a newer change has overtaken is left out: shown, it would hide that change, and the next one would be
+// built on the old state and store it without the change. The answer to the last change carries everything.
+let changes = 0;
+export const loadWorkspace = async () => { const at = changes, value = await window.localflow.notesCall('workspaceRead'); if (at === changes || !loaded) publish(value); return current; };
 export const saveWorkspace = async (patch: WorkspacePatch) => {
   // Shown at once; the stored form follows.
-  const { settings, ...rest } = patch; publish({ ...current, ...rest, settings: settings ? { ...current.settings, ...settings, user: { ...current.settings.user, ...settings.user }, backup: { ...current.settings.backup, ...settings.backup } } : current.settings });
-  try { publish(await window.localflow.notesCall('workspaceSave', patch)); } catch (error) { await loadWorkspace(); throw error; }
+  const { settings, ...rest } = patch, at = ++changes; publish({ ...current, ...rest, settings: settings ? { ...current.settings, ...settings, user: { ...current.settings.user, ...settings.user }, backup: { ...current.settings.backup, ...settings.backup } } : current.settings });
+  try { const value = await window.localflow.notesCall('workspaceSave', patch); if (at === changes) publish(value); } catch (error) { await loadWorkspace(); throw error; }
 };
 export const workspaceNow = () => current;
 /** The picture of a person, when this is the user of this computer. */
