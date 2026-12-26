@@ -57,5 +57,54 @@ export const createConnectSync = context => {
     if (changes.length) writer.write({ id: databaseId, revision: database.revision, rows: changes });
     return { moved };
   }
-  return { methods: { connectSyncApply: apply, connectTaskStatus: taskStatus } };
+  // ── Two-way syncs: what the rows hold now, single rows set to the value of the service, notes on rows. ──
+  const textOf = (property, value) => {
+    if (value == null || !property) return '';
+    if (property.type === 'date') return String(value?.start || '').slice(0, 10);
+    if (Array.isArray(value)) return value.map(entry => typeof entry === 'object' && entry ? entry.name || '' : String(entry)).filter(Boolean).join(', ');
+    return formatValue(property, value).trim();
+  };
+  const byKey = (databaseId, mapping) => {
+    const database = writer.metadata(databaseId), keyProperty = database.properties.find(item => item.id === mapping.key); if (!keyProperty) throw new Error('The ID property of the synced database is gone.');
+    const rowsByKey = new Map(); for (const row of structure.everyRow(databaseId)) { const value = textOf(keyProperty, row.values[keyProperty.id]); if (value && !rowsByKey.has(value)) rowsByKey.set(value, row); }
+    return { database, rowsByKey };
+  };
+  /** fields: column keys (title, state, assignees, due). Archived rows are left out. */
+  function local({ databaseId, mapping, fields }) {
+    if (!find(databaseId)) return [];
+    const { database, rowsByKey } = byKey(databaseId, mapping), result = [];
+    for (const [key, row] of rowsByKey) {
+      if (row.pageId && find(row.pageId)?.presentation?.archived) continue;
+      result.push({ key, rowId: row.id, pageId: row.pageId || row.id, values: Object.fromEntries(fields.map(field => [field, textOf(database.properties.find(item => item.id === mapping[field]), row.values[mapping[field]])])) });
+    }
+    return result;
+  }
+  /** Sets single rows to what the service holds (after a conflict): items [{ key, [field]: text }]. */
+  function patch({ databaseId, mapping, columns, items }) {
+    const { database, rowsByKey } = byKey(databaseId, mapping), clear = [];
+    const lines = items.filter(item => rowsByKey.has(String(item.key))).map(item => ['key', ...columns].map(column => String(item[column] ?? '')));
+    for (const item of items) { const row = rowsByKey.get(String(item.key)); if (!row) continue; const values = {}; for (const column of columns) if (!String(item[column] ?? '').trim() && mapping[column] && column !== 'title') { const property = database.properties.find(entry => entry.id === mapping[column]); values[mapping[column]] = ['multi_select', 'person', 'files', 'relation'].includes(property?.type) ? [] : null; } if (Object.keys(values).length) clear.push({ id: row.id, values }); }
+    if (lines.length) transfer.importTable({ id: databaseId, revision: database.revision, headers: ['key', ...columns], lines, key: mapping.key, mapping: Object.fromEntries(['key', ...columns].map((column, index) => [index, mapping[column]])) });
+    if (clear.length) writer.write({ id: databaseId, revision: writer.metadata(databaseId).revision, rows: clear });
+    return { patched: lines.length };
+  }
+  /** Notes from the service on the page of a row, once each (the id of an entry is the id of its thread).
+   *  entries: [{ id, text, by, createdAt }], found by the synced key (mapping) or by a task ID (idProperty). */
+  function rowNotes({ databaseId, mapping, idProperty, entries }) {
+    if (!find(databaseId)) return { added: 0 };
+    let rowsByKey;
+    if (idProperty) { const database = writer.metadata(databaseId), idOf = database.properties.find(item => item.id === idProperty); rowsByKey = new Map(); if (idOf) for (const row of structure.everyRow(databaseId)) { const text = formatValue(idOf, row.values[idOf.id]).trim().toUpperCase(); if (text) rowsByKey.set(text, row); } }
+    else rowsByKey = byKey(databaseId, mapping).rowsByKey;
+    let added = 0; const known = new Map();
+    for (const entry of entries || []) {
+      const row = rowsByKey.get(idProperty ? String(entry.taskId || '').toUpperCase() : String(entry.key)), pageId = row && (row.pageId || row.id); if (!pageId || !find(pageId)) continue;
+      const id = String(entry.id).replace(/[^\w:.-]/g, '').slice(0, 100); if (!id) continue;
+      if (!known.has(pageId)) known.set(pageId, new Set(context.methods.commentsList({ pageId }).threads.map(thread => thread.id))); if (known.get(pageId).has(id)) continue;
+      const createdAt = entry.createdAt && !Number.isNaN(Date.parse(entry.createdAt)) ? new Date(entry.createdAt).toISOString() : new Date().toISOString();
+      context.methods.commentsSave({ pageId, thread: { id, kind: 'page', resolved: Boolean(entry.resolved), createdAt, comments: [{ id: `${id}-1`.slice(0, 100), text: String(entry.text || '').slice(0, 90_000) || '…', by: String(entry.by || 'LocalFlow').slice(0, 200), createdAt }] } });
+      known.get(pageId).add(id); added++;
+    }
+    return { added };
+  }
+  return { methods: { connectSyncApply: apply, connectTaskStatus: taskStatus, connectSyncLocal: local, connectSyncPatch: patch, connectRowNotes: rowNotes }, reads: ['connectSyncLocal'] };
 };

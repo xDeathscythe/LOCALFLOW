@@ -7,6 +7,7 @@ import { assetUrl } from '../../../lib/asset-url';
 import { PageIcon } from '../PageIcon';
 import { formatDate, formatNumber, isPage, isRich, list, optionOf, people, placeOf, plainText, relatedTitle, statusGroups, titleOf, uniqueIdText, valueText, verificationOf, type RichPart } from './model';
 import { MentionChip } from './Mentions';
+import { LiveState } from '../blocks/live-link';
 import { pictureOf } from '../workspace/data';
 
 const typeIcons: Record<PropertyType, typeof Type> = { title: Type, text: AlignLeft, number: Hash, select: CircleChevronDown, multi_select: ListChecks, status: CircleDashed, date: Calendar, checkbox: SquareCheck, url: Link, email: AtSign, phone: Phone, person: User, files: Paperclip, relation: ArrowUpRight, formula: Sigma, rollup: SquareSigma, button: MousePointerClick, created_time: Clock, created_by: UserRound, last_edited_time: Clock, last_edited_by: UserRound, unique_id: ScanBarcode, place: MapPin, verification: BadgeCheck };
@@ -48,7 +49,7 @@ export const ValueView = memo(function ValueView({ property, value, related = []
     case 'multi_select': return <span className="dbTags">{list(value).map(name => { const option = optionOf(property, name); return <Tag key={name} name={option.name} color={option.color}/>; })}</span>;
     case 'date': case 'created_time': case 'last_edited_time': { const date = value as { reminder?: unknown }; return <span className="dbDate">{formatDate(value, property)}{date.reminder ? <Clock size={12} aria-label="Has a reminder"/> : null}</span>; }
     case 'checkbox': return <input type="checkbox" readOnly tabIndex={-1} checked={Boolean(value)} aria-label={property.name}/>;
-    case 'url': { const text = plainText(value); return <a className="dbUrl" href={text} title={text} onClick={event => { event.preventDefault(); if (openLink) { event.stopPropagation(); openLink(text); } }}>{short && !property.fullUrl ? text.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').replace(/^([^/]+\/).{28,}$/, '$1…') : text}</a>; }
+    case 'url': { const text = plainText(value), link = <a className="dbUrl" href={text} title={text} onClick={event => { event.preventDefault(); if (openLink) { event.stopPropagation(); openLink(text); } }}>{short && !property.fullUrl ? text.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '').replace(/^([^/]+\/).{28,}$/, '$1…') : text}</a>; return property.liveState === false ? link : <><LiveState url={text}/>{link}</>; }
     case 'email': case 'phone': { const text = plainText(value), scheme = property.type === 'email' ? 'mailto:' : 'tel:'; return <a className="dbUrl" href={scheme + text} onClick={event => { event.preventDefault(); if (openLink) { event.stopPropagation(); openLink(scheme + (property.type === 'phone' ? text.replace(/[^\d+]/g, '') : text)); } }}>{text}</a>; }
     case 'person': case 'created_by': case 'last_edited_by': return <span className="dbTags">{people(value).map(person => <Person key={person.id || person.name} name={person.name}/>)}</span>;
     case 'files': return <span className="dbFiles">{filesOf(value).map((file, index) => file.url && isImage(file) ? <img key={index} alt={file.name} title={file.name} src={assetUrl(file.url)} loading="lazy"/> : <span key={index} className="dbFile" title={file.name}><FileIcon size={12}/>{file.name || file.url}</span>)}</span>;

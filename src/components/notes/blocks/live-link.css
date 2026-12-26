@@ -8,3 +8,4 @@
 .noteLiveState::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--tone); }
 .noteLiveState[data-tone=green] { --tone: var(--note-green); } .noteLiveState[data-tone=purple] { --tone: var(--note-purple); } .noteLiveState[data-tone=red] { --tone: var(--note-red); }
 .noteLiveState[data-tone=blue] { --tone: var(--note-blue); } .noteLiveState[data-tone=orange] { --tone: var(--note-orange); } .noteLiveState[data-tone=gray] { --tone: var(--note-gray); }
+.dbLiveState { flex: none; margin-right: 6px; padding: 0 7px 0 6px; font-size: 11px; line-height: 18px; white-space: nowrap; vertical-align: 1px; }

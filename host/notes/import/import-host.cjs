@@ -25,6 +25,12 @@ exports.createImportHost = context => {
       value.closed = true; void value.worker.terminate(); update(value, { status: 'done', report, progress: undefined });
     }
   }
+  function begin(value, workerData) {
+    value.worker = new Worker(path.join(__dirname, 'import-worker.mjs'), { workerData, resourceLimits: { maxOldGenerationSizeMb: 4096 } });
+    let order = Promise.resolve(); value.worker.on('message', packet => { order = order.then(() => message(value, packet)).catch(error => fail(value, error)); });
+    value.worker.on('error', error => fail(value, error)); value.worker.on('exit', () => { order = order.then(() => { if (!value.closed) fail(value, new Error('The import stopped unexpectedly.')); }); });
+    return view(value);
+  }
   return {
     async importPick({ kind = 'files' } = {}) {
       const { importExtensions } = await import('./documents.mjs');
@@ -36,10 +42,19 @@ exports.createImportHost = context => {
       if (!Array.isArray(paths) || !paths.length || paths.length > 2000 || paths.some(file => !picked.has(file)) || (storage && !picked.has(storage))) throw new Error('Choose the files to import first.');
       if (job && !['done', 'failed', 'cancelled'].includes(job.status)) throw new Error('Another import is still running.');
       await getNotes(); const root = path.join(directory, 'notes'), value = { id: randomUUID(), status: 'running', parentId, label: label || path.basename(paths[0]).replace(/\.[^.]+$/, ''), progress: { phase: 'Opening', done: 0, total: 1 } };
-      job = value; value.worker = new Worker(path.join(__dirname, 'import-worker.mjs'), { workerData: { paths, notesRoot: root, storageRoot: storage ? path.join(storage, 'LocalFlow Notes') : root, label }, resourceLimits: { maxOldGenerationSizeMb: 4096 } });
-      let order = Promise.resolve(); value.worker.on('message', packet => { order = order.then(() => message(value, packet)).catch(error => fail(value, error)); });
-      value.worker.on('error', error => fail(value, error)); value.worker.on('exit', () => { order = order.then(() => { if (!value.closed) fail(value, new Error('The import stopped unexpectedly.')); }); });
-      return view(value);
+      job = value; return begin(value, { paths, notesRoot: root, storageRoot: storage ? path.join(storage, 'LocalFlow Notes') : root, label });
+    },
+    /** Asana, Trello, Jira, monday.com or Confluence with the key of Settings → Connections (connect-host.cjs).
+     *  The key goes only to the import thread, never back to the interface. */
+    async importService({ service, source = {}, parentId, label }) {
+      const names = { asana: 'Asana', trello: 'Trello', jira: 'Jira', monday: 'monday.com', confluence: 'Confluence' };
+      if (!Object.hasOwn(names, service)) throw new Error('This service cannot be imported.');
+      if (job && !['done', 'failed', 'cancelled'].includes(job.status)) throw new Error('Another import is still running.');
+      const settings = await context.connectSettings?.(service); if (!settings) throw new Error(`Set up ${names[service]} in Settings → Connections first.`);
+      const clean = Object.fromEntries(Object.entries(source).filter(([key, value]) => ['query', 'project', 'board', 'space'].includes(key) && typeof value === 'string' && value.trim()).map(([key, value]) => [key, value.trim().slice(0, 2000)]));
+      if (!Object.keys(clean).length) throw new Error('Enter what to import.');
+      await getNotes(); const root = path.join(directory, 'notes'), value = { id: randomUUID(), status: 'running', parentId, label: label || names[service], progress: { phase: `Reading from ${names[service]}`, done: 0, total: 1 } };
+      job = value; return begin(value, { service: { id: service, settings, source: clean, endpoints: context.connectEndpoints || {} }, notesRoot: root, storageRoot: root, label: label || undefined });
     },
     async importDecide({ job: id, mode, replaceEdited = false }) {
       if (job?.id !== id || job.status !== 'question' || !['update', 'copy'].includes(mode)) throw new Error('This import is not waiting for an answer.');
