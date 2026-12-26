@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowUpRight, BadgeCheck, Command, CornerDownLeft, FilePlus2, Link, PanelRight, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowUpRight, BadgeCheck, Command, CornerDownLeft, FilePlus2, Link, PanelRight, Search, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { NoteNode } from '../../../lib/workspace';
 import type { SearchFilters, SearchResult, SearchSort } from '../../../lib/features-workspace';
 import { MarkdownContent } from '../../MarkdownContent';
@@ -35,7 +35,9 @@ export function Palette({ items, commands, within, close, open, create }: { item
     const own: Entry[] = context && !narrowed ? context.commands(query.replace(/^>/, '').trim()).map(command => ({ kind: 'command', command, context: true })) : [];
     if (only) return [...own, ...matching.map(command => ({ kind: 'command' as const, command }))];
     const pages: Entry[] = (query.trim() || narrowed ? found?.results || [] : recent.length ? recent : found?.results || []).map(result => ({ kind: 'page', result })), title = query.trim();
-    return [...own, ...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : [])];
+    // A question goes to Ask AI, which answers with its sources.
+    const ask: Entry[] = title && !narrowed ? [{ kind: 'command', command: { id: 'ask-ai', label: `Ask AI: “${title}”`, icon: <Sparkles size={17}/>, run: () => window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { text: title, send: true } })) } }] : [];
+    return [...own, ...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : []), ...ask];
   }, [found, recent, commands, words, only, narrowed, query, context]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
