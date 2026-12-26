@@ -12,7 +12,8 @@ import { anchorOf, Dialog, Menu, Popover, SortableList, type Anchor } from './ui
 import { RichInput } from './RichInput';
 
 export type Move = 'none' | 'down' | 'left' | 'right';
-export type EditorProps = { property: Property; value: unknown; anchor: Anchor; save: (value: unknown) => void; close: (move: Move) => void; related?: NotesDatabase[]; persons?: PersonType[]; /** typing in a selected cell starts with this text */ initial?: string;
+import { useFieldDraft, addressOf, type CellAddress } from './fieldDraft';
+export type EditorProps = { cell?: CellAddress; property: Property; value: unknown; anchor: Anchor; save: (value: unknown) => void; close: (move: Move) => void; related?: NotesDatabase[]; persons?: PersonType[]; /** typing in a selected cell starts with this text */ initial?: string;
   /** changes options, colours and order for the whole column; missing where the structure is locked */ saveOptions?: (options: PropertyOption[], renamed?: { from: string; to: string }) => void; openPage?: (id: string) => void };
 export function ValueEditor(props: EditorProps) {
   const { property, value, anchor, close, save } = props, width = Math.max(240, anchor.right - anchor.left);
@@ -24,7 +25,7 @@ export function ValueEditor(props: EditorProps) {
     case 'date': return <Popover label={property.name} anchor={anchor} close={() => close('none')} className="dbDatePopover"><DatePicker value={dateValue(value).start ? dateValue(value) : null} onChange={(next: DateValue | null) => save(next?.start ? next : null)} close={() => close('none')} options={{ range: true, time: true, reminder: true, timeZone: true }}/></Popover>;
     case 'place': return <PlaceEditor {...props}/>;
     case 'verification': return <VerificationEditor {...props}/>;
-    case 'text': return <Popover label={property.name} anchor={anchor} close={() => close('none')} over width={width} className="dbTextPopover"><RichInput label={property.name} value={value} initial={props.initial} save={save} done={close} persons={props.persons}/></Popover>;
+    case 'text': return <Popover label={property.name} anchor={anchor} close={() => close('none')} over width={width} className="dbTextPopover"><RichInput address={addressOf(props.cell, property)} label={property.name} value={value} initial={props.initial} save={save} done={close} persons={props.persons}/></Popover>;
     default: return <TextEditor {...props}/>;
   }
 }
@@ -32,11 +33,17 @@ export const fromInput = (property: Property, text: string): unknown => property
 /** "=12*3" works in number cells. */
 const calculate = (text: string) => { const sum = /^=\s*(-?[\d.]+)\s*([-+*/])\s*(-?[\d.]+)$/.exec(text); if (!sum) return text; const [a, b] = [Number(sum[1]), Number(sum[3])]; return String(sum[2] === '+' ? a + b : sum[2] === '-' ? a - b : sum[2] === '*' ? a * b : a / b); };
 export const inputText = (property: Property, value: unknown) => property.type === 'number' && typeof value === 'number' ? String(value) : plainText(value);
-function TextEditor({ property, value, anchor, save, close, initial }: EditorProps) {
+function TextEditor({ property, value, anchor, save, close, initial, cell }: EditorProps) {
+  const journal = useFieldDraft(), keep = (text: string) => {
+    const next = fromInput(property, text);
+    if (property.type === 'number' && next === null && text.trim()) journal.keep(property.name, value, text);
+    else journal.keep(property.name, value, next, addressOf(cell, property));
+  };
+  useEffect(() => { if (initial !== undefined) keep(initial); }, []);
   const [text, setText] = useState(initial ?? inputText(property, value)), over = useRef(false), latest = useRef(text); latest.current = text;
   const finishRef = useRef<(move: Move) => void>(() => {}); useEffect(() => onFlush(() => finishRef.current('none')), []);
-  const finish = finishRef.current = (move: Move) => { if (over.current) return; over.current = true; const next = fromInput(property, latest.current); if (property.type === 'number' && next === null && latest.current.trim()) toast('That is not a number.', true); else if (JSON.stringify(next) !== JSON.stringify(value ?? (property.type === 'number' ? null : ''))) save(next); close(move); };
-  return <Popover label={property.name} anchor={anchor} close={() => finish('none')} over width={Math.max(200, anchor.right - anchor.left)} className="dbTextPopover"><textarea data-autofocus aria-label={property.name} rows={1} inputMode={property.type === 'number' ? 'decimal' : property.type === 'phone' ? 'tel' : undefined} value={text} onFocus={event => event.currentTarget.setSelectionRange(text.length, text.length)} onChange={event => setText(event.target.value)} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); over.current = true; close('none'); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish('down'); } else if (event.key === 'Tab') { event.preventDefault(); finish(event.shiftKey ? 'left' : 'right'); } }}/></Popover>;
+  const finish = finishRef.current = (move: Move) => { if (over.current) return; over.current = true; const next = fromInput(property, latest.current); if (property.type === 'number' && next === null && latest.current.trim()) toast('That is not a number.', true); else if (JSON.stringify(next) !== JSON.stringify(value ?? (property.type === 'number' ? null : ''))) save(next); journal.saved(cell); close(move); };
+  return <Popover label={property.name} anchor={anchor} close={() => finish('none')} over width={Math.max(200, anchor.right - anchor.left)} className="dbTextPopover"><textarea data-autofocus aria-label={property.name} rows={1} inputMode={property.type === 'number' ? 'decimal' : property.type === 'phone' ? 'tel' : undefined} value={text} onFocus={event => event.currentTarget.setSelectionRange(text.length, text.length)} onChange={event => { keep(event.target.value); setText(event.target.value); }} onKeyDown={event => { if (event.nativeEvent.isComposing) return; if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); over.current = true; journal.cancel(); close('none'); } else if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); finish('down'); } else if (event.key === 'Tab') { event.preventDefault(); finish(event.shiftKey ? 'left' : 'right'); } }}/></Popover>;
 }
 
 function OptionsEditor({ property, value, anchor, save, close, saveOptions, initial = '' }: EditorProps) {

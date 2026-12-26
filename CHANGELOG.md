@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Notes recovers unfinished table and database panel edits after a forced quit. If the saved value changed,
+  the draft is shown for copying. Escape cancels a new empty row even while it is being created. A cell
+  edited after undoing a paste has its own undo step. Switching views, restoring a backup and deleting
+  pages keep the latest selection when the store responds slowly.
+
 - Nothing is lost on a busy computer or between two of them: text typed in a page that is renamed elsewhere is saved;
   a page clicked while Notes starts stays open; undo pressed right after an edit takes back that edit; AI chats written
   on two computers at once keep the messages of both; two computers that were apart make one page of a repeating

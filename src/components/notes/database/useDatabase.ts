@@ -79,7 +79,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   }, [id]);
   const schedule = useCallback((delay = 60) => { clearTimeout(timer.current); timer.current = setTimeout(() => { if (mounted.current) void load(); }, delay); }, [load]);
   // Before the window closes, the writes on their way are finished (src/lib/pending-edits.ts).
-  useEffect(() => onFlush(() => Promise.resolve().then(() => chain.current)), []);
+  useEffect(() => onFlush(() => Promise.resolve().then(() => turn.current).then(() => chain.current)), []);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; clearTimeout(timer.current); }; }, []);
   const extra = JSON.stringify(extraFilter);
   // Rows appended by "load more" need no new load; anything else that changed does.
@@ -96,11 +96,13 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const view = useMemo<DatabaseView | null>(() => saved && { ...saved, ...(draft.filter !== undefined ? { filter: draft.filter || undefined } : {}), ...(draft.sorts ? { sorts: draft.sorts } : {}), ...(folded && groupingOf(saved) ? { group: { ...groupingOf(saved)!, collapsed: folded } } : {}) }, [saved, draft, folded]);
   const dirty = Boolean(saved && ((draft.filter !== undefined && !same(draft.filter || undefined, saved.filter)) || (draft.sorts && !same(draft.sorts, saved.sorts || []))));
 
-  function selectView(next: string) { if (next === live.current.viewId) return; if (!fixedView) writeStore(LAST, id, next); chooseView(next); setWanted(0); setGroupWanted({}); setRange(null); setChecked([]); setExpanded([]); setFolded(null); setPeek(null); }
+  const viewStillSelected = () => live.current.viewId === viewId;
+  function selectView(next: string) { if (next === live.current.viewId) return; if (!fixedView) writeStore(LAST, id, next); ++sequence.current; setLoading(true); chooseView(next); setWanted(0); setGroupWanted({}); setRange(null); setChecked([]); setExpanded([]); setFolded(null); setPeek(null); }
   const setDraft = useCallback((next: Draft) => { setDraftState(current => { const value = { ...current, ...next }; if (saved) writeStore(DRAFTS, saved.id, Object.keys(value).length ? value : undefined); return value; }); }, [saved?.id]);
   const resetDraft = useCallback(() => { setDraftState({}); if (saved) writeStore(DRAFTS, saved.id, undefined); }, [saved?.id]);
 
   /** Runs one write after the other. A write that met a newer revision is repeated on it. */
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
   const write = useCallback(<T extends { revision?: string }>(databaseId: string, work: (revision: string) => Promise<T>): Promise<T> => {
     writing.current++; setSaving(true);
     const next = chain.current.then(async () => {
@@ -111,6 +113,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
         catch (failure) { if (!conflict(failure) || attempt > 2) throw failure; }
       }
     });
+    lastWrite.current = next;
     chain.current = next.catch(() => {});
     return next.then(value => { setError(''); return value; }, failure => { setError(errorText(failure)); throw failure; }).finally(() => { if (!--writing.current && mounted.current) { setSaving(false); schedule((live.current.data?.rows.length || 0) < 300 ? 0 : 900); } });
   }, [schedule]);
@@ -131,6 +134,7 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     // An edit made meanwhile has its own step: it stays the newest one, and what was undone before it cannot be redone over it.
     try { await entry[kind](); if (kind === 'redo') past.current.splice(at, 0, entry); else if (future.current === later) later.push(entry); toast(`${kind === 'undo' ? 'Undone' : 'Redone'}: ${entry.label}`); } catch (failure) { toast(errorText(failure), true); } finally { quiet.current = false; }
   }).finally(() => { steps.current--; }); }, []);
+  const whenSaved = useCallback(() => turn.current.then(() => lastWrite.current), []);
   const undo = useCallback(() => step('undo'), [step]), redo = useCallback(() => step('redo'), [step]);
 
   const showRows = (change: (row: DatabaseRow) => DatabaseRow) => setData(current => current && { ...current, rows: current.rows.map(change), nested: Object.fromEntries(Object.entries(current.nested).map(([key, rows]) => [key, rows.map(change)])), database: { ...current.database, rows: current.database.rows.map(change) } });
@@ -150,13 +154,13 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     const current = live.current.data; if (!current || !changes.length) return Promise.resolve();
     const source = current.database.id, before = changes.map(change => { const row = current.database.rows.find(row => row.id === change.rowId) || current.rows.find(row => row.id === change.rowId); return { rowId: change.rowId, values: Object.fromEntries(Object.keys(change.values).map(key => [key, row?.values[key] ?? null])) }; });
     // With what automations did after the change, undo takes that back too, and neither undo nor redo starts them again.
-    const held: { change?: DatabaseChange } = {}, grew = (change: DatabaseChange) => change.added.length || change.removed.length || change.edits.some(edit => !changes.some(item => item.rowId === edit.rowId && Object.keys(edit.before).every(key => key in item.values)));
+    const held: { change?: DatabaseChange } = {};
     record({ label, undo: () => held.change ? replay(held.change, 'before') : patchRows(source, before, { again: true }), redo: () => held.change ? replay(held.change, 'after') : patchRows(source, changes, { again: true }) });
     const refresh = async () => {
       if (current.rows.length < 300 || changes.length > 20) return; const fresh = await Promise.all(changes.map(change => window.localflow.notesDatabaseRow({ id: source, rowId: change.rowId }))), byId = new Map(fresh.flatMap(result => result.rows).map(row => [row.id, row]));
       if (mounted.current && !writing.current) setData(now => now && now.database.id === source ? { ...now, rows: now.rows.map(row => byId.has(row.id) ? { ...row, ...byId.get(row.id) } : row) } : now);
     };
-    return patchRows(source, changes, { journal: change => { if (grew(change)) held.change = change; } }).then(refresh).catch(() => {});
+    return patchRows(source, changes, { journal: change => { held.change = change; } }).then(refresh).catch(() => {});
   }, [patchRows, record, replay]);
 
   const showStructure = (databaseId: string, patch: Patch) => setData(current => {
@@ -246,13 +250,15 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
     else {
       // The next rows are read and put below the shown ones; only when something else changed meanwhile is all read again.
       const target = now.rows.length + Math.max(amount, Math.min(1000, now.rows.length)), base = request(live.current), current = sequence.current;
+      if (now.viewId !== live.current.viewId && live.current.viewId) return;
       if (now.groups?.length || writing.current || JSON.stringify(base) !== shownRequest.current) { setWanted(target); return; }
       void window.localflow.notesDatabasePage({ ...base, offset: now.rows.length, limit: Math.min(1000, target - now.rows.length) }).then(next => {
-        if (current !== sequence.current || !mounted.current || live.current.data !== now || writing.current || next.total !== now.total) { setWanted(target); return; }
+        if (current !== sequence.current || !mounted.current) return;
+        if (live.current.data !== now || writing.current || next.total !== now.total) { setWanted(target); return; }
         const result: DatabasePageResult = { ...now, rows: [...now.rows], database: { ...now.database, rows: [...now.database.rows] }, related: now.related.map(database => ({ ...database, rows: [...database.rows] })) }; merge(result, next);
         appended.current = { wanted: target, key: JSON.stringify([id, live.current.viewId, live.current.search, live.current.draft, live.current.groupWanted, live.current.range?.from, live.current.range?.to, live.current.pageId, JSON.stringify(live.current.extraFilter), live.current.expanded, live.current.folded]) };
         setData({ ...result, nested: now.nested }); setWanted(target);
-      }, () => setWanted(target));
+      }, () => { if (current === sequence.current && mounted.current) setWanted(target); });
     }
   }, [saved?.limit]);
   const persons = useMemo<Person[]>(() => { const all = new Map<string, Person>([[localUser.name, localUser]]); for (const person of localPeople) all.set(person.name, person); for (const property of database?.properties || []) if (property.type === 'person') for (const row of data?.rows || []) for (const person of Array.isArray(row.values[property.id]) ? row.values[property.id] as (Person | string)[] : []) { const value = typeof person === 'string' ? { name: person } : person; if (value?.name && !all.has(value.name)) all.set(value.name, { id: value.id, name: value.name }); } return [...all.values()]; }, [data?.rows, database?.properties]);
@@ -283,8 +289,11 @@ export function useDatabase({ id, open: openProp, embedded = false, pageId, view
   const openRow = useCallback((row: DatabaseRow, mode?: OpenMode) => { if (!row.pageId) return; const how = mode || view?.openIn || (view && ['board', 'gallery', 'calendar', 'timeline'].includes(view.type) ? 'center' : 'side'); if (how === 'side' || how === 'center') setPeek({ rowId: row.id, pageId: row.pageId, mode: how }); else { setPeek(null); openPage(row.pageId, how, open); } }, [view?.openIn, view?.type, open]);
   // An undo can take several writes. What the user does before it is through waits for it, else its last write would put an
   // older value over the new one. The steps of the undo itself use the functions above directly.
-  const waiting = { busy: () => steps.current > 0 && !collecting.current /* the parts of a paste that began before go on */, turn }, after = { edit: useAfterUndo(waiting, edit), addRow: useAfterUndo(waiting, addRow), addRows: useAfterUndo(waiting, addRows), batch: useAfterUndo({ busy: () => steps.current > 0 /* a new paste is no part of the one that is being undone */, turn }, batch), removeRows: useAfterUndo(waiting, removeRows), duplicateRows: useAfterUndo(waiting, duplicateRows), moveRows: useAfterUndo(waiting, moveRows), placeRow: useAfterUndo(waiting, placeRow), run: useAfterUndo(waiting, run), runButton: useAfterUndo(waiting, runButton), saveOptions: useAfterUndo(waiting, saveOptions) };
-  return { order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
+  // Only the operations handed to the paste itself can bypass the undo queue.
+  const paste = useCallback((work: (parts: { edit: typeof edit; addRows: typeof addRows; addOptions: typeof addOptions }) => Promise<void>) =>
+    batch('Paste', () => work({ edit, addRows, addOptions })), [batch, edit, addRows, addOptions]);
+  const waiting = { busy: () => steps.current > 0, turn }, after = { edit: useAfterUndo(waiting, edit), addRow: useAfterUndo(waiting, addRow), addRows: useAfterUndo(waiting, addRows), paste: useAfterUndo(waiting, paste), removeRows: useAfterUndo(waiting, removeRows), duplicateRows: useAfterUndo(waiting, duplicateRows), moveRows: useAfterUndo(waiting, moveRows), placeRow: useAfterUndo(waiting, placeRow), run: useAfterUndo(waiting, run), runButton: useAfterUndo(waiting, runButton), saveOptions: useAfterUndo(waiting, saveOptions) };
+  return { whenSaved, order, setOrder, peek, setPeek, settings, setSettings, asking, setAsking, addOptions, collapseGroup, toggleGroups, openRow, id, open, openNew, embedded, pageId, data, database, container, holder, views, view, saved, viewId: saved?.id || '', viewStillSelected, selectView, rows: data?.rows || [], related: data?.related || [], results: data?.result as Record<string, string> || {}, groups, grouping, properties, all: database && view ? orderedProperties(database, view) : [], total: data?.total || 0,
     draft, dirty, setDraft, saveDraft, resetDraft, search, setSearch, range, setRange, error, setError, loading, saving, ready, loadMore, setWanted, fresh, setFresh, people: persons, me: localUser, locked: Boolean(container?.locked || database?.locked),
     expanded, setExpanded, checked, setChecked, nested: data?.nested || {}, load, schedule, write, record, undo, redo, editViews, saveView, editSource, saveProperty, patchStructure, ...after, revisions: revisions.current, titleOfRow: (row: DatabaseRow) => database ? rowTitle(database, row) : '' };
 }
@@ -292,6 +301,7 @@ export type DatabaseApi = ReturnType<typeof useDatabase>;
 /** The same api once the database is loaded. */
 export type LoadedApi = Omit<DatabaseApi, 'database' | 'view' | 'saved' | 'container' | 'data'> & { database: NotesDatabase; view: DatabaseView; saved: DatabaseView; container: NonNullable<DatabaseApi['container']>; data: Loaded };
 const Context = createContext<LoadedApi | null>(null);
+export const useOptionalDb = () => useContext(Context);
 export const DatabaseProvider = Context.Provider;
 export const useDb = () => { const value = useContext(Context); if (!value) throw new Error('This part belongs inside a database.'); return value; };
 

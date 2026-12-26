@@ -19,7 +19,7 @@ import { useDb } from './useDatabase';
 /** A value of a row with its editor, saved to the database. */
 export function RowValue({ row, property, placeholder }: { row: DatabaseRow; property: Property; placeholder?: string }) {
   const db = useDb();
-  return <><EditableValue property={property} value={row.values[property.id]} related={db.related} persons={db.people} error={row.errors?.[property.id]} placeholder={placeholder} run={() => db.runButton(row, property)} openPage={id => openPage(id, 'side')} save={value => void db.edit([{ rowId: row.id, values: { [property.id]: value } }], `Edit ${property.name}`)} saveOptions={db.locked ? undefined : (options, renamed) => void db.saveOptions(property.id, options, renamed)}/>{row.pageId && commentable(property) && <CommentMark pageId={row.pageId} property={property}/>}</>;
+  return <><EditableValue cell={{ id: db.database.id, rowId: row.id }} property={property} value={row.values[property.id]} related={db.related} persons={db.people} error={row.errors?.[property.id]} placeholder={placeholder} run={() => db.runButton(row, property)} openPage={id => openPage(id, 'side')} save={value => void db.edit([{ rowId: row.id, values: { [property.id]: value } }], `Edit ${property.name}`)} saveOptions={db.locked ? undefined : (options, renamed) => void db.saveOptions(property.id, options, renamed)}/>{row.pageId && commentable(property) && <CommentMark pageId={row.pageId} property={property}/>}</>;
 }
 export function useRowColor() { const db = useDb(), context = useMemo(() => contextOf(db.database, db.pageId, db.me), [db.database.properties, db.pageId]); return (row: DatabaseRow) => colorOf(row, db.view, context); }
 export function CardPicture({ row, cover, fit }: { row: DatabaseRow; cover: string; fit?: boolean }) {

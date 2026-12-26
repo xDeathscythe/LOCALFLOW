@@ -19,8 +19,8 @@ const open = (id, detail = {}) => page.evaluate(detail => window.dispatchEvent(n
 const title = page.getByRole('textbox', { name: 'Note title' }), dialog = () => page.getByRole('dialog').last(), button = (name, scope = page) => scope.getByRole('button', { name, exact: true });
 const row = name => page.locator('.notesPageTreeRow').filter({ has: page.getByText(name, { exact: true }) }).first();
 const titled = text => page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text);
-// Opens a page and waits for it; once more if a reload that was still running (after an import or a restore) took the window back.
-const openPage = async (id, text) => { for (let turn = 0; ; turn++) { await open(id); try { await page.waitForFunction(text => document.querySelector('[aria-label="Note title"]')?.value === text, text, { timeout: 5000 }); return; } catch (error) { if (turn === 2) throw error; } } };
+// One request must suffice even immediately after a restore.
+const openPage = async (id, text) => { await open(id); await titled(text); };
 const times = {}, measure = async (name, work) => { const start = performance.now(); const value = await work(); times[name] = Math.round(performance.now() - start); return value; };
 const done = [], step = async (name, work) => {
   if (only.length && !only.includes(name)) return;

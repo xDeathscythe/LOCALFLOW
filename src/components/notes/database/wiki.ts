@@ -26,6 +26,6 @@ export async function turnIntoWiki(db: LoadedApi) {
       const views = wikiViews(owner, verification, edited, title).filter(item => !base.views.some(other => other.name === item.name));
       home = views.find(item => item.name === 'Home')?.id || base.views.find(item => item.name === 'Home')?.id || ''; return { properties, views: [...views, ...base.views] };
     });
-    if (home) db.selectView(home); toast('This database is a wiki now: Home, All pages and Pages I own');
+    if (home && db.viewStillSelected()) db.selectView(home); toast('This database is a wiki now: Home, All pages and Pages I own');
   } catch (error) { toast(errorText(error), true); }
 }

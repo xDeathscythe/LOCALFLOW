@@ -136,6 +136,7 @@ jobs:
           npm run test:database-ui
           npm run test:database-parity
           npm run test:database-quality
+          npm run test:database-recovery
       - name: Notch springs, note anywhere and shortcuts
         if: contains(matrix.group, 'input')
         run: |
