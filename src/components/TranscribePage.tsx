@@ -6,7 +6,7 @@ import type { CleanupLevel, TranscriptResult, TranscriptionLanguage } from "../t
 export type RecentSession = { id: string; name: string; path: string; createdAt: number; result: TranscriptResult };
 type Props = {
   result: TranscriptResult | null; name: string; state: string; status: string; error: string;
-  seconds: number; startedAt: number; stream: MediaStream | null; visible: boolean; busy: boolean; hasAudio: boolean;
+  seconds: number; startedAt: number; stream: MediaStream | null; visible: boolean; busy: boolean; hasAudio: boolean; audioOnly: boolean;
   model: string; language: TranscriptionLanguage; cleanup: CleanupLevel; shortcut: string; hold: boolean;
   sessions: RecentSession[];
   onLanguage: (language: TranscriptionLanguage) => void; onCleanup: (level: CleanupLevel) => void;
@@ -33,7 +33,7 @@ export function TranscribePage(p: Props) {
       <span className="flowSessionName"><AudioLines size={15} /><span>{p.name}</span></span>
       <label className="flowSelect"><Globe size={13} />
         <select aria-label="Transcription language" value={p.language} disabled={locked} onChange={e => p.onLanguage(e.target.value as TranscriptionLanguage)}>
-          <option value="auto">Auto detect</option><option value="sr">Serbian</option><option value="en">English</option>
+          <option value="sr-en" disabled={p.model.startsWith("nemo-")}>Srpski + English</option><option value="auto">Auto detect</option><option value="sr">Serbian</option><option value="en">English</option>
         </select><ChevronDown size={12} />
       </label>
     </div>
@@ -63,17 +63,17 @@ export function TranscribePage(p: Props) {
     </div>
     <div className="recordingDock">
       <div className="recordingInfo"><span className="microphoneBadge"><Mic size={18} /></span><div>
-        <strong>{recording ? "Listening…" : p.state === "idle" ? "Ready when you are" : p.status}</strong>
+        <strong>{recording ? (p.audioOnly ? "Recording voice prompt…" : "Listening…") : p.state === "idle" ? "Ready when you are" : p.status}</strong>
         <small>{p.hold ? "Hold" : "Press"} <kbd>{p.shortcut}</kbd> to speak</small>
       </div></div>
       <Waveform stream={p.stream} recording={recording} visible={p.visible} />
       <div className="recordingAction"><RecordingClock seconds={p.seconds} startedAt={p.visible ? p.startedAt : 0} />
-        {recording ? <button className="recordButton stop" onClick={p.onStop} aria-label="Stop and transcribe"><Square size={15} fill="currentColor" />Stop</button>
+        {recording ? <button className="recordButton stop" onClick={p.onStop} aria-label={p.audioOnly ? "Stop and paste audio" : "Stop and transcribe"}><Square size={15} fill="currentColor" />Stop</button>
           : <button className="recordButton" onClick={p.onRecord} disabled={p.busy} aria-label="Record"><Mic size={16} />Record</button>}
       </div>
     </div>
     <div className="underDock"><span><i className="onlineDot" />{p.model}<i className="flowSeparator">/</i>On-device transcription</span><div>
-      {p.hasAudio && <button className="flowTextButton" onClick={p.onRetry} disabled={locked} aria-label="Transcribe again"><RotateCcw size={12} />Retry</button>}
+      {p.hasAudio && <button className="flowTextButton" onClick={p.onRetry} disabled={locked} aria-label={p.state === "ready" ? "Transcribe audio" : "Transcribe again"}><RotateCcw size={12} />{p.state === "ready" ? "Transcribe" : "Retry"}</button>}
       <button className="flowTextButton" data-action="import" onClick={p.onImport} disabled={locked}><Upload size={12} />Import audio</button>
       <button className="flowTextButton" data-action="save-note" onClick={p.onSaveNote} disabled={!raw && !clean}><NotebookPen size={12} />Save to notes</button>
     </div></div>

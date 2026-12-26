@@ -20,7 +20,9 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-latest }
+          - name: macOS
+            # Exercise Intel on PRs and build for Apple Silicon on main.
+            os: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-latest' }}
     defaults:
       run:
         shell: bash
@@ -34,7 +36,7 @@ jobs:
           path: |
             ~/.cargo/registry
             src-tauri/target
-          key: cargo-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+          key: cargo-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - run: npm ci
       - name: Build the interface
         run: npm run build:release
@@ -75,7 +77,23 @@ jobs:
         run: node tests/claude-installed.mjs
       - name: Compile the desktop shell
         if: ${{ !cancelled() }}
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+      - name: Package the macOS app
+        if: runner.os == 'macOS'
+        run: |
+          PLAYWRIGHT_BROWSERS_PATH="$PWD/runtime/browsers" npx playwright install chromium-headless-shell ffmpeg
+          npm run runtime:native
+          node scripts/stage-dependency-notices.cjs
+          node scripts/package-macos.cjs
+          for app in release/LocalFlow-*-macOS-*/LocalFlow.app; do
+            ditto -c -k --keepParent "$app" "$(dirname "$app").zip"
+          done
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'macOS'
+        with:
+          name: LocalFlow-macOS-${{ runner.arch }}
+          path: release/LocalFlow-*-macOS-*.zip
+          if-no-files-found: error
       - name: Recorder and call detection
         if: ${{ !cancelled() }}
         run: cargo test --release --manifest-path src-tauri/Cargo.toml meeting

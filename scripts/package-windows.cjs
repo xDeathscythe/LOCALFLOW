@@ -24,7 +24,7 @@ for(const file of fs.readdirSync(path.join(root,'assets')).filter(file=>fs.statS
 copy('assets/tts/README.md');
 copy('runtime/print-math','assets/print-math');
 copy('runtime/dependency-notices','licenses/dependencies');
-for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1'])copy(file);
+for(const file of ['LICENSE','README.md','THIRD_PARTY_NOTICES.md','start-localflow-desktop.ps1','scripts/install-tts.ps1','scripts/prepare-tts-models.py','scripts/update-localflow.ps1','src/garden/geometry.mjs'])copy(file);
 copy('docs');
 const components=[];
 for(const directory of ['node','python','python-packages','cuda','prerequisites'])components.push(component(root,output,'runtime/'+directory));

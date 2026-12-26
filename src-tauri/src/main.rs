@@ -34,6 +34,7 @@ use paths::ProfileWebview;
 
 struct Desktop {
     bridge: Arc<bridge::Bridge>,
+    last_recording: Mutex<Option<String>>,
     pending: Mutex<HashMap<u64, (String, oneshot::Sender<Result<Value, String>>)>>,
     sequence: AtomicU64,
     quitting: std::sync::atomic::AtomicBool,
@@ -177,7 +178,7 @@ async fn save_audio_buffer(
     if !["webm", "wav", "mp4", "m4a", "ogg", "mp3", "flac"].contains(&extension) {
         return Err("Unsupported audio type.".into());
     }
-    let root = paths::profile()?.join("runtime/temp");
+    let root = paths::profile()?.join("runtime").join("temp");
     std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     let path = root.join(format!(
         "recording-{}-{}.{}",
@@ -188,7 +189,11 @@ async fn save_audio_buffer(
         extension
     ));
     std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
-    Ok(path.to_string_lossy().into_owned())
+    let path = path.to_string_lossy().into_owned();
+    if request.headers().get("x-audio-source").is_some_and(|v| v == "microphone") {
+        *app.state::<Desktop>().last_recording.lock().unwrap() = Some(path.clone());
+    }
+    Ok(path)
 }
 fn show(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -257,6 +262,7 @@ fn main() {
     }
     let desktop = Desktop {
         bridge: bridge::Bridge::new(),
+        last_recording: Mutex::new(None),
         pending: Mutex::new(HashMap::new()),
         sequence: AtomicU64::new(1),
         quitting: std::sync::atomic::AtomicBool::new(false),

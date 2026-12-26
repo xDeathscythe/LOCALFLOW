@@ -1,0 +1,8 @@
+<resources>
+  <string name="localflow_keyboard_name">LocalFlow Voice</string>
+  <string name="localflow_keyboard_mode">Voice, through your computer</string>
+  <string name="localflow_notch_name">Side notch</string>
+  <string name="localflow_notch_ready">The side notch is on</string>
+  <string name="localflow_notch_how">Touch the line at the side of the screen and tap the microphone. It is closed until then.</string>
+  <string name="localflow_notch_off">Turn off</string>
+</resources>

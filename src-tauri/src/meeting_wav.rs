@@ -3,7 +3,7 @@ use std::{
     fs::{File, OpenOptions},
     io::{Seek, SeekFrom, Write},
     path::{Path, PathBuf},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 // Speech recognition gets whole sentences: a chunk ends at the first pause in speech after MIN_SECONDS.
@@ -29,6 +29,7 @@ pub struct ChunkWriter {
     /// Peak of the last packet, and of everything since the level was last shown.
     pub peak: f32,
     pub level_peak: f32,
+    last_signal: Instant,
     pub storage_failed: bool,
 }
 
@@ -105,6 +106,7 @@ impl ChunkWriter {
             current: None,
             peak: 0.0,
             level_peak: 0.0,
+            last_signal: Instant::now(),
             storage_failed: false,
         }
     }
@@ -151,6 +153,15 @@ impl ChunkWriter {
             .map(|chunk| chunk.start_ms + chunk.frames as f64 * 1000.0 / f64::from(self.rate))
     }
 
+    /// Playback sends no packets while it is silent. What was said before is not kept waiting for the next word.
+    pub fn idle_since(&self, now_ms: f64) -> bool {
+        self.expected_ms().is_some_and(|end| now_ms > end + 750.0)
+    }
+    /// Nothing was heard for so long that it may be the wrong source.
+    pub fn quiet(&self) -> bool {
+        self.last_signal.elapsed() >= Duration::from_secs(15)
+    }
+
     pub fn index(&self) -> u64 {
         self.index
     }
@@ -167,8 +178,9 @@ impl ChunkWriter {
         estimated: bool,
     ) -> Result<Vec<Value>, String> {
         let mut events = Vec::new();
-        let gap_ms = self.expected_ms().map_or(0.0, |expected| start_ms - expected);
-        if discontinuity || gap_ms.abs() > 80.0 {
+        // The first packet can carry the mark of a jump, although no audio came before it.
+        let gap = self.expected_ms().map(|expected| start_ms - expected);
+        if let Some(gap_ms) = gap.filter(|ms| discontinuity || ms.abs() > 80.0) {
             events.extend(self.finish()?);
             events.push(json!({"type":"gap","source":self.source,"startMs":start_ms,"durationMs":gap_ms.max(0.0),"reason":"audio-discontinuity","timestampEstimated":estimated}));
         }
@@ -179,6 +191,10 @@ impl ChunkWriter {
             .unwrap_or(0) as f32
             / 32768.0;
         self.level_peak = self.level_peak.max(self.peak);
+        // The Windows converter can dither digital silence by one bit.
+        if self.peak > 1.0 / 32768.0 {
+            self.last_signal = Instant::now();
+        }
         let chunks = self.write(bytes, start_ms);
         self.storage_failed |= chunks.is_err();
         events.extend(chunks?);
@@ -383,6 +399,18 @@ mod tests {
         std::fs::remove_dir_all(root).unwrap();
     }
 
+    #[test]
+    fn playback_that_falls_silent_is_saved_without_a_gap() {
+        let root = folder();
+        let mut writer = ChunkWriter::new(&root, "test", "remote", RATE, 1);
+        // The first packet carries the mark of a jump, although nothing came before it.
+        assert!(writer.packet(&tone(0.5, 0.5), 40.0, true, false).unwrap().is_empty());
+        assert!(!writer.idle_since(1200.0) && writer.idle_since(1300.0) && !writer.quiet());
+        assert_eq!(writer.finish().unwrap().unwrap()["endMs"], 540.0);
+        assert!(!writer.idle_since(9000.0));
+        assert!(writer.packet(&tone(0.5, 0.5), 9000.0, true, false).unwrap().is_empty());
+        std::fs::remove_dir_all(root).unwrap();
+    }
     #[test]
     fn level_follows_perceived_loudness() {
         assert_eq!((level(0.0), level(1.0)), (0.0, 1.0));

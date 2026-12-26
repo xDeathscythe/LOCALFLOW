@@ -48,7 +48,7 @@ def parse_final_message(stdout: str) -> dict[str, Any]:
         result = json.loads(final_message)
     except json.JSONDecodeError as exc:
         raise RuntimeError("Codex cleanup returned invalid JSON") from exc
-    if not isinstance(result, dict) or not isinstance(result.get("text"), str):
+    if not isinstance(result, dict) or set(result) != {"text"} or not isinstance(result["text"], str):
         raise RuntimeError("Codex cleanup returned an invalid result")
     return result
 
