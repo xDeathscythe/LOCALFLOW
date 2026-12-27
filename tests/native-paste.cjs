@@ -10,13 +10,14 @@ module.exports = async function checkPaste(page, pid, directory) {
     await page.locator('.profileTrigger').click();
     await page.locator('[data-section="' + name + '"]').click();
   };
-  await go('shortcuts');
+  await go('settings');
+  await page.locator('[data-tab="shortcuts"]').click();
   for (const [label, keys] of [['Voice prompt', 'Ctrl + F8'], ['Paste audio', 'Ctrl + F9']]) {
     const row = page.locator('.shortcutList article').filter({ hasText: label });
     await row.locator('kbd').filter({ hasText: keys }).waitFor({ timeout: 5000 });
   }
   await page.screenshot({ path: path.join(directory, 'shortcuts.png') });
-  await go('settings');
+  await page.locator('[data-tab="general"]').click();
   const prompt = page.getByRole('article', { name: 'Voice prompt', exact: true });
   const repeat = page.getByRole('article', { name: 'Paste audio', exact: true });
   await prompt.getByText('Ctrl + F8').waitFor({ timeout: 5000 });
@@ -25,12 +26,12 @@ module.exports = async function checkPaste(page, pid, directory) {
   await prompt.getByRole('button', { name: 'Edit' }).click();
   await page.keyboard.press('Control+F9');
   await prompt.getByRole('button', { name: 'Save' }).click();
-  await page.locator('.settingsGroup [role="alert"]').filter({ hasText: 'Ctrl + F9' }).waitFor({ timeout: 3000 });
+  await page.locator('.settingsGroup [role="alert"]').filter({ hasText: 'Paste audio' }).waitFor({ timeout: 3000 });
   await page.keyboard.press('Control+F7');
   await prompt.getByRole('button', { name: 'Save' }).click();
   await prompt.locator('.shortcutBinding').filter({ hasText: 'Ctrl + F7' }).waitFor({ timeout: 3000 });
   assert.deepEqual(await page.evaluate(async () => (await window.localflow.getShortcuts())['voice-prompt'].keys), [17, 118]);
-  await go('shortcuts');
+  await page.locator('[data-tab="shortcuts"]').click();
   assert.equal(await prompt.locator('kbd').textContent(), 'Ctrl + F7');
   assert.equal(await repeat.locator('kbd').textContent(), 'Ctrl + F9');
   console.log('VOICE_SHORTCUT_SETTINGS_OK', directory);
@@ -144,6 +145,7 @@ async function checkAudio(page, go, directory) {
     await assert.rejects(page.evaluate(file => window.localflow.pasteAudio(file), attempts[0]), /unavailable/);
 
     await go('settings');
+    await page.locator('[data-tab="general"]').click();
     await page.getByRole('button', { name: /Press to speak/ }).click();
     await go('transcribe');
     await page.locator('#native-paste-proof').click();

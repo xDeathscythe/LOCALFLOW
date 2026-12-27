@@ -19,6 +19,7 @@ if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8")
 
 DEFAULT_WHISPER_MODEL = "large-v3"
+DEFAULT_SPEECH_PAD_MS = 150
 DEFAULT_LANGUAGE = "auto"
 DEFAULT_CLEANUP_MODEL = "gpt-5.6-terra"
 DEFAULT_CLEANUP_REASONING_EFFORT = "medium"
@@ -262,7 +263,7 @@ def transcribe_audio(request_id: str, audio_path: str, language: str | None = No
             model_name,
             path,
             language,
-            env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", 400),
+            env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", DEFAULT_SPEECH_PAD_MS),
         )
         result["segments"] = [
             {
@@ -358,7 +359,7 @@ def run_whisper_transcription(request_id: str, model: WhisperModel, path: Path, 
     if language == "sr-en":
         beam_size = max(3, beam_size)
     vad_filter = env_bool("LOCALFLOW_WHISPER_VAD_FILTER", True)
-    vad_speech_pad_ms = env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", 400)
+    vad_speech_pad_ms = env_int("LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS", DEFAULT_SPEECH_PAD_MS)
     emit(
         {
             "id": request_id,

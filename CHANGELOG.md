@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Windows dictation pastes into the focused field again. If you copy something else before paste, LocalFlow keeps your new copy.
+- Dictation now includes 150 ms of audio around speech by default to reduce invented endings. This also applies to recordings sent from paired phones and tablets. Custom padding settings still apply.
+
 ## 0.5.2 (2026-12-26, Windows, macOS, iPhone and Android)
 
 - Meetings on macOS and Windows always show the newest state, such as **Stop notice** while the notice is being said.

@@ -38,6 +38,17 @@ print('EXPLICIT_DOWNLOAD_OFFLINE_CACHE_AND_FAILED_SELECTION_OK')
 from types import SimpleNamespace
 from unittest.mock import Mock
 
+for setting, expected in (("", 150), ("250", 250)):
+    with patch.dict(os.environ, {"LOCALFLOW_WHISPER_VAD_SPEECH_PAD_MS": setting,
+                                 "LOCALFLOW_WHISPER_VAD_FILTER": "true"}), patch.object(worker, "emit"):
+        model = Mock()
+        model.transcribe.return_value = (iter([]), None)
+        worker.run_whisper_transcription("test", model, Path(__file__), "auto")
+        assert model.transcribe.call_args.kwargs["vad_parameters"]["speech_pad_ms"] == expected
+        with patch("bilingual.transcribe", return_value=([], None)) as mixed:
+            worker.run_whisper_transcription("test", model, Path(__file__), "sr-en")
+            assert mixed.call_args.args[-1] == expected
+
 for detected in ('sr', 'en', 'ja'):
     for language in ('auto', detected):
         options = SimpleNamespace(initial_prompt=None)

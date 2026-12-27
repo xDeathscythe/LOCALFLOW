@@ -113,7 +113,7 @@ mod system {
     }
 
     pub fn replace(text: &str) -> Result<(u64, Snapshot), String> {
-        let _guard = open()?;
+        let guard = open()?;
         // Copy memory-backed formats, including Unicode, HTML, RTF, file lists and DIBs.
         // GDI handles and private objects cannot be copied as bytes.
         let mut snapshot = Vec::new();
@@ -127,6 +127,14 @@ mod system {
             }
         }
         raw::set_string(text).map_err(|_| "Could not copy the transcript.")?;
+        // CloseClipboard adds synthesized text formats and advances the sequence.
+        // Reopen before sampling it so an intervening copy cannot be pasted instead.
+        drop(guard);
+        let _guard = open()?;
+        let mut current = Vec::new();
+        if raw::get_string(&mut current).is_err() || current != text.as_bytes() {
+            return Err("The clipboard changed during dictation.".into());
+        }
         let change = raw::seq_num().ok_or("Clipboard sequence unavailable.")?;
         Ok((change.get() as u64, snapshot))
     }
