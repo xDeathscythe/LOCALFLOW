@@ -24,6 +24,7 @@ export const createContentIndex = context => {
     db.exec(`CREATE TRIGGER IF NOT EXISTS search_${name} AFTER ${event} ${when} BEGIN INSERT INTO search_dirty(id) SELECT ${value} WHERE ${value} IS NOT NULL AND NOT EXISTS(SELECT 1 FROM search_dirty WHERE id=${value}); END;`);
   if (!db.prepare('SELECT 1 FROM search_pages LIMIT 1').get()) db.exec(`${mark} SELECT id FROM pages`);
   const statements = Object.fromEntries(Object.entries({
+    preview: 'SELECT content FROM documents WHERE id=?',
     dirty: 'SELECT id FROM search_dirty LIMIT ?', clean: 'DELETE FROM search_dirty WHERE id=?', left: 'SELECT count(*) AS count FROM search_dirty', rowid: 'SELECT rowid FROM search_pages WHERE id=?', add: 'INSERT INTO search_pages(id) VALUES(?)', drop: 'DELETE FROM search_pages WHERE rowid=?',
     text: 'INSERT INTO search_text(rowid,title,body) VALUES(?,?,?)', erase: 'DELETE FROM search_text WHERE rowid=?', unlink: 'DELETE FROM page_links WHERE source=?', link: 'INSERT INTO page_links VALUES(?,?,?,?,?)', unremind: 'DELETE FROM page_reminders WHERE page=?', remind: 'INSERT OR REPLACE INTO page_reminders VALUES(?,?,?,?,?,?)',
     file: 'SELECT text FROM attachment_text WHERE url=?', files: 'DELETE FROM attachment_pages WHERE page=?', attach: 'INSERT OR IGNORE INTO attachment_pages VALUES(?,?)', document: 'SELECT content,rich FROM documents WHERE id=?', row: "SELECT payload FROM database_rows INDEXED BY database_rows_page WHERE database_id=? AND json_extract(payload,'$.pageId')=?",
@@ -76,6 +77,10 @@ export const createContentIndex = context => {
   }
 
   return { methods: {
+    searchPreviewRead({ id }) {
+      if (find(id)?.kind !== 'note') throw new Error('Note not found.');
+      return statements.preview.get(id).content.slice(0, 6000);
+    },
     searchIndex({ budget = 60 } = {}) { return { left: work(Math.min(500, budget)) }; },
     /** filters: { title, in, database, kind: [], createdFrom, createdTo, editedFrom, editedTo, archived }; sort: best, edited, edited_old, created, created_old */
     /** `accept(id)`: a further test of other modules (the people filter), applied to every match before the limit. */
@@ -118,5 +123,5 @@ export const createContentIndex = context => {
     },
     attachmentPending() { return db.prepare('SELECT DISTINCT p.url FROM attachment_pages p LEFT JOIN attachment_text t ON t.url=p.url WHERE t.url IS NULL LIMIT 20').all().map(row => row.url); },
     attachmentStore({ url, text }) { db.prepare('INSERT OR REPLACE INTO attachment_text VALUES(?,?)').run(url, String(text || '').slice(0, 500_000)); for (const { page } of db.prepare('SELECT page FROM attachment_pages WHERE url=?').all(url)) db.prepare(`${mark} VALUES(?)`).run(page); return true; },
-  }, reads: ['attachmentPending'] };
+  }, reads: ['attachmentPending', 'searchPreviewRead'] };
 };

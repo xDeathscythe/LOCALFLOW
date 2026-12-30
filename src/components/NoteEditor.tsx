@@ -61,9 +61,9 @@ export function NoteEditor({ onReady, presentPage, content, document: noteDocume
   useEffect(() => setHandle(null), [comments, finding]);
   useEffect(() => { let live = true; void loadPeople(); void aiEnabled().then(value => { if (live) setAi(value); }); return () => { live = false; }; }, []);
   const editorRef = useRef<Editor | null>(null), pressed = useRef({ x: 0, y: 0 });
+  const extensions = useMemo(() => [...noteExtensions(id => bridge.current.openNote!(id), bridge.current), FreshCaret, BlockKeys, Triggers, Find, Suggest], []);
   const editor = useEditor({
-    immediatelyRender: false, editable,
-    extensions: [...noteExtensions(id => bridge.current.openNote!(id), bridge.current), FreshCaret, BlockKeys, Triggers, Find, Suggest],
+    immediatelyRender: false, editable, extensions,
     content: noteDocument || html || content, contentType: noteDocument ? 'json' : html ? 'html' : 'markdown',
     editorProps: {
       attributes: { class: 'noteProse markdownBody', 'aria-label': 'Note content', role: 'textbox', 'aria-multiline': 'true' },

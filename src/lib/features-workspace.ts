@@ -63,6 +63,7 @@ export interface WorkspaceFeatures {
   backupApply(value: { path: string }): ExportJob;
 
   search(value: { query: string; scope?: string; filters?: SearchFilters; sort?: SearchSort; limit?: number }): { results: SearchResult[]; total: number; /** pages still to be indexed */ left: number };
+  searchPreviewRead(value: { id: string }): string;
   backlinks(value: { id: string }): PageBacklink[];
 
   workspaceRead(): Workspace;

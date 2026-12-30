@@ -22,6 +22,13 @@ try {
     assert.equal(text.slice(...range), expected);
   }
   assert.deepEqual(marksIn('A recent page', []), []);
+  const preview = store.create({ label: 'Preview', content: '🌿東京'.repeat(2000), html: '<p>Rich content</p>' });
+  assert.equal(store.searchPreviewRead({ id: preview.id }), preview.content.slice(0, 6000));
+  store.save({ ...preview, content: 'Changed' });
+  assert.equal(store.searchPreviewRead({ id: preview.id }), 'Changed');
+  store.remove(preview.id);
+  assert.throws(() => store.searchPreviewRead({ id: preview.id }), /not found/);
+  store.trashDelete({ ids: [preview.id] });
   const plan = store.create({ label: 'LocalFlow plan', content: '# Plan\n\nWe go to **Zürich** on Monday. 東京タワーに行きました。' }), other = store.create({ label: 'Đorđe notes', parentId: plan.id, document: { type: 'doc', content: [{ type: 'paragraph', attrs: { blockId: 'b1' }, content: [{ type: 'text', text: 'see the ' }, { type: 'text', text: 'plan', marks: [{ type: 'link', attrs: { href: `localflow-note://${plan.id}` } }] }] }, { type: 'paragraph', attrs: { blockId: 'b2' }, content: [{ type: 'text', text: 'second harvest' }, { type: 'pageMention', attrs: { id: plan.id } }] }] }, content: 'see the [plan](localflow-note://x)\n\nsecond harvest' });
   assert.deepEqual(titles('flow'), ['LocalFlow plan'], 'inside a word of a title'); assert.deepEqual(titles('ZURICH'), ['LocalFlow plan']); assert.deepEqual(titles('東京'), ['LocalFlow plan']); assert.deepEqual(titles('京都'), []); assert.deepEqual(titles('dorde'), ['Đorđe notes']); assert.deepEqual(titles('"on monday"'), ['LocalFlow plan']); assert.deepEqual(titles('"monday on"'), []); assert.deepEqual(titles('" ( * AND'), []);
   assert.deepEqual(titles({ query: 'zurich', filters: { title: true } }), []); assert.deepEqual(titles({ query: 'plan', filters: { in: plan.id } }), ['Đorđe notes']); assert.deepEqual(titles({ query: '', sort: 'created_old' }), ['LocalFlow plan', 'Đorđe notes']); assert.deepEqual(titles({ query: 'plan', filters: { kind: ['database'] } }), []);

@@ -15,7 +15,7 @@ const p = (...content) => ({ type: 'paragraph', content: content.map(value => ty
 let note, count = 0;
 const shot = async name => { if (process.env.LOCALFLOW_SHOTS) await page.screenshot({ path: path.join(process.env.LOCALFLOW_SHOTS, `${theme}-${name}.png`) }); };
 const open = async (content = [p()], label = `Page ${++count}`) => {
-  note = await app.call('notes-create', { label, content: '', document: { type: 'doc', content } }); await page.locator('.notesPageTreeRow', { hasText: label }).first().click();
+  note = await app.call('notes-create', { label, content: '', document: { type: 'doc', content } }); await page.locator(`.notesPageTreeRow[data-id="${note.id}"]`).first().click();
   await page.waitForFunction(id => document.querySelector(`.richNoteEditor[data-note-id="${id}"] .noteProse`)?.editor, note.id); await wait(150); return note;
 };
 const inEditor = (work, value) => page.evaluate(([source, value]) => { const editor = document.querySelector('.noteDocumentScroll .noteProse').editor; return (0, eval)(`(${source})`)(editor, value); }, [work.toString(), value]);

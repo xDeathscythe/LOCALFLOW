@@ -135,6 +135,7 @@ try {
     await page.keyboard.press(`${mod}+k`); const input = page.getByRole('combobox', { name: 'Search pages and commands' });
     await page.locator('.wsPreview > strong').filter({ hasText: await title.inputValue() }).waitFor();
     assert(!app.calls.slice(before).some(([, name]) => name === 'search'), 'recents need no search');
+    assert(app.calls.slice(before).some(([, name]) => name === 'searchPreviewRead'), 'the preview reads only the text excerpt');
     await measure('search window: typed word to first result', async () => { await input.fill('lavender'); await page.getByRole('option').filter({ hasText: 'Field journal' }).locator('mark').first().waitFor(); });
     const beforeOpen = app.calls.length;
     await page.keyboard.press('Enter'); await titled('Field journal');

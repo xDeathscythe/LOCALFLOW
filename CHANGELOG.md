@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Search previews show the first 6,000 characters without loading the full editor document. Notes reuses its editing tools while you work on a page.
 - Switching notes reuses the page list. Search shows recent pages immediately and highlights matches faster in long notes. Creating a page saves only the new entry in the workspace tree.
 - Clicking outside LocalFlow on Windows no longer reveals a second title bar behind the tabs.
 - The desktop notch takes up less space when open. Its three buttons have a larger blue highlight and less padding.

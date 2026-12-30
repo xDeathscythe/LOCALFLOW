@@ -52,7 +52,15 @@ export function Palette({ items, commands, within, close, open, create }: { item
   }, [found, recent, showRecent, commands, words, only, narrowed, query, context]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
-  useEffect(() => { if (!shown || shown.kind !== 'note' || innerWidth < 900) { setPreview(null); return; } let live = true; const timer = setTimeout(() => { void window.localflow.notesRead(shown.id).then(note => { if (live) setPreview({ id: note.id, text: previewText(note.content.slice(0, 6000)) }); }).catch(() => {}); }, 140); return () => { live = false; clearTimeout(timer); }; }, [shown?.id]);
+  const previewId = shown?.kind === 'note' ? shown.id : undefined;
+  useEffect(() => {
+    if (!previewId || innerWidth < 900) { setPreview(null); return; }
+    let live = true;
+    void window.localflow.notesCall('searchPreviewRead', { id: previewId }).then(text => {
+      if (live) setPreview({ id: previewId, text: previewText(text) });
+    }).catch(() => { if (live) setPreview(null); });
+    return () => { live = false; };
+  }, [previewId]);
   const run = (entry: Entry | undefined, event?: { metaKey: boolean; ctrlKey: boolean; altKey: boolean }) => { if (!entry) return; close(); if (entry.kind === 'command') entry.command.run(); else if (entry.kind === 'create') create(entry.label); else open(entry.result.blockId ? `${entry.result.id}#block-${entry.result.blockId}` : entry.result.id, event && modKey(event) ? { newTab: true } : event?.altKey ? { peek: 'side' } : undefined); };
   // Enter right after typing belongs to the words just typed, not to the list still on the screen.
   const waiting = useRef<{ metaKey: boolean; ctrlKey: boolean; altKey: boolean } | null>(null), fresh = only || !query.trim() || found?.query === query;

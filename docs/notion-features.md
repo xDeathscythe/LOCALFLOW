@@ -798,7 +798,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. Search reuses normalized titles until they change. notes-workspace.test covers 20,000 pages. ui-workspace.test step search |
+| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. Search reuses normalized titles and previews the first 6,000 characters. notes-workspace.test covers 20,000 pages. ui-workspace.test step search |
 | search.sort | Sort: best match, last edited newest/oldest, created newest/oldest | 2020-01 | local | done | best, last edited, oldest edit, newest, oldest |
 | search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | done | title only, kind, in page, created or edited in a range, people: made, changed, assigned, mentioned or commented (search-people.mjs; among the 200 best matches). tabs-previews.test. Teamspaces do not exist in LocalFlow |
 | search.archived | Filter content status: include archived | 2026-03 | local | done | filter "Archived too" |
