@@ -11,13 +11,35 @@ export const views: Record<ViewId, string> = { home: 'Home', inbox: 'Inbox', cal
 export const viewRef = (id: ViewId) => `view:${id}`;
 /** A place in Notes: "view:home", or a page with an optional block or database view: "id", "id#block-x", "id?view=y". */
 export function parseRef(ref: string) { if (ref.startsWith('view:')) return { view: ref.slice(5) as ViewId, id: '', anchor: '', viewId: '' }; const [, id = '', viewId = '', anchor = ''] = /^([\w-]+)(?:\?view=([^#]+))?(?:#(.+))?$/.exec(ref) || []; return { view: undefined, id, anchor, viewId }; }
-export const findNode = (items: NoteNode[], id: string): NoteNode | undefined => { for (const item of items) { if (item.id === id) return item; const inner = item.children && findNode(item.children, id); if (inner) return inner; } return undefined; };
+// Page lookups share the index of one immutable tree returned by the host.
+type Branch = { node: NoteNode; parent?: Branch };
+const indexes = new WeakMap<NoteNode[], Map<string, Branch>>();
+function pageIndex(items: NoteNode[]) {
+  const known = indexes.get(items);
+  if (known) return known;
+  const index = new Map<string, Branch>();
+  const visit = (nodes: NoteNode[], parent?: Branch) => {
+    for (const node of nodes) {
+      const branch = { node, parent };
+      index.set(node.id, branch);
+      if (node.children?.length) visit(node.children, branch);
+    }
+  };
+  visit(items);
+  indexes.set(items, index);
+  return index;
+}
+export const findNode = (items: NoteNode[], id: string) => pageIndex(items).get(id)?.node;
+export const parentOf = (items: NoteNode[], id: string) => pageIndex(items).get(id)?.parent?.node;
 /** From the top page down to the page itself. */
-export const trailOf = (items: NoteNode[], id: string): NoteNode[] => { for (const item of items) { if (item.id === id) return [item]; const inner = trailOf(item.children || [], id); if (inner.length) return [item, ...inner]; } return []; };
-export const parentOf = (items: NoteNode[], id: string) => trailOf(items, id).at(-2);
+export function trailOf(items: NoteNode[], id: string) {
+  const path: NoteNode[] = [];
+  for (let branch = pageIndex(items).get(id); branch; branch = branch.parent) path.push(branch.node);
+  return path.reverse();
+}
 export const flatNodes = (items: NoteNode[]): NoteNode[] => items.flatMap(item => [item, ...flatNodes(item.children || [])]);
 export const shownNodes = (items: NoteNode[]): NoteNode[] => items.filter(item => !item.presentation?.template && !item.presentation?.archived);
-export const siblingsOf = (items: NoteNode[], id: string) => shownNodes(trailOf(items, id).length > 1 ? parentOf(items, id)!.children || [] : items);
+export const siblingsOf = (items: NoteNode[], id: string) => shownNodes(parentOf(items, id)?.children ?? items);
 export const lookOf = (item?: { presentation?: IconValue } | null): IconValue => ({ icon: item?.presentation?.icon, iconText: item?.presentation?.iconText });
 export const pageLink = (ref: string) => `localflow-note://${ref}`;
 

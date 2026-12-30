@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AudioLines, ChevronDown, Languages, Mic, ShieldAlert, Upload } from 'lucide-react';
+import { AudioLines, ChevronDown, Mic, ShieldAlert, Upload } from 'lucide-react';
 import { errorText, type MeetingRun, type MeetingSources, type MeetingState } from '../lib/meetings';
 import { MeetingConsent } from './MeetingConsent';
 import { MeetingIcon } from './MeetingIcon';
@@ -21,14 +21,14 @@ export function MeetingPermissions({ sources, refresh }: { sources: MeetingSourc
 export function MeetingStart({ state, busy, run }: { state: MeetingState | null; busy: boolean; run: MeetingRun }) {
   const [sources, setSources] = useState<MeetingSources | null>(null);
   const [error, setError] = useState('');
-  const [title, setTitle] = useState(''), [processId, setProcessId] = useState('system'), [microphone, setMicrophone] = useState('');
+  const [title, setTitle] = useState(''), [processId, setProcessId] = useState(''), [microphone, setMicrophone] = useState('');
   const offer = state?.offer;
   const refresh = async () => {
     try {
       const next = await window.localflow.meetingCall<MeetingSources>('sources');
       setSources(next); setError('');
       // The app that is in a call right now is the likely one; otherwise the whole computer always works.
-      setProcessId(current => current === 'system' && next.candidates.length === 1 ? String(next.candidates[0].processId) : current);
+      setProcessId(current => current || (next.candidates.length === 1 ? String(next.candidates[0].processId) : 'system'));
     } catch (failure) { setError(errorText(failure)); }
   };
   useEffect(() => {
@@ -42,25 +42,33 @@ export function MeetingStart({ state, busy, run }: { state: MeetingState | null;
     if (offer?.microphoneDeviceId) setMicrophone(offer.microphoneDeviceId);
   }, [offer?.id]);
   const applications = [...new Map([...(sources?.sessions || []), ...(offer?.processId ? [{ processId: offer.processId, application: offer.application || 'Call' }] : [])].map(session => [session.processId, session.application])).entries()];
-  const application = applications.find(([id]) => String(id) === processId)?.[1];
-  const start = () => run(offer ? 'accept' : 'start', { processId: processId === 'system' ? 0 : Number(processId), loopbackMode: processId === 'system' ? 'system' : 'process', microphoneDeviceId: microphone || undefined, application, ...(title.trim() ? { title: title.trim() } : {}) });
+  const source = processId || 'system';
+  const missingSource = source !== 'system' && !applications.some(([id]) => String(id) === source);
+  const application = applications.find(([id]) => String(id) === source)?.[1];
+  const start = () => !missingSource && run(offer ? 'accept' : 'start', { processId: source === 'system' ? 0 : Number(source), loopbackMode: source === 'system' ? 'system' : 'process', microphoneDeviceId: microphone || undefined, application, ...(title.trim() ? { title: title.trim() } : {}) });
   return <section className="meetingStart" data-offer={Boolean(offer)} aria-label="New meeting">
     {sources && <MeetingPermissions sources={sources} refresh={refresh} />}
     <form onSubmit={event => { event.preventDefault(); void start(); }}>
       {offer && <p className="meetingStartOffer">{offer.kind === 'calendar' ? 'Scheduled now' : offer.application ? `${offer.application} is in a call` : 'Ready to record'}<button type="button" disabled={busy} onClick={() => void run('decline')}>Not now</button></p>}
-      <input className="meetingStartTitle" value={title} onChange={event => setTitle(event.target.value)} placeholder={offer?.title || 'What is this meeting about?'} aria-label="Meeting title" maxLength={160} />
+      <div className="meetingStartHeading"><h2>New meeting</h2><button type="button" className="meetingButton" title="Make a meeting with transcript and summary from a recording: WAV, MP3, M4A, AAC, OGG, WebM or FLAC" disabled={busy || !state} onClick={() => void run('import', title.trim() ? { title: title.trim() } : {}).then(made => { if (made) setTitle(''); })}><Upload size={15} />Upload a recording</button></div>
+      <label className="meetingTitleLabel">Title <small>(optional)</small>
+        <input className="meetingStartTitle" value={title} onChange={event => setTitle(event.target.value)} placeholder={offer?.title || 'What is this meeting about?'} aria-label="Meeting title" maxLength={160} />
+      </label>
       <div className="meetingStartRow">
-        <label className="meetingPick"><AudioLines size={15} /><span>{application || 'All computer audio'}</span><ChevronDown size={13} />
-          <select value={processId} aria-label="Call audio" onFocus={() => void refresh()} onChange={event => setProcessId(event.target.value)}><option value="system">All computer audio</option>{sources?.processLoopback !== false && applications.map(([id, name]) => <option key={id} value={id}>{name || `Application ${id}`}</option>)}</select></label>
-        <label className="meetingPick"><Mic size={15} /><span>{sources?.devices.find(device => device.id === microphone)?.label || 'Default microphone'}</span><ChevronDown size={13} />
+        <label className="meetingPick"><b>Call audio</b><AudioLines size={16} /><span>{missingSource ? 'Choose another app' : application || 'All computer audio'}</span><ChevronDown size={13} />
+          <select value={source} aria-label="Call audio" onFocus={() => void refresh()} onChange={event => setProcessId(event.target.value)}><option value="system">All computer audio</option>{missingSource && <option value={source} disabled>App unavailable</option>}{sources?.processLoopback !== false && applications.map(([id, name]) => <option key={id} value={id}>{name || `Application ${id}`}</option>)}</select></label>
+        <label className="meetingPick"><b>Microphone</b><Mic size={16} /><span>{sources?.devices.find(device => device.id === microphone)?.label || 'Default microphone'}</span><ChevronDown size={13} />
           <select value={microphone} aria-label="Microphone" onChange={event => setMicrophone(event.target.value)}><option value="">Default microphone</option>{sources?.devices.filter(device => device.source === 'microphone').map(device => <option key={device.id} value={device.id}>{device.label}</option>)}</select></label>
-        <button className="meetingPrimary" disabled={busy || sources?.supported === false}><MeetingIcon size={16} />Transcribe</button>
+        <div className="meetingStartLanguages"><b>Spoken languages</b><MeetingLanguages value={state?.settings.languages || []} disabled={busy || !state} onChange={languages => void run('configure', { languages })} /></div>
+      </div>
+      <div className="meetingStartActions">
+        {state?.consent && <div className="meetingStartMore">
+          <p>Tell everyone before you start. If you use headphones, paste the notice in chat.</p>
+          <MeetingConsent meeting={state} />
+        </div>}
+        <button type="submit" className="meetingPrimary" disabled={busy || missingSource || !sources || sources.supported === false}><MeetingIcon size={16} />Start transcription</button>
       </div>
     </form>
-    <div className="meetingStartLanguages"><Languages size={15} /><span>Spoken</span><MeetingLanguages value={state?.settings.languages || []} disabled={busy || !state} onChange={languages => void run('configure', { languages })} />
-      <span className="meetingStartMore"><MeetingConsent meeting={state} />
-        <button type="button" className="meetingButton" title="Make a meeting with transcript and summary from a recording: WAV, MP3, M4A, AAC, OGG, WebM or FLAC" disabled={busy || !state} onClick={() => void run('import', title.trim() ? { title: title.trim() } : {}).then(made => { if (made) setTitle(''); })}><Upload size={15} />Upload a recording</button></span></div>
-    <p className="meetingNoticeHint">Use speakers and unmute your call microphone. With headphones, others won’t hear the notice. Paste it in chat instead.</p>
-    {[...(sources?.supported === false && !sources.warnings?.length ? ['Meeting audio cannot be recorded on this computer, so Transcribe is off.'] : []), ...(sources?.warnings || []), ...(error ? [error] : [])].map((message, index) => <p className="meetingProblem" key={index}>{message}</p>)}
+    {[...(sources?.supported === false && !sources.warnings?.length ? ['Recording is unavailable. You can still upload a recording.'] : []), ...(sources?.warnings || []), ...(error ? [error] : [])].map((message, index) => <p className="meetingProblem" key={index}>{message}</p>)}
   </section>;
 }

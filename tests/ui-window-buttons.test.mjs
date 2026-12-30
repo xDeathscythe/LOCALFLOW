@@ -13,6 +13,13 @@ const blocked = async () => {
 try {
   const parent = await app.call('notes-create', { kind: 'folder', label: 'Plans' }), child = await app.call('notes-create', { label: 'Garden', parentId: parent.id });
   await app.section('notes'); await page.evaluate(id => window.dispatchEvent(new CustomEvent('localflow-open-page', { detail: { id } })), child.id); await page.waitForFunction(() => document.querySelector('[aria-label="Note title"]')?.value === 'Garden');
+  const header = await page.locator('.workspaceHeader').boundingBox();
+  assert.equal(header.height, 32);
+  for (const selector of ['.windowNavigation', '.nativeWindowButtons', '.notePageTabs']) {
+    const box = await page.locator(selector).boundingBox();
+    assert(Math.abs(box.y + box.height / 2 - header.y - header.height / 2) <= 1, selector);
+  }
+  assert.equal(await page.locator('.notePageTabs').evaluate(el => el.scrollHeight - el.clientHeight), 0);
   assert.deepEqual(await blocked(), [], 'with the sidebar');
   await page.keyboard.press('Control+\\'); await page.getByRole('button', { name: 'Show sidebar', exact: true }).waitFor(); assert.deepEqual(await blocked(), [], 'without the sidebar'); await page.getByRole('button', { name: 'Show sidebar', exact: true }).click(); await page.locator('.notesTreePane').waitFor();
   await page.locator('.askToggle').click(); await page.getByRole('complementary', { name: 'Ask AI' }).waitFor(); assert.deepEqual(await blocked(), [], 'with Ask AI');

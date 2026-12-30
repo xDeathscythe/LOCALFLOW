@@ -1,6 +1,6 @@
-// The notch on the phone has the shape and the springs of the one on the computer.
+// Desktop and phone share the resting handle and springs. The phone keeps larger touch targets.
 import assert from 'node:assert/strict';
-import { MARGIN, outline, RAIL, REST } from '../mobile/src/ui/notch-shape.ts';
+import { MARGIN, outline, RAIL, REST, SWEEP } from '../mobile/src/ui/notch-shape.ts';
 import { advance, aim, rests, springs, track } from '../mobile/src/ui/spring.ts';
 
 const near = (actual, expected, tolerance, message) => assert(Math.abs(actual - expected) <= tolerance, `${message}: ${actual}, expected ${expected}`);
@@ -25,10 +25,30 @@ const element = () => new Proxy({ style: { setProperty() {} }, dataset: {}, chil
 Object.assign(globalThis, { window: globalThis, document: { querySelector: element, body: element() }, edge: { region() {} }, requestAnimationFrame() {} });
 await import('../public/edge-shape.js');
 const centred = (right, numbers) => Array.from({ length: numbers.length / 2 }, (_, i) => [right - numbers[2 * i], numbers[2 * i + 1] - (numbers[1] + numbers.at(-1)) / 2]);
-for (const [depth, height] of [[edgeShape.size.rest, edgeShape.size.restHeight], [16, 100], [edgeShape.size.rail, edgeShape.size.railHeight], [48.6, 149.5]]) {
-  const drawn = centred(RAIL.depth + MARGIN, outline(depth, height).match(/-?[\d.]+/g).map(Number)), expected = centred(260, edgeShape.outline(depth, height).flat());
-  assert.equal(drawn.length, expected.length);
-  drawn.forEach((point, i) => { near(point[0], expected[i][0], .011, `Depth ${depth}, point ${i}`); near(point[1], expected[i][1], .011, `Depth ${depth}, point ${i}`); });
+const mobile = (depth, height) => centred(RAIL.depth + MARGIN, outline(depth, height).match(/-?[\d.]+/g).map(Number));
+const desktop = (depth, height) => centred(260, edgeShape.outline(depth, height).flat());
+const { rest, restHeight, rail, railHeight, flare } = edgeShape.size;
+assert.deepEqual(REST, { depth: rest, height: restHeight });
+assert.deepEqual(RAIL, { depth: 48, height: 148 });
+assert.deepEqual([rail, railHeight], [34, 105]);
+const handle = desktop(rest, restHeight);
+mobile(rest, restHeight).forEach(([x, y], i) => {
+  near(x, handle[i][0], .011, `Handle x ${i}`); near(y, handle[i][1], .011, `Handle y ${i}`);
+});
+// Both outlines must meet the screen edge, stay centred, and reach the requested depth
+// even between layouts and during the spring's overshoot.
+for (const [draw, width, tall, sweep] of [[mobile, RAIL.depth, RAIL.height, SWEEP], [desktop, rail, railHeight, flare]]) {
+  for (const [depth, height] of [[rest, restHeight], [16, 100], [width, tall], [width + .6, tall + 1.5]]) {
+    const points = draw(depth, height);
+    assert.equal(points.length, 16);
+    near(points[0][0], 0, .011, 'Screen edge');
+    near(points[3][1], -height / 2, .011, 'Top of body');
+    near(points[7][0], depth, .011, 'Depth');
+    if (depth === width) near(points[0][1], -height / 2 - sweep, .011, 'Open curve');
+    points.slice(0, 8).forEach(([x, y], i) => {
+      const [otherX, otherY] = points.at(-1 - i);
+      near(x, otherX, .011, `Depth ${depth}, x ${i}`); near(y, -otherY, .011, `Depth ${depth}, y ${i}`);
+    });
+  }
 }
-assert.deepEqual([REST, RAIL], [{ depth: edgeShape.size.rest, height: edgeShape.size.restHeight }, { depth: edgeShape.size.rail, height: edgeShape.size.railHeight }]);
 console.log('NOTCH_MOTION_OK the phone and the computer: springs, uneven frames, turning around, shape');

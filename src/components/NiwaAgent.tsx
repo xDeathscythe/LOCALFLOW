@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Asterisk, Mic, AudioLines, Square, Settings2, PanelRight, Plus, MessageCircle } from 'lucide-react';
+import { Sparkles, Mic, AudioLines, Square, Settings2, PanelRight } from 'lucide-react';
 import { NiwaVoice, type NiwaApproval, type NiwaSettings, type NiwaSnapshot } from '../lib/niwa';
 import { useChatMessages } from '../lib/chat-messages';
 import { AgentComposer } from './AgentComposer';
@@ -9,6 +9,7 @@ import { ProjectSidebar } from './ProjectSidebar';
 import { ChatMessage } from './ChatMessage';
 import type { AgentActivity } from '../lib/workspace';
 import { BrowserConnection } from './BrowserConnection';
+import { StormyTabs } from './StormyTabs';
 import { GardenSpace } from './garden/GardenSpace';
 import './garden/garden-space.css';
 import { Approval } from './Approval';
@@ -16,16 +17,15 @@ import { Connectors } from './Connectors';
 import { ClaudeNotice, ClaudeSetup, ClaudeTasks } from './ClaudeTasks';
 import { useClaudeTasks } from '../lib/claude';
 
-export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording, microphoneBusy, claimMicrophone, releaseMicrophone, onLocalRecord, onVoiceActive, onListening, onMode, onOpen }: {
-  openNote: (id: string) => void; sidebar: HTMLElement | null; visible: boolean; shortcutLabel: string; recording: boolean; microphoneBusy: boolean; onLocalRecord: () => void; onVoiceActive: (active: boolean) => void; onMode: (mode: string) => void;
+export function NiwaAgent({ connected, header, garden, openNote, sidebar, visible, shortcutLabel, recording, microphoneBusy, claimMicrophone, releaseMicrophone, onLocalRecord, onVoiceActive, onListening, onMode, onOpen }: {
+  connected: boolean; header: HTMLElement | null; garden: boolean; openNote: (id: string) => void; sidebar: HTMLElement | null; visible: boolean; shortcutLabel: string; recording: boolean; microphoneBusy: boolean; onLocalRecord: () => void; onVoiceActive: (active: boolean) => void; onMode: (mode: string) => void;
   claimMicrophone: () => boolean; releaseMicrophone: () => void;
   onListening: (active: boolean) => void; onOpen: () => void;
 }) {
   const [snapshot, setSnapshot] = useState<NiwaSnapshot | null>(null);
-  const [garden, setGarden] = useState(true);
   const { messages, receive: receiveMessage, replace: replaceMessages, prepend: prependMessages, clear: clearMessages } = useChatMessages();
   const [work, setWork] = useState<ChatWork | undefined>();
-  const [draftKey, setDraftKey] = useState(0);
+  const [loadingModels, setLoadingModels] = useState(false);
   const [messageLimit, setMessageLimit] = useState(100);
   const [messageOffset, setMessageOffset] = useState(0), [loadingEarlier, setLoadingEarlier] = useState(false);
   const conversationId = useRef<string | undefined>(undefined);
@@ -84,7 +84,7 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
     }, active => { setMicrophoneActive(active); onListening(active); });
     void act(refresh);
     const unsubscribe = window.localflow.onNiwaEvent(event => {
-      if (event.type === 'conversation') { clearMessages(); setMessageLimit(100); setDraftKey(current => current + 1); setViewedDiff(null); setFocusedFile(undefined); setActivities([]); followTail.current = true; void act(refresh); }
+      if (event.type === 'conversation') { clearMessages(); setMessageLimit(100); setViewedDiff(null); setFocusedFile(undefined); setActivities([]); followTail.current = true; void act(refresh); }
       if (event.type === 'projects') void act(async () => { const projects = await window.localflow.niwaProjects(); setSnapshot(current => current && { ...current, projects }); });
       if (event.type === 'work') setWork(event.work);
       if (event.activity) setActivities(current => [...current.filter(item => item.id !== event.activity!.id), event.activity!]);
@@ -96,7 +96,6 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
       if (event.type === 'error') setError(event.message!);
       if (event.type === 'sdp') void act(() => voice.current!.answer(event.sdp!));
       if (event.type === 'voice') {
-        if (event.active) setGarden(false);
         if (event.active && session.current === 'stopping') return;
         // A previous session may finish stopping while its replacement negotiates.
         // Failure to start the replacement is handled by its rejected start promise.
@@ -113,7 +112,7 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
   useEffect(() => { if (visible && followTail.current) tail.current?.scrollIntoView({ block: 'nearest' }); }, [messages, visible, work, diff]);
   const beginTalk = async () => {
     if (session.current === 'stopping') { talkSources.current.clear(); return; }
-    if (microphoneBusy || !claimMicrophone()) { talkSources.current.clear(); setError('Finish the current dictation before opening Niwa’s microphone.'); return; }
+    if (microphoneBusy || !claimMicrophone()) { talkSources.current.clear(); setError('Finish the current dictation before opening Stormy’s microphone.'); return; }
     const needsStart = session.current === 'idle';
     if (needsStart) {
       session.current = 'starting'; sessionVersion.current++;
@@ -159,10 +158,22 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
     await act(() => window.localflow.niwaStopVoice());
     session.current = 'idle';
   };
+  const openModels = () => connected ? void refreshModels() : window.dispatchEvent(new CustomEvent('localflow-open-section', { detail: { section: 'settings', tab: 'niwa' } }));
+  const refreshModels = async () => {
+    setLoadingModels(true);
+    try {
+      const next = await window.localflow.niwaModels();
+      setSnapshot(value => value && value.conversationId === next.conversationId ? { ...value, ...next } : value);
+    } catch (failure) { setError(String(failure)); }
+    finally { setLoadingModels(false); }
+  };
+  useEffect(() => {
+    if (visible && connected && snapshot?.conversationId) void refreshModels();
+  }, [visible, connected, snapshot?.conversationId]);
   const configure = async (patch: Partial<NiwaSettings>) => act(async () => {
     const settings = await window.localflow.niwaConfigure(patch); setSnapshot(current => current && { ...current, settings }); onMode(settings.voiceMode);
   });
-  const send = async (text: string) => { setError(''); followTail.current = true; await window.localflow.niwaSend(text); };
+  const send = async (text: string, notes?: { id: string; title: string }[]) => { setError(''); followTail.current = true; await window.localflow.niwaSend(text, notes || []); };
   // Claude works beside Codex and voice, so its tasks can start while either is busy.
   const usesClaude = Boolean(snapshot?.claude) && snapshot?.settings.agent === 'claude';
   const startClaude = async (text: string) => { setError(''); const task = await window.localflow.claudeStart(text); showTask(task.id); };
@@ -171,24 +182,22 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
   const viewChanges = useCallback((patch: string, file?: string) => { setViewedDiff(patch); setFocusedFile(file); setShowDiff(true); }, []);
   const undoChanges = useCallback(async (patch: string) => { try { setError(''); await window.localflow.niwaUndoChanges(patch); } catch (error) { setError(String(error)); } }, []);
   const lastAssistantId = messages.filter(message => message.role === 'assistant').at(-1)?.id;
-  const currentChat = snapshot?.projects?.chats.find(chat => chat.id === snapshot.projects?.activeId);
-  const openingTask = useRef(false);
-  useEffect(() => { if (visible) { setGarden(!openingTask.current); openingTask.current = false; } }, [visible]);
   useEffect(() => {
-    const open = () => { openingTask.current = !visible; setGarden(false); setOpenTask(''); onOpen(); };
+    const open = () => { setOpenTask(''); onOpen(); };
     window.addEventListener('localflow-open-niwa-chat', open);
     return () => window.removeEventListener('localflow-open-niwa-chat', open);
-  }, [visible, onOpen]);
-  const reviewTask = (id: string) => { openingTask.current = !visible; setGarden(false); showTask(id); if (!visible) onOpen(); };
-  return <>{sidebar && visible && snapshot?.projects && <ProjectSidebar target={sidebar} projects={snapshot.projects} disabled={active || busy} run={async work => { setGarden(false); await act(work); }} />}
-    <GardenSpace visible={visible && garden} claimMicrophone={() => !microphoneBusy && claimMicrophone()} releaseMicrophone={releaseMicrophone} openNote={openNote} openChat={() => setGarden(false)} />
-    <ClaudeNotice tasks={claude.tasks} shown={visible && !garden} open={reviewTask} />
-    <section className={`niwaPage ${showDiff ? 'withDiff' : ''}`} hidden={!visible || garden}>
+  }, [onOpen]);
+  const reviewTask = (id: string) => { showTask(id); onOpen(); };
+  return <>
+    {snapshot?.projects && <StormyTabs header={visible ? header : null} projects={snapshot.projects} disabled={active || busy} run={act} />}
+    {sidebar && (visible || garden) && snapshot?.projects && <ProjectSidebar target={sidebar} projects={snapshot.projects} disabled={active || busy} run={async work => { await act(work); onOpen(); }} />}
+    <GardenSpace visible={garden} claimMicrophone={() => !microphoneBusy && claimMicrophone()} releaseMicrophone={releaseMicrophone} openNote={openNote} openChat={onOpen} />
+    <ClaudeNotice tasks={claude.tasks} shown={visible} open={reviewTask} />
+    <section className={`niwaPage ${showDiff ? 'withDiff' : ''}`} hidden={!visible}>
     <div className="niwaConversation">
-    <button className="backToGarden" onClick={() => setGarden(true)}><ArrowLeft size={14} />Garden</button>
-    <header className="niwaToolbar"><div className="agentChatTab"><MessageCircle size={14} /><strong className="agentChatTitle">{currentChat?.label || 'Niwa'}</strong></div><button className="newChatButton" aria-label="New chat" title="New chat" disabled={active || busy} onClick={() => void act(async () => { if (currentChat) await window.localflow.niwaNewChat(currentChat.folderId); else { const folder = await window.localflow.niwaAddProject(); if (folder) await window.localflow.niwaOpenFolder(folder.id); } })}><Plus size={17} /></button><span className={`niwaPresence ${listening ? 'live' : ''}`}>{listening ? 'Listening' : busy ? 'Working' : starting ? 'Connecting…' : voiceActive ? 'Mic off' : ''}</span><button onClick={() => setShowDiff(current => !current)} aria-label="Toggle changes" aria-pressed={showDiff} title="Changes"><PanelRight size={17} /></button></header>
+    <header className="niwaToolbar"><span className={`niwaPresence ${listening ? 'live' : ''}`}>{listening ? 'Listening' : busy ? 'Working' : starting ? 'Connecting…' : voiceActive ? 'Mic off' : ''}</span><button onClick={() => setShowDiff(current => !current)} aria-label="Toggle changes" aria-pressed={showDiff} title="Changes"><PanelRight size={17} /></button></header>
     <details className="niwaConfiguration"><summary aria-label="Agent settings" title="Agent settings"><Settings2 size={16} /></summary><div className="niwaConfigurationContent">
-      <button onClick={() => void act(async () => { const value = await window.localflow.niwaConnect(); setSnapshot(current => current && { ...current, ...value }); })}>Connect Codex / refresh models</button>
+      <button disabled={active || busy || loadingModels} onClick={openModels}>{connected ? 'Refresh models' : 'Connect Codex'}</button>
       {snapshot && <div className="niwaSettingsGrid">
         <label>Conversation<select value={snapshot.settings.voiceMode} disabled={active || busy} onChange={event => void configure({ voiceMode: event.target.value as NiwaSettings['voiceMode'] })}><option value="realtime">Codex duplex voice</option><option value="local">Local transcription + voice model</option></select></label>
 
@@ -198,7 +207,7 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
       <details onToggle={event => { if (event.currentTarget.open) void act(async () => { const next = await window.localflow.niwaSnapshot(); setSnapshot(next); }); }}><summary>Private memory ({snapshot?.memory.active_facts || 0})</summary>{Object.values(snapshot?.memory.documents || {}).flat().map(fact => <div className="niwaFact" key={fact.id}><span>{fact.fact}</span><button onClick={() => void act(async () => { const memory = await window.localflow.niwaForget(fact.id); setSnapshot(current => current && { ...current, memory }); })}>Forget</button></div>)}</details>
     </div></details>
     <div className="niwaTranscript" ref={transcript} aria-live="polite" onScroll={() => { const element = transcript.current; if (element) followTail.current = element.scrollHeight - element.scrollTop - element.clientHeight < 90; }}>
-      {!messages.length && <div className="niwaEmpty"><Asterisk size={36} /><h3>What shall we work on?</h3></div>}
+      {!messages.length && <div className="niwaEmpty"><Sparkles size={32} strokeWidth={1.5}/><h3>What shall we work on?</h3></div>}
       {(messageOffset > 0 || messages.length > messageLimit) && <button disabled={loadingEarlier} onClick={() => void act(async () => {
         const element = transcript.current, height = element?.scrollHeight || 0, top = element?.scrollTop || 0;
         followTail.current = false;
@@ -226,12 +235,12 @@ export function NiwaAgent({ openNote, sidebar, visible, shortcutLabel, recording
     {approvals.map(approval => <Approval key={approval.id} approval={approval} respond={answer => void act(() => window.localflow.niwaRespond(approval.id, answer))} />)}
     {error && <div className="errorBox" role="alert">{error}</div>}
     {snapshot?.claude && <ClaudeTasks tasks={claude.tasks} entries={claude.entries} models={snapshot.claude.models} openId={openTask} open={showTask} close={() => setOpenTask('')} remove={id => { setOpenTask(''); void claude.remove(id); }} run={work => void act(work)}
-      chatLabel={id => id === snapshot.projects?.activeId ? '' : id === 'niwa' ? 'Niwa' : snapshot.projects?.chats.find(chat => chat.id === id)?.label || 'Removed chat'} />}
+      chatLabel={id => id === snapshot.projects?.activeId ? '' : id === 'niwa' ? 'Stormy' : snapshot.projects?.chats.find(chat => chat.id === id)?.label || 'Removed chat'} />}
     {usesClaude && <ClaudeSetup status={snapshot!.claude!.status} check={() => void act(() => window.localflow.claudeRefresh())} />}
-    <AgentComposer draftKey={draftKey} snapshot={snapshot} disabled={active || busy} busy={busy} claude={snapshot?.claude ? { selected: usesClaude, models: snapshot.claude.models, ready: snapshot.claude.status.ready } : undefined} configure={configure} onError={setError}
-      connect={() => void act(async () => { const value = await window.localflow.niwaConnect(); setSnapshot(current => current && { ...current, ...value }); })}
+    <AgentComposer draftKey={snapshot?.conversationId || 'niwa'} snapshot={snapshot} loadingModels={loadingModels} connected={connected} disabled={active || busy} busy={busy} claude={snapshot?.claude ? { selected: usesClaude, models: snapshot.claude.models, ready: snapshot.claude.status.ready } : undefined} configure={configure} onError={setError}
+      connect={openModels}
       send={usesClaude ? startClaude : send} interrupt={() => void act(() => window.localflow.niwaInterrupt())}
-      voiceControls={<div className="niwaVoiceBar">{realtime && <button className="composerDictate" title={recording ? 'Stop local recording' : 'Dictate with local voice'} aria-label={recording ? 'Stop local recording' : 'Dictate with local voice'} disabled={microphoneBusy && !recording} onClick={onLocalRecord}>{recording ? <Square size={14} /> : <Mic size={15} />}</button>}<button className={`niwaTalk ${listening ? 'live' : ''}`} aria-label={realtime ? 'Hold to talk to Niwa' : recording ? 'Stop local recording' : 'Talk with local voice'} title={realtime ? `Hold to talk · ${shortcutLabel}` : 'Talk with local voice'} aria-pressed={listening}
+      voiceControls={<div className="niwaVoiceBar">{realtime && <button className="composerDictate" title={recording ? 'Stop local recording' : 'Dictate with local voice'} aria-label={recording ? 'Stop local recording' : 'Dictate with local voice'} disabled={microphoneBusy && !recording} onClick={onLocalRecord}>{recording ? <Square size={14} /> : <Mic size={15} />}</button>}<button className={`niwaTalk ${listening ? 'live' : ''}`} aria-label={realtime ? 'Hold to talk to Stormy' : recording ? 'Stop local recording' : 'Talk with local voice'} title={realtime ? `Hold to talk · ${shortcutLabel}` : 'Talk with local voice'} aria-pressed={listening}
       onClick={() => { if (!realtime) onLocalRecord(); }}
       onPointerDown={event => { if (realtime && event.button === 0) { event.currentTarget.setPointerCapture(event.pointerId); setTalkHeld('pointer', true); } }}
       onPointerUp={() => setTalkHeld('pointer', false)} onPointerCancel={() => setTalkHeld('pointer', false)} onLostPointerCapture={() => setTalkHeld('pointer', false)}

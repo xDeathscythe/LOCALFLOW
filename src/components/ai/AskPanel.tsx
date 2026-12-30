@@ -43,7 +43,25 @@ export function AskPanel({ open, visible, close, request, onSettings, onLayout }
       <div className="askTabs" role="tablist" aria-label="Ask AI">{([['chat', 'Chat', MessageSquare], ['agents', 'Agents', Bot], ['skills', 'Skills', Sparkles]] as const).map(([id, label, Icon]) => <button key={id} role="tab" aria-selected={view === id} onClick={() => { setView(id); setHistory(false); }}><Icon size={14} /><span>{label}</span>{id === 'agents' && attention > 0 && <i aria-label={`${attention} waiting`}>{attention}</i>}</button>)}</div>
       <div className="askWindow">{layouts.filter(item => item.id !== layout).map(item => <button key={item.id} title={item.label} aria-label={item.label} onClick={() => choose(item.id)}>{layout === 'full' && item.id === 'side' ? <Minimize2 size={14} /> : <item.icon size={14} />}</button>)}<button title={`Close (${command('J')})`} aria-label="Close Ask AI" onClick={close}><X size={15} /></button></div>
     </header>
-    {view === 'chat' && <div className="askChatBar"><button className="askChatTitle" aria-expanded={history} onClick={() => setHistory(!history)}>{current?.icon && <PageIcon value={iconOf(current.icon)} size={14} />}<span>{current?.title || 'New chat'}</span><ChevronDown size={13} />{unread > 0 && <i aria-label={`${unread} unread`} />}</button><button title="New chat" aria-label="New chat" onClick={() => { setChatId(''); setHistory(false); }}><Plus size={15} /></button></div>}
+    {view === 'chat' && <div className="askChatBar">
+      <div className="notePageTabs" role="group" aria-label="Recent conversations">
+        <div className="notePageTab" data-active="true">
+          <button className="askChatTitle" title="Chat history" aria-expanded={history} onClick={() => setHistory(!history)}>
+            {current?.icon ? <PageIcon value={iconOf(current.icon)} size={14} /> : <MessageSquare size={14}/>}
+            <span dir="auto">{current?.title || 'New chat'}</span><ChevronDown size={13} />
+            {unread > 0 && <i aria-label={`${unread} unread`} />}
+          </button>
+        </div>
+        {chats.filter(chat => chat.id !== chatId).slice(0, 3).map(chat =>
+          <div key={chat.id} className="notePageTab" data-active="false">
+            <button title={chat.title} onClick={() => { setChatId(chat.id); setHistory(false); }}>
+              {chat.icon ? <PageIcon value={iconOf(chat.icon)} size={14}/> : <MessageSquare size={14}/>}
+              <span dir="auto">{chat.title}</span>
+            </button>
+          </div>)}
+      </div>
+      <button title="New chat" aria-label="New chat" onClick={() => { setChatId(''); setHistory(false); }}><Plus size={15} /></button>
+    </div>}
     {history && view === 'chat' && <div className="askHistory">
       <label className="aiPickerSearch"><Search size={13} /><input autoFocus aria-label="Search chats" placeholder="Search chats" value={search} onChange={event => setSearch(event.target.value)} /></label>
       <div className="askHistoryList">{chats.map(chat => <div key={chat.id} className="askHistoryRow" data-current={chat.id === chatId || undefined}>

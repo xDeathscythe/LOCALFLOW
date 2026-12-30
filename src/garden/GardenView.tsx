@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNode } from 'react';
 import './garden.css';
 import { REACH, boundsOf, groupsOf, placeNear, sizeOf } from './geometry.mjs';
-import { Back, Fit, Gather, Niwa, Page, Redo, Replay, Shelf, StepBack, Undo } from './icons';
+import { Back, Fit, Gather, Stormy, Page, Redo, Replay, Shelf, StepBack, Undo } from './icons';
 import { Lineage } from './Lineage';
 import { Composer, ReadingPanel, ShelfPanel, Verbs, WriteBox } from './panels';
 import { isDay, type GardenTheme } from './rake';
@@ -95,7 +95,7 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
     if (reading) { comeCloser(); return; }
     setPicked([]); setPanel(''); setReading(true);
     const closeUp = scene.current!.target(); before.current = closeUp.zoom < FAR ? null : closeUp;
-    // Room for the rings, and for the panel that tells what Niwa read.
+    // Room for the rings, and for the panel that tells what Stormy read.
     const bounds = boundsOf(thoughts), stage = scene.current!, margin = { ...bounds, w: bounds.w + REACH * 2, h: bounds.h + REACH * 2 };
     stage.fit(margin, compact ? { largest: FAR * .95, below: stage.size.height * .3 } : { largest: FAR * .95, right: Math.min(350, stage.size.width * .36) });
     if (!garden?.reading && thoughts.length > 1) void store.read();
@@ -237,7 +237,7 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
   const write = async (text: string): Promise<void> => {
     const ids = chosen.map(thought => thought.id); setPanel('');
     const page = await store.write(ids, text);
-    if (page) store.say(page.plain ? `“${page.label}” is in Notes, with your thoughts as they are. Niwa is not connected.` : `“${page.label}” is in Notes.`, { action: { label: 'Open', run: () => host.openNote(page.noteId) } });
+    if (page) store.say(page.plain ? `“${page.label}” is in Notes, with your thoughts as they are. Stormy is not connected.` : `“${page.label}” is in Notes.`, { action: { label: 'Open', run: () => host.openNote(page.noteId) } });
   };
   const toward = (key: string): void => {
     const here = thoughts.find(thought => elements.current.get(thought.id) === document.activeElement) ?? chosen[0] ?? thoughts[0]; if (!here) return;
@@ -279,7 +279,7 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
   useEffect(() => { if (listening !== 'held') return; window.addEventListener('blur', stop); return () => window.removeEventListener('blur', stop); }, [listening, stop]);
 
   const reader = garden?.reading, stale = Boolean(reader && garden && reader.revision < garden.revision), question = chosen.length === 1 && chosen[0].verb === 'question' ? chosen[0].text : undefined;
-  const hint = grown !== null || loading || panel || listening !== 'off' ? '' : !thoughts.length && !settling.length && !draft ? 'empty' : learned < 2 && thoughts.length ? 'Drag one next to another and their rings join.' : learned < 3 && thoughts.length > 1 && !picked.length && !far ? 'Pick a thought to ask Niwa about it.' : '';
+  const hint = grown !== null || loading || panel || listening !== 'off' ? '' : !thoughts.length && !settling.length && !draft ? 'empty' : learned < 2 && thoughts.length ? 'Drag ideas to arrange them. Select one to explore it with Stormy.' : learned < 3 && thoughts.length > 1 && !picked.length && !far ? 'Select two ideas with Shift and click Combine.' : '';
   // The first words of an empty garden stand where its first stone will.
   const welcome = useRef<HTMLDivElement>(null), empty = hint === 'empty';
   useEffect(() => {
@@ -290,7 +290,7 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
   }, [empty, shownId]);
   const describe = (thought: Thought): string => {
     const near = (groups.find(group => group.includes(thought.id))?.length ?? 1) - 1;
-    return [settling.includes(thought) ? 'Writing down what you said' : thought.text || 'Image', thought.kind === 'moss' && 'offered by Niwa, press Enter to keep it', thought.source && `from ${thought.source.label}`, thought.strong && 'strong', near && `next to ${near} ${near === 1 ? 'other' : 'others'}`].filter(Boolean).join(', ');
+    return [settling.includes(thought) ? 'Writing down what you said' : thought.text || 'Image', thought.kind === 'moss' && 'offered by Stormy, press Enter to keep it', thought.source && `from ${thought.source.label}`, thought.strong && 'strong', near && `next to ${near} ${near === 1 ? 'other' : 'others'}`].filter(Boolean).join(', ');
   };
   const first = chosen[0]?.id ?? thoughts[0]?.id;
 
@@ -318,9 +318,9 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
         <button type="button" className="iconOnly" aria-label="Undo" title={`Undo (${command}Z)`} disabled={!canUndo} onClick={store.undo}><Undo /></button>
         <button type="button" className="iconOnly" aria-label="Redo" title={`Redo (${command}Shift+Z)`} disabled={!canRedo} onClick={store.redo}><Redo /></button>
         <span className="gardenRule" />
-        <button type="button" disabled={thoughts.length < 3 || store.isWorking('gather')} title="Niwa moves related thoughts together" onClick={() => void store.gather().then(done => { if (done) fit(); })}><Gather />Gather</button>
-        <button type="button" disabled={!thoughts.length} aria-pressed={reading} title="See the whole garden" onClick={stepBack}><StepBack />{reading ? 'Come closer' : 'Step back'}</button>
-        <button type="button" disabled={!thoughts.length || store.isWorking('write')} title="Turn the garden into a page in Notes" onClick={() => setPanel(panel === 'write' ? '' : 'write')}><Page />Write page</button>
+        <button type="button" disabled={thoughts.length < 3 || store.isWorking('gather')} aria-label="Group ideas" title="Stormy groups related ideas. Add at least three ideas first." onClick={() => void store.gather().then(done => { if (done) fit(); })}><Gather />Group ideas</button>
+        <button type="button" disabled={!thoughts.length} aria-pressed={reading} aria-label={reading ? 'Come closer' : 'Step back'} title="See the whole garden" onClick={stepBack}><StepBack />{reading ? 'Come closer' : 'Step back'}</button>
+        <button type="button" disabled={!thoughts.length || store.isWorking('write')} aria-label="Create note" title="Turn these ideas into a page in Notes" onClick={() => setPanel(panel === 'write' ? '' : 'write')}><Page />Create note</button>
         {actions}
       </div>
     </header>
@@ -328,13 +328,13 @@ export function GardenView({ host, theme, id, compact = false, back, actions, ti
       <button type="button" className="iconOnly" aria-label="Watch how it grew" title="Watch how it grew" disabled={thoughts.length < 2 || grown !== null} onClick={() => { setPicked([]); setReading(false); fit(); setGrown(0); }}><Replay /></button>
       <button type="button" className="iconOnly" aria-label="Show everything" title={`Show everything (${command}0)`} disabled={!thoughts.length} onClick={() => fit()}><Fit /></button>
     </div>
-    {empty && <div className="gardenWelcome" ref={welcome}><h1>{touch ? 'Tap the stone and think out loud' : 'Hold Space and think out loud'}</h1><p>Every pause leaves a thought in the sand. You can also type, or double-click anywhere.</p></div>}
+    {empty && <div className="gardenWelcome" ref={welcome}><h1>Start with one idea</h1><p>{touch ? 'Tap the microphone to speak or type below.' : 'Hold Space to speak, or type below and press Enter.'} Each pause adds a new idea. Drag related ideas together.</p></div>}
     {reading && <ReadingPanel reading={reader} busy={store.isWorking('read')} stale={stale} read={() => void store.read()} plant={text => { comeCloser(); plant(text, { by: 'niwa', verb: 'question' }); }} close={() => comeCloser()} />}
     {panel === 'shelf' && <ShelfPanel gardens={gardens ?? []} current={garden?.id ?? ''} theme={theme} close={() => setPanel('')} open={key => { setPanel(''); void store.open(key); }} create={() => { setPanel(''); store.leave(); input.current?.focus(); }} remove={key => void store.remove(key)} />}
     {panel === 'write' && <WriteBox count={chosen.length} busy={store.isWorking('write')} write={text => void write(text)} close={() => setPanel('')} />}
     <div className="gardenFoot">
       {notice ? <div className="gardenNotice" role={notice.bad ? 'alert' : 'status'} key={notice.key}><span>{notice.text}</span>{notice.action && <button type="button" onClick={notice.action.run}>{notice.action.label}</button>}{notice.bad && <button type="button" onClick={store.quiet}>Dismiss</button>}</div>
-        : working.length > 0 ? <p className="gardenHint" role="status"><Niwa size={13} />{{ grow: 'Niwa is thinking about it', gather: 'Niwa is sorting the garden', read: 'Niwa is reading the garden', write: 'Niwa is writing the page' }[working.at(-1)!.what]}</p>
+        : working.length > 0 ? <p className="gardenHint" role="status"><Stormy size={13} />{{ grow: 'Stormy is thinking about it', gather: 'Stormy is sorting the garden', read: 'Stormy is reading the garden', write: 'Stormy is writing the page' }[working.at(-1)!.what]}</p>
         : target ? <p className="gardenHint">Let go to combine the two</p> : hint && hint !== 'empty' ? <p className="gardenHint">{hint}</p> : null}
       {chosen.length > 0 && !dragging && !far && !editing && grown === null && <Verbs picked={chosen} busy={chosen.some(thought => busy.has(thought.id))} grow={verb => void grow(chosen.map(thought => thought.id), verb)} strong={strong} remove={() => remove(chosen.map(thought => thought.id))} write={() => setPanel('write')} />}
       <Composer input={input} listening={listening} answering={question} canAsk={!store.isWorking('grow')} plant={plant} ask={text => void grow(chosen.map(thought => thought.id), 'ask', text)} talk={() => { if (listening === 'off') { setReading(false); void start('free'); } else stop(); }} />

@@ -1,4 +1,4 @@
-import { UserRound } from 'lucide-react';
+import { ProfileAvatar } from './ProfileAvatar';
 import type { ReactNode } from 'react';
 import { useAccount } from '../lib/use-account';
 
@@ -6,11 +6,11 @@ export function ProfileMenu({ children, version, onAccount }: { children: ReactN
   const { account } = useAccount();
   return <div className="profileMenu">
     <button className="profileTrigger" popoverTarget="profile-menu" aria-label="Open profile menu" title="Profile">
-      <UserRound size={18} />
+      <ProfileAvatar user={account?.user}/>
     </button>
     <div id="profile-menu" className="profilePopover" popover="auto">
       <nav aria-label="Profile and preferences">{children}</nav>
-      <button className="profileIdentity" popoverTarget="profile-menu" popoverTargetAction="hide" onClick={onAccount}><UserRound size={18} /><span>{account?.user?.name || account?.user?.email || 'Sign in to LocalFlow'}<small>{account?.user?.email || 'Profile, calendar and connected devices'}</small><small>Version {version}</small></span></button>
+      <button className="profileIdentity" popoverTarget="profile-menu" popoverTargetAction="hide" onClick={onAccount}><ProfileAvatar user={account?.user}/><span>{account?.user?.name || account?.user?.email || 'Sign in to LocalFlow'}<small>{account?.user?.email || 'Profile, calendar and connected devices'}</small><small>Version {version}</small></span></button>
     </div>
   </div>;
 }

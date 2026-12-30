@@ -209,10 +209,11 @@ declare global {
       niwaSelectFiles: () => Promise<string[]>;
       niwaUndoChanges: (diff: string) => Promise<void>;
       niwaSnapshot: (page?: { before?: number; limit?: number; conversationId?: string }) => Promise<NiwaSnapshot>;
+      niwaModels: () => Promise<Pick<NiwaSnapshot, 'conversationId' | 'models' | 'settings'>>;
       niwaConnect: () => Promise<{ models: NiwaModel[]; settings: NiwaSettings }>;
       niwaConnectBrowser: () => Promise<{ mode: 'chrome' | 'bundled'; connected: boolean }>;
       niwaDisconnectBrowser: () => Promise<{ mode: 'chrome' | 'bundled'; connected: boolean }>;
-      niwaSend: (text: string) => Promise<void>;
+      niwaSend: (text: string, notes?: { id: string; title: string }[]) => Promise<void>;
       niwaStartVoice: (sdp: string) => Promise<void>;
       niwaStopVoice: () => Promise<void>;
       niwaInterrupt: () => Promise<void>;

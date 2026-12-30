@@ -43,13 +43,13 @@ try {
   await page.waitForFunction(async text => (await window.localflow.meetingCall('status')).consent === text, text);
   await button('Back to meetings').click();
   assert.equal(spoken.length, 1);
-  await button('Transcribe').click();
+  await button('Start transcription').click();
   await button('Stop notice').click();
   assert.equal(spoken[1].text, text);
   await button('Say it').click();
   await button('Stop notice').waitFor();
   await button('Finish').click();
-  await button('Transcribe').waitFor();
+  await button('Start transcription').waitFor();
   assert.equal(spoken.length, 3);
   assert.ok(spoken.every(job => job.signal.aborted));
   assert.deepEqual(app.errors, []);

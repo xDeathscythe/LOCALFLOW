@@ -1,26 +1,26 @@
 /* The garden. Sand is drawn on the canvas; everything that can be read or pressed is ordinary HTML on top of it. */
 .garden {
-  --ink: #eceee9; --soft: #b0b6b1; --line: rgba(236, 238, 233, .11); --press: rgba(236, 238, 233, .09);
-  --panel: rgba(25, 27, 28, .92); --sheet: #191b1c; --panel-shadow: 0 18px 50px -12px rgba(0, 0, 0, .7), 0 0 0 1px rgba(236, 238, 233, .07);
-  --stone: linear-gradient(168deg, #3b403f, #2c3030 62%, #272b2b); --stone-ink: #f0f2ed; --stone-soft: #bcc2bd;
+  --ink: #ecedf2; --soft: #b4b7c1; --line: rgba(236, 237, 242, .11); --press: rgba(236, 237, 242, .09);
+  --panel: rgba(25, 27, 32, .92); --sheet: #191b20; --panel-shadow: 0 18px 50px -12px rgba(0, 0, 0, .7), 0 0 0 1px rgba(236, 237, 242, .07);
+  --stone: linear-gradient(168deg, #3b3d46, #2c2d35 62%, #27282e); --stone-ink: #f1f3fa; --stone-soft: #bbc1d0;
   --stone-light: rgba(255, 255, 255, .13); --stone-dark: rgba(0, 0, 0, .42); --cast: 0 14px 20px -9px rgba(0, 0, 0, .78), 0 3px 5px rgba(0, 0, 0, .5);
-  --pale: linear-gradient(168deg, #e6e8e2, #cfd3cb 62%, #c3c8bf); --pale-ink: #181b19;
-  --moss: linear-gradient(168deg, #45582f, #37482a 60%, #303f26); --moss-ink: #e6f0d8; --moss-soft: #b5c99d;
+  --pale: linear-gradient(168deg, #e6e8ee, #cfd2db 62%, #c3c8d4); --pale-ink: #181a22;
+  --moss: linear-gradient(168deg, #435b91, #34487a 60%, #2b3b67); --moss-ink: #e8efff; --moss-soft: #bdc9ec;
   --leaf: linear-gradient(150deg, #6f3a24, #59301f); --leaf-ink: #fbe6d8; --leaf-soft: #eab99d;
-  --accent: #b4cb95; --accent-ink: #141a0e; --bad: #f0a394;
-  --ground: #161718;
+  --accent: #a5c6ff; --accent-ink: #111c35; --bad: #f0a394;
+  --ground: #16171b;
   --out: cubic-bezier(.22, 1, .36, 1);
   position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: clip; color: var(--ink); background: var(--ground); font-size: 13px; line-height: 1.45; user-select: none; -webkit-user-select: none; isolation: isolate; outline: none;
 }
 .garden[data-day] {
-  --ink: #1d211f; --soft: #525a55; --line: rgba(29, 33, 31, .14); --press: rgba(29, 33, 31, .08);
-  --panel: rgba(250, 251, 249, .94); --sheet: #fafbf9; --panel-shadow: 0 18px 46px -14px rgba(40, 46, 42, .42), 0 0 0 1px rgba(29, 33, 31, .09);
-  --stone: linear-gradient(168deg, #565d5a, #434a47 62%, #3b413f); --stone-ink: #f7f8f5; --stone-soft: #d0d5d1;
-  --stone-light: rgba(255, 255, 255, .22); --stone-dark: rgba(0, 0, 0, .28); --cast: 0 13px 17px -9px rgba(43, 48, 45, .62), 0 3px 5px rgba(43, 48, 45, .32);
-  --pale: linear-gradient(168deg, #ffffff, #f4f5f1 62%, #e6e8e2); --pale-ink: #1a1e1b;
-  --moss: linear-gradient(168deg, #6d8a4c, #5a7540 60%, #506939); --moss-ink: #fbfff3; --moss-soft: #e0edcb;
+  --ink: #1c1e26; --soft: #505463; --line: rgba(28, 30, 38, .14); --press: rgba(28, 30, 38, .08);
+  --panel: rgba(250, 251, 255, .94); --sheet: #fafbff; --panel-shadow: 0 18px 46px -14px rgba(38, 40, 55, .42), 0 0 0 1px rgba(28, 30, 38, .09);
+  --stone: linear-gradient(168deg, #555c70, #42495b 62%, #393f50); --stone-ink: #f7f8fc; --stone-soft: #d0d5e3;
+  --stone-light: rgba(255, 255, 255, .22); --stone-dark: rgba(0, 0, 0, .28); --cast: 0 13px 17px -9px rgba(39, 43, 60, .62), 0 3px 5px rgba(39, 43, 60, .32);
+  --pale: linear-gradient(168deg, #ffffff, #f4f5fa 62%, #e6e8ee); --pale-ink: #191d27;
+  --moss: linear-gradient(168deg, #4b6fb4, #365da5 60%, #2c4f91); --moss-ink: #f8fbff; --moss-soft: #dde8ff;
   --leaf: linear-gradient(150deg, #c2592f, #a84823); --leaf-ink: #fff6f0; --leaf-soft: #ffdcc9;
-  --accent: #4d6a33; --accent-ink: #ffffff; --bad: #a3321f; --ground: #dcdedb;
+  --accent: #315cb5; --accent-ink: #ffffff; --bad: #a3321f; --ground: #dcdfe6;
 }
 .garden, .garden *, .garden *::before, .garden *::after { box-sizing: border-box; }
 .garden :is(button, input, textarea) { font: inherit; color: inherit; letter-spacing: inherit; }
@@ -30,7 +30,7 @@
 .garden button:disabled { opacity: .42; cursor: default; }
 .garden button[aria-pressed="true"] { color: var(--accent); }
 .garden .iconOnly { width: 34px; padding: 0; }
-.garden :is(button, input, textarea, a, .stone):focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; box-shadow: none; }
+.garden :is(button, input, textarea, a, .stone):focus-visible { outline:none; background-color:var(--press) }
 :where(.garden) :is(h1, h2, h3, p, ul) { margin: 0; padding: 0; list-style: none; }
 
 .gardenGround { position: absolute; inset: 0; touch-action: none; cursor: grab; overflow: clip; }
@@ -38,8 +38,8 @@
 .gardenSand { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .gardenWorld { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
 .gardenSteps { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; animation: garden-fade .4s both; }
-.gardenSteps ellipse { fill: #757c78; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .55)); }
-.garden[data-day] .gardenSteps ellipse { fill: #6b736f; filter: drop-shadow(0 2px 1px rgba(43, 48, 45, .4)); }
+.gardenSteps ellipse { fill: #757985; filter: drop-shadow(0 2px 1px rgba(0, 0, 0, .55)); }
+.garden[data-day] .gardenSteps ellipse { fill: #696e79; filter: drop-shadow(0 2px 1px rgba(39, 43, 60, .4)); }
 .gardenSelect { position: absolute; border: 1px solid var(--ink); border-radius: 8px; background: var(--press); pointer-events: none; }
 
 /* Stones */
@@ -53,7 +53,7 @@
 .stone[data-picked] p { -webkit-line-clamp: 40; }
 .stone[data-picked]::after, .stone[data-target]::after { content: ''; position: absolute; inset: -5px; border: 2px solid var(--ink); border-radius: 30px; pointer-events: none; animation: garden-fade .16s both; }
 .stone[data-target]::after { inset: -9px; border-color: var(--accent); border-radius: 34px; }
-.stone[data-strong] { --stone-soft: #4d554f; padding: 21px 27px; color: var(--pale-ink); background: var(--pale); }
+.stone[data-strong] { --stone-soft: #494e5a; padding: 21px 27px; color: var(--pale-ink); background: var(--pale); }
 .stone[data-strong] p { font-size: 18px; line-height: 27px; font-weight: 500; letter-spacing: -.01em; }
 .stone[data-kind="moss"] { color: var(--moss-ink); background: var(--moss); animation-name: garden-moss; animation-duration: .9s; }
 .stone[data-kind="leaf"] { --stone-soft: var(--leaf-soft); color: var(--leaf-ink); background: var(--leaf); padding: 14px 20px; }
@@ -95,20 +95,22 @@
 .gardenBar > div:first-child { min-width: 0; }
 .garden .gardenTitle { width: 190px; min-width: 60px; height: 32px; padding: 0 10px 0 4px; border: 0; background: none; font-weight: 600; text-overflow: ellipsis; user-select: text; }
 .gardenTitle::placeholder { color: var(--soft); font-weight: 400; opacity: 1; }
-.garden .gardenTitle:focus-visible { outline-offset: -2px; border-radius: 9px; }
+.garden .gardenTitle:focus-visible { border-radius:9px; background:var(--press) }
 .gardenRule { width: 1px; height: 18px; margin: 0 4px; background: var(--line); }
 .gardenCorner { position: absolute; right: 14px; bottom: 20px; }
 .gardenVerbs { max-width: 100%; animation: garden-rise .2s var(--out) both; }
-.gardenFoot { position: absolute; left: 50%; bottom: 20px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(620px, calc(100% - 220px)); transform: translateX(-50%); pointer-events: none; }
+.gardenFoot { position: absolute; left: 50%; bottom: 20px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(740px, calc(100% - 220px)); transform: translateX(-50%); pointer-events: none; }
 .gardenFoot > * { pointer-events: auto; }
 .gardenComposer { width: 100%; align-items: flex-end; gap: 6px; padding: 6px; border-radius: 26px; }
 .garden textarea { field-sizing: content; }
-.garden .gardenComposer textarea { flex: 1 1 100%; width: 100%; min-width: 0; min-height: 40px; max-height: 132px; padding: 10px 6px; border: 0; outline: none; resize: none; background: none; font-size: 14px; line-height: 20px; user-select: text; -webkit-user-select: text; }
+.garden .gardenComposer textarea:focus-visible { background:transparent; outline:none }
+.gardenComposer:has(textarea:focus-visible) { background:var(--sheet); box-shadow:var(--panel-shadow),0 5px 20px #0002 }
+.garden .gardenComposer textarea { flex: 1 1 100%; width: 100%; min-width: 0; min-height: 40px; max-height: 132px; padding: 10px 6px; border: 0; outline: none; resize: none; background: none; font-size: 16px; line-height: 20px; user-select: text; -webkit-user-select: text; }
 .gardenComposer textarea::placeholder { color: var(--soft); opacity: 1; }
-.garden .speakStone { flex: none; width: 40px; min-height: 40px; padding: 0; border-radius: 20px 18px 21px 19px / 19px 21px 18px 20px; color: var(--stone-ink); background: var(--stone); box-shadow: inset 0 1px 1px var(--stone-light), 0 2px 4px rgba(0, 0, 0, .35); }
+.garden .speakStone { flex: none; width: 40px; min-height: 40px; padding: 0; border-radius: 50%; color: var(--stone-ink); background: var(--stone); box-shadow: inset 0 1px 1px var(--stone-light), 0 2px 4px rgba(0, 0, 0, .35); }
 .garden .speakStone:hover:not(:disabled) { background: var(--stone); filter: brightness(1.14); }
 .garden .speakStone[aria-pressed="true"]:not(:disabled) { color: var(--accent-ink); background: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 26%, transparent); }
-.garden .askNiwa { min-height: 40px; border-radius: 20px; }
+.garden .askStormy { min-height:40px; border-radius:10px; padding:0 12px; }
 .garden .plantIt { flex: none; width: 40px; min-height: 40px; padding: 0; border-radius: 20px; color: var(--accent-ink); background: var(--accent); }
 .garden .plantIt:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
 .garden .plantIt.wide { width: auto; padding: 0 17px 0 13px; font-weight: 600; }
@@ -117,9 +119,9 @@
 .gardenNotice > span { min-width: 0; padding: 6px 6px 6px 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .gardenNotice[role="alert"] > span { color: var(--bad); }
 .gardenNotice button { font-weight: 600; }
-.gardenWelcome { position: absolute; left: 50%; top: 45%; width: max-content; max-width: min(680px, calc(100% - 176px)); padding: 26px 34px; box-sizing: border-box; transform: translate(-50%, -50%); text-align: center; pointer-events: none; animation: garden-fade .8s .1s both; }
-.gardenWelcome h1 { font-size: clamp(27px, 3.4vw, 42px); line-height: 1.1; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
-.gardenWelcome p { margin-top: 14px; font-size: 15px; color: var(--soft); text-wrap: balance; }
+.gardenWelcome { position: absolute; left: 50%; top: 45%; width: max-content; max-width: min(760px, calc(100% - 60px)); padding: 26px 34px; box-sizing: border-box; transform: translate(-50%, -50%); text-align: center; pointer-events: none; z-index:1; }
+.gardenWelcome h1 { font-size: clamp(32px, 4vw, 52px); line-height: 1.1; font-weight: 600; letter-spacing: -.035em; text-wrap: balance; }
+.gardenWelcome p { max-width:48ch; margin:18px auto 0; font-size:clamp(16px,1.55vw,20px); line-height:1.5; color:var(--ink); text-wrap:balance; }
 
 .gardenShelf { position: absolute; z-index: 5; left: 10px; top: 50px; width: min(494px, calc(100% - 28px)); display: flex; flex-direction: column; max-height: min(720px, calc(100% - 70px)); border-radius: 20px; background: var(--sheet); box-shadow: var(--panel-shadow); animation: garden-rise .28s var(--out) both; }
 .garden :is(.gardenShelf, .gardenWrite) > header { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 8px 20px; }
@@ -163,7 +165,7 @@
 .garden[data-compact] .gardenComposer textarea { min-height: 48px; padding-block: 14px; font-size: 16px; }
 .garden[data-compact] .speakStone { width: 48px; min-height: 48px; border-radius: 24px 22px 25px 23px / 23px 25px 22px 24px; }
 .garden[data-compact] .plantIt:not(.wide) { width: 48px; min-height: 48px; border-radius: 24px; }
-.garden[data-compact] .askNiwa { min-height: 48px; padding-inline: 8px; }
+.garden[data-compact] .askStormy { min-height: 48px; padding-inline: 8px; }
 .garden[data-compact] .gardenCorner { display: none; }
 .garden[data-compact] .gardenVerbs { justify-content: flex-start; overflow-x: auto; scrollbar-width: none; }
 .garden[data-compact] .gardenVerbs button { flex: none; min-height: 44px; }

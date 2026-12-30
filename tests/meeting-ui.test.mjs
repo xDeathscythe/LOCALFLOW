@@ -118,7 +118,7 @@ try {
   await page.getByLabel('Meeting title').fill('Razgovor o beti');
   await page.getByLabel('Call audio').selectOption('42');
   await shot(page, 'start');
-  await button(page, 'Transcribe').click();
+  await button(page, 'Start transcription').click();
   await page.getByRole('region', { name: 'Current meeting' }).waitFor();
   await button(page, 'Finish').waitFor();
   const start = calls.find(value => value.action === 'start');

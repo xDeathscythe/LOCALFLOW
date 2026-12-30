@@ -1,3 +1,4 @@
+import { signInArt } from './sign-in-art.mjs';
 const escape = text => String(text).replace(/[&<>"']/g, value => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[value]));
 
 export function loginPage({ publishableKey, requestId, origin, nonce, calendarEnabled = false }) {
@@ -5,10 +6,16 @@ export function loginPage({ publishableKey, requestId, origin, nonce, calendarEn
   if (!/^[a-zA-Z0-9.-]+$/.test(domain)) throw new Error('Invalid Clerk publishable key.');
   const returnUrl = `${origin}/connect?request=${encodeURIComponent(requestId)}`;
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Connect LocalFlow</title>
-  <style nonce="${nonce}">body{font:16px system-ui;background:#10171a;color:#eaf5ef;display:grid;place-items:center;min-height:95vh}main{max-width:430px;padding:24px}p{line-height:1.6;color:#b8cdc4}button{font:inherit;padding:10px 18px;border-radius:9px;border:0;cursor:pointer}#error{color:#ffb6ae}</style>
+  <style nonce="${nonce}">
+    *{box-sizing:border-box}body{font:15px/1.5 system-ui;margin:0;background:#eaf0f2;color:#1c2436;display:grid;place-items:center;min-height:100dvh;padding:16px}
+    main{width:min(460px,100%);min-width:0;overflow:hidden;border:1px solid #101d2814;border-radius:20px;background:white;box-shadow:0 24px 68px #1c243618}
+    main>svg{display:block;width:100%}.connectBody{padding:22px clamp(14px,4vw,28px)}h1{font-size:24px;letter-spacing:-.7px;margin:0}p{margin:10px 0;color:#495a62}
+    #signin{display:grid;justify-items:center}button{font:inherit;padding:10px 16px;border-radius:9px;border:0;cursor:pointer;background:#e6ecef;color:inherit}
+    #continue{background:#305dba;color:#fff;margin:4px 6px 4px 0}#error{color:#ac243f}#error:empty,#account:empty{display:none}
+  </style>
   <script nonce="${nonce}" defer crossorigin="anonymous" src="https://${domain}/npm/@clerk/ui@1/dist/ui.browser.js"></script>
   <script nonce="${nonce}" defer crossorigin="anonymous" data-clerk-publishable-key="${escape(publishableKey)}" src="https://${domain}/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script></head>
-  <body><main><h1>Connect LocalFlow</h1><p>Sign in to your LocalFlow profile. Notes and recordings stay on your computer. Remote access is a separate setting.</p><div id="signin"></div><p id="account"></p><p><label><input id="calendar" type="checkbox" ${calendarEnabled ? 'checked' : 'disabled'}> Include meeting calendar</label></p>${calendarEnabled ? '' : '<p>Calendar access is not configured on this service yet. You can connect your profile now.</p>'}<button id="continue" hidden>Connect this device</button><button id="switch" hidden>Use another account</button><p id="error" role="alert"></p></main>
+  <body><main>${signInArt}<div class="connectBody"><h1>Connect LocalFlow</h1><p>Sign in to connect this device. Your notes and recordings stay on this computer unless you enable sync.</p><div id="signin"></div><p id="account"></p><p><label><input id="calendar" type="checkbox" ${calendarEnabled ? 'checked' : 'disabled'}> Include meeting calendar</label></p>${calendarEnabled ? '' : '<p>Calendar access is not configured on this service yet. You can connect your profile now.</p>'}<button id="continue" hidden>Connect this device</button><button id="switch" hidden>Use another account</button><p id="error" role="alert"></p></div></main>
   <script nonce="${nonce}">
   window.addEventListener('load', async () => {
     const error = document.querySelector('#error'), button = document.querySelector('#continue'), swap = document.querySelector('#switch');

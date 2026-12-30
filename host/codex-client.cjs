@@ -45,7 +45,7 @@ class CodexClient extends EventEmitter {
   respond(id, result) { this.write({ id, result }); }
   reject(id, message) { this.write({ id, error: { code: -32603, message } }); }
   async initialize() {
-    await this.request('initialize', { clientInfo: { name: 'localflow_niwa', title: 'LocalFlow Niwa', version: require('../package.json').version }, capabilities: { experimentalApi: true } });
+    await this.request('initialize', { clientInfo: { name: 'localflow_niwa', title: 'LocalFlow Stormy', version: require('../package.json').version }, capabilities: { experimentalApi: true } });
     this.write({ method: 'initialized' });
   }
   fail(error) {
@@ -55,7 +55,7 @@ class CodexClient extends EventEmitter {
     this.pending.clear(); this.emit('closed', error);
   }
   close() {
-    this.fail(new Error('Niwa disconnected.'));
+    this.fail(new Error('Stormy disconnected.'));
     terminateProcess(this.child);
     for (const stream of this.child.stdio) stream?.destroy();
   }

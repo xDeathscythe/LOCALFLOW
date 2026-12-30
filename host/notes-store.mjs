@@ -21,7 +21,12 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   const storage = openNotesDatabase(root);
   let state = storage.readState();
   let byId = new Map(), parents = new Map(), events = [];
-  const indexTree = () => { byId = new Map(); parents = new Map(); const visit=(items,parent)=>items.forEach(item=>{byId.set(item.id,item);if(parent)parents.set(item.id,parent);visit(item.children||[],item);});visit(state.items); };
+  const indexItem = (item, parent) => {
+    byId.set(item.id, item);
+    if (parent) parents.set(item.id, parent);
+    for (const child of item.children || []) indexItem(child, item);
+  };
+  const indexTree = () => { byId = new Map(); parents = new Map(); for (const item of state.items) indexItem(item); };
   indexTree();
   const find = (id, items) => items ? items.reduce((found,item)=>found||(item.id===id?item:find(id,item.children||[])),undefined) : byId.get(id);
   const parentOf = id => parents.get(id);
@@ -29,7 +34,7 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
   const label = value => { if (typeof value !== 'string' || !value.trim() || value.length > 300) throw new Error('Enter a title of 1–300 characters.'); return value.trim(); };
   const text = value => { if (typeof value !== 'string' || value.length > 2_000_000) throw new Error('Markdown must be at most 2 million characters.'); return value; };
   const write = (id, content) => { file(id); storage.write(id,text(content)); };
-  const commit = (ids = [], tree = true, treeEvent = tree) => { if(tree){indexTree();storage.writeState(state,ids,true);}else storage.updatePages(ids.map(id=>find(id)).filter(Boolean));events.push({ids,tree:treeEvent}); };
+  const commit = (ids = [], tree = true, treeEvent = tree) => { if(tree){indexTree();storage.writeState(state);}else storage.updatePages(ids.map(id=>find(id)).filter(Boolean));events.push({ids,tree:treeEvent}); };
   const databases = createDatabaseStore(root, storage);
   const writeRich = (id, content, value, serialized) => storage.writeRich(id, { document: value.document || null, html: value.html || null },serialized);
   const snapshot = (item, content, rich, serialized = JSON.stringify(rich)) => ({ ...item, content, ...rich, revision: createHash('sha256').update(content).update('\0').update(item.label).update('\0').update(serialized).update('\0').update(String(JSON.stringify(item.presentation))).digest('hex'), path: join(root,'workspace.sqlite') });
@@ -100,8 +105,16 @@ export function createNotesStore(directory, changed = () => {}, root = join(dire
       const look = kind === 'note' && context.workspace?.read('settings').page; if (look && Object.values(look).some(value => value && value !== 'default')) item.presentation = validatePresentation(look);
       if (kind === 'note') { write(item.id, content); writeRich(item.id, content, { document, html }); }
       if (kind === 'database') databases.create(item.id);
-      (parent ? (parent.children ||= []) : state.items).push(item);
-      if(parent?.kind==='database'){const db=storage.database.metadata(parent.id);methods.databasePatch({id:parent.id,revision:db.revision,insertRows:[{id:item.id,pageId:item.id,values:{[db.properties.find(p=>p.type==='title').id]:item.label}}]});}commit();
+      // Appending a new leaf changes no other page's position.
+      const siblings = parent ? (parent.children ||= []) : state.items;
+      storage.writePage(item, parent?.id ?? null, siblings.length);
+      siblings.push(item);
+      indexItem(item, parent);
+      if (parent?.kind === 'database') {
+        const db = storage.database.metadata(parent.id);
+        methods.databasePatch({ id: parent.id, revision: db.revision, insertRows: [{ id: item.id, pageId: item.id, values: { [db.properties.find(p => p.type === 'title').id]: item.label } }] });
+      }
+      events.push({ ids: [], tree: true });
       return kind === 'note' ? read(item.id) : structuredClone(item);
     },
     save(value) {

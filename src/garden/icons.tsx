@@ -24,5 +24,5 @@ export const Close = icon(<path d="M6 6l12 12M18 6L6 18" />);
 export const Plus = icon(<path d="M12 5v14M5 12h14" />);
 export const Keep = icon(<path d="M5 13l4.5 4.5L19 7" />);
 export const Send = icon(<path d="M12 20V5M6 11l6-6 6 6" />);
-export const Niwa = icon(<path d="M12 4v16M5.1 8l13.8 8M18.9 8L5.1 16" />);
+export const Stormy = icon(<path d="M12 4v16M5.1 8l13.8 8M18.9 8L5.1 16" />);
 export const Fit = icon(<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4" />);

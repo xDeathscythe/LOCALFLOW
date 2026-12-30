@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createNotesStore } from '../host/notes-store.mjs';
 import { instantOf, nextRepeat, reminderAt } from '../host/notes/workspace/dates.mjs';
+import { marksIn, parseQuery } from '../host/notes/workspace/words.mjs';
 
 const directory = mkdtempSync(join(tmpdir(), 'localflow-workspace-'));
 try {
@@ -13,10 +14,22 @@ try {
   assert.equal(instantOf('2026-07-01T12:00', 'America/New_York'), Date.parse('2026-07-01T16:00:00Z')); assert.equal(instantOf('2026-01-01T12:00', 'Asia/Tokyo'), Date.parse('2026-01-01T03:00:00Z'));
   assert.equal(reminderAt({ start: '2026-12-25', reminder: { minutesBefore: 1440 } }), new Date(2026, 11, 24, 9).getTime()); assert.equal(new Date(nextRepeat(new Date(2026, 0, 31, 8).getTime(), { every: 1, unit: 'month' }, new Date(2026, 1, 1).getTime())).getDate(), 28);
   // Search.
+  for (const [text, term, expected] of [
+    ['🌱 Zürich 東京', 'zurich', 'Zürich'], ['Straße 冒険', '冒険', '冒険'],
+    ['Crème brûlée', 'brulee', 'brûlée'], ['a\u0301 خبر', 'خبر', 'خبر'],
+  ]) {
+    const [range] = marksIn(text, parseQuery(term).terms);
+    assert.equal(text.slice(...range), expected);
+  }
+  assert.deepEqual(marksIn('A recent page', []), []);
   const plan = store.create({ label: 'LocalFlow plan', content: '# Plan\n\nWe go to **Zürich** on Monday. 東京タワーに行きました。' }), other = store.create({ label: 'Đorđe notes', parentId: plan.id, document: { type: 'doc', content: [{ type: 'paragraph', attrs: { blockId: 'b1' }, content: [{ type: 'text', text: 'see the ' }, { type: 'text', text: 'plan', marks: [{ type: 'link', attrs: { href: `localflow-note://${plan.id}` } }] }] }, { type: 'paragraph', attrs: { blockId: 'b2' }, content: [{ type: 'text', text: 'second harvest' }, { type: 'pageMention', attrs: { id: plan.id } }] }] }, content: 'see the [plan](localflow-note://x)\n\nsecond harvest' });
   assert.deepEqual(titles('flow'), ['LocalFlow plan'], 'inside a word of a title'); assert.deepEqual(titles('ZURICH'), ['LocalFlow plan']); assert.deepEqual(titles('東京'), ['LocalFlow plan']); assert.deepEqual(titles('京都'), []); assert.deepEqual(titles('dorde'), ['Đorđe notes']); assert.deepEqual(titles('"on monday"'), ['LocalFlow plan']); assert.deepEqual(titles('"monday on"'), []); assert.deepEqual(titles('" ( * AND'), []);
   assert.deepEqual(titles({ query: 'zurich', filters: { title: true } }), []); assert.deepEqual(titles({ query: 'plan', filters: { in: plan.id } }), ['Đorđe notes']); assert.deepEqual(titles({ query: '', sort: 'created_old' }), ['LocalFlow plan', 'Đorđe notes']); assert.deepEqual(titles({ query: 'plan', filters: { kind: ['database'] } }), []);
   const hit = store.search({ query: 'harvest' }).results[0]; assert.equal(hit.blockId, 'b2'); assert.deepEqual(hit.path, [{ id: plan.id, label: 'LocalFlow plan' }]); assert.equal(hit.snippet.slice(...hit.marks[0]), 'harvest');
+  store.rename({ id: plan.id, label: 'Riverbank' });
+  assert.deepEqual(titles('flow'), []); assert.deepEqual(titles('verbank'), ['Riverbank']);
+  store.rename({ id: plan.id, label: 'LocalFlow plan' });
+  assert.deepEqual(titles('flow'), ['LocalFlow plan']);
   // Backlinks from links, mentions and relations; they follow edits.
   const links = store.backlinks({ id: plan.id }); assert.deepEqual(links.map(link => [link.kind, link.blockId, link.text]), [['link', 'b1', 'see the plan'], ['mention', 'b2', 'second harvest']]);
   const people = store.create({ kind: 'database', label: 'People' }), tasks = store.create({ kind: 'database', label: 'Tasks' }); let db = store.databaseRead(people.id); store.databaseAddRow({ id: people.id, label: 'Mira' }); const mira = store.databaseRead(people.id).rows[0].pageId;

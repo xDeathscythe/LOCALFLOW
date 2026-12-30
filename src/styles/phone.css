@@ -14,7 +14,7 @@
 .phoneSwitch { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding-top: 3px; color: var(--color-text-soft); cursor: pointer; }
 .phoneSwitch input { appearance: none; width: 42px; height: 24px; margin: 0; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--color-text) 26%, transparent); cursor: inherit; transition: background 180ms ease-out; }
 .phoneSwitch input::before { content: ''; display: block; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px #0005; transition: transform 220ms cubic-bezier(.3, 1.3, .6, 1); }
-.phoneSwitch input:checked { background: #3f8a68; }
+.phoneSwitch input:checked { background: #446bb5; }
 .phoneSwitch input:checked::before { transform: translateX(18px); }
 .phoneSwitch:has(input:disabled) { cursor: default; }
 
@@ -29,7 +29,7 @@
 .phoneTile:has(.phoneQr):not([data-code]) .phoneQr { opacity: .08; }
 .phoneTile > button { position: absolute; }
 .phoneTile:has(.phoneQr) > .phonePrimary { background: #101211; color: #fff; }
-.phoneTile:has(.phoneQr) > .phonePrimary:not(:disabled):hover { background: #333835; }
+.phoneTile:has(.phoneQr) > .phonePrimary:not(:disabled):hover { background: #31343a; }
 .phoneSteps h2 { font-size: 19px; letter-spacing: -.4px; overflow-wrap: anywhere; }
 .phoneSteps ol { display: grid; gap: 12px; margin: 18px 0 22px; padding: 0; list-style: none; counter-reset: step; }
 .phoneSteps li { display: flex; gap: 12px; counter-increment: step; }

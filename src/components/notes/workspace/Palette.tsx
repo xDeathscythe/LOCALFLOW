@@ -22,25 +22,34 @@ const previewText = (markdown: string) => markdown.split(/^(```[^]*?^```)/m).map
 /** Search over every page, and every command of Notes. Mod+K or Mod+P. */
 export function Palette({ items, commands, within, close, open, create }: { items: NoteNode[]; commands: PaletteCommand[]; /** the open page, for "only in this page" */ within?: string; close: () => void; open: (ref: string, options?: { newTab?: boolean; peek?: 'side' }) => void; create: (label: string) => void }) {
   const workspace = useWorkspace(), [query, setQuery] = useState(''), [filters, setFilters] = useState<SearchFilters>({}), [sort, setSort] = useState<SearchSort>('best'), [when, setWhen] = useState({ field: 'edited' as 'edited' | 'created', range: '', from: '', to: '' }), [tools, setTools] = useState(false), [picking, setPicking] = useState(false);
-  const [found, setFound] = useState<{ query: string; results: SearchResult[]; total: number; left: number } | null>(null), [active, setActive] = useState(0), [error, setError] = useState(''), [preview, setPreview] = useState<{ id: string; text: string } | null>(null), list = useRef<HTMLDivElement>(null), sequence = useRef(0), input = useRef<HTMLInputElement>(null);
+  const [found, setFound] = useState<{ query: string; results: SearchResult[]; total: number; left: number } | null>(null), [active, setActive] = useState(0), [error, setError] = useState(''), [preview, setPreview] = useState<{ id: string; text: string } | null>(null), list = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null);
   const only = query.startsWith('>'), words = foldText(query.replace(/^>/, '').trim()), context = useMemo(contextCommands, []);
   const range = useMemo<SearchFilters>(() => { const from = when.range === 'custom' ? when.from && new Date(`${when.from}T00:00`).toISOString() : when.range && day(dates[when.range][1]), to = when.range === 'custom' && when.to ? new Date(`${when.to}T23:59:59`).toISOString() : ''; return { ...(from ? { [`${when.field}From`]: from } : {}), ...(to ? { [`${when.field}To`]: to } : {}) }; }, [when]);
   const narrowed = Boolean(Object.values(filters).some(value => Array.isArray(value) ? value.length : value) || when.range || sort !== 'best');
-  useEffect(() => {
-    if (only) return; const own = ++sequence.current, load = () => void window.localflow.notesCall('search', { query, filters: { ...filters, ...range }, sort: query.trim() || sort !== 'best' ? sort : 'edited', limit: 40 }).then(value => { if (own !== sequence.current) return; setFound({ query, ...value }); setError(''); if (value.left && own === sequence.current) setTimeout(() => { if (own === sequence.current) load(); }, 250); }).catch(failure => { if (own === sequence.current) setError(errorText(failure)); });
-    const timer = setTimeout(load, query ? 60 : 0); return () => clearTimeout(timer);
-  }, [query, filters, range, sort, only]);
   const recent = useMemo<SearchResult[]>(() => workspace.recents.slice(0, 12).flatMap(entry => { const node = findNode(items, entry.id); return node ? [{ id: node.id, kind: node.kind, title: node.label, titleMarks: [], path: trailOf(items, node.id).slice(0, -1).map(({ id, label }) => ({ id, label })), snippet: '', marks: [], updatedAt: node.updatedAt, ...lookOf(node) }] : []; }), [workspace.recents, items]);
+  const showRecent = !query.trim() && !narrowed && recent.length > 0;
+  useEffect(() => {
+    if (only || showRecent) { setFound(null); setError(''); return; }
+    let live = true, retry: number | undefined;
+    const load = () => void window.localflow.notesCall('search', { query, filters: { ...filters, ...range }, sort: query.trim() || sort !== 'best' ? sort : 'edited', limit: 40 }).then(value => {
+      if (!live) return;
+      setFound({ query, ...value });
+      setError('');
+      if (value.left) retry = window.setTimeout(load, 250);
+    }).catch(failure => { if (live) setError(errorText(failure)); });
+    const frame = requestAnimationFrame(load);
+    return () => { live = false; cancelAnimationFrame(frame); clearTimeout(retry); };
+  }, [query, filters, range, sort, only, showRecent]);
   const entries = useMemo<Entry[]>(() => {
     const matching = words ? commands.filter(command => words.split(/\s+/).every(word => foldText(`${command.label} ${command.words || ''}`).includes(word))) : only ? commands : [];
     // The view in front (the calendar) goes first with its own commands.
     const own: Entry[] = context && !narrowed ? context.commands(query.replace(/^>/, '').trim()).map(command => ({ kind: 'command', command, context: true })) : [];
     if (only) return [...own, ...matching.map(command => ({ kind: 'command' as const, command }))];
-    const pages: Entry[] = (query.trim() || narrowed ? found?.results || [] : recent.length ? recent : found?.results || []).map(result => ({ kind: 'page', result })), title = query.trim();
+    const pages: Entry[] = (showRecent ? recent : found?.results || []).map(result => ({ kind: 'page', result })), title = query.trim();
     // A question goes to Ask AI, which answers with its sources.
     const ask: Entry[] = title && !narrowed ? [{ kind: 'command', command: { id: 'ask-ai', label: `Ask AI: “${title}”`, icon: <Sparkles size={17}/>, run: () => window.dispatchEvent(new CustomEvent('localflow-ask', { detail: { text: title, send: true } })) } }] : [];
     return [...own, ...pages.slice(0, 6), ...(narrowed ? [] : matching.slice(0, 4)).map(command => ({ kind: 'command' as const, command })), ...pages.slice(6), ...(title && !narrowed ? [{ kind: 'create' as const, label: title }] : []), ...ask];
-  }, [found, recent, commands, words, only, narrowed, query, context]);
+  }, [found, recent, showRecent, commands, words, only, narrowed, query, context]);
   useEffect(() => { setActive(0); }, [query, only]); useEffect(() => { list.current?.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }); }, [active, entries]);
   const current = entries[active], shown = current?.kind === 'page' ? current.result : null;
   useEffect(() => { if (!shown || shown.kind !== 'note' || innerWidth < 900) { setPreview(null); return; } let live = true; const timer = setTimeout(() => { void window.localflow.notesRead(shown.id).then(note => { if (live) setPreview({ id: note.id, text: previewText(note.content.slice(0, 6000)) }); }).catch(() => {}); }, 140); return () => { live = false; clearTimeout(timer); }; }, [shown?.id]);

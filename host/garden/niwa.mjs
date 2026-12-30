@@ -33,17 +33,17 @@ const describe = (thought, room) => ({
   ...(thought.link && thought.link.length <= room ? { link: thought.link } : {}), ...(thought.source ? { fromPage: thought.source.label } : {}),
 });
 
-/** Niwa's part of the garden. Nothing here runs unless the owner asks. */
+/** Stormy's part of the garden. Nothing here runs unless the owner asks. */
 export function createNiwa({ directory, store, notes, generate, now }) {
   async function ask(kind, material, prompt, pictures = []) {
     let answer, reply;
     try { answer = await generate({ skill: 'ask', isolated: true, text: material, prompt, images: pictures, outputSchema: replies[kind], timeoutMs: kind === 'write' ? 230000 : 180000 }); }
     catch (error) {
-      if (error.code === 'NOT_CONNECTED') throw Object.assign(new Error('Connect Codex in Settings, then ask Niwa again.'), { code: error.code });
-      throw new Error(`Niwa could not finish this. ${error.message}`);
+      if (error.code === 'NOT_CONNECTED') throw Object.assign(new Error('Connect Codex in Settings, then ask Stormy again.'), { code: error.code });
+      throw new Error(`Stormy could not finish this. ${error.message}`);
     }
     try { reply = JSON.parse(answer); } catch { /* checked below */ }
-    if (!Value.Check(replies[kind], reply)) throw new Error('Niwa’s answer could not be read. Try again.');
+    if (!Value.Check(replies[kind], reply)) throw new Error('Stormy’s answer could not be read. Try again.');
     return reply;
   }
   // Without the pixels a picture is only a file name to the model.
@@ -57,7 +57,7 @@ export function createNiwa({ directory, store, notes, generate, now }) {
   }
   const pictured = (pictures, thought, room) => { const picture = pictures.find(({ id }) => id === thought.id); return { ...describe(thought, room), ...(picture ? { picture: picture.title } : {}) }; };
   const send = pictures => pictures.map(({ title, url }) => ({ title, url }));
-  const enough = garden => { if (garden.thoughts.filter(own).length < 3) throw new Error('Add a few more thoughts first. Niwa needs at least three to see how they belong together.'); };
+  const enough = garden => { if (garden.thoughts.filter(own).length < 3) throw new Error('Add a few more thoughts first. Stormy needs at least three to see how they belong together.'); };
 
   async function grow({ id, ids, verb, text: request = '' }) {
     const before = store.get(id), picked = before.thoughts.filter(thought => ids.includes(thought.id));
@@ -78,7 +78,7 @@ export function createNiwa({ directory, store, notes, generate, now }) {
     const reply = await ask('grow', material, growPrompt(verb, request.trim()), send(pictures));
     const added = [];
     const garden = store.change(id, ({ thoughts }) => {
-      // Parents may have moved or gone while Niwa was thinking.
+      // Parents may have moved or gone while Stormy was thinking.
       const present = new Set(thoughts.map(thought => thought.id)), parents = picked.map(thought => thought.id).filter(id => present.has(id));
       const anchor = picked.length ? mean(picked.map(thought => thoughts.find(({ id }) => id === thought.id) || thought)) : boundsOf(thoughts);
       for (const text of reply.thoughts.map(text => text.trim())) {
@@ -88,7 +88,7 @@ export function createNiwa({ directory, store, notes, generate, now }) {
         const moss = { id: randomUUID(), text, kind: 'moss', by: 'niwa', createdAt: now(), verb, ...(parents.length ? { parents } : {}) };
         thoughts = [...thoughts, { ...moss, ...placeNear(thoughts, anchor, sizeOf(moss)) }]; added.push(moss.id);
       }
-      if (!added.length) throw new Error('Niwa had nothing new to add here. Ask again, or start from another thought.');
+      if (!added.length) throw new Error('Stormy had nothing new to add here. Ask again, or start from another thought.');
       return { thoughts };
     });
     return { garden, added };
@@ -96,7 +96,7 @@ export function createNiwa({ directory, store, notes, generate, now }) {
 
   async function gather({ id }) {
     const before = store.get(id); enough(before);
-    // Moss and quotes from Notes stay with the thought they came from, so Niwa sorts only the rest.
+    // Moss and quotes from Notes stay with the thought they came from, so Stormy sorts only the rest.
     const parentOf = (thought, present) => thought.kind === 'thought' ? undefined : thought.parents?.find(id => id !== thought.id && present.has(id));
     const everyone = new Set(before.thoughts.map(thought => thought.id)), loose = before.thoughts.filter(thought => !parentOf(thought, everyone));
     const names = new Map(loose.map((thought, at) => [`t${at + 1}`, thought.id])), pictures = picturesOf(loose);
@@ -107,8 +107,8 @@ export function createNiwa({ directory, store, notes, generate, now }) {
       const family = id => !byId.has(id) || used.has(id) ? [] : (used.add(id), [id, ...(children.get(id) || []).flatMap(child => family(child.id))]);
       const groups = reply.groups.map(group => ({ name: clip(group.name, 60), line: clip(group.line, 300), ids: group.ids.flatMap(name => family(names.get(name))) })).filter(group => group.ids.length);
       const joined = groups.filter(group => group.ids.filter(id => own(byId.get(id))).length > 1);
-      if (!joined.length) throw new Error('Niwa found nothing here that belongs together. Nothing was moved.');
-      // Whatever Niwa left out keeps its own place beside the groups.
+      if (!joined.length) throw new Error('Stormy found nothing here that belongs together. Nothing was moved.');
+      // Whatever Stormy left out keeps its own place beside the groups.
       moves = arrange(thoughts, [...groups.map(group => group.ids), ...thoughts.filter(thought => !parentOf(thought, byId)).map(({ id }) => family(id))]);
       const at = new Map(moves.map(move => [move.id, move])), named = joined.filter(group => group.name);
       return {
@@ -143,7 +143,7 @@ export function createNiwa({ directory, store, notes, generate, now }) {
     try {
       page = await ask('write', fit(room => ({ title: garden.title, groups: groups.map(({ name, thoughts }) => ({ name, thoughts: thoughts.map(thought => ({ ...pictured(pictures, thought, room), ...(thought.image ? { image: address(thought.image) } : {}) })) })) })), writePrompt(request.trim()), send(pictures));
       page = { title: page.title, content: tidyPage(page, images) };
-      if (!page.content) throw new Error('Niwa returned an empty page. Try again.');
+      if (!page.content) throw new Error('Stormy returned an empty page. Try again.');
     } catch (error) {
       if (error.code !== 'NOT_CONNECTED') throw error;
       plain = true; page = { title: ids ? thoughts[0].text : garden.title, content: plainPage(groups) };

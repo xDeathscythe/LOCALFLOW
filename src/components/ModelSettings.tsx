@@ -41,8 +41,8 @@ export function ModelSettings({ visible, disabled, onModel }: { visible: boolean
         void save(async () => { const settings = await window.localflow.niwaConfigure({ voice: value }); setVoice(settings.voice); });
       }}>{voices.map(item => <option key={item} value={item}>{item[0].toUpperCase() + item.slice(1)}</option>)}</select></label>
     </div>
-    {model === 'gpt-live-1-codex' && <p>Live1 cleans your transcript through a separate, silent connection. Your Niwa conversation stays available.</p>}
-    {(voiceBusy || agentBusy) && <p>End the current voice conversation and wait for Niwa to finish before changing its voice.</p>}
+    {model === 'gpt-live-1-codex' && <p>Live1 cleans your transcript through a separate, silent connection. Your Stormy conversation stays available.</p>}
+    {(voiceBusy || agentBusy) && <p>End the current voice conversation and wait for Stormy to finish before changing its voice.</p>}
     {error && <p className="errorBox" role="alert">{error}</p>}
   </div>;
 }

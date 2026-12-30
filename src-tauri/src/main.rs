@@ -332,6 +332,8 @@ fn main() {
             let builder = builder.decorations(true).shadow(false).title_bar_style(tauri::TitleBarStyle::Overlay).hidden_title(true)
                 .traffic_light_position(tauri::LogicalPosition::new(15., 18.)).initialization_script(text_context::SELECTION_MENU_SCRIPT);
             let window = builder.build()?;
+            // Leave the main HWND rectangular. A custom window region makes Windows paint
+            // its caption behind the transparent tabs on focus changes. DWM rounds the corners.
             native::appearance(&window, &theme)?;
             native::microphone(&window)?;
             text_context::install(&window)?;

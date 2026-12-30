@@ -24,6 +24,7 @@ public class LocalFlowMaterialCheck {
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr handle, out uint pid);
     [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr handle, StringBuilder text, int count);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr handle, out Rect rect);
+    [DllImport("user32.dll")] static extern int GetWindowRgnBox(IntPtr handle, out Rect rect);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr handle, int attribute, out Rect rect, int size);
     [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr handle, IntPtr after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr handle);
@@ -73,6 +74,10 @@ public class LocalFlowMaterialCheck {
             focus.Bounds=new Rectangle(rect.right-200,rect.top+100,120,60);focus.Show();Focus(focus.Handle);Paint();
             board.BackColor=Color.FromArgb(245,25,25);Paint();var unfocused=Pixel(rect.left+40,rect.top+600);
             Capture(visible,image);
+            // A custom region on the main window lets Windows draw a second caption behind
+            // the tabs on deactivation. WebView screenshots cannot see that native layer.
+            Rect region;
+            if(GetWindowRgnBox(main,out region)!=0)throw new Exception("The main window must leave its frame to DWM after focus loss");
             if(opaque) {
                 for(int i=0;i<3;i++)if(Math.Abs(red[i]-blue[i])>5||Math.Abs(red[i]-unfocused[i])>5)throw new Exception("Static theme must remain opaque");
             } else {

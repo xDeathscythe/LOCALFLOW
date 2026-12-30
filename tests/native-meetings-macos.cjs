@@ -72,7 +72,7 @@ const report = {}, step = text => console.error(`${new Date().toISOString().slic
     const show = async (name, focus, hover) => { await native('meeting-state', { active: null, focus: focus && { id: 'states', title: 'Dogovor o lansiranju', application: 'Fixture call', elapsedMs: 65_000, ...focus } }); await native('edge-hover', hover ? 1 : null); await wait(1100); shot(name); report[name] = notch().bounds; };
     await show('controls', null, true); await show('offer', { kind: 'offer', offerKind: 'call' }); await show('recording-open', { kind: 'recording' }, true); await show('recording', { kind: 'recording' });
     await show('paused', { kind: 'paused' }, true); await show('processing', { kind: 'processing', progress: .6, stage: 'transcribing' }, true); await show('working', { kind: 'processing', progress: .6, stage: 'transcribing' }); await show('ready', { kind: 'ready', noteId: 'x' });
-    assert.deepEqual([report.controls.Width, report.offer.Width, report.recording.Width, report.working.Width], [40, 244, 33, 5], 'The window follows the shape.');
+    assert.deepEqual([report.controls.Width, report.controls.Height, report.offer.Width, report.recording.Width, report.working.Width], [36, 147, 244, 33, 5], 'The window follows the shape.');
     console.log(JSON.stringify({ result: 'NATIVE_NOTCH_STATES_OK', directory, ...report })); return;
   }
   let permissions = (await meeting('sources')).permissions; report.permissionsBefore = permissions;

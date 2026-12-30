@@ -4,9 +4,8 @@
   const { Motion, springs } = window.LocalFlowSpring;
   // Heights are those of the body. It meets the screen edge with a round curve above and below.
   // The window sizes in src-tauri/src/edge.rs are the same plus those curves and a margin for the springs' overshoot.
-  const size = { rest: 3.35, restHeight: 63, restFlare: 10.7, pill: 31, rail: 38, railHeight: 124, card: 236, cardHeight: 192, flare: 18.5, foot: 15.5, margin: 3 };
-  // The buttons are one STEP apart and stay in their place when a card opens beside them. The selection is a standing pill.
-  const SLOT = 24, TALL = 32, STEP = 37, PAD = 18, WIDE = size.card - PAD - size.rail - 8, middle = size.margin + size.flare + size.cardHeight / 2;
+  const size = { rest: 3.35, restHeight: 63, restFlare: 10.7, pill: 31, rail: 34, railHeight: 105, card: 236, cardHeight: 192, flare: 18.5, foot: 15.5, margin: 3 };
+  const PAD = 18, WIDE = 172, middle = size.margin + size.flare + size.cardHeight / 2;
   const $ = selector => document.querySelector(selector);
   const surface = $('.silhouette path'), content = $('.content'), handle = $('.handle'), mic = $('.mic'), levels = $('.levels');
   const right = $('.silhouette').width.baseVal.value;
@@ -19,9 +18,13 @@
     meterMic: $('.meter[data-source=microphone]'), meterCall: $('.meter[data-source=remote]'), micLabel: $('.micLabel'), callLabel: $('.callLabel'),
     decline: $('[data-meeting=decline]'), finishPaused: $('.finishPaused'), pause: $('[data-meeting=pause]'), mute: $('[data-meeting=mute]'), options: $('.options'), dismiss: $('[data-meeting=dismiss]'),
   };
-  // The accent is the green part: the selected button, the main button of a card, the recording light or the progress.
+  // The accent marks the selected button, the main button of a card, the recording light or the progress.
   const accents = Object.fromEntries([...parts.accent.children].map(button => [button.dataset.meeting, button]));
   const columns = ['agent', 'microphone', 'transcribe'];
+  // The pill and each button share a box, with the same inset at the sides and both ends of the rail.
+  const INSET = 3, SLOT = size.rail - 2 * INSET, STEP = (size.railHeight - 2 * INSET) / columns.length;
+  content.style.setProperty('--slot-width', `${SLOT}px`);
+  content.style.setProperty('--slot-height', `${STEP}px`);
 
   // The outline from the top right corner down to the bottom right one, as points and Bézier segments: a round curve from
   // the screen edge, a straight side and a round corner. Both curves are smaller on the resting handle.
@@ -68,15 +71,15 @@
   // Tops are counted from the middle of the notch.
   const left = size.card - PAD, SMALL = .335;
   const BUTTON = 30, row = size.cardHeight / 2 - PAD - BUTTON, upperRow = row - BUTTON - 6;
-  const rail = Object.fromEntries(columns.map((name, index) => [name, [size.rail / 2 + SLOT / 2, (index - 1) * STEP - TALL / 2]]));
+  const rail = Object.fromEntries(columns.map((name, index) => [name, [size.rail - INSET, INSET + index * STEP - size.railHeight / 2]]));
   // Compact parts are centred on the 31 pixels of the pill.
   const centred = width => size.pill / 2 + width / 2;
-  const controls = ({ selected }) => ({ depth: size.rail, height: size.railHeight, accent: [...rail[columns.includes(selected) ? selected : 'microphone'], SLOT, TALL], parts: rail });
+  const controls = ({ selected }) => ({ depth: size.rail, height: size.railHeight, accent: [...rail[columns.includes(selected) ? selected : 'microphone'], SLOT, STEP], parts: rail });
   // Every card has the three buttons on the rail.
   const card = (accent, parts, rest) => ({ depth: size.card, height: size.cardHeight, accent, parts: { ...rail, ...parts }, ...rest });
   const question = button => card([left, upperRow, WIDE, BUTTON], { eyebrow: [left, -80], title: [left, -60], [button === 'accept' ? 'decline' : 'dismiss']: [left, row] }, { button });
   const layouts = {
-    rest: () => ({ depth: size.rest, height: size.restHeight, accent: rail.microphone.concat(SLOT, TALL), hideAccent: true, parts: {} }),
+    rest: () => ({ depth: size.rest, height: size.restHeight, accent: rail.microphone.concat(SLOT, STEP), hideAccent: true, parts: {} }),
     controls,
     offer: () => { const layout = question('accept'); layout.parts.options = [size.rail + 34, -84]; return layout; },
     offerCompact: () => controls({ selected: 'transcribe' }),
@@ -138,7 +141,7 @@
     for (const [name, button] of Object.entries(accents)) visible(button, value[`label.${name}`]);
     // Each icon takes the selected color as far as the accent covers it.
     for (const name of columns) {
-      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = Math.abs(x) < 2 && Math.abs(width - SLOT) < 2 && Math.abs(height - TALL) < 2 ? 1 - Math.abs(y) / STEP : 0;
+      const x = value['accent.x'] - value[`${name}.x`], y = value['accent.y'] - value[`${name}.y`], reach = Math.abs(x) < 2 && Math.abs(width - SLOT) < 2 && Math.abs(height - STEP) < 2 ? 1 - Math.abs(y) / STEP : 0;
       parts[name].style.setProperty('--on', `${100 * Math.max(0, Math.min(1, reach)) * value['accent.o']}%`);
     }
     mic.style.opacity = value.mic;

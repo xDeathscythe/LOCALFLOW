@@ -8,7 +8,7 @@ module.exports = async (page, directory) => {
   const plant = async text => { const input = page.getByRole('textbox', { name: 'New thought' }); await input.fill(text); await input.press('Enter'); await page.locator('.stone', { hasText: text }).waitFor(); };
   const middle = async locator => { const box = await locator.boundingBox(); return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; };
 
-  await page.locator('[data-section="niwa"]').click();
+  await page.locator('[data-section="brainstorm"]').click();
   await page.locator('.gardenWelcome').waitFor();
   assert.equal((await gardens()).length, 0, 'An empty garden is not saved');
   await page.waitForTimeout(1200); await page.screenshot({ path: path.join(directory, 'garden-empty.png') });

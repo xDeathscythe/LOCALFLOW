@@ -1,11 +1,11 @@
 /* Theme tokens control how much native acrylic shows through each pane. */
-.appShell { --sidebar-size: clamp(180px, var(--sidebar-width, var(--default-sidebar-width, 256px)), min(480px, 35vw)); position: relative; display: grid; grid-template-columns: var(--sidebar-size) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 0; background: var(--niwa-window-bg); }
-/* Caption buttons, sidebar controls and page titles share one 44 px line. */
-.nativeWindowButtons { position: fixed; z-index: 100; top: 0; right: 0; display: flex; width: 138px; height: 44px; user-select: none; }
+.appShell { --titlebar-height: 32px; --sidebar-size: clamp(180px, var(--sidebar-width, var(--default-sidebar-width, 256px)), min(480px, 35vw)); position: relative; display: grid; grid-template-columns: var(--sidebar-size) minmax(0,1fr); width: 100%; height: 100vh; overflow: hidden; border: var(--niwa-window-border); border-radius: 12px; background: var(--niwa-window-bg); }
+/* Caption buttons, sidebar controls and page titles share one line. */
+.nativeWindowButtons { position: fixed; z-index: 100; top: 0; right: 0; display: flex; width: 138px; height: var(--titlebar-height); user-select: none; }
 .nativeWindowButtons button { display: grid; place-items: center; width: 46px; border: 0; background: transparent; color: var(--color-text); }
 .nativeWindowButtons button:hover { background: #8883; }
 .nativeWindowButtons button:last-child:hover { background: #c42b1c; color: white; }
-.sidebar { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 52px 8px 12px; background: var(--sidebar-tint); border-right: 1px solid var(--color-border); }
+.sidebar { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: calc(var(--titlebar-height) + 8px) 8px 12px; background: var(--sidebar-tint); border-right: 1px solid var(--color-border); }
 .brand { display: flex; align-items: center; gap: 7px; padding: 0 7px; margin-bottom: 22px; }
 .brandLogo { width: 28px; height: 28px; flex-shrink: 0; object-fit: contain; border-radius: 50%; }
 .brand strong { font-size: 15px; letter-spacing: -.6px; font-weight: 600; }
@@ -18,25 +18,25 @@
 .navItem.active { font-weight: 500; }
 .sidebarBottom { margin-top: auto; padding-top: 20px; }
 .onlineDot { width: 5px; height: 5px; border-radius: 50%; background: var(--niwa-color-success); display: inline-block; flex-shrink: 0; }
-.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: 44px minmax(0,1fr); grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
-.workspaceHeader { height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; user-select: none; }
+.workspace { container-type: inline-size; display: grid; background: var(--workspace-bg); grid-template-rows: var(--titlebar-height) minmax(0,1fr); grid-template-columns: minmax(0,1fr); min-width: 0; min-height: 0; overflow: hidden; }
+.workspaceHeader { height: var(--titlebar-height); display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 0 22px; border-bottom: 1px solid var(--color-border); font-size: 12px; user-select: none; }
 .appShell:not([data-mac]) .workspaceHeader { padding-right: 152px; }
 .workspaceHeader strong { font-weight: 500; color: var(--color-text); }
 .sidebarNotes { flex: 1; min-height: 0; display: flex; flex-direction: column; margin-top: 22px; }
 
 .profileMenu { margin-left: 4px; }
-.profileTrigger { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--niwa-control-bg); color: var(--color-text); anchor-name: --profile-trigger; }
-.profilePopover { position: fixed; position-anchor: --profile-trigger; inset: auto auto anchor(bottom) anchor(left); margin: 0; width: 240px; padding: 7px; border: 1px solid var(--color-border); border-radius: 14px; color: var(--color-text); background: var(--niwa-color-surface-base); box-shadow: 0 12px 40px #0004; transform-origin: 14px calc(100% - 14px); opacity: 0; transform: scale(.2); transition: opacity 180ms, transform 220ms, display 220ms allow-discrete, overlay 220ms allow-discrete; }
+.profileTrigger { display: grid; place-items: center; width:32px; height:32px; padding:0; border-radius:50%; background:transparent; color:var(--color-text); anchor-name: --profile-trigger; }
+.profilePopover { position: fixed; position-anchor: --profile-trigger; inset: auto auto anchor(bottom) anchor(left); margin: 0; width: 268px; padding: 8px; border: 1px solid var(--color-border); border-radius: 14px; color: var(--color-text); background: var(--niwa-color-surface-base); box-shadow: 0 12px 40px #0004; transform-origin: 14px calc(100% - 14px); opacity: 0; transform: scale(.2); transition: opacity 180ms, transform 220ms, display 220ms allow-discrete, overlay 220ms allow-discrete; }
 .profilePopover:popover-open { opacity: 1; transform: scale(1); }
 @starting-style { .profilePopover:popover-open { opacity: 0; transform: scale(.2); } }
 .profilePopover .navItem { justify-content: flex-start; padding: 10px; }
 .profilePopover .navItem span { display: inline; }
 .profileIdentity { width: 100%; background: transparent; color: inherit; text-align: left; display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 12px 10px 5px; border-top: 1px solid var(--color-border); font-size: 12px; }
-.profileIdentity small { display: block; margin-top: 3px; font-size: 10px; color: var(--color-text-soft); }
+.profileIdentity small { display: block; margin-top: 3px; font-size: 11px; color: var(--color-text-soft); }
 
 .sidebar { --niwa-color-text-secondary: #b9bcc7; --color-text-soft: #b9bcc7; --niwa-control-hover: rgba(175,184,215,.18); --color-accent: rgba(175,184,215,.18); }
 :root:is([data-theme="light"], [data-theme="static-white"]) .sidebar { --color-text-soft: #555b68; --niwa-color-text-secondary: #555b68; }
-.panelResize { position: absolute; z-index: 5; top: 44px; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; -webkit-app-region: no-drag; }
+.panelResize { position: absolute; z-index: 5; top: var(--titlebar-height); bottom: 0; width: 8px; cursor: col-resize; touch-action: none; outline: none; -webkit-app-region: no-drag; }
 .panelResize[data-edge="right"] { right: -4px; }
 .panelResize[data-edge="left"] { left: -4px; top: 0; }
 .panelResize::after { content: ''; position: absolute; inset: 0 3px; background: transparent; }
@@ -45,7 +45,7 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 
 /* Sidebar toggle and history stay put while the sidebar comes and goes. */
 .appShell { --controls-width: 118px; }
-.windowNavigation { position: absolute; z-index: 6; top: 0; left: 0; display: flex; align-items: center; gap: 2px; width: var(--sidebar-size); height: 44px; padding: 0 8px 0 10px; user-select: none; }
+.windowNavigation { position: absolute; z-index: 6; top: 0; left: 0; display: flex; align-items: center; gap: 2px; width: var(--sidebar-size); height: var(--titlebar-height); padding: 0 8px 0 10px; user-select: none; }
 .windowHistory { display: flex; gap: 2px; }
 .windowNavigation button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
 .windowNavigation button:enabled:hover { background: rgba(170,180,214,.16); color: var(--color-text); }
@@ -59,11 +59,11 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 .appShell[data-sidebar-collapsed] .windowNavigation { width: var(--controls-width); }
 .appShell[data-sidebar-collapsed] .workspaceHeader { padding-left: calc(var(--controls-width) + 8px); }
 .appShell[data-sidebar-collapsed] .sidebar { position: absolute; inset: 0 auto 0 0; width: var(--sidebar-size); visibility: hidden; }
-.sidebarEdge { position: absolute; z-index: 4; inset: 44px auto 0 0; width: 7px; }
+.sidebarEdge { position: absolute; z-index: 4; inset: var(--titlebar-height) auto 0 0; width: 7px; }
 /* Touching the left edge lends the sidebar for a moment, above the page. */
 .appShell[data-sidebar-collapsed] .sidebar { transition: transform .26s cubic-bezier(.22, 1, .36, 1), visibility 0s .26s; }
 .appShell[data-sidebar-collapsed] .sidebar:not([data-peek]) { transform: translateX(-100%); }
-.appShell[data-sidebar-collapsed] .sidebar[data-peek] { z-index: 5; inset: 50px auto 8px 6px; padding-top: 14px; visibility: visible; transition-delay: 0s; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); box-shadow: 0 18px 50px -12px #0009; }
+.appShell[data-sidebar-collapsed] .sidebar[data-peek] { z-index: 5; inset: calc(var(--titlebar-height) + 6px) auto 8px 6px; padding-top: 14px; visibility: visible; transition-delay: 0s; border: 1px solid var(--color-border); border-radius: 14px; background: var(--niwa-color-surface-base); box-shadow: 0 18px 50px -12px #0009; }
 .appShell[data-sidebar-collapsed] .panelResize { display: none; }
 @media (max-width: 640px) { .appShell:not([data-sidebar-collapsed]) { --sidebar-size: min(310px, 88vw); grid-template-columns: minmax(0, 1fr); }.appShell:not([data-sidebar-collapsed]) .sidebar { position: absolute; inset: 0 auto 0 0; z-index: 5; width: var(--sidebar-size); background: var(--niwa-color-surface-base); box-shadow: 12px 0 40px #0005; } }
 
@@ -72,7 +72,7 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 .notesWindow[data-mac] .workspaceHeader { padding-left: 88px; }
 
 /* One settings page: its tabs stay in place above the panel of the chosen one. */
-.workspace[data-settings] { grid-template-rows: 44px auto minmax(0,1fr); }
+.workspace[data-settings] { grid-template-rows: var(--titlebar-height) auto minmax(0,1fr); }
 .settingsFrame { padding: 22px 24px 0; }
 .settingsFrame h2 { margin-bottom: 14px; font-size: 22px; font-weight: 600; letter-spacing: -.4px; }
 .settingsFrame .settingsTabs { margin: 0; gap: 0; }
@@ -82,3 +82,28 @@ body:has(.panelResize[data-dragging]) { cursor: col-resize; user-select: none; }
 
 /* The profile menu is the one place for everything that is neither Brainstorm nor Notes. */
 .profilePopover [role="group"] { margin-block: 5px; padding-block: 5px; border-block: 1px solid var(--color-border); }
+
+.sidebar :is(.wsSections,.projectTree,.notesPageTree,.navList,.notesTreePane) {
+  scrollbar-width:none;
+}
+.sidebarNotes ::-webkit-scrollbar, .sidebar .navList::-webkit-scrollbar { display:none }
+.profileIdentity > span:last-child { min-width:0; overflow-wrap:anywhere }
+.profileAvatar {
+  display:grid; place-items:center; width:32px; aspect-ratio:1; flex:none; border-radius:50%;
+  background:linear-gradient(145deg,#5269a1,#273656); color:#fff;
+  box-shadow:inset 0 0 0 1px #ffffff35,0 1px 4px #0002;
+  font:600 12px/1 system-ui; letter-spacing:-.02em;
+}
+.profileTrigger:is(:hover,:focus-visible) .profileAvatar { filter:brightness(1.2) }
+:root[data-theme=light] .sidebar { --color-text-soft:#303d48; --color-text-faint:#394856; --niwa-control-hover:#13294714 }
+:root[data-theme=light] :is(.navItem.active,.navItem:hover) { background:#152d4617 }
+:root[data-theme=light] :is(.windowNavigation,.notePageTabs) { --color-text-soft:#26323d }
+
+.appShell :is(.sidebar,.windowNavigation,.workspaceHeader,.notePageTabBar,.nativeWindowButtons,.askChatBar) :is(button,[tabindex]):focus-visible {
+  outline:none;
+  background-color:color-mix(in srgb,var(--color-text) 13%,transparent);
+}
+.appShell .sidebar .wsSwitcher:focus-visible { background:var(--niwa-control-hover); color:var(--color-text) }
+@media (forced-colors:active) {
+  .appShell :focus-visible { outline:2px solid Highlight !important }
+}

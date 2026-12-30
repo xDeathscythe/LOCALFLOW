@@ -1,14 +1,14 @@
-.askToggle { order: 9; display: inline-flex; align-items: center; gap: 6px; margin-left: auto; padding: 5px 9px; border-radius: 7px; background: transparent; color: var(--color-text-soft); font-size: 12px; -webkit-app-region: no-drag; }
+.askToggle { display:grid; place-items:center; flex:none; width:28px; height:28px; padding:0; border-radius:5px; background:transparent; color:var(--color-text-soft); }
 .askToggle:hover, .askToggle[aria-pressed="true"] { background: var(--niwa-control-hover); color: var(--color-text); }
 
 .workspace { position: relative; }
 .askPanel { position: absolute; z-index: 20; display: flex; flex-direction: column; min-width: 0; background: var(--workspace-bg); color: var(--color-text); font-size: 13px; }
 .askPanel[hidden] { display: none; }
-.askPanel[data-layout="side"] { top: 44px; right: 0; bottom: 0; width: 100%; border-left: 1px solid var(--color-border); }
+.askPanel[data-layout="side"] { top:var(--titlebar-height); right:var(--page-inset); bottom:var(--page-inset); width:calc(100% - 2 * var(--page-inset)); border-radius:var(--page-radius); overflow:hidden; }
 .askPanel[data-layout="float"] { right: 18px; bottom: 18px; width: min(420px, calc(100% - 36px)); height: min(620px, calc(100% - 80px)); border: 1px solid var(--color-border); border-radius: 14px; box-shadow: 0 14px 44px #0005; overflow: hidden; }
-.askPanel[data-layout="full"] { inset: 44px 0 0; }
+.askPanel[data-layout="full"] { inset:var(--titlebar-height) var(--page-inset) var(--page-inset) 0; border-radius:var(--page-start,var(--page-radius)) var(--page-radius) var(--page-radius); overflow:hidden; }
 .askPanel[data-layout="full"] > *, .askPanel[data-layout="full"] .askView > * { width: 100%; max-width: 820px; margin-inline: auto; }
-@container (min-width: 640px) { .askPanel[data-layout="side"] { width: min(400px, 48cqw); } .noteWorkspace:has(~ .askPanel[data-layout="side"]:not([hidden])) { margin-right: min(400px, 48cqw); } }
+@container (min-width: 640px) { .askPanel[data-layout="side"] { width: min(400px, 48cqw); } .noteWorkspace:has(~ .askPanel[data-layout="side"]:not([hidden])) { margin-right:calc(min(400px, 48cqw) + var(--page-inset)); } }
 .askHeader { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 10px; border-bottom: 1px solid var(--color-border); }
 .askTabs, .askWindow { display: flex; gap: 2px; min-width: 0; }
 .askPanel button { color: inherit; }
@@ -17,9 +17,16 @@
 .askTabs i { min-width: 16px; padding: 1px 4px; border-radius: 8px; background: var(--color-danger); color: #fff; font-size: 10px; font-style: normal; text-align: center; }
 .askWindow button, .askChatBar > button:last-child, .askHistoryRow > button:not(.askHistoryOpen), .aiRowActions button, .aiActions button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: transparent; color: var(--color-text-soft); }
 .askPanel :is(.askTabs, .askWindow, .askChatBar, .askHistoryRow, .aiRowActions, .aiActions, .aiComposerBar) button:hover:not(:disabled) { background: var(--niwa-control-hover); color: var(--color-text); }
-.askChatBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 2px 10px; }
-.askChatTitle { display: inline-flex; align-items: center; gap: 5px; min-width: 0; padding: 5px 7px; border-radius: 7px; background: transparent; font-size: 12px; }
-.askChatTitle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.askChatBar { display:flex; align-items:stretch; flex:none; height:34px; background:var(--niwa-color-surface-raised); padding-inline:8px; gap:4px }
+.askChatBar .notePageTabs { flex:1; padding-inline:2px; min-width:0 }
+.askChatBar .notePageTab { width:150px; min-width:100px }
+.askChatBar .notePageTab[data-active=true] { min-width:min(140px,100%) }
+.askChatBar > button:last-child { align-self:center }
+.askChatBar .notePageTab > button { width:100%; min-width:0; height:100%; border-radius:inherit }
+.askChatBar .notePageTab > button > span { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; text-align:start }
+.askChatBar .notePageTab > button > svg { flex:none }
+.askChatBar .notePageTab[data-active=true] > button:hover { background:transparent }
+
 .askChatTitle i, .askHistoryOpen i { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #4b83e3; }
 .askHistory { display: flex; flex: 1; min-height: 0; flex-direction: column; gap: 6px; padding: 8px 10px; }
 .askHistoryList { overflow: auto; }

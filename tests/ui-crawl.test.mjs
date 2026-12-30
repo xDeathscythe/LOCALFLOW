@@ -21,7 +21,7 @@ if (shots) mkdirSync(shots, { recursive: true });
 const skip = /^(say it|delete|remove|clear|empty|reset|sign (in|out)|log ?out|disconnect|forget|revoke|uninstall|quit|download|install|update now|restart|delete…|clear all|move to trash|delete for good|record|start recording|start meeting|join|talk|send|stop|retry|transcribe again|new session|import|choose|transcribe to this page|add files|back up now|restore|publish|minimi[sz]e|maximi[sz]e|restore down|close window|hide window|close localflow)\b/i;
 // Drawing the garden for the first time takes a weak computer without a graphics card one and a half seconds.
 const PATIENCE = 5000;
-const sections = ['niwa', 'notes', 'transcribe', 'meetings', 'files', 'history', 'account', 'settings', 'shortcuts', 'about', 'scrub'];
+const sections = ['brainstorm', 'niwa', 'notes', 'transcribe', 'meetings', 'files', 'history', 'account', 'settings', 'shortcuts', 'about', 'scrub'];
 const settingsTabs = ['General', 'Dictation', 'AI', 'Notes', 'Connections'];
 
 const seed = profile => {
@@ -194,7 +194,7 @@ async function round({ platform, theme, viewport, press }) {
     for (const control of list) {
       if (control.disabled) continue;
       if (skip.test(control.name)) { add('skipped', `${screen}: ${control.name}`); continue; }
-      if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Open profile menu|Back|Forward)$/.test(control.name)) continue;
+      if (/^(Hide sidebar|Show sidebar)$/.test(control.name) || section !== 'notes' && /^(Brainstorm space|Notes|Stormy|Open profile menu|Back|Forward)$/.test(control.name)) continue;
       // A control can be drawn anew or go away by itself between two looks, or its screen can be left late. Go back and look once more.
       const read = async () => { const target = await find(control); return target && { target, ...await target.evaluate(element => ({ pressed: element.getAttribute('aria-pressed'), current: element.matches('[aria-current=page],[aria-selected=true]'), off: element.disabled }), null, { timeout: PATIENCE }).catch(async error => ({ gone: `${why(error)}; ${await still(control)}` })) }; };
       let now = await read(); if (now?.gone) now = await read(); if (!now || now.off) continue; // off: an earlier press switched off what it belongs to

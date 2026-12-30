@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Bell, CalendarDays, ChevronLeft, ChevronRight, House, Inbox, LayoutTemplate, Library, Pin, Plus, Settings, Trash2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Bell, CalendarDays, House, Inbox, LayoutTemplate, Library, Pin, Plus, Settings, Trash2, X } from 'lucide-react';
 import type { NoteNode } from '../../lib/workspace';
 import { PageIcon } from './PageIcon';
 import { below, moveFocus, Popover, type Anchor } from './blocks/Popover';
@@ -8,6 +8,7 @@ import { groupColors, type GroupChange, type TabGroup } from './tab-groups';
 import { findNode, lookOf, parseRef, views, type ViewId } from './workspace/data';
 import './blocks/pickers.css';
 import './tabs.css';
+import { slideActiveTab } from './slide-active-tab';
 
 /** A tab keeps its own way back. `stack` holds references such as "id", "id#block-x" or "view:home". */
 export type Tab = { key: string; stack: string[]; at: number; pinned?: boolean; /** id of its tab group */ group?: string };
@@ -17,14 +18,14 @@ export const refOf = (tab?: Tab) => tab?.stack[tab.at] || '';
 export const tabType = 'application/localflow-tab';
 const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 
-type Props = { tabs: Tab[]; active: string; items: NoteNode[]; select: (key: string) => void; action: (key: string, action: TabAction, keys?: string[]) => void; create: () => void; move: (key: string, before?: string) => void; go: (by: number) => void; canReopen: boolean;
+type Props = { tabs: Tab[]; active: string; items: NoteNode[]; select: (key: string) => void; action: (key: string, action: TabAction, keys?: string[]) => void; create: () => void; move: (key: string, before?: string) => void; canReopen: boolean;
   groups?: TabGroup[]; changeGroups?: (change: GroupChange) => void };
-export function PageTabs({ tabs, active, items, select, action, create, move, go, canReopen, groups = [], changeGroups }: Props) {
+export function PageTabs({ tabs, active, items, select, action, create, move, canReopen, groups = [], changeGroups }: Props) {
   const [menu, setMenu] = useState<{ key: string; anchor: Anchor } | null>(null), [groupMenu, setGroupMenu] = useState<{ id: string; anchor: Anchor; rename?: boolean } | null>(null), [drop, setDrop] = useState(''), [chosen, setChosen] = useState<string[]>([]), anchorKey = useRef('');
-  const list = useRef<HTMLDivElement>(null), current = tabs.find(tab => tab.key === active), target = menu && tabs.find(tab => tab.key === menu.key), group = groupMenu && groups.find(item => item.id === groupMenu.id);
+  const list = useRef<HTMLDivElement>(null), target = menu && tabs.find(tab => tab.key === menu.key), group = groupMenu && groups.find(item => item.id === groupMenu.id);
   // The tabs a menu or a drag acts on: all chosen ones when the tab is one of them.
   const many = (key: string) => chosen.includes(key) && chosen.length > 1 ? tabs.filter(tab => chosen.includes(tab.key)).map(tab => tab.key) : [key], keys = menu ? many(menu.key) : [];
-  useEffect(() => { list.current?.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }, [active, tabs.length]);
+  useLayoutEffect(() => { if (list.current) slideActiveTab(list.current); }, [active]);
   useEffect(() => { setChosen(value => value.filter(key => tabs.some(tab => tab.key === key))); }, [tabs]);
   const look = (tab: Tab) => { const ref = refOf(tab), { view, id } = parseRef(ref); if (view) { const Icon = viewIcons[view] || Bell; return { label: views[view] || 'Notes', icon: <Icon size={13}/>, id: '' }; } const node = findNode(items, id); return { label: node?.label || (id ? 'Deleted page' : 'New tab'), icon: <PageIcon value={lookOf(node)} kind={node?.kind || 'note'} size={14}/>, id: node ? id : '' }; };
   const run = (work: () => void) => { setMenu(null); setChosen([]); work(); };
@@ -60,7 +61,7 @@ export function PageTabs({ tabs, active, items, select, action, create, move, go
     </div>);
   }
   const others = groups.filter(item => tabs.some(tab => tab.group === item.id && !tab.pinned) && (!target || item.id !== target.group));
-  return <><div className="wsHistoryButtons"><button type="button" aria-label="Previous page" title={`Back (${keyLabel('Mod+[')})`} disabled={!current?.at} onClick={() => go(-1)}><ChevronLeft size={16}/></button><button type="button" aria-label="Next page" title={`Forward (${keyLabel('Mod+]')})`} disabled={!current || current.at >= current.stack.length - 1} onClick={() => go(1)}><ChevronRight size={16}/></button></div>
+  return <>
     <div className="notePageTabs" role="tablist" aria-label="Open pages" aria-multiselectable="true" ref={list} onDragOver={event => { if (dragOver(event)) event.preventDefault(); }} onDrop={event => { const moving = dropped(event); setDrop(''); place(moving, undefined, null); }}>
       {rendered}
       {chosen.length > 1 && <span className="notePageTabChosen" role="status">{chosen.length} tabs chosen<button type="button" aria-label="Clear chosen tabs" onClick={() => setChosen([])}><X size={11}/></button></span>}

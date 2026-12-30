@@ -1,4 +1,5 @@
 import { join } from 'node:path';
+import modelCatalog from '../model-catalog.cjs';
 import { existsSync, mkdirSync, readFileSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { writeRecord } from './store.mjs';
@@ -81,8 +82,7 @@ export async function askCodex({ directory, binary, settings, signal, payload, i
   try {
     await client.initialize(); signal?.throwIfAborted();
     if (!(await client.request('account/read', { refreshToken: false })).account) throw new Error('Connect Codex in Settings to summarize this saved transcript.');
-    const catalog = (await client.request('model/list')).data;
-    const model = catalog.find(item => item.model === settings.model) || catalog.find(item => item.isDefault) || catalog[0];
+    const model = modelCatalog.resolveModel(await modelCatalog.listModels(client), settings);
     if (!model) throw new Error('No text model is available for meeting summaries.');
     const config = await summaryIsolation(client, cwd);
     const response = await client.request('thread/start', {

@@ -14,9 +14,16 @@ async function load() {
 const refresh = () => loading ||= load().catch(console.error).finally(() => { loading = null; });
 export function subscribePages(listener: () => void) {
   listeners.add(listener);
-  if (!stop) stop = window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.tree !== false) void (loading || Promise.resolve()).then(refresh); });
+  // Page switches briefly unmount every subscriber. Keep the snapshot until the tree actually changes.
+  if (!stop) stop = window.localflow.onNiwaEvent(event => {
+    if (event.type !== 'notes-changed' || event.tree === false) return;
+    void (loading || Promise.resolve()).then(() => {
+      if (listeners.size) return refresh();
+      stop?.(); stop = null; loaded = false; pages.clear();
+    });
+  });
   if (!loaded) void refresh();
-  return () => { listeners.delete(listener); if (!listeners.size) { stop?.(); stop = null; loaded = false; } };
+  return () => { listeners.delete(listener); };
 }
 export const pageInfo = (id: string) => pages.get(id);
 export const pagesLoaded = () => loaded;

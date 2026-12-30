@@ -1,3 +1,5 @@
+import { signInArt } from '../../services/account/sign-in-art.mjs';
+import { ProfileAvatar } from './ProfileAvatar';
 import { useEffect, useState } from 'react';
 import { CalendarDays, Check, Cloud, LogOut, Monitor, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { AccountSettingsProps, AccountState } from './AccountSettings.types';
@@ -22,9 +24,12 @@ export function AccountSettings({ call, onState, onOpenNote }: AccountSettingsPr
   if (!state) return <section className="accountSettings settingsBlock" aria-busy="true"><h3>Account & connections</h3>{error ? <p role="alert">{error}</p> : <p>Loading account settings…</p>}</section>;
   const disabled = Boolean(busy), signedIn = Boolean(state.user);
   return <section className="accountSettings settingsBlock" aria-label="Account and connections" aria-busy={disabled}>
-    <div className="accountHeading"><div><h3>Account & connections</h3><p>One Google connection for your profile and meeting calendar.</p></div><ShieldCheck size={22} aria-hidden="true" /></div>
-    <div className="accountIdentity"><div><strong>{state.user?.name || state.user?.email || 'Your LocalFlow account'}</strong><p>{state.user?.email || 'Local dictation and Notes work without an account.'}</p></div>
+    <div className="accountHeading"><div><h3>Account & connections</h3><p>Manage your Google account, devices and calendar.</p></div><ShieldCheck size={22} aria-hidden="true" /></div>
+    <div className="accountProfile">
+      {!signedIn && <img className="signInArt" alt="" src={`data:image/svg+xml,${encodeURIComponent(signInArt)}`}/>}
+      <div className="accountIdentity"><ProfileAvatar user={state.user}/><div><strong>{state.user?.name || state.user?.email || 'Your LocalFlow account'}</strong><p>{state.user?.email || 'Local dictation and Notes work without an account.'}</p></div>
       {signedIn ? <button disabled={disabled} onClick={() => void run('logout')}><LogOut size={15} /> Sign out</button> : <button className="accountPrimary" disabled={disabled || !state.configured || state.status === 'connecting'} onClick={() => void run('login')}>Continue with Google</button>}
+    </div>
     </div>
     {state.status === 'connecting' && <p role="status">Complete Google sign-in in your browser. {state.canReopenLogin && <button disabled={disabled} onClick={() => void run('openLogin')}>Open browser again</button>} <button disabled={disabled} onClick={() => void run('cancelLogin')}>Cancel</button></p>}
     {state.status === 'sign-in-required' && <button disabled={disabled} onClick={() => void run('login')}>Reconnect Google</button>}

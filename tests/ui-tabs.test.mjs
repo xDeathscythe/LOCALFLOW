@@ -29,6 +29,14 @@ try {
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await open(alpha.id); await titled('Alpha plan'); await open(beta.id, { newTab: true }); await titled('Beta notes'); await open(deck.id, { newTab: true }); await titled('Quarterly review');
   const count = await tabs.count();
+  await step('active tab beside sidebar', async () => {
+    await tabs.filter({ hasText: 'Beta notes' }).click();
+    await titled('Beta notes');
+    await page.waitForFunction(() => Math.abs(document.querySelector('.notePageTab[data-active=true]').getBoundingClientRect().left - document.querySelector('.sidebar').getBoundingClientRect().right) < 1);
+    assert.equal(await page.locator('.wsHistoryButtons:visible').count(), 0);
+    await tabs.filter({ hasText: 'Quarterly review' }).click();
+    await titled('Quarterly review');
+  });
 
   await step('group', async () => {
     await tabs.filter({ hasText: 'Alpha plan' }).click({ button: 'right' }); await page.getByRole('menuitem', { name: 'Add tab to new group' }).click();

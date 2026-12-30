@@ -17,13 +17,14 @@ export function MeetingCalendar({ onAccount, run, busy }: { onAccount: () => voi
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(timer); }, []);
   if (!account || !account.calendar.available && !account.user) return null;
   const events = account.calendar.enabled ? account.upcoming.filter(event => Date.parse(event.end.dateTime) > now).slice(0, 4) : [];
-  const message = error || account.calendar.error || (!account.user || !account.calendar.enabled ? 'Connect Google Calendar and LocalFlow offers to record when a meeting begins.' : account.calendar.status === 'syncing' ? 'Updating your calendar…' : '');
+  const failed = error || account.calendar.error;
+  const message = failed ? 'Calendar sync failed. You can still start a meeting here.' : (!account.user || !account.calendar.enabled ? 'Connect Google Calendar and LocalFlow offers to record when a meeting begins.' : account.calendar.status === 'syncing' ? 'Updating your calendar…' : '');
   if (!events.length && !message) return null;
   // Joining opens the call and asks whether to transcribe it; nothing is recorded before the answer.
   const join = async (eventId: string) => { const result = await run<{ url: string }>('join', { eventId }); if (result?.url) await window.localflow.openUrl(result.url); };
   return <section className="meetingUpcoming" aria-label="Upcoming meetings">
     {events.length ? <><h2>Upcoming</h2><ul>{events.map(event => { const start = Date.parse(event.start.dateTime), link = joinLink(event as Linked), soon = start - now < 15 * 60_000; return <li key={`${event.calendarId}:${event.id}`} data-now={start <= now}><time dateTime={event.start.dateTime}>{new Date(start).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</time><strong dir="auto">{event.summary || 'Meeting'}</strong><small>{until(start, now)}</small>
       {link && <button className={soon ? 'meetingPrimary meetingJoin' : 'meetingButton meetingJoin'} disabled={busy} aria-label={`Join ${event.summary || 'the meeting'}`} title="Open the call; LocalFlow asks whether to transcribe it" onClick={() => void join(`${event.calendarId || 'primary'}:${event.id}`)}><Video size={14} />Join</button>}</li>; })}</ul></>
-      : <p><CalendarDays size={16} />{message}{!account.user || !account.calendar.enabled ? <button className="meetingButton" onClick={onAccount}>Connect</button> : null}</p>}
+      : <div className="calendarMessage"><CalendarDays size={16} /><div>{message}{failed && <details><summary>Technical details</summary>{failed}</details>}</div>{(failed || !account.user || !account.calendar.enabled) && <button className="meetingButton" onClick={onAccount}>{failed ? 'Check connection' : 'Connect'}</button>}</div>}
   </section>;
 }

@@ -16,7 +16,7 @@ export function useComments(pageId?: string) {
     if (!pageId) return;
     const entry = pages.get(pageId); pages.set(pageId, { threads: entry?.threads || none, loaded: entry?.loaded || false, users: (entry?.users || 0) + 1 });
     stop ||= window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed') for (const id of pages.keys()) if (!event.ids?.length || event.ids.includes(id)) void refreshComments(id).catch(console.error); });
-    void refreshComments(pageId).catch(console.error);
+    if (!entry) void refreshComments(pageId).catch(console.error);
     return () => { const current = pages.get(pageId); if (current && current.users <= 1) pages.delete(pageId); else if (current) pages.set(pageId, { ...current, users: current.users - 1 }); if (!pages.size) { stop?.(); stop = null; } };
   }, [pageId]);
   return useSyncExternalStore(listener => { listeners.add(listener); return () => { listeners.delete(listener); }; }, () => pageId ? pages.get(pageId)?.threads || none : none);

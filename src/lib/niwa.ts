@@ -1,13 +1,13 @@
 import type { ChatWork } from '../components/ChatWork';
 import type { Projects, AgentActivity } from './workspace';
 import type { ClaudeEntry, ClaudeStatus, ClaudeTask } from './claude';
-export type NiwaSettings = { agent: 'codex' | 'claude'; claudeModel: string; claudeEffort: string; model: string; effort: string; voiceMode: 'realtime' | 'local'; voice: string; access: 'read' | 'workspace' | 'full'; cwd: string };
-export type NiwaMessage = { streaming?: boolean; turnId?: string; work?: ChatWork; id: string; role: string; content: string; timestamp: number };
-export type NiwaModel = { model: string; displayName: string; defaultReasoningEffort: string; supportedReasoningEfforts: { reasoningEffort: string }[] };
+export type NiwaSettings = { autoModel?: boolean; agent: 'codex' | 'claude'; claudeModel: string; claudeEffort: string; model: string; effort: string; voiceMode: 'realtime' | 'local'; voice: string; access: 'read' | 'workspace' | 'full'; cwd: string };
+export type NiwaMessage = { noteTitles?: string[]; streaming?: boolean; turnId?: string; work?: ChatWork; id: string; role: string; content: string; timestamp: number };
+export type NiwaModel = { description?: string; inputModalities?: string[]; model: string; displayName: string; defaultReasoningEffort: string; supportedReasoningEfforts: { reasoningEffort: string; description?: string }[] };
 export type NiwaApproval = { id: string; title: string; detail?: string; questions?: { id: string; header: string; question: string; options?: { label: string; description: string }[] }[] };
 export type NiwaMemory = { active_facts: number; documents: Record<string, { id: string; fact: string }[]> };
 export type NiwaSnapshot = { conversationId?: string; messageOffset?: number; messageTotal?: number; work?: ChatWork; projects?: Projects; activities?: AgentActivity[]; diff?: string; settings: NiwaSettings; claude?: { models: NiwaModel[]; status: ClaudeStatus } | null; voices: string[]; browser: { mode: 'chrome' | 'bundled'; connected: boolean }; messages: NiwaMessage[]; models: NiwaModel[]; memory: NiwaMemory; connectors: { id: string; enabled: boolean; transport: string }[]; busy: boolean; voice: boolean; approvals: NiwaApproval[] };
-export type NiwaEvent = { task?: ClaudeTask; entries?: ClaudeEntry[]; status?: ClaudeStatus; ids?: string[]; tree?: boolean; /** another workspace of the notes is open now */ workspace?: string; turnId?: string; work?: ChatWork; activity?: AgentActivity; diff?: string; type: string; settings?: NiwaSettings; id?: string; role?: string; content?: string; timestamp?: number; text?: string; message?: string; sdp?: string; busy?: boolean; active?: boolean; title?: string; detail?: string; questions?: NiwaApproval['questions'] };
+export type NiwaEvent = { noteTitles?: string[]; task?: ClaudeTask; entries?: ClaudeEntry[]; status?: ClaudeStatus; ids?: string[]; tree?: boolean; /** another workspace of the notes is open now */ workspace?: string; turnId?: string; work?: ChatWork; activity?: AgentActivity; diff?: string; type: string; settings?: NiwaSettings; id?: string; role?: string; content?: string; timestamp?: number; text?: string; message?: string; sdp?: string; busy?: boolean; active?: boolean; title?: string; detail?: string; questions?: NiwaApproval['questions'] };
 
 // Capture is independent of the receive-capable WebRTC conversation.
 export class NiwaVoice {

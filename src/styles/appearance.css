@@ -11,9 +11,9 @@
 .themeThumbnail b { border-radius: 5px; background: #ffffff17; }
 .themeThumbnail em { grid-column: 1 / -1; height: 13px; border: 1px solid #ffffff20; border-radius: 999px; position: relative; }
 .themeThumbnail em::after { content: ''; position: absolute; right: 3px; top: 3px; width: 17px; height: 5px; border-radius: 999px; background: #eee; }
-.themeThumbnail-dark { background: linear-gradient(130deg, #283640, #434c49); }
-.themeThumbnail-system { background: linear-gradient(130deg, #283640 0 50%, #c9d0cc 50% 100%); }
-.themeThumbnail-light { background: linear-gradient(130deg, #b6c0bb, #e1e4df); }
+.themeThumbnail-dark { background: linear-gradient(130deg, #283640, #444851); }
+.themeThumbnail-system { background: linear-gradient(130deg, #283640 0 50%, #c9cdd4 50% 100%); }
+.themeThumbnail-light { background: linear-gradient(130deg, #b6bbc6, #e1e3e7); }
 .themeThumbnail-light b { background: #ffffff66; }
 .themeThumbnail-static-white { background: #fff; border-color: #ddd; }
 .themeThumbnail-static-white > i { border-color: #eee; }

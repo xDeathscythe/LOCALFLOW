@@ -1,10 +1,10 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: transparent; font-family: system-ui; -webkit-user-select: none; user-select: none; }
-.edge { height: 235px; width: 38px; position: absolute; right: 0; top: 0; --surface: #080a09; --ink: #888e89; --active: #abf0d1; --on-active: #18372b; --text: #e9efeb; --ghost: #ffffff12; --ghost-hover: #ffffff24; --line: #ffffff14; --warm: #f3b5a8; --sign: #abf0d1; }
-body[data-theme=light] .edge { --surface: #eeeee7; --ink: #525b54; }
-body[data-theme=static-white] .edge { --surface: #fff; --ink: #5c625c; }
+.edge { position: absolute; inset: 0; --surface: #09090b; --ink: #90939d; --active: #9fc4ff; --on-active: #112441; --text: #edeff4; --ghost: #ffffff12; --ghost-hover: #ffffff24; --line: #ffffff14; --warm: #f3b5a8; --sign: #9fc4ff; }
+body[data-theme=light] .edge { --surface: #eeeee7; --ink: #505362; }
+body[data-theme=static-white] .edge { --surface: #fff; --ink: #5b5e68; }
 body[data-theme=static-black] .edge { --surface: #000; --ink: #a0a0a0; }
-body:is([data-theme=light], [data-theme=static-white]) .edge { --active: #97e3c1; --text: #18231c; --ghost: #0e241a12; --ghost-hover: #0e241a20; --line: #0e241a1f; --warm: #a8412c; --sign: #1d7a50; }
+body:is([data-theme=light], [data-theme=static-white]) .edge { --active: #b8d4ff; --text: #191c25; --ghost: #14234312; --ghost-hover: #14234320; --line: #1423431f; --warm: #a8412c; --sign: #2856ab; }
 /* edge-shape.js draws the surface and moves everything on it; its size must match the svg. */
 .silhouette, .content { position: absolute; right: 0; top: 0; width: 260px; height: 235px; }
 .silhouette { fill: var(--surface); stroke: var(--line); }
@@ -17,7 +17,7 @@ button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: 
 button .solid { fill: currentColor; stroke: none; }
 .working button { cursor: progress; }
 
-.controls > button { display: grid; place-items: center; width: 24px; height: 32px; border-radius: 12px; color: color-mix(in srgb, var(--on-active) var(--on, 0%), var(--ink)); }
+.controls > button { display: grid; place-items: center; width: var(--slot-width); height: var(--slot-height); border-radius: 999px; color: color-mix(in srgb, var(--on-active) var(--on, 0%), var(--ink)); }
 .controls > button svg { width: 14px; height: 14px; stroke-width: 2.4; }
 /* On a card the accent is its main button; the rail marks the meeting and the pointer by color alone. */
 body[data-meeting]:not([data-mode=controls], [data-mode=rest], [data-mode=offerCompact]) [data-action=transcribe] { color: var(--sign); }

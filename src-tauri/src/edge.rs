@@ -6,7 +6,7 @@ use crate::paths::ProfileWebview;
 // overshoot of the springs.
 type Size = (f64, f64);
 const CARD: Size = (244., 235.);
-const RAIL: Size = (40., 166.);
+const RAIL: Size = (36., 147.);
 const PILL: Size = (33., 139.);
 const HANDLE: Size = (5., 92.);
 // On Windows only the painted region receives input, so the window stays anchored under the pointer during hover.

@@ -28,7 +28,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 | nav.sidebar-pin-view | Pin a database view into a sidebar tab (up to three per tab), keeps filter and sort | 2026 | local | done | pin on a view in the page tree, at most three per tab. ui-workspaces.test step pin-view |
 | nav.sidebar-page-shortcut | Add a shortcut to a page in one tab without making it a favourite | 2026 | local | done | page menu "Add to the sidebar", by dragging, or a section of shortcuts. ui-workspaces.test step side-tab |
 | nav.favorites | Star a page to list it in Favorites; reorder; remove | pre-2020 | local | done | star in the page bar, menu, All pages; order by drag. ui-workspace.test step favorites |
-| nav.recents | Recents section and list of recently visited pages | pre-2020 | local | done | section Recent, Home, All pages > Recent, empty search |
+| nav.recents | Recents section and list of recently visited pages | pre-2020 | local | done | Recent, Home, All pages > Recent. Empty search uses existing recents when available. |
 | nav.recents-sync | Recent pages follow you across devices | 2021-09 | account | done | the sync between the owner's computers carries recent pages, favorites, sections and settings (host/sync, tests/sync-stores.test.mjs); real sign-in and tunnel not run |
 | nav.private-section | Private section: pages only you see | pre-2020 | local | done | section Private; without other people every page is private |
 | nav.shared-section | Shared section: pages shared with chosen people, pin/unpin | 2021-03 | people | not applicable | needs other people |
@@ -798,7 +798,7 @@ The abilities and their sources are in `notion-features-raw.md`.
 
 | id | ability | since | kind | status | where, or what it takes |
 | --- | --- | --- | --- | --- | --- |
-| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. 20,000 pages: 8 to 50 ms (median, notes-workspace.test). ui-workspace.test step search |
+| search.quick | Search window (cmd/ctrl+P or K) with recent pages, over titles and content | pre-2020 | local | done | Palette.tsx, Cmd/Ctrl+K and P. Search reuses normalized titles until they change. notes-workspace.test covers 20,000 pages. ui-workspace.test step search |
 | search.sort | Sort: best match, last edited newest/oldest, created newest/oldest | 2020-01 | local | done | best, last edited, oldest edit, newest, oldest |
 | search.filter | Filters: title only, created by, teamspace, in page, date (today, 7 days, 30 days, range; created or edited) | 2020-01 | local | done | title only, kind, in page, created or edited in a range, people: made, changed, assigned, mentioned or commented (search-people.mjs; among the 200 best matches). tabs-previews.test. Teamspaces do not exist in LocalFlow |
 | search.archived | Filter content status: include archived | 2026-03 | local | done | filter "Archived too" |

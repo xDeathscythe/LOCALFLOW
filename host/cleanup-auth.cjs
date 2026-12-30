@@ -1,7 +1,8 @@
+const { listModels } = require('./model-catalog.cjs');
 const fs = require('node:fs');
 const path = require('node:path');
 const { CodexClient, connectClient } = require('./codex-client.cjs');
-const EMPTY_STATUS = { connected: false, mode: null, busy: false, stage: 'idle', message: 'Connect with Codex to use Niwa and text cleanup.', deviceCode: null, deviceUrl: null };
+const EMPTY_STATUS = { connected: false, mode: null, busy: false, stage: 'idle', message: 'Connect with Codex to use Stormy and text cleanup.', deviceCode: null, deviceUrl: null };
 
 // Codex owns OAuth, token storage and refresh. No credentials from another app.
 function createCleanupAuthManager({ codexBin, userDataPath, notify = () => {}, openBrowser = () => {}, closeBrowser = () => {}, Client = CodexClient }) {
@@ -51,7 +52,7 @@ function createCleanupAuthManager({ codexBin, userDataPath, notify = () => {}, o
   }
   return {
     inspect,
-    models: async () => (await (await connection()).request('model/list', {})).data,
+    models: async () => listModels(await connection()),
     connectCodex: () => start({ type: 'chatgpt' }),
     connectApiKey: key => {
       if (typeof key !== 'string' || !key.startsWith('sk-') || key.trim().length < 20 || /\s/.test(key)) throw new Error('Enter a valid OpenAI API key.');

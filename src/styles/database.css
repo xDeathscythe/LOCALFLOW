@@ -1,13 +1,13 @@
 /* Databases. Colours come from the theme; the ten option colours are defined once for dark and once for light. */
 .dbTheme {
   --dbInk-default: #a3a3a0; --dbInk-gray: #9b9b98; --dbInk-brown: #b48a66; --dbInk-orange: #dc8a4a; --dbInk-yellow: #cfa73c; --dbInk-green: #5fa979; --dbInk-blue: #5b9ad6; --dbInk-purple: #a27fcd; --dbInk-pink: #d07aa6; --dbInk-red: #de7068; --dbInk-teal: #4aa89c;
-  --dbChart1: #338ced; --dbChart2: #e76624; --dbChart3: #00a888; --dbChart4: #d28e05; --dbChart5: #e24d8b; --dbChart6: #0aac23; --dbChart7: #9887ef; --dbChart8: #eb6263; --dbChartRest: #8b8b88;
+  --dbChart1: #338ced; --dbChart2: #e76624; --dbChart3: #4095c8; --dbChart4: #d28e05; --dbChart5: #e24d8b; --dbChart6: #8777cf; --dbChart7: #9887ef; --dbChart8: #eb6263; --dbChartRest: #8b8b88;
   --dbLine: color-mix(in srgb, var(--color-text) 11%, transparent); --dbHover: color-mix(in srgb, var(--color-text) 7%, transparent); --dbSelect: #4b8ed8; --dbPaper: var(--niwa-color-surface-base); --dbTagInk: 38%; --dbCard: var(--niwa-color-surface-raised);
   color: var(--color-text); font-size: 13px;
 }
 :root[data-theme="light"] .dbTheme, :root[data-theme="static-white"] .dbTheme {
   --dbInk-default: #6f706c; --dbInk-gray: #73736f; --dbInk-brown: #8b6546; --dbInk-orange: #bf6526; --dbInk-yellow: #a97a0c; --dbInk-green: #3c7d53; --dbInk-blue: #2b70b3; --dbInk-purple: #7a54a6; --dbInk-pink: #ae4b7e; --dbInk-red: #be443c; --dbInk-teal: #257f74;
-  --dbChart1: #257de0; --dbChart2: #f47230; --dbChart3: #00b894; --dbChart4: #f2a600; --dbChart5: #ee7fac; --dbChart6: #008a17; --dbChart7: #6a4ce2; --dbChart8: #ec4647; --dbChartRest: #8f8f8b; --dbSelect: #2b73c4; --dbTagInk: 62%; --dbCard: #ffffff;
+  --dbChart1: #257de0; --dbChart2: #f47230; --dbChart3: #428ad3; --dbChart4: #f2a600; --dbChart5: #ee7fac; --dbChart6: #5a6ec9; --dbChart7: #6a4ce2; --dbChart8: #ec4647; --dbChartRest: #8f8f8b; --dbSelect: #2b73c4; --dbTagInk: 62%; --dbCard: #ffffff;
 }
 :where(.dbTheme) button { font: inherit; color: inherit; background: transparent; padding: 5px 7px; border-radius: 5px; line-height: 18px; }
 :where(.dbTheme) button svg { flex-shrink: 0; }

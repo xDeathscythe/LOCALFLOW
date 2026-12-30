@@ -57,7 +57,7 @@ import type {
 } from "./types";
 
 type RunState = "idle" | "starting" | "recording" | "saving" | "ready" | "processing" | "done" | "error";
-type NavSection = "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "files" | "history" | "account" | "phone" | "settings" | "shortcuts" | "about";
+type NavSection = "brainstorm" | "transcribe" | "meetings" | "notes" | "scrub" | "niwa" | "files" | "history" | "account" | "phone" | "settings" | "shortcuts" | "about";
 type WhisperModelId = "base" | "small" | "large-v3-turbo" | "large-v3" | "nemo-parakeet-tdt-0.6b-v3" | "nemo-canary-1b-v2";
 type HotkeyMode = "hold" | "press";
 type SettingsTab = "general" | "dictation" | "niwa" | "notes" | "connections";
@@ -200,7 +200,8 @@ const navItems = [
   { id: "transcribe", label: "Transcribe", icon: Mic },
   { id: "meetings", label: "Meetings", icon: MeetingIcon },
   { id: "notes", label: "Notes", icon: NotebookPen },
-  { id: "niwa", label: "Brainstorm space", icon: GardenIcon },
+  { id: "brainstorm", label: "Brainstorm space", icon: GardenIcon },
+  { id: "niwa", label: "Stormy", icon: Sparkles },
   { id: "files", label: "Files", icon: FolderOpen },
   { id: "history", label: "History", icon: History },
   { id: "account", label: "Account & connections", icon: UserRound },
@@ -234,7 +235,7 @@ export function App() {
   const [result, setResult] = useState<TranscriptResult | null>(null);
   const [config, setConfig] = useState(defaultConfig);
   const [navigation, setNavigation] = useState<{ sections: NavSection[]; position: number }>({
-    sections: ["niwa"],
+    sections: ["brainstorm"],
     position: 0,
   });
   const activeSection = navigation.sections[navigation.position];
@@ -836,7 +837,7 @@ export function App() {
     try {
       const nextConfig = await window.localflow.setVoiceOutputModel(model);
       setVoiceOutputConfig(nextConfig);
-      setStatus(`${option.label} selected for Niwa voice output`);
+      setStatus(`${option.label} selected for Stormy voice output`);
     } catch (voiceError) {
       const message = voiceError instanceof Error ? voiceError.message : String(voiceError);
       setVoiceOutputError(message);
@@ -880,7 +881,7 @@ export function App() {
       : "Not connected";
 
   const renderUtilityView = () => {
-    if (activeSection === 'niwa') return null;
+    if (activeSection === 'niwa' || activeSection === 'brainstorm') return null;
     if (activeSection === 'account') return <section className="utilityPanel"><Suspense fallback={<p>Loading account…</p>}><AccountSettings call={window.localflow.accountCall} onState={window.localflow.onAccountState} onOpenNote={id => { setOpenMeetingNote({id,request:Date.now()}); setNotesOpened(true); setActiveSection('notes'); }} /></Suspense></section>;
 
     if (activeSection === "files") return <FilesPage disabled={isBusy || state === "recording"} exportedPath={exportedPath} onImport={() => { setActiveSection("transcribe"); void chooseFile(); }} onRecorder={() => setActiveSection("transcribe")}
@@ -917,7 +918,7 @@ export function App() {
             <EdgeSettings />
             <ShellSettings />
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Account, calendar and devices</strong><span>Google sign-in, meeting calendar and access from your other devices.</span></div><button onClick={() => setActiveSection('account')}>Open account<ChevronRight size={14} /></button></div>
-            <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Shortcuts</strong><span>Dictation, Niwa, notes and text tools.</span></div><button onClick={() => setActiveSection('shortcuts')}>Open shortcuts<ChevronRight size={14} /></button></div>
+            <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>Shortcuts</strong><span>Dictation, Stormy, notes and text tools.</span></div><button onClick={() => setActiveSection('shortcuts')}>Open shortcuts<ChevronRight size={14} /></button></div>
             <div className="settingsGroup settingsLink"><div className="settingsGroupHeading"><strong>History</strong><span>Turn saving on or off and choose how long recordings are kept.</span></div><button onClick={() => setActiveSection('history')}>Open history<ChevronRight size={14} /></button></div>
             </>}
             {settingsTab === "dictation" && <>
@@ -1015,7 +1016,7 @@ export function App() {
             <div className="settingsGroup cleanupAuthGroup">
               <div className="settingsGroupHeading">
                 <strong>AI account</strong>
-                <span>Used for text cleanup, Niwa and AI in Notes.</span>
+                <span>Used for text cleanup, Stormy and AI in Notes.</span>
               </div>
               <div className="cleanupAuthStatusRow">
                 <span className={`cleanupAuthDot ${cleanupAuthStatus.connected ? "connected" : ""}`} />
@@ -1095,7 +1096,7 @@ export function App() {
             <ModelSettings visible={activeSection === 'settings'} disabled={isBusy || state === 'recording'} onModel={cleanupModel => setConfig(current => ({ ...current, cleanupModel }))} />
             <div className="settingsGroup">
               <div className="settingsGroupHeading">
-                <strong>Niwa voice output</strong>
+                <strong>Stormy voice output</strong>
               </div>
               <div className="modelSwitch voiceOutputSwitch">
                 {voiceOutputConfig.options.map((option) => (
@@ -1175,17 +1176,17 @@ export function App() {
           <img className="brandLogo" src="./localflow-logo.png" width="28" height="28" alt="" aria-hidden="true" />
           <strong>LocalFlow</strong>
         </div>
-        <nav className="navList" aria-label="Workspace">{["niwa", "notes"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
+        <nav className="navList" aria-label="Workspace">{["brainstorm", "notes", "niwa", "meetings"].map(id => renderNavItem(navItems.find(item => item.id === id)!))}</nav>
         <div className="sidebarNotes" ref={setNotesSidebar} />
         <div className="sidebarBottom">
-          <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => ["transcribe", "meetings", "files", "history"].includes(item.id)).map(renderNavItem)}
+          <ProfileMenu version={APP_VERSION} onAccount={() => setActiveSection('account')}>{navItems.filter(item => ["transcribe", "files", "history"].includes(item.id)).map(renderNavItem)}
             <TextTools shortcut={shortcutConfig?.["select-copy"]?.label} boardOpen={activeSection === "scrub"} onBoard={text=>{setScrubCapture(text?{id:crypto.randomUUID(),text}:null);setActiveSection('scrub');}} />
             {renderNavItem(navItems.find(item => item.id === "settings")!)}</ProfileMenu>
         </div>
       </aside>
       <section className="workspace" data-page={activeSection} data-settings={inSettings || undefined} data-ask={askLayout || undefined} ref={workspacePane}>
-        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && <strong>{inSettings ? 'Settings' : pageTitle}</strong>}{activeSection === 'notes' && <button className="askToggle" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={14} />Ask AI</button>}</header>
-        <NiwaAgent openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
+        <header className="workspaceHeader" ref={setNotesHeader} onPointerDown={startWindowDrag} onDoubleClick={event => { if (!(event.target as HTMLElement).closest('button,input,a,[role=tab]')) void windowControl('maximize'); }}>{activeSection !== 'notes' && activeSection !== 'niwa' && activeSection !== 'meetings' && <strong>{inSettings ? 'Settings' : pageTitle}</strong>}</header>
+        <NiwaAgent connected={cleanupAuthStatus.connected} header={notesHeader} garden={activeSection === 'brainstorm'} openNote={id => { setOpenMeetingNote({ id, request: Date.now() }); setNotesOpened(true); setActiveSection('notes'); }} sidebar={notesSidebar} visible={activeSection === 'niwa'} onOpen={() => setActiveSection('niwa')} shortcutLabel={shortcutConfig?.['niwa-agent']?.label || (isMac ? 'Ctrl + Option' : 'Ctrl + Caps Lock')}
           recording={state === 'recording' && recordingModeRef.current === 'niwa'}
           microphoneBusy={state === 'recording' || state === 'starting'}
           claimMicrophone={() => {
@@ -1199,7 +1200,8 @@ export function App() {
           onListening={setNiwaListening}
           onMode={mode => { niwaModeRef.current = mode; }}
           onLocalRecord={() => state === 'recording' && recordingModeRef.current === 'niwa' ? stopRecording() : void startRecording('niwa')} />
-        {(notesOpened || activeSection === 'notes' || notesCapture || activeSection === 'settings' && settingsTab === 'notes') && <Suspense fallback={null}><NotesPage sidebar={notesSidebar} header={notesHeader} visible={activeSection === "notes"} settingsPane={notesSettings} onOpen={() => setActiveSection("notes")}
+        {(notesOpened || activeSection === 'notes' || notesCapture || activeSection === 'settings' && settingsTab === 'notes') && <Suspense fallback={null}><NotesPage sidebar={notesSidebar} header={notesHeader}
+          ask={<button className="askToggle" aria-label="Ask AI" aria-pressed={askOpen} title={`Ask AI (${isMac ? '⌘J' : 'Ctrl+J'})`} onClick={() => setAskOpen(!askOpen)}><Sparkles size={16} /></button>} visible={activeSection === "notes"} settingsPane={notesSettings} onOpen={() => setActiveSection("notes")}
           openRequest={openMeetingNote} onOpenRequestHandled={() => setOpenMeetingNote(null)}
           capture={notesCapture} onCaptureHandled={() => setNotesCapture(null)} onStatus={setStatus}
           recording={state === "recording" && recordingModeRef.current === "notes"}

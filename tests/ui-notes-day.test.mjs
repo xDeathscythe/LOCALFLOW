@@ -123,9 +123,23 @@ try {
   });
 
   await step('search', async () => {
+    if (only.length && !only.includes('long-page')) {
+      const days = Array.from({ length: 12 }, (_, i) => `## Day ${i + 1}`);
+      await app.call('notes-create', { label: 'Field journal', content: [...days, 'The bees were busy around the lavender.'].join('\n\n') });
+      const other = await app.call('notes-create', { label: 'Other page', content: 'A page to switch from.' });
+      await row('Other page').waitFor();
+      await openPage(other.id, 'Other page');
+      await page.locator('.noteProse').getByText('A page to switch from.').first().waitFor();
+    }
+    const before = app.calls.length;
     await page.keyboard.press(`${mod}+k`); const input = page.getByRole('combobox', { name: 'Search pages and commands' });
-    await measure('search window: typed word to first result', async () => { await input.fill('lavender'); await page.getByRole('option').filter({ hasText: 'Field journal' }).first().waitFor(); });
+    await page.locator('.wsPreview > strong').filter({ hasText: await title.inputValue() }).waitFor();
+    assert(!app.calls.slice(before).some(([, name]) => name === 'search'), 'recents need no search');
+    await measure('search window: typed word to first result', async () => { await input.fill('lavender'); await page.getByRole('option').filter({ hasText: 'Field journal' }).locator('mark').first().waitFor(); });
+    const beforeOpen = app.calls.length;
     await page.keyboard.press('Enter'); await titled('Field journal');
+    await page.locator('.noteProse').getByText('bees were busy').first().waitFor();
+    assert(!app.calls.slice(beforeOpen).some(([method]) => method === 'notes-list'), 'opening the next page reuses the tree');
   });
 
   await step('favorites', async () => {

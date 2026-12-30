@@ -7,8 +7,8 @@ export type GardenTheme = 'dark' | 'light' | 'static-black' | 'static-white' | '
 
 export const isDay = (theme: GardenTheme): boolean => theme === 'light' || theme === 'static-white' || theme === 'day';
 
-const NIGHT = { ground: [.088, .092, .094], lit: [.152, .163, .166], shade: [.058, .058, .056], moss: [.36, .5, .27], wash: [.93, 1.14, .74], depth: 1, grain: .03 } as const;
-const DAY = { ground: [.868, .874, .861], lit: [.1, .1, .096], shade: [.235, .228, .222], moss: [.42, .55, .3], wash: [.84, .925, .7], depth: .82, grain: .04 } as const;
+const NIGHT = { ground: [.088, .092, .107], lit: [.152, .163, .166], shade: [.058, .058, .056], moss: [.30, .43, .73], wash: [.76, .91, 1.24], depth: 1, grain: .03 } as const;
+const DAY = { ground: [.868, .874, .90], lit: [.1, .1, .096], shade: [.235, .228, .222], moss: [.38, .51, .76], wash: [.77, .86, 1.04], depth: .82, grain: .04 } as const;
 
 /** The light crosses the garden with the hours, low from the left in the morning and from the right at night. */
 export function paletteFor(theme: GardenTheme, now = new Date()): Palette {

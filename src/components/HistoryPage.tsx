@@ -3,7 +3,7 @@ import { AudioLines, Check, Clipboard, FileAudio, FolderOpen, History, NotebookP
 import { fileManager, formatDuration, formatSize, type HistoryItem, type HistorySettings, type HistoryStorage } from '../lib/history';
 import '../styles/history.css';
 
-const kinds: Record<HistoryItem['kind'], string> = { recording: 'Recording', dictation: 'Dictation', import: 'Imported file', notes: 'Note', niwa: 'Niwa' };
+const kinds: Record<HistoryItem['kind'], string> = { recording: 'Recording', dictation: 'Dictation', import: 'Imported file', notes: 'Note', niwa: 'Stormy' };
 const messageOf = (error: unknown) => error instanceof Error ? error.message : String(error);
 const day = (time: number) => {
   const date = new Date(time), today = new Date(), start = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();

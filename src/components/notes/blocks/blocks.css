@@ -5,7 +5,7 @@
 /* Lists change their marks by level, unless a style was chosen. */
 .noteProse ul:not([data-type=taskList]):not([style*=list-style]) { list-style-type:disc; }.noteProse ul:not([data-type=taskList]) ul:not([data-type=taskList]):not([style*=list-style]) { list-style-type:circle; }.noteProse ul:not([data-type=taskList]) ul:not([data-type=taskList]) ul:not([data-type=taskList]):not([style*=list-style]) { list-style-type:square; }
 .noteProse ol ol:not([style*=list-style]) { list-style-type:lower-alpha; }.noteProse ol ol ol:not([style*=list-style]) { list-style-type:lower-roman; }.noteProse ol ol ol ol:not([style*=list-style]) { list-style-type:decimal; }
-.noteProse li[data-checked] > label input { width:15px; height:15px; margin:4px 0 0; accent-color:#5a967d; cursor:pointer; }.noteProse li[data-checked=true] > div > p { text-decoration:line-through; color:var(--color-text-faint); }
+.noteProse li[data-checked] > label input { width:15px; height:15px; margin:4px 0 0; accent-color:#4773c2; cursor:pointer; }.noteProse li[data-checked=true] > div > p { text-decoration:line-through; color:var(--color-text-faint); }
 .noteProse li > :is(ul,ol) { margin:2px 0; }.noteProse li > p { margin:0; }
 .noteProse blockquote[data-size=large] { font-size:1.28em; line-height:1.5; }.noteProse blockquote > :last-child { margin-bottom:0; }
 .noteProse hr { border:0; padding:9px 0; margin:6px 0; background:linear-gradient(var(--color-border-strong),var(--color-border-strong)) center/100% 1px no-repeat; opacity:.28; cursor:default; }.noteProse hr.ProseMirror-selectednode { opacity:1; outline:0; }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Asterisk, Folder, FolderPlus, MessageSquare, Plus, Pencil, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
+import { Folder, FolderPlus, MessageSquare, Plus, Pencil, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import type { Projects } from '../lib/workspace';
 import { DatabaseMenu } from './notes/DatabaseMenu';
 
@@ -21,7 +21,6 @@ export function ProjectSidebar({ target, projects, disabled, run }: { target: HT
   </span>;
   const folders = projects.folders.filter(folder => archived ? folder.archived || projects.chats.some(chat => chat.folderId === folder.id && chat.archived) : !folder.archived);
   return createPortal(<aside className="projectsTreePane" aria-label="Agent projects">
-    <button className={`niwaHome ${projects.activeId === 'niwa' ? 'selected' : ''}`} disabled={disabled} onClick={() => void run(() => window.localflow.niwaSelectChat('niwa'))}><Asterisk size={17} /> Niwa</button>
     <div className="notesTreeToolbar"><strong>{archived ? 'Archive' : 'Projects'}</strong><span className="projectToolbarActions"><button aria-label="Show archived projects and chats" title={archived ? 'Back to projects' : 'Archive'} aria-pressed={archived} onClick={() => setArchived(!archived)}><Archive size={14} /></button><button disabled={disabled} onClick={() => void add()} title="Add project" aria-label="Add project"><FolderPlus size={16} /></button></span></div>
     <div className="projectTree">{folders.map(folder => <details className="projectFolder" open key={folder.id}>
       <summary className={current?.folderId === folder.id ? 'selected' : ''} onContextMenu={event => context(event, { ...folder, kind: 'project' })}><Folder size={14} /><button disabled={disabled || folder.archived} title={folder.cwd} onClick={event => { event.preventDefault(); void run(() => window.localflow.niwaOpenFolder(folder.id)); }}>{folder.label}</button>{actions({ ...folder, kind: 'project' })}</summary>

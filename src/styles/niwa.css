@@ -3,7 +3,7 @@
 .niwaPage.withDiff { grid-template-columns: minmax(0, 1fr) clamp(260px, var(--diff-width, 42%), min(960px, 60%)); }
 .niwaConversation { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .niwaToolbar, .agentDiff > header { display: flex; align-items: center; gap: 9px; flex-shrink: 0; height: 49px; min-height: 49px; padding: 0 12px; border-bottom: 1px solid var(--color-border); font-size: 12px; }
-.niwaToolbar { padding-right: 56px; }
+.niwaToolbar { padding-right: 52px; height:36px; min-height:36px; border:0; }
 .niwaPresence { margin-left: auto; font-size: 11px; color: var(--color-text-soft); }
 .niwaPresence.live { color: var(--niwa-color-success); }
 .niwaPage button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 8px; border-radius: 7px; background: var(--niwa-control-bg); color: var(--color-text); }
@@ -37,14 +37,14 @@
 .diffFile summary { cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px; font-size: 12px; list-style: none; }
 .diffFile summary strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .diffFile summary::after { content: '⌄'; margin-left: auto; color: var(--color-text-soft); }
-.diffAdded { color: #48b889; font-size: 11px; }
+.diffAdded { color: #7199e8; font-size: 11px; }
 .diffRemoved { color: #db6576; font-size: 11px; }
 .agentDiff pre { margin: 0; padding: 4px 12px 14px; overflow: auto; font: 12px/1.55 Consolas, monospace; tab-size: 2; }
 .agentDiff pre span { display: block; min-width: 100%; width: max-content; padding: 0 10px; }
-.agentDiff [data-prefix="+"] { background: #34865b25; color: #7edaa4; }
+.agentDiff [data-prefix="+"] { background: #3b67bc25; color: #90baff; }
 .agentDiff [data-prefix="-"] { background: #be4b5525; color: #f499a2; }
 .agentDiff [data-prefix="@"] { color: var(--color-text-soft); }
-:root:is([data-theme="light"], [data-theme="static-white"]) .agentDiff [data-prefix="+"] { color: #17603a; }
+:root:is([data-theme="light"], [data-theme="static-white"]) .agentDiff [data-prefix="+"] { color: #294f96; }
 :root:is([data-theme="light"], [data-theme="static-white"]) .agentDiff [data-prefix="-"] { color: #9c2634; }
 .agentDiffEmpty { display: flex; flex: 1; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: var(--color-text-soft); font-size: 12px; }
 .edgeSettings { display: grid; gap: 12px; padding: 20px 0; border-bottom: 1px solid var(--color-border); }

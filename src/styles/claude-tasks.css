@@ -12,7 +12,7 @@
 .claudeDot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--color-text-soft); }
 .claudeDot.running { background: #dfb265; }
 .claudeDot.waiting { background: #dfb265; box-shadow: 0 0 0 3px #dfb26540; }
-.claudeDot:is(.done, .completed) { background: #83b696; }
+.claudeDot:is(.done, .completed) { background: #87abe5; }
 .claudeDot.failed { background: #db6576; }
 .claudeDot:is(.stopped, .interrupted) { background: var(--color-text-soft); }
 .claudeTasks > header { display: flex; align-items: center; gap: 9px; padding: 9px 8px 9px 13px; border-bottom: 1px solid var(--color-border); }

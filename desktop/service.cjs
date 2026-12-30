@@ -225,7 +225,7 @@ const handlers = {
     const owner = value?.owner || 'main';
     if (textRequests.has(owner)) throw Error('A text request is already running.');
     const controller = new AbortController(); textRequests.set(owner,controller);
-    try { return await require('../host/text-tools.cjs').runTextTool({ directory, binary:runtime.resolveNiwaCodexBinary }, value, undefined, controller.signal); }
+    try { return await require('../host/text-tools.cjs').runTextTool({ directory, binary:runtime.resolveNiwaCodexBinary, settings:(await getAgent()).snapshot().settings }, value, undefined, controller.signal); }
     finally { textRequests.delete(owner); }
   },
   'text-tools-cancel': owner => { textRequests.get(owner)?.abort(); },
@@ -284,6 +284,11 @@ const handlers = {
   },
   'get-transcription-config': () => transcriptionConfig,
   'cleanup-auth-status': () => auth.inspect(),
+  'niwa-models': async () => {
+    const agent = await getAgent();
+    const models = await auth.models();
+    return agent.updateCatalog(models);
+  },
   'get-cleanup-models': async () => {
     const selected = process.env.LOCALFLOW_CLEANUP_MODEL || 'gpt-5.6-terra'; let models = [], error = '';
     try { models = (await auth.models()).map(item => ({ id: item.model, label: item.displayName })); } catch (failure) { error = failure.message; }

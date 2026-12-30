@@ -1,17 +1,7 @@
 // Runs the real notch page in headless Chromium with a stand-in for the Tauri bridge.
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import http from 'node:http';
-import path from 'node:path';
 import { chromium } from 'playwright';
 
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
-const server = http.createServer((request, response) => {
-  const file = path.resolve('public', '.' + new URL(request.url, 'http://x').pathname);
-  if (!fs.existsSync(file)) { response.writeHead(404).end(); return; }
-  response.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }).end(fs.readFileSync(file));
-});
-await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const browser = await chromium.launch();
 const errors = [];
 async function open(reducedMotion = 'no-preference') {
@@ -34,12 +24,12 @@ async function open(reducedMotion = 'no-preference') {
         const box = document.querySelector('.silhouette path').getBoundingClientRect(), region = window.calls.findLast(call => call.method === 'edge-region');
         const xs = region.value.polygon.map(point => point[0]), ys = region.value.polygon.map(point => point[1]);
         result.push({ time: performance.now() - start, width: innerWidth - box.left, top: box.top, bottom: box.bottom, reach: Math.max(...xs), regionTop: Math.min(...ys), regionBottom: Math.max(...ys),
-          pill: new DOMMatrix(document.querySelector('.accent').style.transform).m42 - 64.5, controls: Number(document.querySelector('[data-action=agent]').style.opacity), title: Number(document.querySelector('.title').style.opacity), ...window.edgeShape.motion.values() });
+          pill: document.querySelector('.accent').getBoundingClientRect().top - document.querySelector('[data-action=agent]').getBoundingClientRect().top, controls: Number(document.querySelector('[data-action=agent]').style.opacity), title: Number(document.querySelector('.title').style.opacity), ...window.edgeShape.motion.values() });
       }
       return result;
     };
   });
-  await page.goto(`http://127.0.0.1:${server.address().port}/edge.html`);
+  await page.goto(new URL('../public/edge.html', import.meta.url).href);
   await page.waitForFunction(() => window.state && window.calls.some(call => call.method === 'edge-ready'));
   return page;
 }
@@ -58,25 +48,26 @@ try {
   assert.equal(await page.evaluate(() => { const before = window.frames; return new Promise(resolve => setTimeout(() => resolve(window.frames - before), 300)); }), 0, 'No frames while idle.');
 
   const growing = await move(page, { expanded: true }), after = growing.at(-1);
-  near(after.width, 38, .05, 'Rail'); near(after.bottom - after.top, 161, .05, 'Full height'); near(after.reach, 38, .5, 'Region at rest');
-  assert(growing.some(frame => frame.width > 38.2), 'The surface overshoots a little.'); assert.equal(after.controls, 1);
+  near(after.width, 34, .05, 'Rail'); near(after.bottom - after.top, 142, .05, 'Full height'); near(after.reach, 34, .5, 'Region at rest');
+  assert(growing.some(frame => frame.width > 34.2), 'The surface overshoots a little.'); assert.equal(after.controls, 1);
   covered(growing, 'Grow');
 
   // The body of a card is close to a square and meets the screen edge with one round curve, the same on every open shape.
   const [body, flare] = await page.evaluate(() => { const { outline, size } = window.edgeShape, points = outline(size.card, size.cardHeight), curve = points[1]; return [size.card / size.cardHeight, { long: points[0][0] - curve[4], high: curve[5] - points[0][1] }]; });
   assert(body < 1.3, `Card ratio ${body}`); assert.deepEqual(flare, { long: 15.5, high: 18.5 });
   // The selection is a standing pill.
-  const chosen = await page.locator('.accent').evaluate(accent => [accent.offsetWidth, accent.offsetHeight, accent.style.borderRadius]); assert.deepEqual(chosen, [24, 32, '12px']);
+  const chosen = await page.locator('.accent').evaluate(accent => [accent.offsetWidth, accent.offsetHeight, accent.style.borderRadius]); assert.deepEqual(chosen, [28, 33, '14px']);
   // Every open state shows all three buttons, always in the same place.
   assert.equal(await page.evaluate(() => document.body.classList.contains('listening')), false, 'No listening ring without listening.');
-  const icons = () => page.evaluate(() => [...document.querySelectorAll('.controls > button')].map(button => { const box = button.getBoundingClientRect(), under = document.elementFromPoint(box.x + 12, box.y + 16)?.closest('button'); return [button.dataset.action, Math.round(innerWidth - box.x), Math.round(box.y), under === button]; }));
-  const fixed = await icons(); assert(fixed.every(([, x,, reachable]) => x === 31 && reachable), JSON.stringify(fixed));
-  // A meeting is the same surface in another shape: the green part, the icon and the words travel, nothing is laid over it.
+  const icons = () => page.evaluate(() => [...document.querySelectorAll('.controls > button')].map(button => { const box = button.getBoundingClientRect(), under = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)?.closest('button'); return [button.dataset.action, innerWidth - box.x, box.y, box.width, box.height, under === button]; }));
+  const fixed = await icons();
+  assert.deepEqual(fixed, [['agent', 31, 68, 28, 33, true], ['microphone', 31, 101, 28, 33, true], ['transcribe', 31, 134, 28, 33, true]]);
+  // A meeting is the same surface in another shape: the accent, the icon and the words travel, nothing is laid over it.
   const focus = (kind, value = {}) => ({ meeting: { focus: { kind, id: 'a', title: '会議 Dogovor', application: 'Fixture call', elapsedMs: 65_000, ...value } } });
   const offer = { ...focus('offer', { offerKind: 'call' }), meetingExpanded: true }, live = { ...focus('recording'), meetingExpanded: true };
   const opening = await move(page, offer);
   near(opening.at(-1).width, 236, .05, 'Offer'); assert(opening.some(frame => frame.width > 236.8)); assert.equal(opening.at(-1).title, 1);
-  assert(opening.every(frame => frame['accent.o'] > .99), 'The green part never disappears while it becomes the main button.');
+  assert(opening.every(frame => frame['accent.o'] > .99), 'The accent never disappears while it becomes the main button.');
   assert(opening.some(frame => frame['accent.x'] > 60 && frame['accent.x'] < 210), 'It travels there.');
   covered(opening, 'Offer');
   const under = selector => page.evaluate(selector => { const box = document.querySelector(selector).getBoundingClientRect(); return document.elementFromPoint(box.x + 6, box.y + box.height / 2)?.closest('button')?.dataset.meeting; }, selector);
@@ -132,7 +123,7 @@ try {
   await move(page, { expanded: true });
   await page.locator('[data-action=agent]').hover();
   const pill = await page.evaluate(() => window.sample(400));
-  near(pill.at(-1).pill, 0, .05, 'Pill on the hovered button'); assert(pill.some(frame => frame.pill > 1 && frame.pill < 36));
+  near(pill.at(-1).pill, 0, .05, 'Pill on the hovered button'); assert(pill.some(frame => frame.pill > 1 && frame.pill < 32));
   await page.locator('.controls [data-action=transcribe]').click();
   assert(await page.evaluate(() => window.calls.some(call => call.method === 'edge-meeting-action' && call.value.action === 'offer')), 'Transcribe asks on the notch itself.');
   assert(await page.evaluate(() => window.calls.some(call => call.method === 'edge-hover')));
@@ -144,7 +135,7 @@ try {
   // macOS sends the pointer natively, because the notch window is never the active one.
   const native = await page.evaluate(async () => {
     const agent = document.querySelector('[data-action=agent]').getBoundingClientRect(), calls = () => window.calls.filter(call => call.method === 'edge-hover').map(call => call.value);
-    window.calls = window.calls.filter(call => call.method !== 'edge-hover'); window.pointer(null); window.pointer([agent.x + 5, agent.y + 5]); await window.sample(500); const pill = window.edgeShape.motion.values()['accent.y'] + 53; window.pointer(null);
+    window.calls = window.calls.filter(call => call.method !== 'edge-hover'); window.pointer(null); window.pointer([agent.x + 5, agent.y + 5]); const pill = (await window.sample(500)).at(-1).pill; window.pointer(null);
     return { pill, calls: calls() };
   });
   near(native.pill, 0, .05, 'Pill under the native pointer'); assert.equal(typeof native.calls.at(-2), 'number'); assert.equal(native.calls.at(-1), null);
@@ -154,7 +145,21 @@ try {
   assert.equal(await page.locator('output').textContent(), '1:05');
 
   const reduced = await open('reduce'), jump = await move(reduced, { expanded: true }, 150);
-  assert(jump.slice(2).every(frame => Math.abs(frame.width - 38) < .05), 'Reduced motion has no movement.');
+  assert(jump.slice(2).every(frame => Math.abs(frame.width - 34) < .05), 'Reduced motion has no movement.');
+  for (const width of [36, 360, 1240]) {
+    await reduced.setViewportSize({ width, height: 235 });
+    for (const theme of ['dark', 'light', 'static-black', 'static-white']) {
+      for (const [selected] of fixed) {
+        await move(reduced, { expanded: true, selected, theme }, 60);
+        const control = reduced.locator(`[data-action=${selected}]`);
+        const button = await control.boundingBox(), icon = await control.locator('svg').boundingBox();
+        assert.deepEqual(await reduced.locator('.accent').boundingBox(), button, `${theme}: the pill covers ${selected} exactly`);
+        assert.equal(width - button.x - button.width, 3);
+        near(icon.x + icon.width / 2, button.x + button.width / 2, .35, 'Icon centred horizontally');
+        near(icon.y + icon.height / 2, button.y + button.height / 2, .35, 'Icon centred vertically');
+      }
+    }
+  }
   assert.deepEqual(errors, []);
   console.log('EDGE_MOTION_OK rest shape, square card, three buttons in every open state, meeting states as one surface, overshoot inside window and region, reversal keeps speed, 90 ms content exit, hover, idle, reduced motion');
-} finally { await browser.close(); server.close(); }
+} finally { await browser.close(); }

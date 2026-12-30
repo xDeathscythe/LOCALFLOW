@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { Challenge, Close, Combine, Further, Keep, Mic, Niwa, Page, Plus, Question, Remove, Send, Stop, Strong, Turn } from './icons';
+import { Challenge, Close, Combine, Further, Keep, Mic, Stormy, Page, Plus, Question, Remove, Send, Stop, Strong, Turn } from './icons';
 import { Miniature } from './Miniature';
 import type { GardenTheme } from './rake';
 import type { GardenSummary, Reading, Thought, Verb } from './types';
@@ -27,10 +27,10 @@ export function Composer({ input, listening, answering, canAsk, plant, ask, talk
   const send = (how: (text: string) => void): void => { if (text.trim()) { how(text.trim()); setText(''); } };
   return <form className="gardenComposer" data-listening={on || undefined} onSubmit={event => { event.preventDefault(); send(plant); }}>
     <button type="button" className="speakStone" aria-pressed={on} aria-label={on ? 'Stop listening' : 'Speak'} title={on ? 'Stop listening' : 'Speak (hold Space)'} onClick={talk}>{on ? <Stop size={18} /> : <Mic size={19} />}</button>
-    <textarea ref={input} rows={1} dir="auto" value={text} maxLength={4000} aria-label={answering ? 'Your answer' : 'New thought'} placeholder={on ? 'Listening. Pause between thoughts.' : answering ? 'Answer the question' : 'Say or type a thought'}
+    <textarea ref={input} rows={1} dir="auto" value={text} maxLength={4000} aria-label={answering ? 'Your answer' : 'New thought'} placeholder={on ? 'Listening. Pause between thoughts.' : answering ? 'Answer the question' : 'Type an idea and press Enter'}
       onChange={event => setText(event.target.value)}
       onKeyDown={event => { if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return; event.preventDefault(); send(event.ctrlKey || event.metaKey ? ask : plant); }} />
-    {text.trim() && <><button type="button" className="askNiwa" disabled={!canAsk} title="Ask Niwa (Ctrl+Enter)" onClick={() => send(ask)}><Niwa size={15} />Ask Niwa</button>
+    {text.trim() && <><button type="button" className="askStormy" disabled={!canAsk} title="Ask Stormy (Ctrl+Enter)" onClick={() => send(ask)}><Stormy size={15} />Ask Stormy</button>
       <button type="submit" className="plantIt" aria-label="Add thought" title="Add thought (Enter)"><Send size={17} /></button></>}
   </form>;
 }
@@ -55,12 +55,12 @@ type ReadingProps = { reading?: Reading; busy: boolean; stale: boolean; read(): 
 export function ReadingPanel({ reading, busy, stale, read, plant, close }: ReadingProps) {
   return <aside className="gardenReading" aria-label="The garden from a distance" aria-busy={busy}>
     <button type="button" className="iconOnly closeReading" aria-label="Come closer" title="Come closer (Esc)" onClick={close}><Close /></button>
-    {!reading || busy ? <p className="readingWait">{busy ? 'Niwa is walking through your garden.' : 'Niwa has not read this garden yet.'}</p> : <>
+    {!reading || busy ? <p className="readingWait">{busy ? 'Stormy is walking through your garden.' : 'Stormy has not read this garden yet.'}</p> : <>
       <p className="readingWhole" dir="auto">{reading.whole}</p>
       {reading.tension && <section><h3>What pulls against what</h3><p dir="auto">{reading.tension}</p></section>}
       {reading.missing && <section><h3>What is missing</h3><p dir="auto">{reading.missing}</p><button type="button" onClick={() => plant(reading.missing)}><Plus size={14} />Plant this</button></section>}
     </>}
-    {!busy && (stale || !reading) && <button type="button" className="readAgain" onClick={read}><Niwa size={14} />{reading ? 'The garden has changed. Read it again' : 'Ask Niwa to read it'}</button>}
+    {!busy && (stale || !reading) && <button type="button" className="readAgain" onClick={read}><Stormy size={14} />{reading ? 'The garden has changed. Read it again' : 'Ask Stormy to read it'}</button>}
   </aside>;
 }
 
@@ -69,7 +69,7 @@ export function WriteBox({ count, busy, write, close }: { count: number; busy: b
   useEffect(() => input.current?.focus(), []);
   return <form className="gardenWrite" role="dialog" aria-label="Write a page" onSubmit={event => { event.preventDefault(); write(text.trim()); }} onKeyDown={event => { event.stopPropagation(); if (event.key === 'Escape') close(); if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
     <header><h2>Write a page from {count ? `${count} ${count === 1 ? 'thought' : 'thoughts'}` : 'the whole garden'}</h2><button type="button" className="iconOnly" aria-label="Close" onClick={close}><Close /></button></header>
-    <textarea ref={input} dir="auto" rows={3} maxLength={2000} value={text} aria-label="What should it become?" placeholder="What should it become? A plan for next week, a letter to a client, an outline. Leave it empty and Niwa chooses." onChange={event => setText(event.target.value)} />
+    <textarea ref={input} dir="auto" rows={3} maxLength={2000} value={text} aria-label="What should it become?" placeholder="What should it become? A plan for next week, a letter to a client, an outline. Leave it empty and Stormy chooses." onChange={event => setText(event.target.value)} />
     <footer><span>The page is saved in Notes. Your garden stays as it is.</span><button type="submit" className="plantIt wide" disabled={busy}><Keep size={15} />{busy ? 'Writing' : 'Write page'}</button></footer>
   </form>;
 }

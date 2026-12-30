@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { modelSpeeds } from './model-speeds.mjs';
 import codex from '../../codex-client.cjs';
+import modelCatalog from '../../model-catalog.cjs';
 
 export const NOT_CONNECTED = 'No AI account is connected. Open Settings → AI and connect Codex.';
 /** Text, data, or the content of an MCP tool with pictures. */
@@ -16,10 +17,12 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
   const running = new Set(), speeds = modelSpeeds(directory);
   let known, checking;
 
-  async function inspect(client) {
+  async function inspect(client, settings) {
     const { account } = await client.request('account/read', { refreshToken: false });
     if (!account) return { connected: false, models: [] };
-    const models = (await client.request('model/list')).data.map(item => ({ model: item.model, label: item.displayName || item.model, ...(item.description ? { description: item.description } : {}), isDefault: Boolean(item.isDefault), efforts: (item.supportedReasoningEfforts || []).map(value => value.reasoningEffort), defaultEffort: item.defaultReasoningEffort, images: !item.inputModalities || item.inputModalities.includes('image') }));
+    const catalog = await modelCatalog.listModels(client);
+    const preferred = modelCatalog.resolveModel(catalog, settings || await getSettings());
+    const models = catalog.map(item => ({ model: item.model, label: item.displayName || item.model, ...(item.description ? { description: item.description } : {}), isDefault: item === preferred, efforts: (item.supportedReasoningEfforts || []).map(value => value.reasoningEffort), defaultEffort: item.defaultReasoningEffort, images: !item.inputModalities || item.inputModalities.includes('image') }));
     // Only what the account itself says: pictures are offered when its provider makes them.
     const { imageGeneration } = await client.request('modelProvider/capabilities/read').catch(() => ({}));
     return { connected: true, models, images: imageGeneration === true };
@@ -87,9 +90,10 @@ export function createAiClient({ directory, binary, getSettings = async () => ({
         });
         void (async () => {
           if (controller.signal.aborted || signal?.aborted) throw new Error('Stopped.');
-          const state = await inspect(client); known = { at: Date.now(), value: state };
+          const settings = await getSettings();
+          const state = await inspect(client, settings); known = { at: Date.now(), value: state };
           if (!state.connected) throw new Error(NOT_CONNECTED);
-          const settings = await getSettings(), model = state.models.find(item => item.model === (wanted || settings.model)) || state.models.find(item => item.isDefault) || state.models[0];
+          const model = state.models.find(item => item.model === wanted) || state.models.find(item => item.isDefault);
           if (!model) throw new Error('Your account offers no model for this.');
           if (images.length && !model.images) throw new Error(`${model.label} cannot read images. Choose another model.`);
           const effort = [wantedEffort, settings.effort].find(value => model.efforts.includes(value)) || model.defaultEffort;

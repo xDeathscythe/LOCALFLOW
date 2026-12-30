@@ -34,7 +34,7 @@ export function toast(message: string, error = false, action?: { label: string; 
 export function confetti() {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const canvas = document.createElement('canvas'), context = canvas.getContext('2d'); if (!context) return; canvas.className = 'dbConfetti'; canvas.width = innerWidth; canvas.height = innerHeight; document.body.append(canvas);
-  const palette = ['#e8b04b', '#6aa67a', '#6c95d8', '#c376b4', '#dd7066', '#9b83cf'], start = performance.now();
+  const palette = ['#e8b04b', '#7186c6', '#6c95d8', '#c376b4', '#dd7066', '#9b83cf'], start = performance.now();
   const parts = Array.from({ length: 150 }, (_, i) => ({ x: innerWidth / 2, y: innerHeight * .55, vx: (Math.random() - .5) * 17, vy: -7 - Math.random() * 13, size: 5 + Math.random() * 6, turn: Math.random() * 6, spin: (Math.random() - .5) * .4, color: palette[i % palette.length] }));
   const draw = (now: number) => {
     context.clearRect(0, 0, canvas.width, canvas.height); context.globalAlpha = Math.max(0, 1 - Math.max(0, now - start - 1500) / 900);

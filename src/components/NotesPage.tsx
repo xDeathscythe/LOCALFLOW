@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { AppWindow, Archive, ArchiveRestore, Bell, CalendarDays, Copy, Database, Download, FilePlus2, FolderPlus, History, House, Inbox, LayoutTemplate, Library, Link, Lock, Mic, MoreHorizontal, PanelLeft, Settings, Square, Star, SunMoon, Trash2, Undo2, Upload, ArrowRight, ArrowUp, Repeat2 } from 'lucide-react';
+import { AppWindow, Archive, ArchiveRestore, Bell, CalendarDays, ChevronLeft, ChevronRight, Copy, Database, Download, FilePlus2, FolderPlus, History, House, Inbox, LayoutTemplate, Library, Link, Lock, Mic, MoreHorizontal, PanelLeft, Settings, Square, Star, SunMoon, Trash2, Undo2, Upload, ArrowRight, ArrowUp, Repeat2 } from 'lucide-react';
 import Riffle from './ui/hairline-riffle';
 import { RowProperties } from './notes/RowProperties';
 import { PageDesign } from './notes/PageDesign';
@@ -17,7 +17,7 @@ import { WikiContents } from './notes/WikiContents';
 import { PageTools, type PageTool } from './notes/PageTools';
 import { PageMenu, type PageAction, type PageAppearance } from './notes/PageMenu';
 import { expandInTree } from './notes/NotesTree';
-import { isMac, modKey } from './notes/blocks/platform';
+import { isMac, keyLabel, modKey } from './notes/blocks/platform';
 import { Breadcrumb } from './notes/workspace/Breadcrumb';
 import { errorText, findNode, loadWorkspace, pageLink, parentOf, parseRef, saveWorkspace, shownNodes, showToast, trailOf, useWorkspace, viewRef, views, type ViewId } from './notes/workspace/data';
 import { ExportDialog } from './notes/workspace/ExportDialog';
@@ -54,7 +54,7 @@ const NoteEditor = lazy(() => import('./NoteEditor').then(module => ({ default: 
 const HomeView = lazy(() => import('./notes/workspace/HomeView').then(module => ({ default: module.HomeView }))), InboxView = lazy(() => import('./notes/workspace/InboxView').then(module => ({ default: module.InboxView }))), CalendarView = lazy(() => import('./notes/workspace/CalendarView').then(module => ({ default: module.CalendarView })));
 const LibraryView = lazy(() => import('./notes/workspace/LibraryView').then(module => ({ default: module.LibraryView }))), TrashView = lazy(() => import('./notes/workspace/TrashView').then(module => ({ default: module.TrashView }))), TemplatesView = lazy(() => import('./notes/workspace/TemplatesView').then(module => ({ default: module.TemplatesView }))), SettingsView = lazy(() => import('./notes/workspace/SettingsView').then(module => ({ default: module.SettingsView })));
 
-type Props = { /** where the settings of Notes are shown: the Notes tab of Settings */ settingsPane?: HTMLElement | null; sidebar: HTMLElement | null; header: HTMLElement | null; visible: boolean; onOpen: () => void; openRequest?: { id: string; request: number } | null; onOpenRequestHandled?: () => void; capture: { id: number; text: string } | null; onCaptureHandled: () => void; onStatus: (message: string) => void; recording: boolean; recordDisabled: boolean; onToggleRecording: () => void; /** a window of its own for this page: it has no sidebar and leaves the tabs of the main window alone */ standalone?: string };
+type Props = { ask?: React.ReactNode; /** where the settings of Notes are shown: the Notes tab of Settings */ settingsPane?: HTMLElement | null; sidebar: HTMLElement | null; header: HTMLElement | null; visible: boolean; onOpen: () => void; openRequest?: { id: string; request: number } | null; onOpenRequestHandled?: () => void; capture: { id: number; text: string } | null; onCaptureHandled: () => void; onStatus: (message: string) => void; recording: boolean; recordDisabled: boolean; onToggleRecording: () => void; /** a window of its own for this page: it has no sidebar and leaves the tabs of the main window alone */ standalone?: string };
 const firstNote = (items: NoteNode[]): string | undefined => items.reduce<string | undefined>((found, item) => found || (item.kind === 'note' ? item.id : item.kind === 'database' ? undefined : firstNote(item.children || [])), undefined);
 // The editor of a new page may still be loading when the title is finished.
 function focusBody(tries = 60) { const body = document.querySelector<HTMLElement>('.noteWorkspace:not([hidden]) .noteDocumentScroll .noteProse'); if (body) body.focus(); else if (tries && document.activeElement?.classList.contains('noteTitleInput')) setTimeout(() => focusBody(tries - 1), 50); }
@@ -67,7 +67,7 @@ export function NotesPage(props: Props) {
   useEffect(() => standalone ? window.localflow.onNiwaEvent(event => { if (event.type === 'notes-changed' && event.workspace) void getCurrentWindow().close(); }) : undefined, [standalone]);
   return state ? <NotesArea key={standalone ? 'window' : state.active} {...props} workspaceId={state.active}/> : null;
 }
-function NotesArea({ workspaceId, settingsPane, sidebar, header, visible, onOpen, openRequest, onOpenRequestHandled, capture, onCaptureHandled, onStatus, recording, recordDisabled, onToggleRecording, standalone }: Props & { workspaceId: string }) {
+function NotesArea({ workspaceId, settingsPane, sidebar, header, ask, visible, onOpen, openRequest, onOpenRequestHandled, capture, onCaptureHandled, onStatus, recording, recordDisabled, onToggleRecording, standalone }: Props & { workspaceId: string }) {
   const [recovery, setRecovery] = useState<FieldRecovery>();
   useEffect(() => {
     if (!visible) return;
@@ -152,7 +152,7 @@ function NotesArea({ workspaceId, settingsPane, sidebar, header, visible, onOpen
   };
   const go = (by: number) => void run(async () => { const current = tabsRef.current.find(item => item.key === activeRef.current); if (!current) return; const at = current.at + by; if (at < 0 || at >= current.stack.length) return; await flush(); setTabs(list => list.map(item => item.key === current.key ? { ...item, at } : item)); await load(current.stack[at]); });
   // The arrows at the top of the window, the side buttons of the mouse and their keys go through the pages of the tab.
-  const place = tabs.find(item => item.key === activeKey), canBack = Boolean(place && place.at > 0), canForward = Boolean(place && place.at < place.stack.length - 1), historyRef = useRef({ go, canBack, canForward, visible }); historyRef.current = { go, canBack, canForward, visible };
+  const canBack = Boolean(tab && tab.at > 0), canForward = Boolean(tab && tab.at < tab.stack.length - 1), historyRef = useRef({ go, canBack, canForward, visible }); historyRef.current = { go, canBack, canForward, visible };
   useEffect(() => { window.dispatchEvent(new CustomEvent('localflow-notes-history-state', { detail: { back: canBack, forward: canForward } })); }, [canBack, canForward]);
   useEffect(() => { const move = (event: Event) => { const now = historyRef.current, by = (event as CustomEvent<number>).detail; if (!now.visible || !(by < 0 ? now.canBack : now.canForward)) return; event.preventDefault(); now.go(by); }; window.addEventListener('localflow-notes-history', move); return () => window.removeEventListener('localflow-notes-history', move); }, []);
   // Whatever happened in between, the page of the open tab is the page that is shown.
@@ -359,13 +359,17 @@ function NotesArea({ workspaceId, settingsPane, sidebar, header, visible, onOpen
       {!folderItems.length && <p className="notesFolderEmpty">Add a note to this folder to get started.</p>}
     </div> : ready && !pending ? <div className="wsView"><p className="wsEmpty">This page is no longer here. It may be in the Trash.</p><div className="wsInline"><button type="button" onClick={() => select(viewRef('home'))}>Home</button><button type="button" onClick={() => select(viewRef('trash'))}>Trash</button></div></div> : <div className="noteFolderState">Loading…</div>;
   return <>
-    {header && visible && createPortal(selected ? <Breadcrumb items={items} id={selectedId} open={select}/> : <strong>{view ? views[view] : 'Notes'}</strong>, header)}
+    {header && visible && !presenting && createPortal(
+      <PageTabs tabs={tabs} active={activeKey} items={items} select={key => void run(() => activate(key))} action={tabAction} create={openTab} canReopen={closed.current.length > 0} groups={groups} changeGroups={regroup} move={(key, before) => setTabs(current => { const moved = current.find(item => item.key === key); if (!moved || key === before) return current; const next = current.filter(item => item !== moved); next.splice(before ? next.findIndex(item => item.key === before) : next.length, 0, moved); return [...next.filter(item => item.pinned), ...next.filter(item => !item.pinned)]; })}/>, header
+    )}
     {settingsPane && createPortal(<Suspense fallback={<p>Loading…</p>}><SettingsView items={items} job={exportJob} refresh={() => void run(async () => { await Promise.all([list(), loadWorkspace()]); await settle(); })} startImport={() => setImporting({})} startExport={() => setExporting({})}/></Suspense>, settingsPane)}
     {sidebar && visible && createPortal(<Sidebar items={items} selected={ref} disabled={!ready} open={select} menu={showMenu} create={create} move={move} remove={remove} rename={id => setRenaming({ id, label: findNode(items, id)?.label || '' })} palette={() => setPalette('open')} startImport={() => setImporting({})} showPane={setPane}/>, sidebar)}
     <section className="noteWorkspace" data-presenting={presenting} data-locked={locked} data-peek={peek?.mode} spellCheck={settings.spellcheck !== false} hidden={!visible} data-page-font={appearance.font || 'default'} data-page-small={Boolean(appearance.small)} data-page-wide={Boolean(appearance.wide)}>
       {presenting && <button className="noteExitPresentation" onClick={() => setPresenting(false)}>Exit presentation · Esc</button>}
       <div className="notePageTabBar">
-        <PageTabs tabs={tabs} active={activeKey} items={items} select={key => void run(() => activate(key))} action={tabAction} create={openTab} canReopen={closed.current.length > 0} go={go} groups={groups} changeGroups={regroup} move={(key, before) => setTabs(current => { const moved = current.find(item => item.key === key); if (!moved || key === before) return current; const next = current.filter(item => item !== moved); next.splice(before ? next.findIndex(item => item.key === before) : next.length, 0, moved); return [...next.filter(item => item.pinned), ...next.filter(item => !item.pinned)]; })}/>
+        {standalone && <div className="wsHistoryButtons"><button type="button" aria-label="Previous page" title={`Back (${keyLabel('Mod+[')})`} disabled={!canBack} onClick={() => go(-1)}><ChevronLeft size={16}/></button><button type="button" aria-label="Next page" title={`Forward (${keyLabel('Mod+]')})`} disabled={!canForward} onClick={() => go(1)}><ChevronRight size={16}/></button></div>}
+        {selected && <Breadcrumb items={items} id={selectedId} open={select}/>}
+        {ask}
         {selected && <div className="notePageCommands"><span className="noteHistory" ref={setHistoryTarget}/><button aria-label={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} title={workspace.favorites.includes(selectedId) ? 'Remove from Favorites' : 'Add to Favorites'} aria-pressed={workspace.favorites.includes(selectedId)} onClick={() => toggleFavorite(workspace.favorites, selectedId)}><Star size={16} fill={workspace.favorites.includes(selectedId) ? 'currentColor' : 'none'}/></button><button aria-label="Page actions" title="Page actions" onClick={event => { const rect = event.currentTarget.getBoundingClientRect(); showMenu(selectedId, rect.right - 250, rect.bottom); }}><MoreHorizontal size={18}/></button></div>}
       </div>
       {recovery && <div className="wsArchived wsRecovery" role="status">

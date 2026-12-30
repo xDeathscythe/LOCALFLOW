@@ -15,7 +15,7 @@ export function Miniature({ shape, theme }: { shape: GardenSummary['shape']; the
     const top = Math.min(0, ...shape.map(([, y, , h]) => y - h / 2)), bottom = Math.max(0, ...shape.map(([, y, , h]) => y + h / 2));
     const zoom = Math.min(.3, (WIDTH - 12) / (right - left + REACH * 2), (HEIGHT - 12) / (bottom - top + REACH * 2)), camera = { x: (left + right) / 2, y: (top + bottom) / 2, zoom };
     paintSand(context, WIDTH, HEIGHT, shape.map(([x, y, w, h]) => ({ x, y, w, h, grow: 1, moss: 0 })), camera, paletteFor(theme), 3);
-    context.fillStyle = isDay(theme) ? '#3c4340' : '#8d938f'; context.beginPath();
+    context.fillStyle = isDay(theme) ? '#3d404a' : '#8d919e'; context.beginPath();
     for (const [x, y, w, h] of shape) context.roundRect((x - camera.x - w / 2) * zoom + WIDTH / 2, (y - camera.y - h / 2) * zoom + HEIGHT / 2, w * zoom, h * zoom, Math.min(26, h / 2) * zoom);
     context.fill();
   }, [shape, theme]);

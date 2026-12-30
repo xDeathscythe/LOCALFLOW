@@ -4,7 +4,7 @@
 .notePageTabGroup span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }.notePageTabGroup:empty,.notePageTabGroup > span:empty { min-width:10px; }.notePageTabGroup small { font-weight:500; opacity:.7; }
 .notePageTabGroup[aria-expanded=false] { background:var(--group); color:var(--workspace-bg); }.notePageTabGroup[data-drop=true] { outline:2px solid var(--group); }
 .notePageTab[data-group-color] { box-shadow:inset 0 -2px var(--group); border-bottom-left-radius:0; border-bottom-right-radius:0; }
-.notePageTab[data-chosen] { background:color-mix(in srgb,var(--niwa-control-hover) 60%,transparent); border-color:var(--color-text-soft); color:var(--color-text); }
+.notePageTab[data-chosen] { background:color-mix(in srgb,var(--niwa-control-hover) 60%,transparent); outline:1px solid var(--color-text-soft); outline-offset:-2px; color:var(--color-text); }
 .notePageTabChosen { display:flex; align-items:center; gap:3px; flex-shrink:0; padding:0 4px 0 8px; color:var(--color-text-soft); font-size:11px; }.notePageTabs .notePageTabChosen button { padding:3px; }
 .notePageTabDot { width:9px; height:9px; flex:0 0 9px!important; border-radius:50%; background:var(--group); }
 .notePageGroupMenu { width:240px; }.notePageGroupMenu input { width:100%; padding:6px 8px; margin-bottom:6px; border:1px solid var(--color-border); border-radius:6px; background:var(--workspace-bg); color:var(--color-text); font:inherit; }

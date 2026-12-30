@@ -34,7 +34,7 @@ export function createGardens({ directory, notes, generate, notify = () => {}, n
       const input = checked(inputs[action], value);
       if (!niwa[action]) return actions[action](input);
       const key = `${action} ${input.id}`;
-      if (running.has(key)) throw new Error('Niwa is still working on this. Wait for the answer, then ask again.');
+      if (running.has(key)) throw new Error('Stormy is still working on this. Wait for the answer, then ask again.');
       running.add(key);
       try { return await niwa[action](input); } finally { running.delete(key); }
     },

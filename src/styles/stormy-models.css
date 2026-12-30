@@ -1,0 +1,28 @@
+.niwaComposer .stormyChoice { min-width:0; gap:4px; padding:5px 7px; font-size:13px }
+.stormyChoice > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.stormyChoice svg,.stormyModels svg { flex:none }
+.stormyModels,.stormyNotes {
+  position:fixed; z-index:300; width:min(356px,calc(100vw - 16px)); max-height:min(510px,65vh);
+  padding:6px; overflow:auto; scrollbar-width:thin; border:1px solid var(--color-border);
+  border-radius:14px; color:var(--color-text); background:var(--niwa-color-surface-base);
+  box-shadow:0 12px 46px #0003;
+}
+.stormyModels button { display:flex; align-items:center; gap:10px; text-align:start; padding:10px; width:100%; background:transparent; color:inherit; border-radius:8px; font-size:13px }
+.stormyModels button:is(:hover,:focus-visible,[aria-checked=true]),.niwaComposer .stormyChoice:is(:hover,:focus-visible) { outline:none; background:var(--niwa-control-hover) }
+.stormyModels button span { flex:1; min-width:0 }
+.stormyModels strong { font-weight:550 }
+.stormyModels small,.stormyReceipt small { display:block; font-size:12px; line-height:1.45; color:var(--color-text-soft); margin-top:3px }
+.stormyModels [role=menuitem] { color:var(--color-text-soft) }
+.stormyReceipt { display:flex; flex-wrap:wrap; gap:3px 10px; padding:10px 0; font-size:12px }
+.stormyReceipt small { flex-basis:100% }
+.niwaComposer .codingControls .reasoningSelect { max-width:100px }
+
+.stormyNotes .aiPicker { display:grid; gap:6px }
+.stormyNotes .aiPickerSearch { display:flex; gap:8px; align-items:center; padding:6px 8px; border-bottom:1px solid var(--color-border) }
+.stormyNotes input { flex:1; background:transparent; color:inherit; border:0; outline:none }
+.stormyNotes .aiPickerList { max-height:290px; overflow:auto }
+.stormyNotes button { display:flex; align-items:center; gap:8px; width:100%; padding:9px; text-align:start; color:inherit; background:transparent; border-radius:7px }
+.stormyNotes button:is(:hover,:focus-visible,[aria-selected=true]) { outline:none; background:var(--niwa-control-hover) }
+.stormyNotes button small { color:var(--color-text-soft); margin-inline-start:auto }
+.stormyNoteRef { display:flex; align-items:center; gap:6px; margin-top:5px; font-size:12px; color:var(--color-text-soft) }
+.stormyNoteRef svg { flex:none }

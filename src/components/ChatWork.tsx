@@ -3,11 +3,19 @@ import { ChevronDown, ChevronRight, FileDiff, Undo2 } from 'lucide-react';
 import { parseDiff } from '../lib/diff';
 import type { AgentActivity } from '../lib/workspace';
 
-export type ChatWork = { startedAt: number; completedAt?: number; activities: AgentActivity[]; diff: string };
+export type ChatWork = {
+  model?: string; effort?: string;
+  usage?: { input: number; cached: number; output: number; total: number };
+  startedAt: number; completedAt?: number; activities: AgentActivity[]; diff: string };
 export function WorkDetails({ work, busy }: { work: ChatWork; busy?: boolean }) {
   const seconds = Math.max(1, Math.round(((work.completedAt || Date.now()) - work.startedAt) / 1000));
   const duration = seconds >= 60 ? `${Math.floor(seconds / 60)}m ${seconds % 60}s` : `${seconds}s`;
-  return <details className="chatWork"><summary>{busy ? 'Working' : `Worked for ${duration}`}<ChevronRight size={13} /></summary><div className="agentActivities">{work.activities.map(item => <details key={item.id} className="agentActivity"><summary><span className={`activityDot ${item.status}`} /><span>{item.title}</span><small>{item.status}</small></summary>{item.content && <pre>{item.content}</pre>}</details>)}{!work.activities.length && <p>{busy ? 'Thinking…' : 'Completed'}</p>}</div></details>;
+  const usage = work.usage;
+  return <details className="chatWork"><summary>{busy ? 'Working' : `Worked for ${duration}`}<ChevronRight size={13} /></summary><div className="agentActivities">
+    {work.model && <div className="stormyReceipt"><strong>{work.model}</strong><span>{work.effort}</span>
+      {usage && <small>Last model call · {usage.total.toLocaleString()} tokens ({usage.input?.toLocaleString()} in, {usage.output?.toLocaleString()} out){usage.cached > 0 && ` · ${usage.cached.toLocaleString()} cached`}</small>}
+    </div>}
+    {work.activities.map(item => <details key={item.id} className="agentActivity"><summary><span className={`activityDot ${item.status}`} /><span>{item.title}</span><small>{item.status}</small></summary>{item.content && <pre>{item.content}</pre>}</details>)}{!work.activities.length && <p>{busy ? 'Thinking…' : 'Completed'}</p>}</div></details>;
 }
 export function ChangesCard({ diff, canUndo, onView, onUndo }: { diff: string; canUndo: boolean; onView: (file?: string) => void; onUndo: () => Promise<void> }) {
   const files = useMemo(() => parseDiff(diff), [diff]);

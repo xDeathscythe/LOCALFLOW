@@ -33,7 +33,7 @@ export function useChatMessages() {
       timer.current ??= setTimeout(flush, 50);
     } else if (event.type === 'message' && event.id) {
       flush();
-      setMessages(current => mergeMessage(current, { id: event.id!, role: event.role!, content: event.content!, timestamp: event.timestamp!, turnId: event.turnId, work: event.work }));
+      setMessages(current => mergeMessage(current, { id: event.id!, role: event.role!, content: event.content!, timestamp: event.timestamp!, turnId: event.turnId, work: event.work, noteTitles: event.noteTitles }));
     } else if (event.type === 'busy' && !event.busy) {
       flush(); setMessages(current => current.map(message => message.streaming ? { ...message, streaming: false } : message));
     }

@@ -1,0 +1,65 @@
+.workspace:is([data-page=notes],[data-page=niwa],[data-page=meetings]), .notesWindow .workspace {
+  --page-inset:6px;
+  --page-radius:12px;
+  padding:0 var(--page-inset) var(--page-inset) 0;
+  background:transparent; box-shadow:none;
+}
+.appShell[data-sidebar-collapsed] .workspace:is([data-page=notes],[data-page=niwa],[data-page=meetings]), .notesWindow .workspace {
+  padding-left:var(--page-inset);
+}
+/* One stationary tint over the native glass, even while the sidebar slides. */
+.appShell:has(> .workspace:is([data-page=notes],[data-page=niwa],[data-page=meetings]))::before, .notesWindow::before {
+  content:""; position:absolute; inset:0; background:var(--sidebar-tint); pointer-events:none;
+}
+@media (min-width:641px) {
+  .appShell:has(> .workspace:is([data-page=notes],[data-page=niwa],[data-page=meetings])) > .sidebar:not([data-peek]) { background:transparent; border-right:0 }
+}
+.workspace[data-page=meetings] .workspaceHeader { border-bottom:0 }
+.workspaceHeader:has(.notePageTabs) { border-bottom:0; justify-content:flex-start; gap:0 }
+/* Match the sidebar slide while the window controls stay in place. */
+@media (min-width:641px) {
+  .workspace:is([data-page=notes],[data-page=niwa]) .workspaceHeader { transition:padding-left .24s cubic-bezier(.22,1,.36,1) }
+  .appShell[data-mac]:has(> .workspace:is([data-page=notes],[data-page=niwa])) .windowNavigation { transition:width .24s cubic-bezier(.22,1,.36,1) }
+}
+.appShell:not([data-sidebar-collapsed]) .workspace:is([data-page=notes],[data-page=niwa]) .workspaceHeader { padding-inline-start:0; --tab-inset:0px }
+.appShell:not([data-sidebar-collapsed]) .workspace:is([data-page=notes],[data-page=niwa]):has(.notePageTab[data-active=true]) { --page-start:0px }
+.workspace > :is(.noteWorkspace:not([data-presenting=true]),.niwaPage,.meetingsPage) {
+  background:var(--workspace-bg); border-radius:var(--page-start,var(--page-radius)) var(--page-radius) var(--page-radius);
+}
+.notePageTabs {
+  display:flex; align-items:center; flex:0 1 auto; min-width:0; align-self:stretch;
+  padding:var(--page-inset) 10px 0 var(--tab-inset,10px); overflow-x:auto; overflow-y:hidden; scrollbar-width:none;
+}
+.notePageTabs::-webkit-scrollbar { display:none }
+.notePageTab {
+  min-width:110px;
+  position:relative; display:flex; align-items:center; align-self:stretch;
+  width:174px; flex:0 1 auto; border-radius:9px 9px 0 0;
+  color:color-mix(in srgb,var(--color-text) 76%,transparent);
+}
+.notePageTab[data-active=true] { z-index:1; background:var(--workspace-bg); color:var(--color-text) }
+/* Continue the page surface around the two bottom corners. */
+.notePageTab[data-active=true]::before,.notePageTab[data-active=true]::after {
+  content:""; position:absolute; bottom:0; width:9px; height:9px; pointer-events:none;
+  background:radial-gradient(circle at var(--corner) top,transparent 8px,var(--workspace-bg) 9px);
+}
+.notePageTab::before { right:100%; --corner:left }
+.notePageTab::after { left:100%; --corner:right }
+.notePageTab[data-active=false]:hover { background:var(--niwa-control-hover) }
+.notePageTabs button { display:flex; align-items:center; gap:8px; background:transparent; color:inherit; padding:6px; font-size:12px; min-width:0 }
+.notePageTab [role=tab] { flex:1; align-self:stretch; padding:0 9px 2px; border-radius:inherit; transition:none }
+.notePageTab [role=tab]>:first-child { flex-shrink:0 }
+.notePageTab [role=tab]>span[dir] {
+  overflow:hidden; white-space:nowrap;
+  mask-image:linear-gradient(to right,black calc(100% - 24px),transparent 100%);
+  padding-inline-end:24px;
+}
+.notePageTab [role=tab]>span[dir]:dir(rtl) { mask-image:linear-gradient(to left,black calc(100% - 24px),transparent 100%) }
+.notePageTab .closePageTab {
+  position:absolute; inset-inline-end:5px; top:calc(50% - 13px);
+  padding:6px; border-radius:6px; opacity:0; transition:none;
+}
+.notePageTab:is(:hover,:has(:focus-visible)) [role=tab] { padding-inline-end:33px }
+.notePageTab:is(:hover,:has(:focus-visible)) .closePageTab { opacity:1 }
+.notePageTab .closePageTab:hover { background:var(--niwa-control-hover) }
+.notePageTabs .newPageTab { flex-shrink:0; color:inherit; padding:4px 6px 6px }

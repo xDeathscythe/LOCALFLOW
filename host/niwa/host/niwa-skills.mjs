@@ -98,7 +98,7 @@ export function createNiwaSkills(dataDir, appRoot) {
       const main = downloaded.find((f) => f.path === "SKILL.md");
       if (!main) throw new Error("Source has no SKILL.md.");
       for (const file of downloaded) asset(name, file.path);
-      const result = save({ name, content: main.content.toString("utf8"), revision, source: `${repository}@${commit}:${path}`, license, evidence: "Pinned import; disabled pending Niwa compatibility review and validation." });
+      const result = save({ name, content: main.content.toString("utf8"), revision, source: `${repository}@${commit}:${path}`, license, evidence: "Pinned import; disabled pending Stormy compatibility review and validation." });
       disabled.add(name); writeJsonFile(settingsFile, [...disabled]);
       for (const file of downloaded.filter((f) => f !== main)) { const destination = asset(name, file.path); mkdirSync(dirname(destination), { recursive: true }); writeFileSync(destination, file.content, { mode: 0o600 }); }
       writeFileSync(asset(name, "UPSTREAM-LICENSE"), license, { mode: 0o600 });

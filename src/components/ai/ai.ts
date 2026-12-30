@@ -59,8 +59,11 @@ export function useAi(active = true) {
   useEffect(() => {
     alive.current = true; if (!active) return;
     void window.localflow.notesCall('aiSettings').then(setSettings).catch(failure => setError(errorText(failure))); const load = () => void window.localflow.notesCall('aiPrompts').then(setPrompts).catch(() => {}); load(); void refresh();
+    const modelChange = window.localflow.onNiwaEvent(event => {
+      if (event.type === 'settings' || event.type === 'conversation') void refresh(true);
+    });
     const stop = window.localflow.onNotesAi(event => { if (event.type === 'settings') { setSettings(event.settings); void refresh(); } if (event.type === 'prompts') load(); }), account = window.localflow.onCleanupAuthEvent(() => void refresh(true));
-    return () => { alive.current = false; stop(); account(); };
+    return () => { alive.current = false; stop(); account(); modelChange(); };
   }, [active, refresh]);
   const save = async (patch: Partial<AiSettings>) => { try { setSettings(await window.localflow.notesCall('aiSettingsSave', patch)); setError(''); } catch (failure) { setError(errorText(failure)); } };
   return { status, settings, prompts, error, refresh, save };

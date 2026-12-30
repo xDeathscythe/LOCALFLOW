@@ -10,7 +10,7 @@ export function createNiwaComputer(appRoot, captureScreen) {
   const supported = ["win32", "darwin"].includes(process.platform);
   let granted = false;
   return {
-    status: () => ({ platform: process.platform, installed: supported, ready: supported && granted, can_grant: supported, version: "Niwa native", checks: [{ name: "Host authorization", status: granted ? "pass" : "required" }] }),
+    status: () => ({ platform: process.platform, installed: supported, ready: supported && granted, can_grant: supported, version: "Stormy native", checks: [{ name: "Host authorization", status: granted ? "pass" : "required" }] }),
     grant: () => {
       if (!supported) throw new Error("Native computer control requires a platform adapter for this host.");
       granted = true; return { ok: true };

@@ -13,9 +13,20 @@ export function parseQuery(query) {
 }
 /** Positions of the terms in the original text, although folding can change its length. */
 export function marksIn(text, terms, limit = 20, anywhere = false) {
-  const map = [], parts = []; let at = 0; for (const char of text) { const part = fold(char); for (let index = 0; index < part.length; index++) map.push(at); parts.push(part); at += char.length; } map.push(at);
-  const flat = parts.join(''), marks = [];
-  for (const { text: term } of terms) for (let from = flat.indexOf(term); from >= 0 && marks.length < limit; from = flat.indexOf(term, from + term.length)) if (anywhere || !from || !/[\p{L}\p{N}]/u.test(flat[from - 1]) || alone.test(flat[from])) marks.push([map[from], map[from + term.length]]);
+  if (!terms.length || !text) return [];
+  // Usually the folded string has the same offsets as the original. Expansions and combining marks need a map.
+  let flat = fold(text), map;
+  if (flat.length !== text.length || /\p{M}/u.test(text)) {
+    map = []; let at = 0; flat = '';
+    for (const char of text) {
+      const part = fold(char);
+      for (let i = 0; i < part.length; i++) map.push(at);
+      flat += part; at += char.length;
+    }
+    map.push(at);
+  }
+  const marks = [];
+  for (const { text: term } of terms) for (let from = flat.indexOf(term); from >= 0 && marks.length < limit; from = flat.indexOf(term, from + term.length)) if (anywhere || !from || !/[\p{L}\p{N}]/u.test(flat[from - 1]) || alone.test(flat[from])) marks.push(map ? [map[from], map[from + term.length]] : [from, from + term.length]);
   marks.sort((a, b) => a[0] - b[0]); return marks.filter((mark, index) => !index || mark[0] >= marks[index - 1][1]);
 }
 export function plainText(markdown) {

@@ -123,7 +123,7 @@ export async function openApp({ meetingService, profile, platform = process.argv
   /** What the shell does before a window closes or the app quits: the window saves what it holds and answers. */
   let flushes = 0; const flush = (target = page) => new Promise((resolve, reject) => { const id = 1e6 + ++flushes; replies.set(id, reply => { replies.delete(id); if (reply.error) reject(new Error(reply.error)); else resolve(reply.value); }); void target.evaluate(packet => window.__harnessSend?.('desktop-request', packet), { id, method: 'flush', args: [] }); });
   return { page, profile, call, emit, natives, calls, events, errors, answers, openWindow, flush, logs: () => logs,
-    // Brainstorm (niwa) and Notes are in the sidebar; every other section is in the profile menu.
+    // Brainstorm, Notes and Stormy are in the sidebar; every other section is in the profile menu.
     /** Everything of Notes that is not a page is in the menu of its sidebar; its settings are a tab of Settings. */
     async place(name, target = page) {
       if (name === 'Notes settings') { await this.section('settings'); await target.getByRole('tab', { name: 'Notes', exact: true }).click(); await target.locator('.wsSettings').waitFor(); return; }

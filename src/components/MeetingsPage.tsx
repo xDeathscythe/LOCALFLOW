@@ -22,7 +22,7 @@ export function MeetingsPage({ onAccount }: { onAccount: () => void }) {
     {settings && state ? <MeetingSettings state={state} busy={busy} run={run} /> : <>
       {active ? <MeetingLive session={active} busy={busy} run={run} meeting={state} /> : <MeetingStart state={state} busy={busy} run={run} />}
       <MeetingCalendar onAccount={onAccount} run={run} busy={busy} />
-      {state && <MeetingHistory sessions={state.sessions.filter(session => session.id !== active?.id)} busy={busy} run={run} />}
+      {state && <><h2 className="meetingHistoryTitle">Previous meetings</h2><MeetingHistory sessions={state.sessions.filter(session => session.id !== active?.id)} busy={busy} run={run} /></>}
     </>}
   </div></section>;
 }

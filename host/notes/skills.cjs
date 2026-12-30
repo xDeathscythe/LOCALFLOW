@@ -1,4 +1,5 @@
 const { join } = require('node:path');
+const { listModels, resolveModel } = require('../model-catalog.cjs');
 const { mkdirSync } = require('node:fs');
 const { CodexClient } = require('../codex-client.cjs');
 
@@ -33,8 +34,7 @@ async function runNoteSkill({ directory, binary, settings }, value, Client = Cod
       void (async () => {
         await client.initialize();
         if (!(await client.request('account/read', { refreshToken: false })).account) throw Object.assign(new Error('Connect Codex in Settings to use writing skills.'), { code: 'NOT_CONNECTED' });
-        const catalog = (await client.request('model/list')).data;
-        const model = catalog.find(item => item.model === settings.model) || catalog.find(item => item.isDefault) || catalog[0];
+        const model = resolveModel(await listModels(client), settings);
         if (!model) throw new Error('No writing model is available.');
         const isolation = value.isolated ? await import('../meetings/summary-isolation.mjs') : null;
         const config = isolation ? await isolation.summaryIsolation(client, cwd) : { web_search: 'disabled', 'features.shell_tool': false, 'features.multi_agent': false };

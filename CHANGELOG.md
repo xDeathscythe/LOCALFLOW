@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Switching notes reuses the page list. Search shows recent pages immediately and highlights matches faster in long notes. Creating a page saves only the new entry in the workspace tree.
+- Clicking outside LocalFlow on Windows no longer reveals a second title bar behind the tabs.
+- The desktop notch takes up less space when open. Its three buttons have a larger blue highlight and less padding.
+
+- Stormy uses GPT-6.3-Astra when available for automatic selection. You can keep a different model for a chat and inspect reasoning effort and reported token usage in the answer details.
+- Attach notes to a Stormy message and switch chats without losing drafts while LocalFlow stays open.
+
+- Stormy has a permanent place next to Brainstorm and Notes. Its chat tabs use the Notes layout. Closing a tab keeps the conversation in its project.
+- Meetings now separates recording from file import and shows the audio source, microphone and spoken languages before recording.
+- Light Glass improves text contrast. The interface uses graphite and blue, with matching margins above and below open pages. The sidebar scrolls without a visible rail, and the note path shows only parent pages.
+- Brainstorm explains how to add ideas. Focused controls use a soft background instead of a rectangular frame. Account screens share a new illustration.
+
+- Notes tabs now share the 32 px title bar with the window controls. The selected tab slides next to the sidebar. One pair of arrows navigates both pages and sections. The page path and Ask AI sit below the tabs.
+
 - Windows dictation pastes into the focused field again. If you copy something else before paste, LocalFlow keeps your new copy.
 - Dictation now includes 150 ms of audio around speech by default to reduce invented endings. This also applies to recordings sent from paired phones and tablets. Custom padding settings still apply.
 

@@ -65,6 +65,15 @@ export const createContentIndex = context => {
   const all = () => { const list = []; const visit = items => { for (const item of items) { list.push(item); visit(item.children || []); } }; visit(context.state.items); return list; };
   const looks = item => ({ icon: item.presentation?.icon || undefined, iconText: item.presentation?.iconText || undefined });
   context.contentIndex = { work, stateOf, pathOf, all, looks };
+  // A title can be edited in place. Retain its search form only while the page is in this workspace.
+  const titles = new WeakMap();
+  function foldedTitle(item) {
+    const known = titles.get(item);
+    if (known?.label === item.label) return known.text;
+    const text = fold(item.label);
+    titles.set(item, { label: item.label, text });
+    return text;
+  }
 
   return { methods: {
     searchIndex({ budget = 60 } = {}) { return { left: work(Math.min(500, budget)) }; },
@@ -77,7 +86,13 @@ export const createContentIndex = context => {
       if (terms.length) {
         const found = db.prepare(`SELECT p.id AS id, bm25(search_text,8.0,1.0) AS score FROM search_text JOIN search_pages p ON p.rowid=search_text.rowid WHERE search_text MATCH ? ORDER BY score LIMIT ?`).all(filters.title ? `title : (${match})` : match, narrow ? 50_000 : 600); for (const { id, score } of found) scores.set(id, -score);
         // Titles also match inside a word: "flow" finds "LocalFlow".
-        if (terms.some(term => term.text.length > 1)) for (const item of all()) { const title = fold(item.label); if (terms.every(term => title.includes(term.text))) scores.set(item.id, (scores.get(item.id) || 0) + (title === terms.map(term => term.text).join(' ') ? 60 : title.startsWith(terms[0].text) ? 30 : 12)); }
+        if (terms.some(term => term.text.length > 1)) {
+          const phrase = terms.map(term => term.text).join(' ');
+          for (const item of all()) {
+            const title = foldedTitle(item);
+            if (terms.every(term => title.includes(term.text))) scores.set(item.id, (scores.get(item.id) || 0) + (title === phrase ? 60 : title.startsWith(terms[0].text) ? 30 : 12));
+          }
+        }
       } else for (const item of all()) scores.set(item.id, 0);
       let list = []; for (const [id, score] of scores) {
         const item = find(id); if (!item) continue; const created = item.createdAt || item.updatedAt || '', edited = item.updatedAt || '';

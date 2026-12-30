@@ -31,7 +31,7 @@ export const MarkdownContent = memo(function MarkdownContent({ content, streamin
 export function MessageActions({ content }: { content: string }) {
   const [status, setStatus] = useState('');
   const save = async () => {
-    try { await window.localflow.notesCreate({ label: `Niwa · ${new Date().toLocaleString()}`, content }); setStatus('Saved to Notes'); }
+    try { await window.localflow.notesCreate({ label: `Stormy · ${new Date().toLocaleString()}`, content }); setStatus('Saved to Notes'); }
     catch (error) { setStatus(String(error)); }
   };
   const plant = async () => {

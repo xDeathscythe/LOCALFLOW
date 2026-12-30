@@ -52,16 +52,17 @@ export function openNotesDatabase(root) {
   const sortExpression=property=>`json_extract(payload,${literal('$.values.'+JSON.stringify(property))})`;
   const sortType=property=>`json_type(payload,${literal('$.values.'+JSON.stringify(property))})`;
   const ensureSortIndexes=value=>{for(const id of new Set(value.views.flatMap(view=>(view.sorts||[]).map(sort=>sort.property))))if(value.properties.some(property=>property.id===id&&property.type==='number'))db.exec(`CREATE INDEX IF NOT EXISTS ${sortIndex(value.id,id)} ON database_rows(${sortExpression(id)},${sortType(id)},position) WHERE database_id=${literal(value.id)}`);};
-  const writeState = (state, ids = [], tree = true) => {
-    const seen = new Set(), selected = new Set(ids);
+  const writePage = ({ children, ...metadata }, parent, position) => putPage.run(metadata.id, parent, position, JSON.stringify(metadata));
+  const writeState = state => {
+    const seen = new Set();
     const visit = (items,parent=null) => items.forEach((item,position) => {
-      const {children,...metadata} = item; seen.add(item.id);
-      if (tree || selected.has(item.id)) putPage.run(item.id,parent,position,JSON.stringify(metadata));
-      visit(children || [],item.id);
+      seen.add(item.id);
+      writePage(item, parent, position);
+      visit(item.children || [],item.id);
     }); visit(state.items);
-    if (tree) for (const {id} of db.prepare('SELECT id FROM pages').all()) if (!seen.has(id)) db.prepare('DELETE FROM pages WHERE id=?').run(id);
+    for (const {id} of db.prepare('SELECT id FROM pages').all()) if (!seen.has(id)) db.prepare('DELETE FROM pages WHERE id=?').run(id);
     const {items,...metadata} = state;
-    if (tree) for (const [key,value] of Object.entries(metadata)) putMeta.run(key,JSON.stringify(value));
+    for (const [key,value] of Object.entries(metadata)) putMeta.run(key,JSON.stringify(value));
   };
   const readState = () => {
     const items = new Map(db.prepare('SELECT * FROM pages ORDER BY parent_id,position').all().map(row => [row.id,{...JSON.parse(row.metadata),children:[],parent:row.parent_id}]));
@@ -110,7 +111,7 @@ export function openNotesDatabase(root) {
   transaction(()=>{for(const entry of db.prepare('SELECT metadata FROM databases').all())ensureSortIndexes(JSON.parse(entry.metadata));});
   transaction(()=>{for(const row of db.prepare('SELECT database_id,id,payload FROM database_rows r WHERE NOT EXISTS(SELECT 1 FROM database_search s WHERE s.database_id=r.database_id AND s.id=r.id)').iterate())putSearch.run(row.database_id,row.id,searchText(JSON.parse(row.payload).values));});
   return {
-    db,transaction,readState,writeState,database,
+    db,transaction,readState,writeState,writePage,database,
     updatePages(items) { for(const item of items) {const {children,...metadata}=item;db.prepare('UPDATE pages SET metadata=? WHERE id=?').run(JSON.stringify(metadata),item.id);} },
     read(id) { const value=db.prepare('SELECT content,rich FROM documents WHERE id=?').get(id);if(!value)throw new Error('Note not found.'); return {content:value.content,rich:value.rich?JSON.parse(value.rich):{},serialized:value.rich||'{}'}; },
     richJson(id) { return db.prepare('SELECT rich FROM documents WHERE id=?').get(id)?.rich || '{}'; },

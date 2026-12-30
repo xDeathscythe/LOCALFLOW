@@ -49,6 +49,6 @@ export function GardenSpace({ visible, claimMicrophone, releaseMicrophone, openN
     uploadImages: async files => window.localflow.notesUploadAssets(await Promise.all(files.map(async file => ({ name: file.name || 'image.png', data: new Uint8Array(await file.arrayBuffer()) })))),
   }), []);
   return <section className="gardenSpace" ref={section} hidden={!visible}>
-    {opened && <GardenView host={host} theme={theme} titleBar={{ onPointerDown: startWindowDrag, onDoubleClick: () => void windowControl('maximize') }} actions={<button type="button" onClick={openChat}><MessageCircle size={16} />Chat</button>} />}
+    {opened && <GardenView host={host} theme={theme} titleBar={{ onPointerDown: startWindowDrag, onDoubleClick: () => void windowControl('maximize') }} actions={<button type="button" onClick={openChat} aria-label="Open Stormy" title="Open Stormy"><MessageCircle size={16} /></button>} />}
   </section>;
 }

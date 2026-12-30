@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,rmSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
+import {DatabaseSync} from 'node:sqlite';
 import {createNotesStore} from '../host/notes-store.mjs';
 import {storeUploads} from '../host/notes/uploads.mjs';
 import {resolveAsset} from '../host/notes/notion-import.mjs';
@@ -11,6 +12,18 @@ try{
  const notes=open(),a=notes.create({kind:'database',label:'日本語'}),b=notes.create({kind:'database',label:'العربية'});
  const page=notes.create({label:'Row page',parentId:a.id,content:'Original body'});assert.equal(notes.databaseRead(a.id).rows.length,1);
  const child=notes.create({label:'Child',parentId:page.id,content:'Nested content'});
+ const dbFile = new DatabaseSync(join(root, 'notes', 'workspace.sqlite'));
+ try {
+   dbFile.exec("CREATE TRIGGER guard_append BEFORE INSERT ON pages WHEN EXISTS(SELECT 1 FROM pages WHERE id=new.id) BEGIN SELECT RAISE(ABORT,'touched an existing page'); END");
+   const sibling = notes.create({label:'Sibling',parentId:page.id});
+   assert.deepEqual(open().read(page.id).children.map(item=>item.id),[child.id,sibling.id]);
+   dbFile.exec("DROP TRIGGER guard_append; CREATE TRIGGER reject_row BEFORE INSERT ON database_rows BEGIN SELECT RAISE(ABORT,'rejected row'); END");
+   const before = notes.list();
+   assert.throws(()=>notes.create({label:'Rolled back',parentId:a.id}),/rejected row/);
+   assert.deepEqual(notes.list(),before);
+   assert.deepEqual(open().list(),before);
+   dbFile.exec('DROP TRIGGER reject_row');
+ } finally { dbFile.close(); }
  const clone=notes.duplicate({id:a.id});assert.equal(notes.databaseRead(clone.id).rows.length,1);assert.equal(notes.read(clone.children[0].id).content,'Original body');assert.notEqual(clone.children[0].children[0].id,child.id);assert.equal(notes.databaseRead(clone.id).rows[0].pageId,clone.children[0].id);
  const old=notes.databaseRead(a.id);notes.databaseMoveRow({id:a.id,rowId:page.id,targetId:b.id,revision:old.revision});assert.equal(notes.databaseRead(a.id).rows.length,0);assert.equal(notes.databaseRead(b.id).rows.length,1);assert.equal(notes.read(page.id).content,'Original body');
  assert.throws(()=>notes.databaseMoveRow({id:a.id,rowId:page.id,targetId:b.id,revision:old.revision}),/changed elsewhere/);
