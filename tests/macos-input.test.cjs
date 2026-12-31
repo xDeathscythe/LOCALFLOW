@@ -23,7 +23,9 @@ assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), 'wait 0.3', option(CTRL)
 assert.deepEqual(replay([ctrl(), option(CTRL | OPTION), option(CTRL), ctrl(0), 'wait 0.3']).events, ['pressed niwa-agent', 'released niwa-agent'], 'A quick tap is not lost.');
 assert.deepEqual(replay(['down 45', 'up 45', option(OPTION), 'down 45', 'up 45', option(0)]), { events: [], passed: [true, true, true, true] }, 'N and Option + N still type.');
 assert.deepEqual(replay([ctrl(), `flags 56 ${CTRL | SHIFT}`, `flags 56 ${CTRL}`, ctrl(0)]).events, ['pressed dictation', 'released dictation']);
-const chord = [ctrl(), `flags 56 ${CTRL | SHIFT}`];
+const modifiers = [ctrl(), `flags 56 ${CTRL | SHIFT}`];
+assert.deepEqual(replay([...modifiers, 'held', 'held']).events, ['pressed dictation'], 'Remapped chords can be absent from Quartz state');
+const chord = [...modifiers, 'held 59 56'];
 assert.deepEqual(replay([...chord, 'held 59 56', 'held 59 56']).events, ['pressed dictation']);
 for (const held of ['held 59', 'held 56', 'held']) {
   assert.deepEqual(replay([...chord, held]).events, ['pressed dictation', 'released dictation']);

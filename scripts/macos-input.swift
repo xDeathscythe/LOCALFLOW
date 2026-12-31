@@ -22,6 +22,9 @@ var spent = Set<Int>()
 var swallowed = Set<Int>()
 var tap: CFMachPort?
 var releaseCheck: Timer?
+var confirmedDown = Set<Int>()
+let sideMasks: [Int: UInt64] = [160: 0x02, 161: 0x04, 162: 0x01, 163: 0x2000,
+                               164: 0x20, 165: 0x40, 91: 0x08, 92: 0x10]
 
 // Match the persisted shortcut codes used by the renderer on Windows and macOS.
 let keyMap: [Int: Int] = [
@@ -49,10 +52,13 @@ func emit(_ message: [String: Any]) {
 // A session tap can miss key-up, for example across a focus or input-source change.
 // Only clear keys we saw go down. Never synthesize a press from a state snapshot.
 func reconcileKeys(_ held: (CGKeyCode) -> Bool) {
-    let missing = down.filter { key in
-        let codes = keyMap.filter { $0.value == key }.keys
-        return !codes.isEmpty && !codes.contains { held(CGKeyCode($0)) }
-    }
+    // Remappers can send flagsChanged without changing Quartz key state. Only
+    // infer release after observing the same key held in a previous snapshot.
+    let observed = Set(keyMap.compactMap { code, key in
+        down.contains(key) && held(CGKeyCode(code)) ? key : nil
+    })
+    let missing = confirmedDown.subtracting(observed).intersection(down)
+    confirmedDown = observed
     if !missing.isEmpty {
         down.subtract(missing)
         updateShortcut()
@@ -64,15 +70,22 @@ func press(_ index: Int) {
     active = index
     spent = Set(shortcuts[index].2)
     if !replaying && ["dictation", "voice-prompt", "niwa-agent"].contains(shortcuts[index].0) {
-        releaseCheck = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
-            reconcileKeys { CGEventSource.keyState(.combinedSessionState, key: $0) }
+        func checkKeys() {
+            let flags = CGEventSource.flagsState(.combinedSessionState).rawValue
+            reconcileKeys { code in
+                if let key = keyMap[Int(code)], let mask = sideMasks[key], flags & mask != 0 { return true }
+                return CGEventSource.keyState(.combinedSessionState, key: code)
+            }
         }
+        checkKeys()
+        releaseCheck = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in checkKeys() }
     }
 }
 
 func release() {
     releaseCheck?.invalidate()
     releaseCheck = nil
+    confirmedDown.removeAll()
     if let previous = active { emitShortcut(previous, "released") }
     active = nil
 }
@@ -159,8 +172,6 @@ let callback: CGEventTapCallBack = { _, type, event, _ in
             return consumed ? nil : Unmanaged.passUnretained(event)
         }
         // The device-specific bits identify each physical modifier even when both sides are held.
-        let sideMasks: [Int: UInt64] = [160: 0x02, 161: 0x04, 162: 0x01, 163: 0x2000,
-                                       164: 0x20, 165: 0x40, 91: 0x08, 92: 0x10]
         if let sideMask = sideMasks[key], event.flags.rawValue & sideMask != 0 { down.insert(key) }
         else { down.remove(key) }
     } else if type == .keyDown { down.insert(key) }
