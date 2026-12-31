@@ -191,7 +191,12 @@ async function round({ platform, theme, viewport, press }) {
     if (!await page.locator('.profileTrigger').isVisible()) { const show = page.locator('[aria-label="Show sidebar"]').first(); if (await show.isVisible()) await show.click(); await page.waitForTimeout(250); }
     const current = await page.evaluate(() => document.querySelector('.workspace')?.dataset.page);
     if (current !== section) { await app.section(section); }
-    if (tab) await page.getByRole('tab', { name: tab, exact: true }).click();
+    if (tab) {
+      // A speech worker startup error can cover the next tab. Report the cause, not a click timeout.
+      const notices = await page.locator('.appNotice[role=alert] p').allTextContents();
+      assert.deepEqual(notices, [], `Unexpected notice before Settings → ${tab}: ${notices.join(' ')}`);
+      await page.getByRole('tab', { name: tab, exact: true }).click();
+    }
     await page.waitForTimeout(section === 'notes' ? 700 : 350);
   };
   const state = () => page.evaluate(() => window.__crawl.state());
