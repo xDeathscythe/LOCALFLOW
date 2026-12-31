@@ -1,5 +1,6 @@
 // Search, links, reminders, inbox, Trash, sidebar data, tasks and calendar of the notes store, and search with 20 000 pages.
 import assert from 'node:assert/strict';
+import { mock } from 'node:test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -8,8 +9,11 @@ import { instantOf, nextRepeat, reminderAt } from '../host/notes/workspace/dates
 import { marksIn, parseQuery } from '../host/notes/workspace/words.mjs';
 
 const directory = mkdtempSync(join(tmpdir(), 'localflow-workspace-'));
+let store;
 try {
-  let store = createNotesStore(directory); const titles = query => store.search(typeof query === 'string' ? { query } : query).results.map(result => result.title);
+  // Keep the task and its one-hour reminder on the same local calendar day.
+  mock.timers.enable({ apis: ['Date'], now: new Date(2026, 5, 15, 11).getTime() });
+  store = createNotesStore(directory); const titles = query => store.search(typeof query === 'string' ? { query } : query).results.map(result => result.title);
   // Dates.
   assert.equal(instantOf('2026-07-01T12:00', 'America/New_York'), Date.parse('2026-07-01T16:00:00Z')); assert.equal(instantOf('2026-01-01T12:00', 'Asia/Tokyo'), Date.parse('2026-01-01T03:00:00Z'));
   assert.equal(reminderAt({ start: '2026-12-25', reminder: { minutesBefore: 1440 } }), new Date(2026, 11, 24, 9).getTime()); assert.equal(new Date(nextRepeat(new Date(2026, 0, 31, 8).getTime(), { every: 1, unit: 'month' }, new Date(2026, 1, 1).getTime())).getDate(), 28);
@@ -29,7 +33,9 @@ try {
   store.remove(preview.id);
   assert.throws(() => store.searchPreviewRead({ id: preview.id }), /not found/);
   store.trashDelete({ ids: [preview.id] });
-  const plan = store.create({ label: 'LocalFlow plan', content: '# Plan\n\nWe go to **Zürich** on Monday. 東京タワーに行きました。' }), other = store.create({ label: 'Đorđe notes', parentId: plan.id, document: { type: 'doc', content: [{ type: 'paragraph', attrs: { blockId: 'b1' }, content: [{ type: 'text', text: 'see the ' }, { type: 'text', text: 'plan', marks: [{ type: 'link', attrs: { href: `localflow-note://${plan.id}` } }] }] }, { type: 'paragraph', attrs: { blockId: 'b2' }, content: [{ type: 'text', text: 'second harvest' }, { type: 'pageMention', attrs: { id: plan.id } }] }] }, content: 'see the [plan](localflow-note://x)\n\nsecond harvest' });
+  const plan = store.create({ label: 'LocalFlow plan', content: '# Plan\n\nWe go to **Zürich** on Monday. 東京タワーに行きました。' });
+  mock.timers.tick(1000); // Give created_old two distinct creation times.
+  const other = store.create({ label: 'Đorđe notes', parentId: plan.id, document: { type: 'doc', content: [{ type: 'paragraph', attrs: { blockId: 'b1' }, content: [{ type: 'text', text: 'see the ' }, { type: 'text', text: 'plan', marks: [{ type: 'link', attrs: { href: `localflow-note://${plan.id}` } }] }] }, { type: 'paragraph', attrs: { blockId: 'b2' }, content: [{ type: 'text', text: 'second harvest' }, { type: 'pageMention', attrs: { id: plan.id } }] }] }, content: 'see the [plan](localflow-note://x)\n\nsecond harvest' });
   assert.deepEqual(titles('flow'), ['LocalFlow plan'], 'inside a word of a title'); assert.deepEqual(titles('ZURICH'), ['LocalFlow plan']); assert.deepEqual(titles('東京'), ['LocalFlow plan']); assert.deepEqual(titles('京都'), []); assert.deepEqual(titles('dorde'), ['Đorđe notes']); assert.deepEqual(titles('"on monday"'), ['LocalFlow plan']); assert.deepEqual(titles('"monday on"'), []); assert.deepEqual(titles('" ( * AND'), []);
   assert.deepEqual(titles({ query: 'zurich', filters: { title: true } }), []); assert.deepEqual(titles({ query: 'plan', filters: { in: plan.id } }), ['Đorđe notes']); assert.deepEqual(titles({ query: '', sort: 'created_old' }), ['LocalFlow plan', 'Đorđe notes']); assert.deepEqual(titles({ query: 'plan', filters: { kind: ['database'] } }), []);
   const hit = store.search({ query: 'harvest' }).results[0]; assert.equal(hit.blockId, 'b2'); assert.deepEqual(hit.path, [{ id: plan.id, label: 'LocalFlow plan' }]); assert.equal(hit.snippet.slice(...hit.marks[0]), 'harvest');
@@ -64,11 +70,16 @@ try {
   assert.equal(store.trashExpire({ now: now + 1e12 }).deleted, 0, 'off until chosen'); store.pagesRemove({ ids: [target.id] }); store.workspaceSave({ settings: { trashDays: 30 } }); assert.equal(store.trashExpire({ now }).deleted, 0); assert.equal(store.trashExpire({ now: now + 31 * 86_400_000 }).deleted, 3); assert.equal(store.trashList({}).length, 0); assert.throws(() => store.trashPreview({ id: target.id }));
   store.close();
 
+  mock.timers.reset();
   // 20 000 pages.
   const large = join(directory, 'large'); store = createNotesStore(large); const words = 'river mountain planning budget travel winter summer engine garden letter market window forest signal bridge copper silver planet music story'.split(' ');
   const pick = seed => words[(seed * 7919 + (seed >> 3)) % words.length], pages = Array.from({ length: 20_000 }, (_, at) => ({ id: `page-${at}`, kind: 'note', label: `${pick(at)} ${pick(at * 3 + 1)} ${at}`, children: [], content: Array.from({ length: 60 }, (_, word) => pick(at * 31 + word * 17)).join(' ') + (at === 12_345 ? ' 特別な文章 needle' : '') })), folders = Array.from({ length: 100 }, (_, at) => ({ id: `folder-${at}`, kind: 'folder', label: `Folder ${at}`, children: pages.slice(at * 200, at * 200 + 200) }));
   store.importBundle({ sourceId: 'large', items: folders }); let start = performance.now(), turns = 0; while (store.searchIndex({ budget: 200 }).left) turns++; console.log(`index 20 000 pages: ${Math.round(performance.now() - start)} ms in ${turns + 1} steps`);
   store.search({ query: 'warm' }); const slow = {}; for (const query of [{ query: 'needle' }, { query: '特別' }, { query: 'river' }, { query: 'river mount' }, { query: 'pl' }, { query: '"planning budget"' }, { query: 'm', limit: 20 }, { query: '' }, { query: 'river', sort: 'edited' }, { query: 'garden', filters: { in: 'folder-7' } }]) { const times = Array.from({ length: 5 }, () => { const from = performance.now(); store.search(query); return performance.now() - from; }).sort((a, b) => a - b); slow[JSON.stringify(query)] = Math.round(times[2]); }
-  console.log('median ms', slow); assert.deepEqual(store.search({ query: 'needle' }).results.map(result => result.id), ['page-12345']); assert(Math.max(...Object.values(slow)) < 400, 'search stays quick with 20 000 pages'); store.close();
+  console.log('median ms', slow); assert.deepEqual(store.search({ query: 'needle' }).results.map(result => result.id), ['page-12345']); assert(Math.max(...Object.values(slow)) < 400, 'search stays quick with 20 000 pages');
   console.log('NOTES_WORKSPACE_OK: search, backlinks, tasks, calendar, reminders, inbox, sections, bulk work with undo, archive, merge, Trash');
-} finally { rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); }
+} finally {
+  mock.timers.reset();
+  store?.close();
+  rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
