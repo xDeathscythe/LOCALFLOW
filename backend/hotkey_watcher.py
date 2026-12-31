@@ -18,6 +18,7 @@ WM_SYSKEYDOWN = 0x0104
 WM_SYSKEYUP = 0x0105
 WM_XBUTTONDOWN = 0x020B
 WM_XBUTTONUP = 0x020C
+WM_TIMER = 0x0113
 VK_SHIFT = 0x10
 VK_CONTROL = 0x11
 VK_MENU = 0x12
@@ -87,6 +88,11 @@ user32.UnhookWindowsHookEx.argtypes = [wintypes.HANDLE]
 user32.UnhookWindowsHookEx.restype = wintypes.BOOL
 user32.GetMessageW.argtypes = [ctypes.POINTER(wintypes.MSG), wintypes.HWND, wintypes.UINT, wintypes.UINT]
 user32.GetMessageW.restype = ctypes.c_int
+user32.SetTimer.argtypes = [wintypes.HWND, ctypes.c_size_t, wintypes.UINT, ctypes.c_void_p]
+user32.SetTimer.restype = ctypes.c_size_t
+user32.KillTimer.argtypes = [wintypes.HWND, ctypes.c_size_t]
+user32.GetAsyncKeyState.argtypes = [ctypes.c_int]
+user32.GetAsyncKeyState.restype = ctypes.c_short
 user32.TranslateMessage.argtypes = [ctypes.POINTER(wintypes.MSG)]
 user32.DispatchMessageW.argtypes = [ctypes.POINTER(wintypes.MSG)]
 kernel32.GetModuleHandleW.argtypes = [wintypes.LPCWSTR]
@@ -155,6 +161,7 @@ def main() -> None:
     spent: set[int] = set()
     swallowed_keys: set[int] = set()
     state_lock = threading.RLock()
+    release_timer = 0
     deferred_copy_keys: set[int] = set()
     audio_keys: set[int] = set()
     copy_chord_used = False
@@ -255,7 +262,7 @@ def main() -> None:
 
     @HOOK_CALLBACK
     def keyboard_hook(code: int, message: int, data_pointer: int) -> int:
-        nonlocal copy_chord_used
+        nonlocal copy_chord_used, release_timer
         if code >= 0:
             data = ctypes.cast(data_pointer, ctypes.POINTER(KeyboardHookData)).contents
             altgr_control = data.vk_code == 0xA2 and data.scan_code == ALTGR_CONTROL_SCAN
@@ -267,6 +274,8 @@ def main() -> None:
                         deferred_copy_keys.add(data.vk_code)
                     physical_keys.add(data.vk_code)
                     update_active()
+                    if not release_timer and (waiting or active):
+                        release_timer = user32.SetTimer(None, 0, 100, None)
                     # The note must not receive the letter that opened it, and neither must the app below.
                     if active is not None and active[0] in SWALLOWING_ACTIONS and data.vk_code in active[2]:
                         swallowed_keys.add(data.vk_code)
@@ -337,9 +346,25 @@ def main() -> None:
         threading.Thread(target=read_commands, daemon=True).start()
         message = wintypes.MSG()
         while user32.GetMessageW(ctypes.byref(message), None, 0, 0) > 0:
+            # Check on the hook thread, after Windows updates its async key state.
+            # Suppressed keys and mouse buttons do not reach that state.
+            if message.message == WM_TIMER and release_timer and message.wParam == release_timer:
+                with state_lock:
+                    if active and active[0] in ("dictation", "voice-prompt", "niwa-agent"):
+                        observed = physical_keys - swallowed_keys - deferred_copy_keys - {VK_XBUTTON1, VK_XBUTTON2}
+                        missing = {key for key in observed if not user32.GetAsyncKeyState(key) & 0x8000}
+                        if missing:
+                            physical_keys.difference_update(missing)
+                            update_active()
+                    if not waiting and not active:
+                        user32.KillTimer(None, release_timer)
+                        release_timer = 0
+                continue
             user32.TranslateMessage(ctypes.byref(message))
             user32.DispatchMessageW(ctypes.byref(message))
     finally:
+        if release_timer:
+            user32.KillTimer(None, release_timer)
         if mouse_handle:
             user32.UnhookWindowsHookEx(mouse_handle)
         if keyboard_handle:

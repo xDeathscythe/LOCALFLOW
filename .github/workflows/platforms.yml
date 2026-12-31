@@ -243,9 +243,8 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - name: macOS
-            # Exercise Intel on PRs and build for Apple Silicon on main.
-            os: ${{ github.event_name == 'pull_request' && 'macos-15-intel' || 'macos-latest' }}
+          - { name: macOS Intel, os: macos-15-intel }
+          - { name: macOS Apple silicon, os: macos-latest }
     defaults:
       run:
         shell: bash

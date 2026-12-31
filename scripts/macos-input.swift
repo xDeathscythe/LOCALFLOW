@@ -21,6 +21,7 @@ var waiting: (index: Int, timer: DispatchWorkItem)?
 var spent = Set<Int>()
 var swallowed = Set<Int>()
 var tap: CFMachPort?
+var releaseCheck: Timer?
 
 // Match the persisted shortcut codes used by the renderer on Windows and macOS.
 let keyMap: [Int: Int] = [
@@ -45,13 +46,33 @@ func emit(_ message: [String: Any]) {
     }
 }
 
+// A session tap can miss key-up, for example across a focus or input-source change.
+// Only clear keys we saw go down. Never synthesize a press from a state snapshot.
+func reconcileKeys(_ held: (CGKeyCode) -> Bool) {
+    let missing = down.filter { key in
+        let codes = keyMap.filter { $0.value == key }.keys
+        return !codes.isEmpty && !codes.contains { held(CGKeyCode($0)) }
+    }
+    if !missing.isEmpty {
+        down.subtract(missing)
+        updateShortcut()
+    }
+}
+
 func press(_ index: Int) {
     emitShortcut(index, "pressed")
     active = index
     spent = Set(shortcuts[index].2)
+    if !replaying && ["dictation", "voice-prompt", "niwa-agent"].contains(shortcuts[index].0) {
+        releaseCheck = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+            reconcileKeys { CGEventSource.keyState(.combinedSessionState, key: $0) }
+        }
+    }
 }
 
 func release() {
+    releaseCheck?.invalidate()
+    releaseCheck = nil
     if let previous = active { emitShortcut(previous, "released") }
     active = nil
 }
@@ -235,6 +256,12 @@ if replaying {
     func replay() {
         guard let line = readLine() else { output.sync {}; exit(0) }
         let words = line.split(separator: " ").map(String.init)
+        if words[0] == "held" {
+            let keys = Set(words.dropFirst().compactMap { CGKeyCode($0) })
+            reconcileKeys { keys.contains($0) }
+            DispatchQueue.main.async(execute: replay)
+            return
+        }
         if words[0] == "access" {
             reportAccess(listen: words[1] == "1", post: words[2] == "1", tapped: words[3] == "1", trusted: words[4] == "1")
             DispatchQueue.main.async(execute: replay)

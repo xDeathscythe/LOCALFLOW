@@ -480,8 +480,9 @@ export function App() {
           stopHotkeyRecording();
           return;
         }
-        hotkeyStopRequestedRef.current = false;
         if (stateRef.current === "idle" || stateRef.current === "ready" || stateRef.current === "done" || stateRef.current === "error") {
+          // A second press during microphone startup must not erase an earlier release.
+          hotkeyStopRequestedRef.current = false;
           hotkeyRecordingRef.current = true;
           if (mode === 'niwa') setActiveSection('niwa');
           void startRecording(mode);

@@ -35,7 +35,22 @@ def set_hook(kind, callback, _module, _thread):
 
 user32.SetWindowsHookExW = set_hook
 user32.CallNextHookEx = lambda *_args: CALLED_NEXT
-user32.GetMessageW = lambda *_args: 0 if finish.wait(30) else 0
+tick = threading.Event()
+held = set()
+
+
+def next_message(pointer, *_args):
+    while not finish.is_set():
+        if tick.wait(0.1):
+            tick.clear()
+            pointer._obj.message = 0x0113
+            pointer._obj.wParam = 1
+            return 1
+    return 0
+
+
+user32.GetMessageW = next_message
+user32.GetAsyncKeyState = lambda code: 0x8000 if code in held else 0
 if sys.platform != "win32":
     ctypes.WINFUNCTYPE = lambda *_types: lambda function: function
     ctypes.get_last_error = lambda: 0
@@ -143,6 +158,16 @@ else:
     key(SHIFT, False); key(CTRL, False)
     assert events(2) == ["pressed command-search", "released command-search"]
     # Ctrl + Shift is the start of it, so dictation starts after the short wait for the K.
+    key(CTRL, True); key(SHIFT, True)
+    assert events(1) == ["pressed dictation"]
+    held.update([CTRL, SHIFT])
+    tick.set()
+    assert events() == []
+    held.remove(SHIFT)  # The key-up did not reach the hook.
+    tick.set()
+    assert events(1) == ["released dictation"]
+    key(SHIFT, False); key(CTRL, False)
+    assert events() == [], "Late key-up must not release twice."
     key(CTRL, True); key(SHIFT, True); time.sleep(0.25)
     assert events(1) == ["pressed dictation"]
     key(SHIFT, False); key(CTRL, False)

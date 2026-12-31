@@ -48,10 +48,25 @@ try {
   });
   await page.waitForFunction(() => window.audioPasted === 'synthetic.wav');
   assert.equal(await page.evaluate(() => window.transcriptions), 1);
+  // Releasing during a slow microphone open must survive a second key-down.
+  await page.evaluate(() => {
+    window.pasted = '';
+    const open = navigator.mediaDevices.getUserMedia;
+    navigator.mediaDevices.getUserMedia = () => new Promise(resolve => {
+      window.allowMic = () => { navigator.mediaDevices.getUserMedia = open; resolve(new MediaStream()); };
+    });
+    for (const event of ['pressed', 'released', 'pressed']) window.__harnessSend('dictation-hotkey', { event });
+    window.allowMic();
+  });
+  await page.waitForFunction(() => window.pasted === 'Blue notebook' && !window.capturing);
+  await app.emit('dictation-hotkey', { event: 'released' });
+  assert.equal(await page.evaluate(() => window.transcriptions), 2);
   // Press to talk: the next dictation can begin while the last text is still being pasted.
   await page.getByRole('button', { name: /^Press to speak/ }).click();
   await page.evaluate(() => { window.pasted = ''; window.localflow.pasteText = text => new Promise(resolve => { window.pasted = text; window.finishPaste = resolve; }); });
   await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.capturing);
+  await app.emit('dictation-hotkey', { event: 'released' });
+  assert.equal(await page.evaluate(() => window.capturing), true, 'Press to speak waits for the next press');
   await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.pasted === 'Blue notebook' && !window.capturing);
   await app.emit('dictation-hotkey', { event: 'pressed' }); await page.waitForFunction(() => window.capturing);
   await page.evaluate(() => { window.pasted = ''; window.finishPaste(true); });

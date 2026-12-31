@@ -18,7 +18,7 @@ function Install-LocalFlow([string]$Directory, [string]$From, [bool]$NoStart) {
     if ($free -lt 15GB) { throw "LocalFlow needs 15 GB of free space on $([IO.Path]::GetPathRoot($Directory)); $([math]::Round($free / 1GB, 1)) GB is free." }
     $downloads = Join-Path $Directory "LocalFlow-download-$($release.tag_name)"
     New-Item -ItemType Directory -Force -Path $downloads | Out-Null
-    foreach ($asset in $release.assets | Where-Object { $_.name -match '^SHA256SUMS|-Windows-x64\.zip\.\d+$' }) {
+    foreach ($asset in $release.assets | Where-Object { $_.name -match '^SHA256SUMS-\d+\.\d+\.\d+\.txt$|-Windows-x64\.zip\.\d+$' }) {
       $file = Join-Path $downloads $asset.name
       if ((Test-Path -LiteralPath $file) -and (Get-Item -LiteralPath $file).Length -eq $asset.size) { continue }
       Write-Host "Downloading $($asset.name) ($([math]::Round($asset.size / 1MB)) MB)"
@@ -28,7 +28,7 @@ function Install-LocalFlow([string]$Directory, [string]$From, [bool]$NoStart) {
     }
   }
 
-  $sums = @(Get-ChildItem -LiteralPath $downloads -Filter 'SHA256SUMS-*.txt')
+  $sums = @(Get-ChildItem -LiteralPath $downloads -Filter 'SHA256SUMS-*.txt' | Where-Object { $_.Name -match '^SHA256SUMS-\d+\.\d+\.\d+\.txt$' })
   if ($sums.Count -ne 1) { throw "Expected one SHA256SUMS file in $downloads." }
   $parts = @(foreach ($line in Get-Content -LiteralPath $sums[0].FullName) {
     if ($line -match '^([0-9a-f]{64})\s+\*?(LocalFlow-\d+\.\d+\.\d+-Windows-x64\.zip\.\d+)$') { @{ hash = $Matches[1]; path = Join-Path $downloads $Matches[2] } }

@@ -1,6 +1,6 @@
 # LocalFlow
 
-**0.5.3 · Windows x64 · macOS · Android · iPhone · MIT**
+**0.5.15 · Windows x64 · macOS · Android · iPhone · iPad · MIT**
 
 Local dictation, rich notes and the Niwa voice agent. The desktop shell uses
 Rust/Tauri 2 with WebView2 on Windows and WKWebView on macOS. Electron is no longer an application dependency.
@@ -11,6 +11,13 @@ Hold the configured dictation shortcut, speak, and release to insert the transcr
 in the foreground application. Notes, databases, page history and conversation
 history persist locally. Optional Codex cleanup, realtime voice, browser use,
 computer tools, MCP connectors and voice-output engines remain available.
+
+For hands-free insertion on macOS and Windows, select **Hold to speak** in
+**Settings → Dictation**. Hold **Ctrl + Shift** while speaking and release either
+key. Keep the destination field focused until the text appears. LocalFlow checks
+the keyboard during recording in case a release event goes missing. **Press to
+speak** deliberately waits for another press. Phone and tablet recording controls
+are independent of the desktop shortcut.
 
 ## Phone
 
@@ -75,7 +82,7 @@ To install without the script, download every `.zip.*` part and open `.zip.001` 
 
 Release packages are built and tried on GitHub by `.github/workflows/windows-release.yml`.
 
-A local build opens from `release/LocalFlow-0.5.3-Windows-x64/LocalFlow.exe`. Keep the whole directory
+A local build opens from `release/LocalFlow-0.5.15-Windows-x64/LocalFlow.exe`. Keep the whole directory
 together: it contains Python, Node, Codex, CUDA/cuDNN, large-v3 and browser tools.
 The executable alone is not the complete application. Microsoft WebView2 and the
 Visual C++ x64 runtime are required; the latter is included under
@@ -96,7 +103,7 @@ Command Line Tools, run:
 ```
 
 The installer builds the Tauri shell, packages
-`release/LocalFlow-0.5.3-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
+`release/LocalFlow-0.5.15-macOS-<arch>/LocalFlow.app` (Node, the host, the Swift
 keyboard/paste and text-recognition helpers, headless Chromium), prepares Python and
 single-pass Whisper in the profile, and installs and opens **~/Applications/LocalFlow.app**.
 `LOCALFLOW_APPLICATIONS_DIR` selects another folder. Quit LocalFlow first, including the
