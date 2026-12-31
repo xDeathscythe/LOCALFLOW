@@ -2,7 +2,7 @@
   "expo": {
     "name": "LocalFlow",
     "slug": "localflow",
-    "version": "0.5.15",
+    "version": "0.5.16",
     "scheme": "localflow",
     "orientation": "default",
     "icon": "./assets/icon.png",

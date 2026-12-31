@@ -67,8 +67,20 @@ export function createSyncManager({ directory, notes, workspaces = null, openSto
   async function take(peer, at) {
     const link = peer.at.get(at.id); let after = link.takeFrom;
     for (;;) {
-      if (!active(at)) return; const batch = await ask(peer, at, 'pull', { peer: at.state.id, known: (await refresh(at)).known, after }); let result = await at.call('syncReceive', { peer: link.replica, batch });
-      while (result.need?.length) { const { docs } = await ask(peer, at, 'docs', { ids: result.need.slice(0, 20) }); result = await at.call('syncReceiveDocs', { peer: link.replica, docs }); }
+      if (!active(at)) return;
+      const { known } = await refresh(at);
+      if (!active(at)) return;
+      const batch = await ask(peer, at, 'pull', { peer: at.state.id, known, after });
+      // A request already on the wire can return edits made after the user paused.
+      // Leave the cursor unchanged so Sync now can request them again.
+      if (!active(at)) return;
+      let result = await at.call('syncReceive', { peer: link.replica, batch });
+      while (result.need?.length) {
+        if (!active(at)) return;
+        const { docs } = await ask(peer, at, 'docs', { ids: result.need.slice(0, 20) });
+        if (!active(at)) return;
+        result = await at.call('syncReceiveDocs', { peer: link.replica, docs });
+      }
       after = link.takeFrom = result.cursor; link.theirSeq = Math.max(link.theirSeq || 0, batch.next); if (batch.e.length || batch.done) { peer.progress = batch.done ? 0 : (peer.progress || 0) + batch.e.length; emit(); } if (batch.done && !result.retry) { link.known = joinSeen(link.known || {}, batch.known); if (result.committed) link.receipt = batch.next; if (result.changed && at !== main && at.id !== AI) await workspaces.synced(at.id); return; }
     }
   }

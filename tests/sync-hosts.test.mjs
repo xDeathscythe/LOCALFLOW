@@ -13,13 +13,15 @@ import { body, paragraph, treeOf } from './sync-fixture.mjs';
 const directory = mkdtempSync(join(tmpdir(), 'localflow-sync-hosts-')), origin = 'https://accounts.localflow-test.invalid', owner = { id: 'user-owner', name: 'Owner', email: 'owner@example.invalid' }, log = process.env.LOCALFLOW_TEST_LOG ? console.log : () => {}, started = Date.now();
 const provider = { calendarEnabled: false, async authenticate() { return owner; }, async calendar() { return { items: [] }; } };
 const broker = await createAccountBroker({ directory: join(directory, 'broker'), origin, provider, publishableKey: 'pk_test_' + Buffer.from('fixture.clerk.accounts.dev$').toString('base64') }); await new Promise(resolve => broker.server.listen(0, '127.0.0.1', resolve));
-const base = `http://127.0.0.1:${broker.server.address().port}`, tunnels = new Map(), wire = { bytes: 0, requests: 0, texts: [], paths: [] }; let serviceDown = false, counter = 0, breakAfter = Infinity;
+const base = `http://127.0.0.1:${broker.server.address().port}`, tunnels = new Map(), wire = { bytes: 0, requests: 0, texts: [], paths: [] }; let pauseChecked = false, serviceDown = false, counter = 0, breakAfter = Infinity;
 const until = async (what, test, ms = 15_000) => { const end = Date.now() + ms; let last; for (;;) { try { last = await test(); if (last) return last; } catch (error) { last = error; } if (Date.now() > end) throw new Error(`Waited in vain: ${what} ${last instanceof Error ? last.stack : ''}`); await new Promise(resolve => setTimeout(resolve, 40)); } };
 async function computer(name) {
   const home = join(directory, name); let vault = null, online = true, host; const notes = createNotesService(home, change => host?.account.notesChanged(change));
   const fetchImpl = async (url, options) => {
     url = String(url); if (!online) throw new TypeError('fetch failed'); if (url.startsWith(origin)) { if (serviceDown) throw new TypeError('fetch failed'); return fetch(url.replace(origin, base), options); }
     const tunnel = /^https:\/\/[a-z0-9-]+\.trycloudflare\.com/.exec(url)?.[0]; if (tunnel) { const port = tunnels.get(tunnel); if (!port) throw new TypeError('fetch failed'); url = url.replace(tunnel, `http://127.0.0.1:${port}`); } if (--breakAfter < 0) { breakAfter = Infinity; throw new TypeError('fetch failed'); }
+    // Exercise requests that are still in flight when the PC pauses during the third device's join.
+    if (name === 'PC' && hosts.length === 3 && !pauseChecked) await new Promise(resolve => setTimeout(resolve, 45));
     wire.paths.push(`${name} ${tunnel ? 'tunnel' : 'home'} ${new URL(url).pathname} ${options?.body?.length || 0} up`); const response = await fetch(url, options), text = await response.text(); wire.bytes += (options?.body?.length || 0) + text.length; wire.requests++; if (wire.texts.length < 400) wire.texts.push(options?.body || '', text); return new Response(text, { status: response.status, headers: response.headers });
   };
   const account = createAccountService({ directory: home, notes, fetchImpl, allowLoopback: true, defaultServiceUrl: origin, syncTiming: { wait: 1500, settle: 60, retry: 150, longest: 1000, passive: 2500 }, notify: () => {}, vault: { read: async () => vault, write: async value => { vault = value && structuredClone(value); } },
@@ -60,7 +62,18 @@ try {
   await write(pc, travel.id, () => body([paragraph('Book the train'), paragraph('Seat by the window')])); await until('edit of Travel on Mac', async () => (await textIn(mac, travel.id)).includes('window')); assert.ok(!(await textIn(laptop, travel.id)).includes('window')); await laptop.account.call('syncSet', { here: true }); await until('Laptop keeps notes now', async () => (await same(mac, pc, laptop)) && (await textIn(laptop, travel.id)).includes('window'), 25_000); step('turned on later');
 
   // Pause, and "Sync now".
-  await pc.account.call('syncSet', { paused: true }); await write(mac, garden.id, note => body([...note.document.content.slice(0, 2), paragraph('While paused')])); await new Promise(resolve => setTimeout(resolve, 600)); assert.ok(!(await textIn(pc, garden.id)).includes('While paused')); assert.equal(pc.device('Mac').status, 'off'); await until('Mac knows', () => /off|error|offline|online/.test(mac.device('PC').status)); await pc.account.call('syncNow'); await until('after the pause', async () => (await textIn(pc, garden.id)).includes('While paused')); assert.equal(pc.account.state().sync.paused, ''); step('pause');
+  await pc.account.call('syncSet', { paused: true });
+  assert.equal(pc.account.state().sync.paused, 'user');
+  await write(mac, garden.id, note => body([...note.document.content.slice(0, 2), paragraph('While paused')]));
+  await until('the active laptop receives the edit', async () => (await textIn(laptop, garden.id)).includes('While paused'));
+  await new Promise(resolve => setTimeout(resolve, 600));
+  assert.ok(!(await textIn(pc, garden.id)).includes('While paused'));
+  assert.equal(pc.device('Mac').status, 'off');
+  pauseChecked = true;
+  await until('Mac knows', () => /off|error|offline|online/.test(mac.device('PC').status));
+  await pc.account.call('syncNow');
+  await until('after the pause', async () => (await textIn(pc, garden.id)).includes('While paused'));
+  assert.equal(pc.account.state().sync.paused, ''); step('pause');
 
   // Automations run where the change was made, not again where it arrives; repeating templates on one computer.
   const tasks = await mac.notes.create({ label: 'Tasks', kind: 'database' }); let { revision, properties } = await mac.call('databaseSource', { id: tasks.id }); ({ revision } = await mac.notes.databasePatch({ id: tasks.id, revision, properties: [...properties, { id: 'done', name: 'Done', type: 'number' }], metadata: { automations: [{ id: 'log', name: 'Log', enabled: true, match: 'any', triggers: [{ type: 'property_edited', property: 'done' }], actions: [{ type: 'add_row', values: { title: { kind: 'value', value: 'Logged' } } }] }] } }));

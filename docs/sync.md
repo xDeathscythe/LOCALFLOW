@@ -3,6 +3,10 @@
 Notes stay on the owner's computers. Each keeps a complete copy (or only its own notes, by choice) and works without a
 connection. Code: `host/sync/`, transport `host/remote/`, account `host/account/service.mjs`, page `src/components/SyncSettings.tsx`.
 
+**Pausing.** On macOS and Windows the receiving computer checks the pause state again after fetching a batch or a missing
+document. While paused it leaves those changes unapplied and does not acknowledge them. Sync now resumes from the last
+saved cursor. Other computers can continue to sync with each other.
+
 **Replicated form.** `replica.mjs` keeps, beside the notes and in the same SQLite file and transactions, one record per page,
 document, database, row, comment thread, reminder, inbox entry and workspace setting (`remote_sync_*` tables). Every field has
 a stamp: time, computer, and what that computer had already seen of this field. Times come from a hybrid logical clock, so
