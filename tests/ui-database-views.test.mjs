@@ -30,7 +30,21 @@ try {
   // Calendar: drag to another day, stretch, add, week.
   await db.view('Calendar'); const event = row => page.locator(`.dbCalendarItem[data-row="${db.ids[row]}"]`).first(), cell = offset => page.locator(`[data-day="${day(offset)}"]`); await event(4).waitFor(); const start = (await read(4)).when.start; await drag(event(4), cell(1), { ty: .85, fy: .3 }); await until(async () => (await read(4)).when.start === day(1), `an item moves from ${start} to tomorrow`);
   await cell(2).hover({ position: { x: 60, y: 10 } }); await cell(2).getByRole('button').click(); await page.locator('.dbPeek').waitFor(); await page.getByRole('button', { name: 'Close row' }).click(); await until(async () => (await app.call('notes-databasePage', { id, limit: 1000 })).rows.some(row => row.values.title === 'Untitled' && row.values.when?.start === day(2)), 'a day gets a new row'); await page.getByRole('button', { name: /No date/ }).click(); assert(await page.locator('.dbNoDate .dbEntry').count() >= 2); await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Next month' }).click(); await page.waitForTimeout(500); const next = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 15); await until(async () => (await page.locator('.databaseCalendarToolbar strong').innerText()).includes(next.toLocaleDateString('en', { month: 'long' })), 'the calendar goes to the next month'); await page.getByRole('button', { name: 'Today', exact: true }).click();
+  // The scrolling calendar can already show next month after moving a row across a month boundary.
+  const heading = page.locator('.databaseCalendarToolbar strong');
+  const displayed = new Date('1 ' + await heading.innerText());
+  const next = new Date(displayed.getFullYear(), displayed.getMonth() + 1, 15);
+  const expected = next.toLocaleDateString('en', { month: 'long', year: 'numeric' });
+  const inCalendar = date => page.locator('.dbCalendarBody').evaluate((body, key) => {
+    const day = body.querySelector(`[data-day="${key}"]`)?.getBoundingClientRect();
+    const area = body.getBoundingClientRect();
+    return day && day.top >= area.top && day.bottom <= area.bottom;
+  }, date);
+  const middle = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}-15`;
+  await page.getByRole('button', { name: 'Next month', exact: true }).click();
+  await until(async () => await heading.innerText() === expected && await inCalendar(middle), `the calendar advances to ${expected}`);
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await until(() => inCalendar(day(0)), 'Today brings the current day back into view');
   // Timeline: move and stretch a bar, zoom, dependencies.
   await app.call('notes-call', 'databaseDependencies', { id, revision: (await meta()).revision, enabled: true, shift: 'none' }); await db.view('Timeline'); const bar = row => page.locator(`.dbBarBox[data-bar="${db.ids[row]}"]`); await bar(4).waitFor(); await until(async () => await bar(4).locator('.dbConnect').count(), 'dependencies are on'); const box = await bar(4).boundingBox(); await page.mouse.move(box.x + 14, box.y + 14); await page.mouse.down(); await page.mouse.move(box.x + 74, box.y + 14, { steps: 5 }); await page.mouse.up(); await until(async () => (await read(4)).when.start === day(3), 'a bar moves two days');
   const right = await bar(4).boundingBox(); await page.mouse.move(right.x + right.width - 1, right.y + 14); await page.mouse.down(); await page.mouse.move(right.x + right.width + 59, right.y + 14, { steps: 5 }); await page.mouse.up(); await until(async () => (await read(4)).when.end === day(5), 'its end is pulled out'); await bar(4).hover(); const dot = await bar(4).locator('.dbConnect').boundingBox(), other = await bar(7).boundingBox(); await page.mouse.move(dot.x + 5, dot.y + 5); await page.mouse.down(); await page.mouse.move(other.x + 10, other.y + 10, { steps: 8 }); await page.mouse.up(); await until(async () => { const link = (await meta()).dependencies.blockedBy; return (await read(7))[link]?.includes(db.ids[4]); }, 'two bars are connected'); await until(() => page.locator('.dbWires g').count(), 'an arrow joins them'); for (const zoom of ['Hours', 'Year', 'Five years', 'Week']) { await choose('Timeline zoom', zoom); await until(async () => (await page.locator('.dbAxisBottom').count()) > 3, `zoom ${zoom}`); }

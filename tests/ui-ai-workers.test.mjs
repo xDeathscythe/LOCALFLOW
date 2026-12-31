@@ -65,7 +65,7 @@ try {
   await input.fill(task); await action('Tools outside the notes').click();
   for (const accept of [false, true]) {
     const dialog = page.waitForEvent('dialog');
-    const click = action('Send draft to Niwa…').click();
+    const click = action('Send draft to Stormy…').click();
     const prompt = await dialog;
     assert(prompt.message().includes(task)); assert(prompt.message().includes('Only this text'));
     if (accept) await prompt.accept(); else await prompt.dismiss();

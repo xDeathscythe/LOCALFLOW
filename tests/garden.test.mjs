@@ -212,7 +212,7 @@ try {
   // Without a connection: a clear sentence, and write still makes a page
   class Disconnected extends EventEmitter { async initialize() {} async request() { return { account: null }; } close() {} }
   const offline = open(directory, { generate: value => writing.runNoteSkill({ directory, binary: () => '', settings: {} }, value, Disconnected) });
-  for (const [action, value] of [['grow', { ids: ['rent'], verb: 'further' }], ['gather', {}], ['read', {}]]) await assert.rejects(() => offline.call(action, { id: gid, ...value }), /^Error: Connect Codex in Settings, then ask Niwa again\.$/);
+  for (const [action, value] of [['grow', { ids: ['rent'], verb: 'further' }], ['gather', {}], ['read', {}]]) await assert.rejects(() => offline.call(action, { id: gid, ...value }), { code: 'NOT_CONNECTED', message: 'Connect Codex in Settings, then ask Stormy again.' });
   const simple = await offline.call('write', { id: gid }), text = notes.read(simple.noteId).content;
   assert.deepEqual([simple.label, simple.plain], ['Chairs', true]);
   assert(text.includes('## Cold workshop') && text.includes('> A quote about weddings') && text.includes('[Old page](localflow-note://n1)') && !text.includes('Moss from heat'));

@@ -225,19 +225,22 @@ try {
   // Two more meetings, so the history has its filters.
   for (const title of ['Retro', 'Planning']) { const { active } = await service.call('start', { loopbackMode: 'system', title }); chunks({ directory: path.join(directory, 'meetings', active.id, 'audio'), sessionId: active.id }); await service.call('stop'); }
   await page.locator('.meetingRow', { hasText: 'Planning' }).getByText('The beta goes', { exact: false }).waitFor();
-  await page.getByLabel('Show', { exact: true }).selectOption('uploaded');
+  const showFilter = page.getByRole('combobox', { name: 'Show', exact: true });
+  const groupFilter = page.getByRole('combobox', { name: 'Group', exact: true });
+  const timeFilter = page.getByRole('combobox', { name: 'Time', exact: true });
+  await showFilter.selectOption('uploaded');
   assert.deepEqual(await page.locator('.meetingRowTitle').allInnerTexts(), ['Interview with Ana']);
-  await page.getByLabel('Show', { exact: true }).selectOption('all'); await page.getByLabel('Group').selectOption('app');
+  await showFilter.selectOption('all'); await groupFilter.selectOption('app');
   assert.deepEqual(await page.locator('.meetingHistory > section > h2').allInnerTexts().then(names => names.map(name => name.replace(/\d+$/, '').trim()).sort()), ['All computer audio', 'Fixture call', 'Uploaded recordings']);
-  await page.getByLabel('Show', { exact: true }).selectOption('open');
+  await showFilter.selectOption('open');
   // The summary of any of them may be the last to come.
   await page.waitForFunction(() => document.querySelectorAll('.meetingRow').length === 4, null, { timeout: 15_000 }).catch(() => {});
   assert.equal(await page.locator('.meetingRow').count(), 4, 'Every meeting here has an open action item.');
-  await page.getByLabel('Time').selectOption('week'); await page.getByLabel('Group').selectOption('week');
+  await timeFilter.selectOption('week'); await groupFilter.selectOption('week');
   await page.getByRole('heading', { name: /This week/ }).waitFor();
   await shot(page, 'history');
   assert.deepEqual(await contrast(page, '.meetingsPage'), []);
-  await page.getByLabel('Show', { exact: true }).selectOption('all'); await page.getByLabel('Time').selectOption('any'); await page.getByLabel('Group').selectOption('day');
+  await showFilter.selectOption('all'); await timeFilter.selectOption('any'); await groupFilter.selectOption('day');
 
   // From the note of the uploaded meeting: save it as it was, then file it in the meetings database.
   await row.locator('.meetingRowTitle').click();

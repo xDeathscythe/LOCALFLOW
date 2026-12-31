@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Desktop tests now check the current Stormy controls, parent pages in the Notes path, meeting filters and calendar navigation across month and year boundaries.
+
 - Background dictation and voice prompts on Mac use the system microphone recorder so capture can start and finish while the main window stays hidden.
 
 - Hold to speak on macOS and Windows checks for missed keyboard releases during dictation. A second press while the microphone opens no longer cancels the first release. Press to speak still requires a second press.

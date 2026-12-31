@@ -34,7 +34,16 @@ try {
     await button('Open', dialog()).click(); await page.locator('.notesFolderHeading').filter({ hasText: 'Notion import' }).waitFor();
   });
   await step('second-import', async () => { app.answers['open-dialog'].push([zip]); await app.place('Import'); if (await button('Import more', dialog()).isVisible()) await button('Import more', dialog()).click(); await page.getByText('Choose files').click(); await button('Import', dialog()).click(); await page.getByText('are already here from an earlier one').waitFor(); await button('Cancel', dialog()).click(); await page.getByText('Nothing was added').waitFor(); await button('Close dialog', dialog()).click(); });
-  await step('page', async () => { await open(id('home')); await title.waitFor(); assert.equal(await title.inputValue(), 'Home base'); await page.locator('.noteProse').getByText('Hidden text').waitFor(); await page.locator('.noteProse .katex').nth(1).waitFor(); assert.equal(await page.locator('.noteProse [data-type=taskList] li, .noteProse ul[data-type=taskList] li').count(), 3); assert.deepEqual(await page.locator('.wsBreadcrumb button[aria-current], .wsBreadcrumb > span > button:not(.wsCrumbMark)').allTextContents(), ['Notion import', 'Private & Shared', '🏠Home base']); });
+  await step('page', async () => {
+    await open(id('home')); await title.waitFor();
+    assert.equal(await title.inputValue(), 'Home base');
+    await page.locator('.noteProse').getByText('Hidden text').waitFor();
+    await page.locator('.noteProse .katex').nth(1).waitFor();
+    assert.equal(await page.locator('.noteProse [data-type=taskList] li, .noteProse ul[data-type=taskList] li').count(), 3);
+    // The path contains ancestors. The selected tab identifies the current page.
+    assert.deepEqual(await page.getByRole('navigation', { name: 'Path' }).locator('button[data-page-id]').allTextContents(), ['Notion import', 'Private & Shared']);
+    assert.equal(await tabs.filter({ hasText: 'Home base' }).getAttribute('aria-selected'), 'true');
+  });
   await step('new-page', async () => {
     // No question before a new page; it is written at once and can be named later.
     await page.keyboard.press(`${mod}+n`); await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Note title' && document.activeElement.value === 'Untitled'); await page.keyboard.type('Fresh thought'); await page.keyboard.press('Enter'); await page.waitForFunction(() => document.activeElement?.classList.contains('noteProse')); await page.keyboard.type('Written right away'); await row('Fresh thought').waitFor(); await page.waitForTimeout(900); const found = await notes('search', { query: 'written right' }); assert.equal(found.results[0]?.title, 'Fresh thought');
