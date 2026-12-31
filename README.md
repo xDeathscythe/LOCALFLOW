@@ -111,6 +111,9 @@ earlier Electron app (0.1.x): both use `~/Library/Application Support/LocalFlow`
 notes, settings, models and the `.env` file carry over. The last Electron build is
 tagged `mac-electron-0.1.118`.
 
+When LocalFlow is hidden or another app has focus, dictation and voice prompts
+record directly through macOS. You can keep the main window closed while dictating.
+
 On Apple silicon with macOS 15 or later, Whisper Small, Large v3 and Large v3 Turbo
 use CTranslate2’s Metal backend. Base stays on the CPU for Croatian accuracy.
 Settings → Dictation shows **Apple GPU** when active. Windows keeps CUDA on supported

@@ -118,6 +118,7 @@ declare global {
       setAppearance: (theme: AppearanceChoice) => Promise<AppearanceTheme>;
       selectAudioFile: () => Promise<string | null>;
       saveAudioBuffer: (payload: { buffer: ArrayBuffer; extension?: string; microphone?: boolean }) => Promise<string>;
+      backgroundDictation?: (id?: number, discard?: boolean) => Promise<number | string | null>;
       transcribeFile: (payload: { path: string; options: PolishOptions; requestId?: string; name?: string; kind?: import('./lib/history').HistoryItem['kind']; /** Delete the temporary recording once it is written down. */ discard?: boolean }) => Promise<TranscriptResult & { path?: string; historyId?: string | null }>;
       historyCall: <K extends keyof import('./lib/history').HistoryCalls>(method: K, ...value: Parameters<import('./lib/history').HistoryCalls[K]>) => Promise<ReturnType<import('./lib/history').HistoryCalls[K]>>;
       onHistoryChanged: (callback: (value: { id?: string }) => void) => () => void;

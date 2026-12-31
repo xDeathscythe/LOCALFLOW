@@ -434,7 +434,7 @@ export function App() {
   useEffect(() => {
     return () => {
       recordingGeneration.current += 1;
-      mediaRecorderRef.current?.stop();
+      mediaRecorderRef.current?.stop(true);
       cleanupRecordingResources();
       if (activeRequest.current) void window.localflow.cancelTranscription();
       activeRequest.current = null;
@@ -624,8 +624,8 @@ export function App() {
       setRecordingSeconds(0);
       const recorder = await createAudioRecording((stream) => {
         if (generation === recordingGeneration.current) setAudioStream(stream);
-      }, shareable);
-      if (generation !== recordingGeneration.current) { recorder.stop(); return; }
+      }, shareable, (mode === "dictation" || mode === "voice-prompt") && (document.hidden || !document.hasFocus()));
+      if (generation !== recordingGeneration.current) { recorder.stop(true); return; }
       mediaRecorderRef.current = recorder;
       startedAtRef.current = Date.now();
       enter("recording");
@@ -637,9 +637,9 @@ export function App() {
       cleanupRecordingResources();
       enter("saving");
       setStatus("Saving local recording");
-      const buffer = await blob.arrayBuffer();
-      const extension = audioExtensionFromMime(blob.type);
-      const savedPath = await window.localflow.saveAudioBuffer({ buffer, extension, microphone: shareable });
+      const savedPath = typeof blob === "string" ? blob : await window.localflow.saveAudioBuffer({
+        buffer: await blob.arrayBuffer(), extension: audioExtensionFromMime(blob.type), microphone: shareable,
+      });
       if (generation !== recordingGeneration.current) return;
       if (shareable) lastRecordingRef.current = savedPath;
       const name = `Recording ${new Date().toLocaleTimeString()}`;
@@ -758,7 +758,7 @@ export function App() {
     recordingGeneration.current += 1;
     lastRecordingRef.current = "";
     recordingModeRef.current = "manual";
-    mediaRecorderRef.current?.stop();
+    mediaRecorderRef.current?.stop(true);
     mediaRecorderRef.current = null;
     if (activeRequest.current) void window.localflow.cancelTranscription();
     activeRequest.current = null;

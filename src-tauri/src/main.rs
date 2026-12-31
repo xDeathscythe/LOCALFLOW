@@ -4,6 +4,8 @@ mod assets;
 mod bridge;
 mod capture;
 mod command_search;
+#[cfg(target_os = "macos")]
+mod dictation_macos;
 mod edge;
 mod edge_region;
 mod meeting;
@@ -108,6 +110,10 @@ async fn native_call(
             && matches!(method.as_str(), "recording-stop" | "recording-ready"))
     {
         return Err("This operation belongs to the main window.".into());
+    }
+    #[cfg(target_os = "macos")]
+    if method == "background-dictation" {
+        return dictation_macos::dispatch(&app, args).await;
     }
     let mut args = args;
     if method == "text-tools-run" {

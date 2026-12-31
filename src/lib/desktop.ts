@@ -35,6 +35,7 @@ const hostMethods = {
 };
 const nativeMethods = { openInputSettings:'input-settings',spellCheck:'spell-check',spellLearn:'spell-learn',locationCurrent:'location-current',getAppearance:'get-appearance',setAppearance:'set-appearance',selectAudioFile:'select-audio-file',copyText:'copy-text',openPath:'open-path',getEdgeSettings:'get-edge-settings',setEdgeSettings:'set-edge-settings',openUrl:'open-url',setZoom:'window-zoom',openedFiles:'notes-files' };
 window.localflow = {
+  ...(navigator.platform.startsWith('Mac') ? { backgroundDictation: (...args: unknown[]) => native('background-dictation', ...args) } : {}),
   ...Object.fromEntries(Object.entries(hostMethods).map(([name, method]) => [name, (...args: unknown[]) => host(method, ...args)])),
   ...Object.fromEntries(Object.entries(nativeMethods).map(([name, method]) => [name, (...args: unknown[]) => native(method, ...args)])),
   saveAudioBuffer: ({ buffer, extension = '.webm', microphone }: Parameters<Window['localflow']['saveAudioBuffer']>[0]) =>

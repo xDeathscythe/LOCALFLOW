@@ -20,6 +20,12 @@ mod probe;
 #[path = "meeting_wav.rs"]
 mod wav;
 
+#[cfg(target_os = "macos")]
+pub fn allow_dictation() -> Result<(), String> {
+    probe::request_permission("microphone")?;
+    probe::microphone_allowed()
+}
+
 /// Gives every call of an application its own id, although the systems only tell who uses the microphone now.
 #[derive(Default)]
 struct Calls(HashMap<u32, Call>);

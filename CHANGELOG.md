@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Background dictation and voice prompts on Mac use the system microphone recorder so capture can start and finish while the main window stays hidden.
+
 - Hold to speak on macOS and Windows checks for missed keyboard releases during dictation. A second press while the microphone opens no longer cancels the first release. Press to speak still requires a second press.
 
 - Search previews show the first 6,000 characters without loading the full editor document. Notes reuses its editing tools while you work on a page.

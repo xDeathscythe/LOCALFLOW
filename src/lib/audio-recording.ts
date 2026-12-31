@@ -1,4 +1,23 @@
-export async function createAudioRecording(onStream: (stream: MediaStream) => void, forPaste: boolean) {
+export async function createAudioRecording(onStream: (stream: MediaStream) => void, forPaste: boolean, background = false) {
+  const record = window.localflow.backgroundDictation;
+  if (background && record) {
+    const id = await record();
+    if (typeof id !== "number") throw new Error("Could not start dictation.");
+    let stop!: (discard?: boolean) => void;
+    const complete = new Promise<string>((resolve, reject) => {
+      let stopped = false;
+      stop = (discard = false) => {
+        if (stopped) return;
+        stopped = true;
+        void record(id, discard).then(path => {
+          if (typeof path === "string") resolve(path);
+          else reject(new Error("Dictation cancelled."));
+        }, reject);
+      };
+    });
+    void complete.catch(() => {});
+    return { complete, stop };
+  }
   const stream = await navigator.mediaDevices.getUserMedia({
     audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
   });

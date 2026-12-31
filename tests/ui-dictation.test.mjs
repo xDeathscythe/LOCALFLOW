@@ -61,6 +61,30 @@ try {
   await page.waitForFunction(() => window.pasted === 'Blue notebook' && !window.capturing);
   await app.emit('dictation-hotkey', { event: 'released' });
   assert.equal(await page.evaluate(() => window.transcriptions), 2);
+  if (platform === 'mac') {
+    // A hidden WKWebView can wait indefinitely for visibility before opening the microphone.
+    await page.evaluate(() => {
+      window.pasted = '';
+      window.backgroundCalls = [];
+      Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+      window.localflow.backgroundDictation = async (id, discard) => {
+        window.backgroundCalls.push([id ?? null, discard ?? false]);
+        if (id == null) return 42;
+        return discard ? null : 'background.m4a';
+      };
+      window.__harnessSend('dictation-hotkey', { event: 'pressed' });
+      window.__harnessSend('dictation-hotkey', { event: 'released' });
+    });
+    await page.waitForFunction(() => window.pasted === 'Blue notebook');
+    assert.deepEqual(await page.evaluate(() => window.backgroundCalls), [[null, false], [42, false]]);
+    await page.evaluate(() => {
+      window.__harnessSend('dictation-hotkey', { event: 'pressed' });
+      window.__harnessSend('dictation-hotkey', { action: 'reset-session', event: 'pressed' });
+    });
+    await page.waitForFunction(() => window.backgroundCalls.length === 4);
+    assert.deepEqual(await page.evaluate(() => window.backgroundCalls[3]), [42, true]);
+    await page.evaluate(() => { delete document.hidden; delete window.localflow.backgroundDictation; });
+  }
   // Press to talk: the next dictation can begin while the last text is still being pasted.
   await page.getByRole('button', { name: /^Press to speak/ }).click();
   await page.evaluate(() => { window.pasted = ''; window.localflow.pasteText = text => new Promise(resolve => { window.pasted = text; window.finishPaste = resolve; }); });
