@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Desktop tests now check the current Stormy controls, parent pages in the Notes path, meeting filters and calendar navigation across month and year boundaries.
+- Desktop tests now check the current Stormy controls, parent pages in the Notes path, meeting filters and calendar navigation across month and year boundaries. The interface audit checks keyboard focus fills and closes side panels before testing the controls behind them.
 
 - Background dictation and voice prompts on Mac use the system microphone recorder so capture can start and finish while the main window stays hidden.
 

@@ -33,7 +33,14 @@ const seed = profile => {
 
 // Runs in the page. Marks the controls of a scope with data-crawl and returns what it found.
 const inPage = () => {
-  const seen = element => { const box = element.getBoundingClientRect(), style = getComputedStyle(element); return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('[inert],[aria-hidden="true"]') && !(element.closest('details:not([open])') && !element.closest('summary')); }; // the inside of a closed details keeps a box in Chromium
+  const seen = element => {
+    // Chromium can still measure a nested summary inside a collapsed outer details.
+    for (let closed = element.closest('details:not([open])'); closed; closed = closed.parentElement?.closest('details:not([open])')) {
+      if (closed !== element && !closed.querySelector(':scope > summary')?.contains(element)) return false;
+    }
+    const box = element.getBoundingClientRect(), style = getComputedStyle(element);
+    return box.width > 0 && box.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && !element.closest('[inert],[aria-hidden="true"]');
+  };
   const name = element => (element.getAttribute('aria-label') || [...(element.labels || [])].map(label => label.textContent).join(' ') || element.getAttribute('aria-labelledby')?.split(/\s+/).map(id => document.getElementById(id)?.textContent || '').join(' ') || element.textContent || element.title || element.getAttribute('placeholder') || '').replace(/\s+/g, ' ').trim();
   const controls = 'button,[role=button],[role=tab],[role=menuitem],[role=menuitemcheckbox],[role=menuitemradio],[role=option],[role=switch],[role=checkbox],input[type=checkbox],input[type=radio],select,summary,a[href]';
   const fields = 'input:not([type=checkbox]):not([type=radio]):not([type=hidden]),textarea,select,[contenteditable=true],[role=combobox],[role=textbox],[role=slider]';
@@ -117,7 +124,20 @@ const inPage = () => {
       }
       return { problems, low };
     },
-    focusMark() { const element = document.activeElement; if (!element || element === document.body) return true; const style = getComputedStyle(element); const after = getComputedStyle(element, '::after'), before = getComputedStyle(element, '::before'), painted = pseudo => pseudo.content !== 'none' && (parse(pseudo.backgroundColor)?.[3] > 0 || pseudo.borderStyle !== 'none' && parseFloat(pseudo.borderWidth) > 0 || pseudo.outlineStyle !== 'none');
+    rememberBackgrounds() {
+      this.backgrounds = new WeakMap();
+      for (const element of document.querySelectorAll(`${controls},[tabindex]`)) {
+        this.backgrounds.set(element, getComputedStyle(element).backgroundColor);
+      }
+    },
+    async focusMark() { const element = document.activeElement; if (!element || element === document.body) return true; const style = getComputedStyle(element); const after = getComputedStyle(element, '::after'), before = getComputedStyle(element, '::before'), painted = pseudo => pseudo.content !== 'none' && (parse(pseudo.backgroundColor)?.[3] > 0 || pseudo.borderStyle !== 'none' && parseFloat(pseudo.borderWidth) > 0 || pseudo.outlineStyle !== 'none');
+      // Navigation uses a focus fill. A permanently coloured button alone is not a focus indicator.
+      if (element.matches(':focus-visible') && this.backgrounds.has(element)) {
+        const original = this.backgrounds.get(element);
+        const fill = element.getAnimations().find(animation => animation.transitionProperty === 'background-color');
+        if (fill) await fill.finished.catch(() => {}); // A new render may cancel the transition.
+        if (style.backgroundColor !== original) return true;
+      }
       return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0 || style.boxShadow !== 'none' || painted(after) || painted(before) || element.matches('[contenteditable=true],input,textarea,select'); },
   };
   // Changes inside a menu that is being left, its removal and the state of its button are not an effect of a menu item.
@@ -135,6 +155,12 @@ async function round({ platform, theme, viewport, press }) {
   const errorsAt = () => app.errors.length;
   const install = () => page.evaluate(`(${inPage.toString()})()`);
   await page.waitForSelector('.workspace'); await install();
+  // The seeded recording is a placeholder. Exercise Files → Transcribe again without starting a speech worker.
+  await page.evaluate(() => {
+    window.localflow.transcribeFile = async ({ name }) => ({
+      rawText: `Test transcript for ${name}`, polishedText: '', language: 'en', duration: 12, segments: [],
+    });
+  });
   // Made-up notes: a page with text, a nested page and a database, so that the page and tree controls show.
   const parent = await app.call('notes-create', { label: 'Garden plan', content: 'Tomatoes go in the south bed. '.repeat(20) });
   await app.call('notes-create', { label: 'Seeds to order', content: 'Basil, beans', parentId: parent.id });
@@ -149,7 +175,8 @@ async function round({ platform, theme, viewport, press }) {
   };
   const keyboard = async screen => {
     // Tab must move on through the screen: a control that keeps the focus for three presses is a trap.
-    await page.evaluate(() => { document.activeElement?.blur?.(); });
+    await page.mouse.move(1, viewport.height - 1);
+    await page.evaluate(() => { document.activeElement?.blur?.(); window.__crawl.rememberBackgrounds(); });
     let last = 0, same = 0; const visited = new Set();
     for (let index = 0; index < 45; index++) {
       await page.keyboard.press('Tab'); const { focus, focusId } = await page.evaluate(() => window.__crawl.state());
@@ -204,9 +231,15 @@ async function round({ platform, theme, viewport, press }) {
       try { await target.click({ timeout: PATIENCE }).catch(async error => { if (await target.count() && await target.isVisible()) throw error; await restore(section, tab, before); await closeTo(before.overlays); target = await find(control); if (target) await target.click({ timeout: PATIENCE }); }); if (!target) continue; } catch (error) { add('covered', `${screen}: ${control.described} could not be clicked (${why(error)}; ${await still(control)})`); continue; }
       found.pressed++;
       await settle();
+      if (section === 'files' && control.name === 'Transcribe Recording 10:22 again') {
+        assert.equal(await page.getByLabel('Original transcript').inputValue(), 'Test transcript for Recording 10:22');
+      }
       const after = await state();
       reportErrors(screen, control.described, errors);
       if (!current && after.mutations === before.mutations && app.natives.length === natives && app.calls.length === calls && after.focus === before.focus) add('dead', `${screen}: ${control.described}`);
+      // The harness has no microphone. Dismiss its recording error before inspecting another screen.
+      const micError = page.locator('.appNotice[role=alert]').filter({ hasText: 'Microphone recording failed' });
+      if (await micError.isVisible()) await micError.getByRole('button', { name: 'Dismiss message' }).click();
       if (after.overlays > before.overlays) {
         const opened = await page.evaluate(() => window.__crawl.overlayNames());
         await look(`${screen} → ${control.name.slice(0, 30)}`);
@@ -234,8 +267,15 @@ async function round({ platform, theme, viewport, press }) {
           await closeTo(before.overlays);
         }
       }
-      // A side panel that a toggle opened (comments, Ask AI) is closed again, so that it does not lie over the next controls.
-      else if (await target.evaluate(element => element.isConnected && element.getAttribute('aria-pressed') === 'true').catch(() => false) && !current) { const pressed = await target.getAttribute('aria-pressed').catch(() => null); if (pressed === 'true' && control.pressedBefore !== 'true') await target.click({ timeout: PATIENCE }).catch(() => {}); }
+      // Narrow windows put the panel on top of its toggle. Use its own close button there and on wide screens.
+      else if (!current && control.pressedBefore !== 'true' && await target.count() && await target.getAttribute('aria-pressed').catch(() => null) === 'true') {
+        const close = { 'Toggle changes': 'Close changes', 'Ask AI': 'Close Ask AI', Comments: 'Close comments' }[control.name];
+        if (close) {
+          const button = page.getByRole('button', { name: close, exact: true });
+          await button.click();
+          await button.waitFor({ state: 'hidden' });
+        } else await target.click({ timeout: PATIENCE }).catch(() => {});
+      }
       await restore(section, tab, before);
     }
   };
